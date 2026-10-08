@@ -1,5 +1,5 @@
 {
-  "extends": "../tsconfig/base.json",
+  "extends": "@curvenote/tsconfig/node.json",
   "include": ["."],
   "exclude": ["dist", "build", "node_modules", "src/**/*.spec.ts", "tests", "scripts"]
 }

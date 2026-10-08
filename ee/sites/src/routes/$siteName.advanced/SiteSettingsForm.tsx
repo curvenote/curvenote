@@ -4,12 +4,18 @@ import { ui, primitives } from '@curvenote/scms-core';
 import { InfoIcon } from 'lucide-react';
 import type { SiteDTO } from '@curvenote/common';
 import type { SiteWithAppData } from '../../backend/db.server.js';
+import { CurvenoteSupportLink } from '../../components/ContactCurvenote.js';
+import { makePrivateWarning } from './SiteSettingsForm.utils.js';
 
 export function SiteSettingsForm({
   site,
   siteWithAppData,
+  liveDoiCount,
+  canOverrideDoiLock,
 }: {
   site: SiteDTO;
+  liveDoiCount: number;
+  canOverrideDoiLock: boolean;
   siteWithAppData: SiteWithAppData;
 }) {
   const fetcher = useFetcher<{ error?: string; info?: string }>();
@@ -29,6 +35,15 @@ export function SiteSettingsForm({
     isPrivate !== saved.private ||
     magicLinksEnabled !== saved.magicLinksEnabled;
   const busy = fetcher.state === 'submitting';
+  const privateLocked = !saved.private && liveDoiCount > 0 && !canOverrideDoiLock;
+  const confirmMakingPrivate = (event: React.FormEvent<HTMLFormElement>) => {
+    const warning = makePrivateWarning({
+      wasPrivate: saved.private,
+      makePrivate: isPrivate,
+      liveDoiCount,
+    });
+    if (warning && !window.confirm(warning)) event.preventDefault();
+  };
 
   const handleReset = () => {
     setTitle(saved.title);
@@ -42,7 +57,7 @@ export function SiteSettingsForm({
       <h2>Site Settings</h2>
       <p className="text-sm font-light">Configure core settings for your site.</p>
 
-      <fetcher.Form method="POST" className="m-0 space-y-4">
+      <fetcher.Form method="POST" className="m-0 space-y-4" onSubmit={confirmMakingPrivate}>
         <input type="hidden" name="formAction" value="update-site-settings" />
         <input type="hidden" name="siteId" value={site.id} />
 
@@ -81,11 +96,9 @@ export function SiteSettingsForm({
             value="private"
             checked={isPrivate}
             onCheckedChange={(checked) => setIsPrivate(checked === true)}
-            disabled={busy}
+            disabled={busy || privateLocked}
           />
-          <label htmlFor="private" className="text-sm font-medium">
-            Private site
-          </label>
+          <ui.Label htmlFor="private">Private site</ui.Label>
           <ui.TooltipProvider>
             <ui.Tooltip>
               <ui.TooltipTrigger asChild>
@@ -103,6 +116,16 @@ export function SiteSettingsForm({
             </ui.Tooltip>
           </ui.TooltipProvider>
         </div>
+        {privateLocked && (
+          <p className="-mt-2 ml-7 text-sm text-muted-foreground">
+            This Site has registered DOIs, so it can't be made private. Contact{' '}
+            <CurvenoteSupportLink
+              title="Make a Site with DOIs private"
+              prompt="Why does this Site need to be private?"
+            />{' '}
+            if it needs to be.
+          </p>
+        )}
 
         <div className="flex items-center space-x-2">
           <ui.Checkbox

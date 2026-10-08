@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { DOI_ERRORS } from './errors.js';
 import { updateKindMapping } from './kinds.server.js';
 import type { KindMappingEntry } from './kinds.server.js';
-import { makeDeps, row, wroteNothing } from './testing.js';
+import { journalRow, makeDeps, row, wroteNothing } from './testing.js';
 
 // The real package boots Prisma and the pg adapter; the service only needs the enum value.
 vi.mock('@curvenote/scms-db', () => ({
@@ -113,5 +113,36 @@ describe('updateKindMapping', () => {
 
     expect(result).toMatchObject({ status: 409, error: DOI_ERRORS.stale });
     expect(wroteNothing(prisma)).toBe(true);
+  });
+
+  test('refuses Journal Article when the Site has no journal', async () => {
+    const { deps, prisma } = setup();
+
+    const result = await updateKindMapping(
+      deps,
+      input([{ kindId: 'kind-article', doiContentType: 'JOURNAL_ARTICLE' }]),
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      status: 400,
+      error: 'Set up the journal before mapping a Kind to Journal Article. Nothing was saved.',
+    });
+    expect(wroteNothing(prisma)).toBe(true);
+  });
+
+  test('maps a Kind to Journal Article on a Journal Site', async () => {
+    const { deps, prisma } = setup();
+    prisma.siteDoiContainer.findUnique.mockResolvedValue(journalRow());
+
+    const result = await updateKindMapping(
+      deps,
+      input([{ kindId: 'kind-article', doiContentType: 'JOURNAL_ARTICLE' }]),
+    );
+
+    expect(result).toMatchObject({ ok: true });
+    expect(prisma.submissionKind.update.mock.calls[0][0].data).toMatchObject({
+      doi_content_type: 'JOURNAL_ARTICLE',
+    });
   });
 });

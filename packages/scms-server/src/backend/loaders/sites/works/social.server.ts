@@ -52,7 +52,7 @@ export default async function (ctx: SiteContext, workIdOrSlug: string, versionId
 
   let rewriteRequest = ctx.request;
   if (rewriteRequest.url.includes('localhost')) {
-    rewriteRequest = new Request('https://journals.curvenote.dev');
+    rewriteRequest = new Request('https://journals.curvenote.example');
     console.log('\n\n🎑 - Overriding with production URLs\n\n');
   }
   ctx.asApiUrl = withApiBaseUrl(rewriteRequest);
@@ -65,7 +65,6 @@ export default async function (ctx: SiteContext, workIdOrSlug: string, versionId
     timeZone: 'UTC',
   });
   url.searchParams.set('date', dateString);
-  // 'https://og-pearl.vercel.app/api/physiome?title=Bond%20Graph%20Model%20of%20Cerebral%20Circulation%3A%20Toward%20Clinically%20Feasible%20Systemic%20Blood%20Flow%20Simulations&date=August%2021%2C%202020&image=https%3A%2F%2Fphysiome.curve.space%2Fstatic%2Fthumbnails%2FS000001.png&authors=Shan%20Su%2C%20Pablo%20J.%20Blanco%2C%20Lucas%20O.%20M%C3%BCller%2C%20Peter%20J.%20Hunter%2C%20Soroush%20Safaei&subject=Original%20Submission',
   const ogUrl = url.toString();
   const resp = await fetch(ogUrl);
   const buffer = await resp.arrayBuffer();

@@ -69,6 +69,15 @@ api:
       audience: http://localhost:8083
   submissionsServiceAccount:
     id: qwerty-123456-zxcvbn-987654
+# PostHog is off unless analytics.posthog.projectToken (secret, phc_...) is set in the secrets file.
+# appName / apiName are the `app` property on browser / server events, to tell them apart from
+# the themes (scms-theme) in a shared PostHog project.
+analytics:
+  posthog:
+    apiHost: https://us.i.posthog.com
+    appName: scms-app
+    apiName: scms-api
+    environment: development
 app:
   renderServiceUrl: 'http://localhost:3000'
   # Work-version preview theme (not submission previews)

@@ -8,7 +8,7 @@ GET /v1/sites/:siteName/works
 
 Implementation lives in
 `platform/scms/app/routes/api/v1.sites.$siteName.works/db.server.ts`
-(`dbSearchSubmissionIds`). Clients such as the openrxiv reader pass `q` through
+(`dbSearchSubmissionIds`). Clients such as a reader app pass `q` through
 unchanged; method selection is entirely server-side.
 
 ## Two paths

@@ -1,5 +1,23 @@
 # @curvenote/scms
 
+## 0.30.0
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The SCMS declares `@google-cloud/pubsub`, which some extensions import. The server build now leaves it external instead of bundling it, so its `require('crypto')` loads Node's built-in rather than the empty `crypto` package that the npm registry also hosts.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The SCMS and the preview theme declare the Tailwind CSS plugins their stylesheets load (`tailwind-scrollbar` and `tw-animate-css`), so a fresh install compiles their CSS instead of failing to resolve the plugin.
+
+- Updated dependencies:
+  - @curvenote/common@0.11.0
+  - @curvenote/scms-server@0.30.0
+  - @curvenote/scms-sites-ext@0.30.0
+  - @curvenote/scms-core@0.30.0
+  - @curvenote/cdn@0.11.0
+  - @curvenote/scms-doc-preview@0.30.0
+  - @curvenote/check-definitions@0.17.6
+  - @curvenote/scms-db@0.30.0
+
 ## 0.29.0
 
 ### Minor Changes

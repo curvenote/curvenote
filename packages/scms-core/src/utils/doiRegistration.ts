@@ -9,6 +9,16 @@ export const DOI_REGISTRATION_STATUS = {
 export type DoiRegistrationStatus =
   (typeof DOI_REGISTRATION_STATUS)[keyof typeof DOI_REGISTRATION_STATUS];
 
+export const LIVE_DOI_REGISTRATION_STATUSES: readonly DoiRegistrationStatus[] = [
+  DOI_REGISTRATION_STATUS.REGISTERED,
+  DOI_REGISTRATION_STATUS.SUBMITTING,
+];
+
+export const liveDoiBlocksUnpublish = (doi: string) =>
+  `This submission has the DOI ${doi}, registered or being registered, so its versions cannot be unpublished or retracted. Contact Curvenote support if it needs to be taken down.`;
+
+export const LIVE_DOI_BLOCKS_UNPUBLISH_SHORT = 'Unavailable: this submission has a DOI';
+
 /**
  * Values of `DoiDeposit.status`: one per deposit attempt. A record Crossref accepted with a
  * warning is SUCCEEDED with `DoiDeposit.warning` set, so "is it registered" stays one check.

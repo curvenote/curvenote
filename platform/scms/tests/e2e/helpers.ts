@@ -91,8 +91,8 @@ function signCurvenoteToken(
   signingKey: string,
 ) {
   const expiresIn = 60 * 60 * 1000;
-  const audience = 'https://api.curvenote.one/';
-  const issuer = 'https://api.curvenote.one/tokens/session';
+  const audience = 'https://api.curvenote.example/';
+  const issuer = 'https://api.curvenote.example/tokens/session';
 
   const options: jwt.SignOptions = {
     expiresIn: expiresIn ?? 0,

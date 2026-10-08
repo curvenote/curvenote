@@ -23,6 +23,7 @@ describe('resolveCustomPrefix', () => {
       ok: false,
       status: 400,
       error: DOI_ERRORS.prefixFormat,
+      field: 'prefix',
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -32,6 +33,7 @@ describe('resolveCustomPrefix', () => {
     expect(await resolveCustomPrefix(deps, '10.62329')).toMatchObject({
       status: 400,
       error: DOI_ERRORS.prefixIsCurvenote,
+      field: 'prefix',
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -41,6 +43,7 @@ describe('resolveCustomPrefix', () => {
     expect(await resolveCustomPrefix(deps, '10.5555')).toMatchObject({
       status: 400,
       error: DOI_ERRORS.prefixNotFound,
+      field: 'prefix',
     });
   });
 
@@ -48,10 +51,9 @@ describe('resolveCustomPrefix', () => {
     'reports Crossref as unavailable',
     async (reply) => {
       const { deps } = makeDeps(fakeFetch(reply));
-      expect(await resolveCustomPrefix(deps, '10.5555')).toMatchObject({
-        status: 502,
-        error: DOI_ERRORS.crossrefUnavailable,
-      });
+      const result = await resolveCustomPrefix(deps, '10.5555');
+      expect(result).toMatchObject({ status: 502, error: DOI_ERRORS.crossrefUnavailable });
+      expect(result).not.toHaveProperty('field');
     },
   );
 });

@@ -51,14 +51,15 @@ describe('DoiRegistrationState', () => {
       status: 'FAILED',
       doi,
       reason: {
-        summary:
-          "Crossref didn't confirm the registration within 72 hours. Retry to submit it again.",
+        heading: 'Registration unsuccessful',
+        summary: ['Crossref rejected the metadata. Fix the submission and retry.'],
       },
     });
     expect(html).toContain('Registration unsuccessful');
-    expect(html).toContain('within 72 hours');
+    expect(html).toContain('Fix the submission and retry.');
     expect(html).toContain('value="register-doi"');
     expect(html).not.toContain('<details');
+    expect(html).not.toContain('mailto:');
   });
 
   it('folds Crossref message under the summary', () => {
@@ -66,7 +67,8 @@ describe('DoiRegistrationState', () => {
       status: 'FAILED',
       doi,
       reason: {
-        summary: 'Crossref rejected the metadata. Fix the submission and retry.',
+        heading: 'Registration unsuccessful',
+        summary: ['Crossref rejected the metadata. Fix the submission and retry.'],
         detail: 'cvc-complex-type.2.4.a',
       },
     });
@@ -75,9 +77,49 @@ describe('DoiRegistrationState', () => {
     expect(html).toContain('cvc-complex-type.2.4.a');
   });
 
-  it('hides Retry from someone who cannot register', () => {
-    const html = render({ status: 'FAILED', doi, reason: { summary: 'x' } }, false);
-    expect(html).toContain('Registration unsuccessful');
+  it('links support and Crossref status inside the summary and keeps Retry', () => {
+    const html = render({
+      status: 'FAILED',
+      doi,
+      reason: {
+        heading: 'Registration needs attention',
+        summary: [
+          'Try again, or ',
+          { text: 'contact Curvenote support', href: 'mailto:support@curvenote.com' },
+          '. You can also ',
+          { text: "view Crossref's status", href: 'https://status.crossref.org/' },
+          '.',
+        ],
+      },
+    });
+    expect(html).toContain('Registration needs attention');
+    expect(html).toContain('Try again, or <a href="mailto:support@curvenote.com"');
+    expect(html).toContain('>contact Curvenote support</a>. You can also <a');
+    expect(html).toContain('>view Crossref&#x27;s status</a>.');
+    expect(html).toMatch(
+      /href="https:\/\/status.crossref.org\/" target="_blank" rel="noopener noreferrer"/,
+    );
+    expect(html).not.toMatch(/href="mailto:[^"]*" target=/);
+    expect(html).toContain('Retry');
+  });
+
+  it('hides Retry but keeps the support link from someone who cannot register', () => {
+    const html = render(
+      {
+        status: 'FAILED',
+        doi,
+        reason: {
+          heading: 'Registration needs attention',
+          summary: [
+            'Contact ',
+            { text: 'Curvenote support', href: 'mailto:support@curvenote.com' },
+            ' to check the connection.',
+          ],
+        },
+      },
+      false,
+    );
+    expect(html).toContain('Contact <a href="mailto:support@curvenote.com"');
     expect(html).not.toContain('Retry');
   });
 

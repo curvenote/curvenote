@@ -3,6 +3,7 @@ import {
   DOI_REGISTRATION_STATUS,
   KnownJobTypes,
   SITE_DOI_CONFIG_STATUS,
+  isDoiContentType,
 } from '@curvenote/scms-core';
 import type { Context } from '@curvenote/scms-server';
 import { assembleDeposit } from '../deposit/assemble.server.js';
@@ -10,14 +11,13 @@ import { depositXmlKey, writePrivateXml } from '../deposit/storage.server.js';
 import type { DoiDeps } from '../doi/types.js';
 import { fail } from '../jobs/handler.server.js';
 import { dispatchJob } from '../jobs/schedule.server.js';
-import { commitStart } from './commit.server.js';
+import { trackDoiAttempted, trackDoiRefused } from './analytics.server.js';
+import { commitStart, isUnpublishing, PUBLISHED } from './commit.server.js';
 import type { Plan } from './commit.server.js';
 import { generateFreeDoi } from './doi.server.js';
 import * as errors from './errors.js';
 import { failDeposit } from './result.server.js';
 import type { RegistrationFailure } from './errors.js';
-
-const PUBLISHED = 'PUBLISHED';
 
 type StartRegistrationInput = { siteId: string; submissionId: string; userId: string };
 
@@ -32,11 +32,11 @@ async function loadStart(
     select: {
       id: true,
       doi: true,
+      kind: { select: { doi_content_type: true } },
       versions: {
         where: { status: PUBLISHED },
         orderBy: { date_created: 'desc' },
-        take: 1,
-        select: { id: true },
+        select: { id: true, transition: true },
       },
     },
   });
@@ -47,6 +47,9 @@ async function loadStart(
   if (!version) {
     return errors.NOT_PUBLISHED;
   }
+  if (isUnpublishing(submission.versions)) {
+    return errors.UNPUBLISH_IN_PROGRESS;
+  }
   // A DOI the work arrived with (a preprint's, say) can sit alongside the one the site registers,
   // so only the submission's own DOI blocks a registration.
   if (submission.doi) {
@@ -54,7 +57,7 @@ async function loadStart(
   }
   const existing = await deps.prisma.doiRegistration.findUnique({
     where: { submission_id: submission.id },
-    select: { id: true, status: true, doi: true, prefix: true },
+    select: { id: true, status: true, doi: true, prefix: true, content_type: true },
   });
   if (existing?.status === DOI_REGISTRATION_STATUS.SUBMITTING) {
     return errors.IN_PROGRESS;
@@ -66,14 +69,21 @@ async function loadStart(
   }
   const site = await deps.prisma.siteDoiConfig.findUnique({
     where: { site_id: input.siteId },
-    select: { prefix: true, status: true },
+    select: { prefix: true, status: true, site: { select: { private: true } } },
   });
   if (!site || site.status !== SITE_DOI_CONFIG_STATUS.ACTIVE) {
     return errors.NOT_ACTIVE;
   }
-  // A retry keeps its DOI unless the site's prefix changed: the old DOI can no longer be deposited,
-  // so it is replaced. A FAILED attempt does not prove Crossref never received the old one.
-  const keepDoi = existing && existing.prefix === site.prefix;
+  if (site.site.private) {
+    return errors.SITE_PRIVATE;
+  }
+  // A retry keeps its DOI unless the prefix or the content type changed. A FAILED attempt does not
+  // prove Crossref never received the old DOI, which can't be deposited again under another prefix,
+  // or as another kind of record.
+  const kindType = submission.kind.doi_content_type;
+  const contentType = isDoiContentType(kindType) ? kindType : null;
+  const keepDoi =
+    existing && existing.prefix === site.prefix && existing.content_type === contentType;
   const doi = keepDoi ? existing.doi : await generateFreeDoi(deps.prisma, site.prefix);
   return {
     siteId: input.siteId,
@@ -81,6 +91,7 @@ async function loadStart(
     versionId: version.id,
     prefix: site.prefix,
     doi,
+    contentType,
     retry: existing ? { id: existing.id, doi: existing.doi } : undefined,
   };
 }
@@ -92,6 +103,7 @@ type FailNotQueuedInput = {
   registrationId: string;
   jobId: string;
   userId: string;
+  config: Context['$config'];
 };
 
 async function failNotQueued(input: FailNotQueuedInput) {
@@ -108,7 +120,12 @@ async function failNotQueued(input: FailNotQueuedInput) {
   };
   try {
     // Still inside the user's Register request, so the failure is theirs.
-    await failDeposit(input.prisma, { deposit, error: 'dispatch_failed', userId: input.userId });
+    await failDeposit(input.prisma, {
+      deposit,
+      error: 'dispatch_failed',
+      userId: input.userId,
+      config: input.config,
+    });
     await fail(input.jobId, `deposit ${input.depositId}: dispatch_failed`);
   } catch (error) {
     console.error('[doi] could not fail the undispatched attempt', input.depositId, error);
@@ -119,8 +136,28 @@ async function failNotQueued(input: FailNotQueuedInput) {
  * Reads, assembles and stores the XML first (the CDN read must not hold a transaction), then
  * commits everything in one write transaction and dispatches after commit. A blocking issue
  * writes nothing. A lost race leaves only an orphan XML in `prv`, which nothing reads.
+ *
+ * A refusal that creates no attempt is reported to analytics as a refused registration. An
+ * attempt that was created but could not be queued is not a refusal: it has its own failed event.
  */
 export async function startRegistration(
+  ctx: Context,
+  deps: DoiDeps,
+  input: StartRegistrationInput,
+): Promise<StartRegistrationResult> {
+  const result = await runStart(ctx, deps, input);
+  if (!result.ok && result.code !== 'not_queued') {
+    await trackDoiRefused(deps.prisma, ctx.$config, {
+      userId: input.userId,
+      siteId: input.siteId,
+      submissionId: input.submissionId,
+      refusal: result,
+    });
+  }
+  return result;
+}
+
+async function runStart(
   ctx: Context,
   deps: DoiDeps,
   input: StartRegistrationInput,
@@ -136,16 +173,21 @@ export async function startRegistration(
     depositorEmail: deps.creds.depositorEmail,
     resourceUrlBase: deps.creds.resourceUrlBase,
   });
-  const { xml, contentType } = assembled;
-  if (!xml || !contentType) {
-    return { ok: false, status: 400, error: 'The deposit is not ready.', issues: assembled.issues };
+  if (!assembled.ready) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'deposit_not_ready',
+      error: 'The deposit is not ready.',
+      issues: assembled.issues,
+    };
   }
   const xmlPath = depositXmlKey(`${depositId}.xml`);
-  await writePrivateXml(ctx, xmlPath, xml);
+  await writePrivateXml(ctx, xmlPath, assembled.xml);
   let committed;
   try {
     committed = await deps.prisma.$transaction((tx) =>
-      commitStart(tx, { plan, depositId, xmlPath, contentType, userId: input.userId }),
+      commitStart(tx, { plan, depositId, xmlPath, target: assembled.target, userId: input.userId }),
     );
   } catch (e: any) {
     // A concurrent first start won the submission_id (or doi) unique index. Prisma 7 +
@@ -164,6 +206,7 @@ export async function startRegistration(
   if ('ok' in committed) {
     return committed;
   }
+  await trackDoiAttempted(deps.prisma, ctx.$config, { depositId, userId: input.userId });
   try {
     await dispatchJob(committed.jobId, KnownJobTypes.CROSSREF_DEPOSIT);
   } catch (error) {
@@ -177,6 +220,7 @@ export async function startRegistration(
       jobId: committed.jobId,
       userId: input.userId,
       prisma: deps.prisma,
+      config: ctx.$config,
     });
     return errors.NOT_QUEUED;
   }

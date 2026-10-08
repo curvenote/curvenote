@@ -2,6 +2,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from 'react
 import { redirect } from 'react-router';
 import type { SiteDTO } from '@curvenote/common';
 import {
+  DOI_CONTENT_TYPE,
   PageFrame,
   SITE_DOI_CONFIG_MODE,
   getBrandingFromMetaMatches,
@@ -13,12 +14,15 @@ import { getPrismaClient, userHasScope, withAppSiteContext } from '@curvenote/sc
 import { crossrefCredentialsFromConfig } from '../../backend/crossref/client.server.js';
 import { getSiteWithAppData } from '../../backend/db.server.js';
 import { dbGetDoiConfig, dbGetRoleBoundBy, toDTO } from '../../backend/doi/db.server.js';
+import { dbGetJournal, dbJournalRegistrationState } from '../../backend/doi/journal.db.server.js';
 import { dbListKindMappings } from '../../backend/doi/kinds.db.server.js';
-import type { EligibleKindDTO, SiteDoiConfigDTO } from '../../backend/doi/types.js';
+import type { EligibleKindDTO, SiteDoiConfigDTO, SiteJournalDTO } from '../../backend/doi/types.js';
 import { runDoiIntent } from './actionHelper.server.js';
 import { DoiStatusCard } from './DoiStatusCard.js';
 import { DoiAccountCard } from './DoiAccountCard.js';
 import { DoiEligibleKindsCard } from './DoiEligibleKindsCard.js';
+import { DoiSiteTypeCard } from './DoiSiteTypeCard.js';
+import { prefixOwner } from './doi.utils.js';
 import { DoiVersioningPolicyCard } from './DoiVersioningPolicyCard.js';
 import { DoiSetup } from './DoiSetup.js';
 import { DoiRoleAdminCard } from './DoiRoleAdminCard.js';
@@ -37,6 +41,9 @@ export interface LoaderData {
   roleBoundBy?: { name: string; date: string };
   /** Empty until the site has a DOI setup: the card only shows then. */
   kinds: EligibleKindDTO[];
+  journal: SiteJournalDTO | null;
+  /** Title, DOI and ISSNs are read-only once the Site has live Journal Article registrations. */
+  journalLocked: boolean;
 }
 
 /** Site admins only: members hold site:doi:read, which does not open this screen. */
@@ -67,6 +74,13 @@ export async function loader(args: LoaderFunctionArgs): Promise<LoaderData> {
     console.error('[doi]', error?.message);
   }
   const hasBoundRole = row?.mode === SITE_DOI_CONFIG_MODE.CUSTOM_PREFIX && Boolean(row.role);
+  const [journal, registrationState] = row
+    ? await Promise.all([
+        dbGetJournal(prisma, ctx.site.id),
+        dbJournalRegistrationState(prisma, ctx.site.id),
+      ])
+    : [null, null];
+  const journalLocked = registrationState === 'locked';
   return {
     site: ctx.siteDTO,
     config: row ? toDTO(row) : null,
@@ -75,6 +89,8 @@ export async function loader(args: LoaderFunctionArgs): Promise<LoaderData> {
     crossref,
     roleBoundBy: hasBoundRole ? await dbGetRoleBoundBy(prisma, ctx.site.id) : undefined,
     kinds: row ? await dbListKindMappings(prisma, ctx.site.id) : [],
+    journal,
+    journalLocked,
   };
 }
 
@@ -89,8 +105,20 @@ export const meta: MetaFunction<typeof loader> = ({ matches, loaderData }) => {
 };
 
 export default function DoiRegistration({ loaderData }: { loaderData: LoaderData }) {
-  const { site, config, doiCustomPrefixEnabled, isSystemAdmin, crossref, roleBoundBy, kinds } =
-    loaderData;
+  const {
+    site,
+    config,
+    doiCustomPrefixEnabled,
+    isSystemAdmin,
+    crossref,
+    roleBoundBy,
+    kinds,
+    journal,
+    journalLocked,
+  } = loaderData;
+  const journalKinds = kinds
+    .filter((kind) => kind.doiContentType === DOI_CONTENT_TYPE.JOURNAL_ARTICLE)
+    .map((kind) => kind.title);
   return (
     <PageFrame title="DOI Registration" subtitle="Configure how this Site registers DOIs.">
       <div className="flex flex-col max-w-4xl space-y-5">
@@ -100,9 +128,7 @@ export default function DoiRegistration({ loaderData }: { loaderData: LoaderData
             message="DOI registration is not configured on this deployment. Ask a Curvenote engineer to set api.crossref."
           />
         )}
-        {crossref && !config && (
-          <DoiSetup siteTitle={site.title} customPrefixEnabled={doiCustomPrefixEnabled} />
-        )}
+        {crossref && !config && <DoiSetup customPrefixEnabled={doiCustomPrefixEnabled} />}
         {crossref && config && (
           <>
             <DoiStatusCard config={config} />
@@ -113,13 +139,32 @@ export default function DoiRegistration({ loaderData }: { loaderData: LoaderData
               depositorEmail={crossref.depositorEmail}
               isSystemAdmin={isSystemAdmin}
               roleBoundBy={roleBoundBy}
+              journalTitle={journal?.title}
+            />
+            <DoiSiteTypeCard
+              journal={journal}
+              locked={journalLocked}
+              onCurvenotePrefix={config.mode === SITE_DOI_CONFIG_MODE.CURVENOTE_PREFIX}
+              prefix={config.prefix}
+              owner={prefixOwner(config)}
+              journalKinds={journalKinds}
+            />
+            <DoiEligibleKindsCard
+              kinds={kinds}
+              kindsUrl={`/app/sites/${site.name}/kinds`}
+              journalTitle={journal?.title ?? null}
             />
             <DoiVersioningPolicyCard />
-            <DoiEligibleKindsCard kinds={kinds} kindsUrl={`/app/sites/${site.name}/kinds`} />
             {isSystemAdmin && config.mode === SITE_DOI_CONFIG_MODE.CUSTOM_PREFIX && (
               <DoiRoleAdminCard config={config} />
             )}
-            {isSystemAdmin && <DoiAdvancedActionsCard config={config} siteTitle={site.title} />}
+            {isSystemAdmin && (
+              <DoiAdvancedActionsCard
+                config={config}
+                siteTitle={site.title}
+                journalTitle={journal?.title}
+              />
+            )}
           </>
         )}
       </div>

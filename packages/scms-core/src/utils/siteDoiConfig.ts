@@ -25,6 +25,7 @@ export type SiteDoiConfigStatus =
  */
 export const DOI_CONTENT_TYPE = {
   PREPRINT: 'PREPRINT',
+  JOURNAL_ARTICLE: 'JOURNAL_ARTICLE',
 } as const;
 
 export type DoiContentType = (typeof DOI_CONTENT_TYPE)[keyof typeof DOI_CONTENT_TYPE];
@@ -36,3 +37,8 @@ export type DoiContentType = (typeof DOI_CONTENT_TYPE)[keyof typeof DOI_CONTENT_
 export function isDoiContentType(value: unknown): value is DoiContentType {
   return (Object.values(DOI_CONTENT_TYPE) as unknown[]).includes(value);
 }
+
+export const DOI_CONTENT_TYPE_LABELS: Record<DoiContentType, string> = {
+  PREPRINT: 'Preprint',
+  JOURNAL_ARTICLE: 'Journal Article',
+};

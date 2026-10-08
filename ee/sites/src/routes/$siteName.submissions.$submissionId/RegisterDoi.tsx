@@ -7,6 +7,7 @@ import type { DepositIssue } from '../../backend/deposit/types.js';
 import type { RegisterDoiFetcher } from './DoiRow.js';
 import { RegisterDoiDialog } from './RegisterDoiDialog.js';
 import { describeDoiBlockers } from './RegisterDoi.utils.js';
+import { CurvenoteSupportLink } from '../../components/ContactCurvenote.js';
 
 type BlockerProps = {
   children: ReactNode;
@@ -27,8 +28,26 @@ type BlockersProps = {
   setupUrl?: string;
 };
 
+function SupportBlocker({ sentence }: { sentence: string }) {
+  return (
+    <Blocker>
+      {sentence}{' '}
+      <CurvenoteSupportLink
+        title="Add a domain to this Site"
+        prompt="Which domain should this Site use?"
+        className="text-primary hover:underline"
+      >
+        Contact Curvenote support
+      </CurvenoteSupportLink>
+    </Blocker>
+  );
+}
+
 function Blockers({ issues, setupUrl }: BlockersProps) {
   const blockers = describeDoiBlockers(issues);
+  if (blockers.kind === 'support') {
+    return <SupportBlocker sentence={blockers.sentence} />;
+  }
   if (blockers.kind === 'setup') {
     return (
       <Blocker>
@@ -69,7 +88,7 @@ type RegisterDoiStateProps = {
   fetcher: RegisterDoiFetcher;
 };
 
-function RegisterDoiState({
+export function RegisterDoiState({
   readiness,
   resolvesTo,
   setupUrl,
@@ -94,6 +113,14 @@ function RegisterDoiState({
       return <Blockers issues={readiness.issues} setupUrl={setupUrl} />;
     case 'not_published':
       return <Blocker>Publish this submission to register a DOI.</Blocker>;
+    case 'rejected':
+      return (
+        <Blocker>
+          This submission must be accepted and published before a DOI can be registered.
+        </Blocker>
+      );
+    case 'unsupported_workflow':
+      return <Note>DOI registration is not available for the workflow this collection uses.</Note>;
     case 'not_configured':
       return <Note>DOI registration is not configured on this deployment.</Note>;
     case 'unavailable':

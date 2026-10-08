@@ -1,9 +1,15 @@
 {
   "name": "@curvenote/common",
   "description": "Common types for curvenote journals",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "type": "module",
-  "exports": "./dist/index.js",
+  "exports": {
+    ".": {
+      "@curvenote/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
   "types": "./dist/index.d.ts",
   "files": [
     "dist"
@@ -29,6 +35,7 @@
     "myst-config": "^1.10.0"
   },
   "devDependencies": {
+    "@curvenote/tsconfig": "workspace:*",
     "vitest": "^4.0.6"
   },
   "publishConfig": {

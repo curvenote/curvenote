@@ -41,6 +41,19 @@ export function row(overrides: Partial<DoiConfigRow> = {}): DoiConfigRow {
   };
 }
 
+/** A saved SiteDoiContainer journal row, as `dbGetJournal` selects it. */
+export function journalRow(overrides: Record<string, unknown> = {}) {
+  return {
+    title: 'Elemental Microscopy',
+    abbrev_title: 'EM',
+    doi: '10.5555/EM',
+    issn_electronic: null,
+    issn_print: null,
+    crossref_known: false,
+    ...overrides,
+  };
+}
+
 /** A Prisma stand-in: `$transaction` runs the callback against the same mock. */
 export function makeDeps(fetchMock: ReturnType<typeof fakeFetch> = fakeFetch()) {
   const prisma = {
@@ -50,10 +63,19 @@ export function makeDeps(fetchMock: ReturnType<typeof fakeFetch> = fakeFetch()) 
       update: vi.fn(),
       delete: vi.fn(),
     },
-    doiRegistration: { findFirst: vi.fn().mockResolvedValue(null) },
+    doiRegistration: {
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     submissionKind: {
       findMany: vi.fn().mockResolvedValue([]),
       update: vi.fn(),
+    },
+    siteDoiContainer: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      findFirst: vi.fn().mockResolvedValue(null),
+      upsert: vi.fn(),
+      delete: vi.fn(),
     },
     activity: { create: vi.fn() },
     $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(prisma)),
@@ -79,6 +101,8 @@ export function wroteNothing(prisma: ReturnType<typeof makeDeps>['prisma']) {
     prisma.siteDoiConfig.create.mock.calls.length === 0 &&
     prisma.siteDoiConfig.update.mock.calls.length === 0 &&
     prisma.siteDoiConfig.delete.mock.calls.length === 0 &&
+    prisma.siteDoiContainer.upsert.mock.calls.length === 0 &&
+    prisma.siteDoiContainer.delete.mock.calls.length === 0 &&
     prisma.activity.create.mock.calls.length === 0 &&
     prisma.submissionKind.update.mock.calls.length === 0
   );

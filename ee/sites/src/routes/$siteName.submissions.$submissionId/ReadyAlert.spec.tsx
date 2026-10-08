@@ -5,7 +5,11 @@ import type { DepositIssue } from '../../backend/deposit/types.js';
 import { ReadyAlert } from './ReadyAlert.js';
 
 function warning(message: string): DepositIssue {
-  return { severity: 'warning', code: 'any', message };
+  return { severity: 'warning', code: 'missing_abstract', message };
+}
+
+function authorWarning(message: string, code: string): DepositIssue {
+  return { severity: 'warning', code, message, path: 'authors[1]' };
 }
 
 describe('ReadyAlert', () => {
@@ -27,5 +31,30 @@ describe('ReadyAlert', () => {
     expect(html).toMatch(
       /<ul[^>]*><li>No abstract found<\/li><li>No license information found<\/li><\/ul>/,
     );
+  });
+
+  it('lists author warnings apart, as things to check rather than missing metadata', () => {
+    const html = renderToStaticMarkup(
+      <ReadyAlert
+        warnings={[
+          warning('No abstract found'),
+          authorWarning('Is "NorthLabs" a person or an organization?', 'author_single_name'),
+        ]}
+      />,
+    );
+    expect(html).toMatch(/will not be included:<\/span><ul[^>]*><li>No abstract found<\/li><\/ul>/);
+    expect(html).toMatch(
+      /Check the author information before registering:<\/span><ul[^>]*><li>Is &quot;NorthLabs&quot; a person or an organization\?<\/li><\/ul>/,
+    );
+  });
+
+  it('leaves out the recommended-metadata sentence when only author warnings remain', () => {
+    const html = renderToStaticMarkup(
+      <ReadyAlert
+        warnings={[authorWarning('Name of "Ada Lovelace" was split…', 'author_name_unparsed')]}
+      />,
+    );
+    expect(html).not.toContain('recommended metadata');
+    expect(html).toContain('Check the author information before registering:');
   });
 });

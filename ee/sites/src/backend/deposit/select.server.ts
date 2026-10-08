@@ -23,7 +23,22 @@ export const depositSourceSelect = {
       date_published: true,
       doi: true,
       kind: { select: { name: true, content: true, doi_content_type: true } },
-      site: { select: { doiConfig: { select: { status: true, prefix: true, role: true } } } },
+      site: {
+        select: {
+          domains: { select: { default: true, hostname: true } },
+          doiConfig: { select: { status: true, prefix: true, role: true } },
+          doiContainer: {
+            select: {
+              type: true,
+              title: true,
+              abbrev_title: true,
+              doi: true,
+              issn_electronic: true,
+              issn_print: true,
+            },
+          },
+        },
+      },
     },
   },
 } satisfies Prisma.SubmissionVersionSelect;

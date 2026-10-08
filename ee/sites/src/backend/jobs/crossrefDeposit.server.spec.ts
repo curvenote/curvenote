@@ -91,7 +91,7 @@ describe('crossrefDepositHandler', () => {
     expect(mocks.prisma.doiDeposit.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'dep-1', status: 'PENDING' },
-        data: expect.objectContaining({ status: 'QUEUED' }),
+        data: expect.objectContaining({ status: 'QUEUED', received_at: expect.any(String) }),
       }),
     );
     expect(mocks.insertJobRow).toHaveBeenCalledWith(mocks.prisma, {
@@ -178,6 +178,7 @@ describe('crossrefDepositHandler', () => {
       deposit: expect.objectContaining({ id: 'dep-1' }),
       error: 'no_deposit_after_horizon',
       userId: 'sa-1',
+      config: ctx.$config,
     });
     expect(mocks.insertJobRow).not.toHaveBeenCalled();
     expect(out).toMatchObject({ status: 'COMPLETED' });
@@ -190,6 +191,7 @@ describe('crossrefDepositHandler', () => {
       deposit: expect.objectContaining({ id: 'dep-1' }),
       error: 'site_credentials_rejected',
       userId: 'sa-1',
+      config: ctx.$config,
     });
     expect(out).toMatchObject({ status: 'COMPLETED' });
   });
@@ -201,6 +203,7 @@ describe('crossrefDepositHandler', () => {
       deposit: expect.objectContaining({ id: 'dep-1' }),
       error: 'deposit_not_received',
       userId: 'sa-1',
+      config: ctx.$config,
     });
     expect(out).toMatchObject({ status: 'COMPLETED' });
   });
@@ -227,6 +230,7 @@ describe('crossrefDepositHandler', () => {
       deposit: expect.objectContaining({ id: 'dep-1' }),
       error: 'internal_error',
       userId: 'sa-1',
+      config: ctx.$config,
     });
     error.mockRestore();
   });

@@ -170,7 +170,7 @@ export function SubmissionDetails({ baseUrl }: SubmissionDetailsProps) {
         </span>
       </div>
 
-      <primitives.Card lift className="overflow-hidden p-0 rounded-md">
+      <primitives.Card lift className="overflow-clip p-0 rounded-md">
         {statusBanners.map((banner) => (
           <StatusBannerRow key={banner.kind} banner={banner} />
         ))}

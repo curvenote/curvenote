@@ -73,8 +73,10 @@ model DoiDeposit {
   doi_batch_id           String            @unique
   /// Crossref's own <submission_id>, known once the deposit is queued.
   crossref_submission_id String?
-  /// Storage key of the deposited XML, in `KnownBuckets.prv`. The path convention inside
-  /// the bucket is settled in CN-2509, which is also what first writes this column.
+  /// When Crossref accepted the deposit into its queue. Kept after the attempt fails: a deposit
+  /// Crossref received may have created the journal even if its article was rejected.
+  received_at            String?
+  /// Storage key of the deposited XML, in `KnownBuckets.prv`.
   xml_path               String
   /// PENDING | QUEUED | SUCCEEDED | FAILED (constants in scms-core). A record Crossref
   /// accepted with a warning is SUCCEEDED with `warning` set.
@@ -83,7 +85,7 @@ model DoiDeposit {
   result_xml_path        String?
   error                  String?
   /// Crossref's message when the record went in with a warning. Shown on the DOI page as
-  /// "registered with a warning" (CN-2511); `error` is for FAILED, this is for SUCCEEDED.
+  /// "registered with a warning"; `error` is for FAILED, this is for SUCCEEDED.
   warning                String?
   /// The job currently acting on this attempt: the CROSSREF_DEPOSIT job that posts it, then each
   /// CROSSREF_POLL job as it is enqueued (a reschedule is a new Job row with `scheduled_at`; the
@@ -95,4 +97,28 @@ model DoiDeposit {
   /// Powers the attempts timeline on the DOI page.
   @@index([registration_id, date_created(sort: Desc)])
   @@index([submission_version_id])
+}
+
+/// What a Site publishes into at Crossref: the title-level record its items are deposited under.
+/// `type` is the Site type DOI Registration shows; a Site with no row is a General Site. For
+/// JOURNAL, title, DOI and ISSNs repeat exactly in every Journal Article deposit, so they lock once
+/// the Site has a live Journal Article registration.
+///
+/// One per Site, and a DOI belongs to one Site ignoring case: enforced by the unique index
+/// `SiteDoiContainer_doi_lower_key` (migration `20260929120000`), raw SQL only because Prisma
+/// cannot express an index on an expression.
+model SiteDoiContainer {
+  id              String  @id
+  date_created    String
+  date_modified   String
+  site            Site    @relation(fields: [site_id], references: [id])
+  site_id         String  @unique
+  type            String
+  title           String
+  abbrev_title    String?
+  /// Title-level DOI, under the Site's prefix, stored as entered (bare, case kept).
+  doi             String
+  issn_electronic String?
+  issn_print      String?
+  crossref_known  Boolean @default(false)
 }

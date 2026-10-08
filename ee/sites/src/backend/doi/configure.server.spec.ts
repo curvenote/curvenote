@@ -2,7 +2,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { configureCurvenote, configureCustom, updatePrefix } from './configure.server.js';
 import { DOI_ERRORS } from './errors.js';
-import { fakeFetch, makeDeps, okPrefixBody, row, wroteNothing } from './testing.js';
+import { fakeFetch, journalRow, makeDeps, okPrefixBody, row, wroteNothing } from './testing.js';
 
 // The real package boots Prisma and the pg adapter; the service only needs the enum value.
 vi.mock('@curvenote/scms-db', () => ({
@@ -140,6 +140,38 @@ describe('updatePrefix', () => {
       occ: { increment: 1 },
     });
     expect(prisma.activity.create.mock.calls[0][0].data.data.action).toBe('update-prefix');
+    expect(prisma.siteDoiContainer.delete).not.toHaveBeenCalled();
+  });
+
+  test('deletes the journal when the prefix changes, and says so', async () => {
+    const { deps, prisma } = makeDeps(fakeFetch({ status: 200, body: okPrefixBody('Other') }));
+    prisma.siteDoiConfig.findUnique.mockResolvedValue(row());
+    prisma.siteDoiConfig.update.mockResolvedValue(row({ prefix: '10.7777', occ: 1 }));
+    prisma.siteDoiContainer.findUnique.mockResolvedValue(journalRow());
+
+    expect(await updatePrefix(deps, input)).toMatchObject({
+      ok: true,
+      info: 'Prefix updated. The journal was removed: its DOI used the old prefix.',
+    });
+    expect(prisma.siteDoiContainer.delete.mock.calls[0][0].where).toEqual({ site_id: 'site-a' });
+    expect(prisma.activity.create.mock.calls[0][0].data.data).toMatchObject({
+      action: 'update-prefix',
+      journal: null,
+    });
+  });
+
+  test('keeps the journal when the prefix stays the same', async () => {
+    const { deps, prisma } = makeDeps(fakeFetch({ status: 200, body: okPrefixBody('Other') }));
+    prisma.siteDoiConfig.findUnique.mockResolvedValue(row());
+    prisma.siteDoiConfig.update.mockResolvedValue(row({ occ: 1 }));
+    prisma.siteDoiContainer.findUnique.mockResolvedValue(journalRow());
+
+    const result = await updatePrefix(deps, { ...input, prefix: '10.5555' });
+
+    expect(result).toMatchObject({ ok: true });
+    expect(result).not.toHaveProperty('info');
+    expect(prisma.siteDoiContainer.delete).not.toHaveBeenCalled();
+    expect(prisma.activity.create.mock.calls[0][0].data.data).not.toHaveProperty('journal');
   });
 
   test.each([

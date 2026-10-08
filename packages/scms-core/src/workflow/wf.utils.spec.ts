@@ -13,7 +13,9 @@ import {
   requiresJob,
   getJobType,
   makeIsolatedState,
+  takesVersionOffline,
 } from './utils.js';
+import { SIMPLE_PUBLIC_WORKFLOW } from './simple.js';
 import { KnownJobTypes } from '../backend/loaders/jobs/names.js';
 
 const MOCK_WORKFLOW: Workflow = {
@@ -190,5 +192,43 @@ describe('Workflow Utils', () => {
       expect(transition).toBeDefined();
       expect(getJobType(transition!)).toBeUndefined();
     });
+  });
+});
+
+describe('takesVersionOffline', () => {
+  const workflow = {
+    ...MOCK_WORKFLOW,
+    states: {
+      LIVE: { ...MOCK_WORKFLOW.states.A, name: 'LIVE', published: true },
+      LIVE_AGAIN: { ...MOCK_WORKFLOW.states.A, name: 'LIVE_AGAIN', published: true },
+      PULLED: { ...MOCK_WORKFLOW.states.A, name: 'PULLED', published: false },
+      DRAFTY: { ...MOCK_WORKFLOW.states.A, name: 'DRAFTY', published: false },
+    },
+  } satisfies Workflow;
+
+  it('is true from a published state to an unpublished one, whatever their names', () => {
+    expect(takesVersionOffline(workflow, 'LIVE', 'PULLED')).toBe(true);
+  });
+
+  it('is false between two published states', () => {
+    expect(takesVersionOffline(workflow, 'LIVE', 'LIVE_AGAIN')).toBe(false);
+  });
+
+  it('is false from an unpublished state to a published one', () => {
+    expect(takesVersionOffline(workflow, 'DRAFTY', 'LIVE')).toBe(false);
+  });
+
+  it('is false for states the workflow does not have', () => {
+    expect(takesVersionOffline(workflow, 'NOPE', 'PULLED')).toBe(false);
+    expect(takesVersionOffline(workflow, 'LIVE', 'NOPE')).toBe(false);
+  });
+
+  it('is false for keys every object inherits', () => {
+    expect(takesVersionOffline(workflow, 'LIVE', 'toString')).toBe(false);
+  });
+
+  it('covers both unpublish and retract in the simple workflow', () => {
+    expect(takesVersionOffline(SIMPLE_PUBLIC_WORKFLOW, 'PUBLISHED', 'UNPUBLISHED')).toBe(true);
+    expect(takesVersionOffline(SIMPLE_PUBLIC_WORKFLOW, 'PUBLISHED', 'RETRACTED')).toBe(true);
   });
 });

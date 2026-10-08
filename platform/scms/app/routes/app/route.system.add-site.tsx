@@ -25,7 +25,7 @@ const DEFAULT_SITE_CONFIG: { theme_config: Omit<JournalThemeConfig, 'secure'> } 
   name: '<SITE-NAME>',
   default_workflow: 'SIMPLE',
   title: '<TITLE>',
-  submission_cdn: 'https://prv.curvenote.dev/',
+  submission_cdn: 'https://prv.curvenote.example/',
   description: '<META-DESCRIPTION>',
   favicon: 'https://cdn.curvenote.com/static/site/curvenote/favicon.ico',
   tagline: '',
@@ -91,7 +91,6 @@ const DEFAULT_SITE_CONFIG: { theme_config: Omit<JournalThemeConfig, 'secure'> } 
     },
     jupyter: {
       mecaBundle: true,
-      binderUrlOverride: 'https://xhrtcvh6l53u.curvenote.dev/services/binder/',
     },
     landing: {
       grid: 'article-left-grid',

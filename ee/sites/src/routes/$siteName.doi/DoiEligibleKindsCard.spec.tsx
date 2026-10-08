@@ -22,9 +22,13 @@ vi.mock('react-router', () => ({
 import { DoiEligibleKindsCard } from './DoiEligibleKindsCard.js';
 import type { EligibleKindDTO } from '../../backend/doi/types.js';
 
-function render(kinds: EligibleKindDTO[]) {
+function render(kinds: EligibleKindDTO[], journalTitle: string | null = null) {
   return renderToStaticMarkup(
-    <DoiEligibleKindsCard kinds={kinds} kindsUrl="/app/sites/science/kinds" />,
+    <DoiEligibleKindsCard
+      kinds={kinds}
+      kindsUrl="/app/sites/science/kinds"
+      journalTitle={journalTitle}
+    />,
   );
 }
 
@@ -56,5 +60,40 @@ describe('DoiEligibleKindsCard', () => {
 
   it('says so when the site has no kinds', () => {
     expect(render([])).toContain('This Site has no Submission Kinds yet.');
+  });
+
+  it('shows one short notice, marks each flagged kind with an icon, and holds Save', () => {
+    const html = render([
+      { id: 'kind-article', title: 'Article', doiContentType: 'JOURNAL_ARTICLE' },
+      { id: 'kind-example', title: 'Example Content', doiContentType: 'JOURNAL_ARTICLE' },
+      { id: 'kind-blog', title: 'Blog', doiContentType: 'PREPRINT' },
+    ]);
+    const notice =
+      'Journal Article needs a journal. Set one up, or choose another type for the marked Kinds.';
+    expect(html.split(notice)).toHaveLength(2);
+    expect(html).toContain('id="doi-kinds-journal-missing"');
+    expect(html).not.toContain('aria-invalid=');
+    expect(html.match(/aria-describedby="doi-kinds-journal-missing"/g)).toHaveLength(2);
+    const triggers = html.match(/<button[^>]*role="combobox"[^>]*>.*?<\/button>/g) ?? [];
+    expect(triggers).toHaveLength(3);
+    const [article, example, blog] = triggers;
+    for (const flagged of [article, example]) {
+      expect(flagged).toContain('aria-describedby="doi-kinds-journal-missing"');
+      expect(flagged).toMatch(/<svg[^>]*lucide-triangle-alert[^>]*aria-hidden="true"/);
+    }
+    expect(blog).not.toContain('aria-describedby');
+    expect(blog).not.toMatch(/<svg[^>]*lucide-triangle-alert/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>[^<]*Save/);
+  });
+
+  it('does not flag Journal Article on a Journal Site', () => {
+    const html = render(
+      [{ id: 'kind-article', title: 'Computational Article', doiContentType: 'JOURNAL_ARTICLE' }],
+      'Elemental Microscopy',
+    );
+    expect(html).not.toContain('needs a journal');
+    expect(html).not.toMatch(/lucide-triangle-alert/);
+    expect(html).not.toContain('doi-kinds-journal-missing');
+    expect(html).not.toContain('aria-describedby');
   });
 });

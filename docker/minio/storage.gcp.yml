@@ -12,16 +12,16 @@ api:
   knownBucketInfoMap:
     cdn:
       uri: cdn-curvenote-dev-1
-      cdn: https://cdn.curvenote.dev
+      cdn: https://cdn.curvenote.example
     pub:
       uri: cdn-pub-curvenote-dev-1
-      cdn: https://pub.curvenote.dev
+      cdn: https://pub.curvenote.example
     prv:
       uri: cdn-private-curvenote-dev-1
-      cdn: https://prv.curvenote.dev
+      cdn: https://prv.curvenote.example
     tmp:
       uri: cdn-tmp-curvenote-dev-1
-      cdn: https://tmp.curvenote.dev
+      cdn: https://tmp.curvenote.example
     hashstore:
       uri: hashstore-curvenote-dev-1
     staging:

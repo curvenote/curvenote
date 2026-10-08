@@ -1,7 +1,11 @@
-import { DOI_DEPOSIT_STATUS, DOI_REGISTRATION_STATUS } from '@curvenote/scms-core';
+import { DOI_DEPOSIT_STATUS, DOI_REGISTRATION_STATUS, KnownJobTypes } from '@curvenote/scms-core';
 import type { ParsedDepositResult } from '../crossref/depositResult.server.js';
 import type { DoiDeps, DoiTx } from '../doi/types.js';
+import { scheduledAtAfter } from '../jobs/backoff.js';
+import { insertJobRow } from '../jobs/schedule.server.js';
 import { writeRegistrationActivity } from './activity.server.js';
+import { trackDoiOutcome } from './analytics.server.js';
+import type { DoiAnalyticsConfig } from './analytics.server.js';
 import { CROSSREF_REJECTED } from './failure.js';
 import type { DoiFailureCode } from './failure.js';
 
@@ -72,13 +76,20 @@ async function leaveSubmitting(tx: DoiTx, deposit: DepositRow, status: string) {
   return count === 1;
 }
 
+/** True when the registration moved to FAILED here, false when it had already left SUBMITTING. */
 async function failRegistration(tx: DoiTx, deposit: DepositRow, userId: string, error: string) {
-  if (await leaveSubmitting(tx, deposit, DOI_REGISTRATION_STATUS.FAILED)) {
-    await writeActivity(tx, deposit, userId, { type: 'DOI_REGISTRATION_FAILED', error });
+  if (!(await leaveSubmitting(tx, deposit, DOI_REGISTRATION_STATUS.FAILED))) {
+    return false;
   }
+  await writeActivity(tx, deposit, userId, { type: 'DOI_REGISTRATION_FAILED', error });
+  return true;
 }
 
-/** `Submission.doi` is what resolution reads, so it is set exactly once, with REGISTERED. */
+/**
+ * `Submission.doi` is what resolution reads, so it is set exactly once, with REGISTERED. True when
+ * the registration moved to REGISTERED here, false when it had already left SUBMITTING.
+ * DOI_SERVICE_ADD is a SCHEDULED row, not a dispatch after commit, which could be lost.
+ */
 async function registerSubmission(
   tx: DoiTx,
   deposit: DepositRow,
@@ -86,7 +97,7 @@ async function registerSubmission(
   warning?: string,
 ) {
   if (!(await leaveSubmitting(tx, deposit, DOI_REGISTRATION_STATUS.REGISTERED))) {
-    return;
+    return false;
   }
   await tx.submission.update({
     where: { id: deposit.registration.submission_id },
@@ -94,6 +105,12 @@ async function registerSubmission(
     select: { id: true },
   });
   await writeActivity(tx, deposit, userId, { type: 'DOI_REGISTRATION_COMPLETED', warning });
+  await insertJobRow(tx, {
+    jobType: KnownJobTypes.DOI_SERVICE_ADD,
+    payload: { depositId: deposit.id, siteId: deposit.registration.site_id, attempt: 1 },
+    scheduledAt: scheduledAtAfter(new Date(), 1),
+  });
+  return true;
 }
 
 /** Crossref's messages for the records with this status, or undefined when it gave none. */
@@ -109,16 +126,34 @@ function messagesOf(result: Completed, status: Completed['outcome']) {
  * because a failure can land long after the Register click, when the user who started the
  * registration may no longer exist.
  */
-type FailDepositInput = { deposit: DepositRow; error: DoiFailureCode; userId: string };
+type FailDepositInput = {
+  deposit: DepositRow;
+  error: DoiFailureCode;
+  userId: string;
+  /** App config, for the analytics event. Without it no event is sent. */
+  config?: DoiAnalyticsConfig;
+};
 
-/** Attempt and registration fail with `error`; the site is untouched. */
+/**
+ * Attempt and registration fail with `error`; the site is untouched. The failed event is sent
+ * after the transaction and only when this call moved the registration, so a redelivered job
+ * message does not send it twice.
+ */
 export async function failDeposit(prisma: DoiDeps['prisma'], input: FailDepositInput) {
-  const { deposit, error, userId } = input;
-  await prisma.$transaction(async (tx) => {
+  const { deposit, error, userId, config } = input;
+  const failed = await prisma.$transaction(async (tx) => {
     if (await settleDeposit(tx, deposit, { status: DOI_DEPOSIT_STATUS.FAILED, error })) {
-      await failRegistration(tx, deposit, userId, error);
+      return failRegistration(tx, deposit, userId, error);
     }
+    return false;
   });
+  if (failed && config) {
+    await trackDoiOutcome(prisma, config, {
+      depositId: deposit.id,
+      outcome: 'failed',
+      failureCode: error,
+    });
+  }
 }
 
 /** `userId` is who the result activity is attributed to, as for `failDeposit`. */
@@ -127,7 +162,12 @@ type ApplyDepositResultInput = {
   result: Completed;
   resultXmlPath: string;
   userId: string;
+  /** App config, for the analytics event. Without it no event is sent. */
+  config?: DoiAnalyticsConfig;
 };
+
+/** What this call changed, for the analytics event. */
+type Applied = { outcome: 'succeeded'; hasWarning: boolean } | { outcome: 'failed' } | null;
 
 /**
  * Settles one attempt on Crossref's processed result, in one transaction: success and warning
@@ -138,8 +178,8 @@ export async function applyDepositResult(
   prisma: DoiDeps['prisma'],
   input: ApplyDepositResultInput,
 ) {
-  const { deposit, result, resultXmlPath, userId } = input;
-  await prisma.$transaction(async (tx) => {
+  const { deposit, result, resultXmlPath, userId, config } = input;
+  const applied = await prisma.$transaction(async (tx): Promise<Applied> => {
     if (result.outcome === 'failure') {
       const error = messagesOf(result, 'failure') ?? CROSSREF_REJECTED;
       const settled = await settleDeposit(tx, deposit, {
@@ -148,10 +188,10 @@ export async function applyDepositResult(
         result_xml_path: resultXmlPath,
         crossref_submission_id: result.submissionId,
       });
-      if (settled) {
-        await failRegistration(tx, deposit, userId, error);
+      if (settled && (await failRegistration(tx, deposit, userId, error))) {
+        return { outcome: 'failed' };
       }
-      return;
+      return null;
     }
     const warning = result.outcome === 'warning' ? messagesOf(result, 'warning') : undefined;
     const settled = await settleDeposit(tx, deposit, {
@@ -160,8 +200,19 @@ export async function applyDepositResult(
       result_xml_path: resultXmlPath,
       crossref_submission_id: result.submissionId,
     });
-    if (settled) {
-      await registerSubmission(tx, deposit, userId, warning);
+    if (settled && (await registerSubmission(tx, deposit, userId, warning))) {
+      return { outcome: 'succeeded', hasWarning: result.outcome === 'warning' };
     }
+    return null;
   });
+  if (applied && config) {
+    // Crossref's own message is never sent: any rejection is the coarse `crossref_rejected`.
+    await trackDoiOutcome(
+      prisma,
+      config,
+      applied.outcome === 'succeeded'
+        ? { depositId: deposit.id, outcome: 'succeeded', hasWarning: applied.hasWarning }
+        : { depositId: deposit.id, outcome: 'failed', failureCode: CROSSREF_REJECTED },
+    );
+  }
 }

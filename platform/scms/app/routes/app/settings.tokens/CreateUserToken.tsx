@@ -117,7 +117,7 @@ export function CreateUserToken({
               personal access token now. You won't be able to see it again.
             </p>
             <pre
-              className="p-4 font-mono break-words border border-green-900 dark:border-green-100 text-wrap"
+              className="ph-no-capture p-4 font-mono break-words border border-green-900 dark:border-green-100 text-wrap"
               ref={preRef}
               onClick={handleSelectText}
             >

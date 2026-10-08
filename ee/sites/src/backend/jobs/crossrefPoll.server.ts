@@ -8,7 +8,7 @@ import type { DoiDeps } from '../doi/types.js';
 import { applyDepositResult, failDeposit } from '../registration/result.server.js';
 import { pastHorizon, pollScheduledAt } from './backoff.js';
 import { complete, fail, loadDeposit, parsePayload } from './handler.server.js';
-import type { CrossrefJobPayload, JobDepositRow } from './handler.server.js';
+import type { DoiJobPayload, JobDepositRow } from './handler.server.js';
 import { insertJobRow } from './schedule.server.js';
 import { loadJobSite } from './site.server.js';
 
@@ -37,13 +37,24 @@ async function pollOnce({ ctx, prisma, row, role, jobId, userId }: PollInput) {
   try {
     const result = await fetchDepositResult(creds, { role, fileName: row.file_name });
     if (result.state === 'unauthorized') {
-      await failDeposit(prisma, { deposit: row, error: 'site_credentials_rejected', userId });
+      await failDeposit(prisma, {
+        deposit: row,
+        error: 'site_credentials_rejected',
+        userId,
+        config: ctx.$config,
+      });
       return { done: await complete(jobId, `deposit ${row.id}: unauthorized, attempt failed`) };
     }
     if (result.state === 'completed') {
       const resultXmlPath = resultXmlKey(row.file_name);
       await writePrivateXml(ctx, resultXmlPath, result.xml);
-      await applyDepositResult(prisma, { deposit: row, result, resultXmlPath, userId });
+      await applyDepositResult(prisma, {
+        deposit: row,
+        result,
+        resultXmlPath,
+        userId,
+        config: ctx.$config,
+      });
       return { done: await complete(jobId, `deposit ${row.id}: ${result.outcome}`) };
     }
     if (result.state === 'queued') {
@@ -56,7 +67,7 @@ async function pollOnce({ ctx, prisma, row, role, jobId, userId }: PollInput) {
     return { pending: { reason: 'not yet known to Crossref' } };
   } catch (error) {
     if (!(error instanceof CrossrefError)) {
-      console.error('[crossref-job]', jobId, `deposit ${row.id}: poll error, retrying`, error);
+      console.error('[doi-job]', jobId, `deposit ${row.id}: poll error, retrying`, error);
     }
     const message = error instanceof Error ? error.message : String(error);
     return { pending: { reason: `${message}; no result yet` } };
@@ -66,7 +77,7 @@ async function pollOnce({ ctx, prisma, row, role, jobId, userId }: PollInput) {
 type ReschedulePollInput = {
   prisma: DoiDeps['prisma'];
   row: JobDepositRow;
-  payload: CrossrefJobPayload;
+  payload: DoiJobPayload;
   crossrefSubmissionId?: string;
 };
 
@@ -118,7 +129,12 @@ export async function crossrefPollHandler(ctx: Context, data: CreateJob) {
   const userId = ctx.$config.api.submissionsServiceAccount.id;
   const site = await loadJobSite(prisma, payload.siteId);
   if (!site || site.status !== SITE_DOI_CONFIG_STATUS.ACTIVE) {
-    await failDeposit(prisma, { deposit: row, error: 'site_not_active', userId });
+    await failDeposit(prisma, {
+      deposit: row,
+      error: 'site_not_active',
+      userId,
+      config: ctx.$config,
+    });
     return complete(data.id, `deposit ${row.id}: site is not ACTIVE, attempt failed`);
   }
   const role = site.role ?? crossrefCredentialsFromConfig(ctx.$config).role;
@@ -128,7 +144,7 @@ export async function crossrefPollHandler(ctx: Context, data: CreateJob) {
   }
   const { reason, crossrefSubmissionId } = polled.pending;
   if (pastHorizon(row, new Date())) {
-    await failDeposit(prisma, { deposit: row, error: NO_RESULT, userId });
+    await failDeposit(prisma, { deposit: row, error: NO_RESULT, userId, config: ctx.$config });
     return complete(data.id, `deposit ${row.id}: ${NO_RESULT}`);
   }
   const { scheduledAt, rescheduled } = await reschedulePoll({

@@ -1,5 +1,6 @@
 import { AlertCircle, Clock, Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
 import { ui } from '@curvenote/scms-core';
+import type { DoiFailureReason, SummaryLink } from '../../backend/registration/failure.js';
 import { DoiLink } from './DoiLink.js';
 import type { RegisterDoiFetcher } from './DoiRow.js';
 import type { DoiRegistrationView } from './types.js';
@@ -81,6 +82,26 @@ function Registered({ registration }: RegisteredProps) {
   );
 }
 
+function SummaryAnchor({ text, href }: SummaryLink) {
+  const external = href.startsWith('http');
+  return (
+    <a
+      href={href}
+      target={external ? '_blank' : undefined}
+      rel={external ? 'noopener noreferrer' : undefined}
+      className="font-medium text-primary underline underline-offset-2 hover:no-underline"
+    >
+      {text}
+    </a>
+  );
+}
+
+function FailureSummary({ summary }: DoiFailureReason) {
+  return summary.map((part, index) =>
+    typeof part === 'string' ? part : <SummaryAnchor key={index} {...part} />,
+  );
+}
+
 type UnsuccessfulProps = {
   registration: Extract<DoiRegistrationView, { status: 'FAILED' }>;
   canRegister: boolean;
@@ -88,21 +109,23 @@ type UnsuccessfulProps = {
 };
 
 function Unsuccessful({ registration, canRegister, fetcher }: UnsuccessfulProps) {
-  const { summary, detail } = registration.reason;
+  const { reason } = registration;
   return (
     <div className="space-y-2">
       <ui.Badge variant="destructive" size="default" className="gap-1.5">
         <AlertCircle className="w-4 h-4" aria-hidden />
-        Registration unsuccessful
+        {reason.heading}
       </ui.Badge>
-      <p className="text-sm text-muted-foreground">{summary}</p>
-      {detail && (
+      <p className="text-sm text-muted-foreground">
+        <FailureSummary {...reason} />
+      </p>
+      {reason.detail && (
         <details className="text-sm">
           <summary className="cursor-pointer text-muted-foreground">
             Show Crossref&apos;s message
           </summary>
           <pre className="p-2 mt-1 text-xs whitespace-pre-wrap break-words rounded bg-muted">
-            {detail}
+            {reason.detail}
           </pre>
         </details>
       )}

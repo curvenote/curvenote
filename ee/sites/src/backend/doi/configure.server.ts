@@ -7,6 +7,7 @@ import {
   dbUpdateDoiConfig,
 } from './db.server.js';
 import { DOI_ERRORS, STALE } from './errors.js';
+import { dbDeleteJournal, dbGetJournal } from './journal.db.server.js';
 import type { DoiActor, DoiDeps, DoiResult } from './types.js';
 import { resolveCustomPrefix } from './validation.server.js';
 
@@ -84,7 +85,10 @@ export type UpdatePrefixInput = {
   occ: number;
 };
 
-/** The prefix can be corrected only while the site waits for its role. */
+/**
+ * The prefix can be corrected only while the site waits for its role. A new prefix removes the
+ * journal, whose DOI was checked against the old one.
+ */
 export async function updatePrefix(deps: DoiDeps, input: UpdatePrefixInput): Promise<DoiResult> {
   if (!input.customPrefixEnabled) {
     return { ok: false, status: 403, error: DOI_ERRORS.customDisabled };
@@ -103,14 +107,33 @@ export async function updatePrefix(deps: DoiDeps, input: UpdatePrefixInput): Pro
   if (!resolved.ok) {
     return resolved;
   }
+  const journal =
+    resolved.prefix !== existing.prefix ? await dbGetJournal(deps.prisma, input.siteId) : null;
   // role is null here, and NULLs never collide in the pair index, so a P2002 is not expected.
-  return commitDoiWrite(
+  const result = await commitDoiWrite(
     deps,
-    { siteId: input.siteId, actor: input.actor, action: 'update-prefix', onUnique: STALE },
-    (tx) =>
-      dbUpdateDoiConfig(tx, existing, {
+    {
+      siteId: input.siteId,
+      actor: input.actor,
+      action: 'update-prefix',
+      onUnique: STALE,
+      journal: journal ? null : undefined,
+    },
+    async (tx) => {
+      if (journal) {
+        await dbDeleteJournal(tx, input.siteId);
+      }
+      return dbUpdateDoiConfig(tx, existing, {
         prefix: resolved.prefix,
         prefix_owner: resolved.ownerName,
-      }),
+      });
+    },
   );
+  if (!result.ok || !journal) {
+    return result;
+  }
+  return {
+    ...result,
+    info: 'Prefix updated. The journal was removed: its DOI used the old prefix.',
+  };
 }

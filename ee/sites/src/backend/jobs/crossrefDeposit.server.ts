@@ -8,7 +8,7 @@ import type { DoiDeps } from '../doi/types.js';
 import { failDeposit } from '../registration/result.server.js';
 import { pastHorizon, pollScheduledAt, scheduledAtAfter } from './backoff.js';
 import { complete, fail, loadDeposit, parsePayload } from './handler.server.js';
-import type { CrossrefJobPayload, JobDepositRow } from './handler.server.js';
+import type { DoiJobPayload, JobDepositRow } from './handler.server.js';
 import { insertJobRow } from './schedule.server.js';
 import { loadJobSite } from './site.server.js';
 
@@ -34,12 +34,13 @@ function isRetryable(error: CrossrefError) {
 async function markQueuedAndSchedulePoll(
   prisma: DoiDeps['prisma'],
   row: JobDepositRow,
-  payload: CrossrefJobPayload,
+  payload: DoiJobPayload,
 ): Promise<boolean> {
+  const now = new Date().toISOString();
   return prisma.$transaction(async (tx) => {
     const updated = await tx.doiDeposit.updateMany({
       where: { id: row.id, status: DOI_DEPOSIT_STATUS.PENDING },
-      data: { status: DOI_DEPOSIT_STATUS.QUEUED, date_modified: new Date().toISOString() },
+      data: { status: DOI_DEPOSIT_STATUS.QUEUED, received_at: now, date_modified: now },
     });
     if (updated.count === 0) {
       return false;
@@ -64,7 +65,7 @@ async function markQueuedAndSchedulePoll(
 async function rescheduleDeposit(
   prisma: DoiDeps['prisma'],
   row: JobDepositRow,
-  payload: CrossrefJobPayload,
+  payload: DoiJobPayload,
 ): Promise<{ scheduledAt: string; requeued: boolean }> {
   const scheduledAt = scheduledAtAfter(new Date(), payload.attempt);
   const requeued = await prisma.$transaction(async (tx) => {
@@ -97,14 +98,19 @@ async function postDeposit(
   ctx: Context,
   prisma: DoiDeps['prisma'],
   row: JobDepositRow,
-  payload: CrossrefJobPayload,
+  payload: DoiJobPayload,
   jobId: string,
 ) {
   const creds = crossrefCredentialsFromConfig(ctx.$config);
   const userId = ctx.$config.api.submissionsServiceAccount.id;
   const site = await loadJobSite(prisma, payload.siteId);
   if (!site || site.status !== SITE_DOI_CONFIG_STATUS.ACTIVE) {
-    await failDeposit(prisma, { deposit: row, error: 'site_not_active', userId });
+    await failDeposit(prisma, {
+      deposit: row,
+      error: 'site_not_active',
+      userId,
+      config: ctx.$config,
+    });
     return complete(jobId, `deposit ${row.id}: site is not ACTIVE, attempt failed`);
   }
   const role = site.role ?? creds.role;
@@ -112,7 +118,12 @@ async function postDeposit(
   try {
     const answer = await deposit(creds, { role, fileName: row.file_name, xml });
     if (answer.state === 'unauthorized') {
-      await failDeposit(prisma, { deposit: row, error: 'site_credentials_rejected', userId });
+      await failDeposit(prisma, {
+        deposit: row,
+        error: 'site_credentials_rejected',
+        userId,
+        config: ctx.$config,
+      });
       return complete(jobId, `deposit ${row.id}: unauthorized, attempt failed`);
     }
     if (!(await markQueuedAndSchedulePoll(prisma, row, payload))) {
@@ -128,13 +139,18 @@ async function postDeposit(
     }
     if (!isRetryable(error)) {
       // e.g. a 200 without SUCCESS in the body: Crossref answered, but not with a deposit.
-      await failDeposit(prisma, { deposit: row, error: DEPOSIT_NOT_RECEIVED, userId });
+      await failDeposit(prisma, {
+        deposit: row,
+        error: DEPOSIT_NOT_RECEIVED,
+        userId,
+        config: ctx.$config,
+      });
       return complete(jobId, `deposit ${row.id}: ${error.message}; attempt failed`);
     }
     if (pastHorizon(row, new Date())) {
       // A retryable error (5xx/429/timeout) that never resolved within the horizon: without this,
       // an endpoint that keeps answering 5xx/429 would reschedule hourly forever.
-      await failDeposit(prisma, { deposit: row, error: NO_DEPOSIT, userId });
+      await failDeposit(prisma, { deposit: row, error: NO_DEPOSIT, userId, config: ctx.$config });
       return complete(jobId, `deposit ${row.id}: ${NO_DEPOSIT}`);
     }
     const { scheduledAt, requeued } = await rescheduleDeposit(prisma, row, payload);
@@ -164,13 +180,16 @@ export async function crossrefDepositHandler(ctx: Context, data: CreateJob) {
   } catch (error) {
     // Not a Crossref answer (storage, database, a bug). The runner only marks the job FAILED, so
     // without this the registration would stay SUBMITTING with no way to retry.
-    console.error('[crossref-job]', data.id, `deposit ${row.id}: internal_error`, error);
+    console.error('[doi-job]', data.id, `deposit ${row.id}: internal_error`, error);
     const userId = ctx.$config.api.submissionsServiceAccount.id;
-    await failDeposit(prisma, { deposit: row, error: 'internal_error', userId }).catch(
-      (failError) => {
-        console.error('[crossref-job]', data.id, 'could not fail the attempt', failError);
-      },
-    );
+    await failDeposit(prisma, {
+      deposit: row,
+      error: 'internal_error',
+      userId,
+      config: ctx.$config,
+    }).catch((failError) => {
+      console.error('[doi-job]', data.id, 'could not fail the attempt', failError);
+    });
     throw error;
   }
 }

@@ -74,6 +74,18 @@ export function getValidTransition(
   return transition;
 }
 
+export function takesVersionOffline(
+  workflow: Workflow,
+  fromStatus: string,
+  toStatus: string,
+): boolean {
+  return (
+    isPublished(workflow, fromStatus) &&
+    Object.prototype.hasOwnProperty.call(workflow.states, toStatus) &&
+    !isPublished(workflow, toStatus)
+  );
+}
+
 export function getTargetState(workflow: Workflow, transition: WorkflowTransition): WorkflowState {
   return workflow.states[transition.targetStateName];
 }

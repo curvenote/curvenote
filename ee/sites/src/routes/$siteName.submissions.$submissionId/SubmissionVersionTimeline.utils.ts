@@ -1,3 +1,5 @@
+import { LIVE_DOI_BLOCKS_UNPUBLISH_SHORT, takesVersionOffline } from '@curvenote/scms-core';
+import type { Workflow, WorkflowTransition } from '@curvenote/scms-core';
 import type { SubmissionDetailActivity, SubmissionDetailVersion } from './types.js';
 
 export type SubmissionActivitiesByVersion = {
@@ -98,4 +100,31 @@ export function getSubmissionTimelineSections(
 
 export function getSubmissionVersionBadgeTags(version: SubmissionDetailVersion): string[] {
   return version.tags ?? [];
+}
+
+export function transitionBlockedReason(
+  workflow: Workflow,
+  versionStatus: string,
+  unpublishLocked: boolean,
+) {
+  return (transition: WorkflowTransition): string | undefined =>
+    unpublishLocked && takesVersionOffline(workflow, versionStatus, transition.targetStateName)
+      ? LIVE_DOI_BLOCKS_UNPUBLISH_SHORT
+      : undefined;
+}
+
+export function transitionConfirmMessage(
+  workflow: Workflow,
+  fromStatus: string,
+  toStatus: string,
+  liveDoi: string | null,
+) {
+  return liveDoi && takesVersionOffline(workflow, fromStatus, toStatus)
+    ? `Taking this version offline breaks the DOI ${liveDoi}: readers who follow it will see "not found". Continue?`
+    : `Updating status from "${fromStatus}" to "${toStatus}", are you sure?`;
+}
+
+export function takeDownHelpDescription(doi: string | null) {
+  const hasDoi = doi ? `This submission has the DOI ${doi}.` : 'This submission has a DOI.';
+  return `${hasDoi} Taking it offline would break the DOI, so Curvenote support handles it. Sending this request will include your name and email address so we can respond to you.`;
 }

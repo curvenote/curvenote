@@ -95,7 +95,7 @@ No Works API call to **get** work version; the publisher supplies the full work 
 
 - **Handler**: [src/service.ts](src/service.ts) — POST uses `withPubSubHandler`; receives `(client, attributes, payload, tmpFolder, res)`.
 - **Attributes**: `jobUrl`, `statusUrl`, `handshake`, **`conversionType`** (must be `pandoc-myst`). Derive Works API base URL from `jobUrl` or `statusUrl` (e.g. origin + `/v1`) for the **update** call only.
-- **PMC FTP reference**: [extensions/hhmi-os-ext/packages/pmc-ftp-service](../../extensions/hhmi-os-ext/packages/pmc-ftp-service) — same `withPubSubHandler` pattern; streaming download from signed URLs.
+- **PMC FTP reference**: [extensions/demo-ext/packages/pmc-ftp-service](../../extensions/demo-ext/packages/pmc-ftp-service) — same `withPubSubHandler` pattern; streaming download from signed URLs.
 
 ---
 

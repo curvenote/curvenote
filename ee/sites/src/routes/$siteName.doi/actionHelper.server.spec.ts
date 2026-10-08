@@ -6,6 +6,8 @@ import { scopes } from '@curvenote/scms-core';
 import { crossrefCredentialsFromConfig } from '../../backend/crossref/client.server.js';
 import { getSiteWithAppData } from '../../backend/db.server.js';
 import { configureCustom } from '../../backend/doi/configure.server.js';
+import { lookupSiteJournal } from '../../backend/doi/journal.lookup.server.js';
+import { removeJournal, updateJournal } from '../../backend/doi/journal.server.js';
 import { updateKindMapping } from '../../backend/doi/kinds.server.js';
 import { bindRole } from '../../backend/doi/role.server.js';
 import { runDoiIntent } from './actionHelper.server.js';
@@ -25,6 +27,11 @@ vi.mock('../../backend/doi/configure.server.js', () => ({
   updatePrefix: vi.fn(),
 }));
 vi.mock('../../backend/doi/kinds.server.js', () => ({ updateKindMapping: vi.fn() }));
+vi.mock('../../backend/doi/journal.server.js', () => ({
+  updateJournal: vi.fn(),
+  removeJournal: vi.fn(),
+}));
+vi.mock('../../backend/doi/journal.lookup.server.js', () => ({ lookupSiteJournal: vi.fn() }));
 vi.mock('../../backend/doi/role.server.js', () => ({
   bindRole: vi.fn(),
   unlinkRole: vi.fn(),
@@ -152,7 +159,7 @@ describe('runDoiIntent', () => {
   });
 
   it('answers 400 to a DOI content type Curvenote does not have', async () => {
-    const kinds = [{ kindId: 'kind-1', doiContentType: 'JOURNAL_ARTICLE' }];
+    const kinds = [{ kindId: 'kind-1', doiContentType: 'DATASET' }];
     const result = (await runDoiIntent(
       ctx,
       form({ intent: 'update-kind-mapping', kinds: JSON.stringify(kinds) }),
@@ -160,5 +167,73 @@ describe('runDoiIntent', () => {
 
     expect(result.init.status).toBe(400);
     expect(vi.mocked(updateKindMapping)).not.toHaveBeenCalled();
+  });
+
+  it('passes the journal form and the Site switch to updateJournal', async () => {
+    vi.mocked(updateJournal).mockResolvedValue({ ok: true, config: null, info: 'Journal saved.' });
+    const result = await runDoiIntent(
+      ctx,
+      form({
+        intent: 'update-journal',
+        title: 'Elemental Microscopy',
+        abbrevTitle: 'EM',
+        doi: '10.69761/EM',
+      }),
+    );
+    expect(result).toEqual({ info: 'Journal saved.' });
+    expect(vi.mocked(updateJournal).mock.calls[0][1]).toMatchObject({
+      siteId: ctx.site.id,
+      title: 'Elemental Microscopy',
+      abbrevTitle: 'EM',
+      doi: '10.69761/EM',
+      issnElectronic: '',
+      issnPrint: '',
+    });
+  });
+
+  it('returns the field of a validation error', async () => {
+    vi.mocked(updateJournal).mockResolvedValue({
+      ok: false,
+      status: 400,
+      error: 'Enter the journal title.',
+      field: 'title',
+    });
+    const result = (await runDoiIntent(ctx, form({ intent: 'update-journal' }))) as Rejection & {
+      data: { field?: string };
+    };
+    expect(result.init.status).toBe(400);
+    expect(result.data).toEqual({ error: 'Enter the journal title.', field: 'title' });
+  });
+
+  it('answers a lookup with the journal Crossref has', async () => {
+    const found = {
+      title: 'Elemental Microscopy',
+      doi: '10.69761/EM',
+      issnElectronic: null,
+      issnPrint: null,
+    };
+    vi.mocked(lookupSiteJournal).mockResolvedValue({ ok: true, config: null, found });
+    const result = await runDoiIntent(ctx, form({ intent: 'lookup-journal', doi: '10.69761/EM' }));
+    expect(result).toEqual({ found });
+    expect(vi.mocked(lookupSiteJournal).mock.calls[0][1]).toEqual({
+      siteId: ctx.site.id,
+      doi: '10.69761/EM',
+    });
+  });
+
+  it('answers a lookup Crossref has no journal for', async () => {
+    vi.mocked(lookupSiteJournal).mockResolvedValue({ ok: true, config: null, found: null });
+    const result = await runDoiIntent(ctx, form({ intent: 'lookup-journal', doi: '10.69761/EM' }));
+    expect(result).toEqual({ found: null });
+  });
+
+  it('removes the journal', async () => {
+    vi.mocked(removeJournal).mockResolvedValue({ ok: true, config: null });
+    const result = await runDoiIntent(ctx, form({ intent: 'remove-journal' }));
+    expect(result).toEqual({ info: 'Journal removed. This Site is a General Site again.' });
+    expect(vi.mocked(removeJournal).mock.calls[0][1]).toEqual({
+      siteId: 'site-a',
+      actor: expect.anything(),
+    });
   });
 });

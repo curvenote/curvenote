@@ -1,9 +1,11 @@
 import { abstractFromMdast } from 'crossref-utils-sdk';
-import type { Preprint } from 'crossref-utils-sdk';
-import { SITE_DOI_CONFIG_STATUS, utcDayFromDate } from '@curvenote/scms-core';
+import { DOI_CONTENT_TYPE, SITE_DOI_CONFIG_STATUS, utcDayFromDate } from '@curvenote/scms-core';
+import { doiPrefix } from '../crossref/doi.js';
 import { contributorsFromFrontmatter } from './authors.js';
 import type {
+  DepositBody,
   DepositIssue,
+  DepositJournal,
   DepositOptions,
   DepositSource,
   DepositSummary,
@@ -22,14 +24,33 @@ function warning(code: string, message: string): DepositIssue {
   return { severity: 'warning', code, message };
 }
 
-/** Posted date: first publication of the submission (D4), else WorkVersion.date. */
-function postedDate(source: DepositSource): Date | undefined {
+/** First publication of the submission, else WorkVersion.date. */
+function publicationDate(source: DepositSource): Date | undefined {
   const raw = source.dates.submissionPublished ?? source.dates.workVersion;
   if (!raw) {
     return undefined;
   }
   const date = new Date(raw);
   return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+/** The Site's journal and the URL its DOI resolves to; undefined only after a blocking issue. */
+function journalContainer(
+  source: DepositSource,
+  issues: DepositIssue[],
+): { journal: DepositJournal; journalUrl: string } | undefined {
+  const { journal, siteUrl, doiConfig } = source;
+  if (!journal) {
+    issues.push(blocking('journal_not_configured', 'The Site has no journal set up.'));
+  } else if (doiConfig && doiPrefix(journal.doi) !== doiConfig.prefix) {
+    issues.push(
+      blocking(
+        'journal_doi_prefix_mismatch',
+        `The journal DOI ${journal.doi} does not use the Site's prefix ${doiConfig.prefix}.`,
+      ),
+    );
+  }
+  return journal && siteUrl ? { journal, journalUrl: siteUrl } : undefined;
 }
 
 function licenseUrl(source: DepositSource, issues: DepositIssue[]): string | undefined {
@@ -53,8 +74,8 @@ function licenseUrl(source: DepositSource, issues: DepositIssue[]): string | und
 }
 
 /**
- * Platform data -> SDK DTOs. Pure and deterministic; never throws: everything `preprintXml`
- * would throw on is reported as a blocking issue and `preprint` is left out.
+ * Platform data -> SDK DTOs. Pure and deterministic; never throws: everything `preprintXml` or
+ * `journalDepositXml` would throw on is reported as a blocking issue and nothing is built.
  */
 export function toDeposit(source: DepositSource, opts: DepositOptions): MappedDeposit {
   const issues: DepositIssue[] = [];
@@ -65,11 +86,18 @@ export function toDeposit(source: DepositSource, opts: DepositOptions): MappedDe
   if (source.kind.doiContentType === null) {
     issues.push(blocking('kind_not_eligible', kindNotEligibleMessage(source.kind.title)));
   }
+  if (!source.siteUrl) {
+    issues.push(blocking('site_url_missing', 'The Site has no domain for its articles.'));
+  }
+  const container =
+    source.kind.doiContentType === DOI_CONTENT_TYPE.JOURNAL_ARTICLE
+      ? journalContainer(source, issues)
+      : undefined;
   const title = source.frontmatter.title?.trim();
   if (!title) {
     issues.push(blocking('missing_title', 'The article has no title.'));
   }
-  const date = postedDate(source);
+  const date = publicationDate(source);
   if (!date) {
     issues.push(blocking('missing_date', 'No publication date found for the submission.'));
   }
@@ -86,26 +114,34 @@ export function toDeposit(source: DepositSource, opts: DepositOptions): MappedDe
   const license = licenseUrl(source, issues);
   // `!title || !date` is already a blocking issue; repeated so TypeScript narrows both.
   if (!title || !date || issues.some((issue) => issue.severity === 'blocking')) {
-    return { batch, issues };
+    return { ready: false, batch, issues };
   }
-  const preprint: Preprint = {
+  const paper = {
     title,
     subtitle: source.frontmatter.subtitle || undefined,
-    date,
     contributors: contributors.element,
     abstract,
     license,
     doi_data: { doi: opts.doi, resource: opts.resourceUrl },
     citations: Object.keys(source.citations).length > 0 ? source.citations : undefined,
   };
+  const body: DepositBody = container
+    ? {
+        contentType: DOI_CONTENT_TYPE.JOURNAL_ARTICLE,
+        article: { ...paper, publication_dates: [date] },
+        ...container,
+      }
+    : { contentType: DOI_CONTENT_TYPE.PREPRINT, preprint: { ...paper, date } };
   const summary: DepositSummary = {
+    contentType: body.contentType,
     title,
-    subtitle: preprint.subtitle,
+    subtitle: paper.subtitle,
     date: utcDayFromDate(date),
     authors: contributors.authors,
     license,
     hasAbstract: !!abstract,
     citationCount: Object.keys(source.citations).length,
+    journal: container && { title: container.journal.title, doi: container.journal.doi },
   };
-  return { preprint, summary, batch, issues };
+  return { ready: true, body, summary, batch, issues };
 }

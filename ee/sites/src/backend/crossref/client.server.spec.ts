@@ -90,45 +90,43 @@ describe('lookupPrefix', () => {
   });
 });
 
+function configWith(crossref: object) {
+  return { app: { extensions: { sites: { crossref } } } } as unknown as AppConfig;
+}
+
 describe('crossrefCredentialsFromConfig', () => {
-  test('throws when api.crossref is missing', () => {
-    expect(() => crossrefCredentialsFromConfig({ api: {} } as AppConfig)).toThrow(/api\.crossref/);
+  test('throws when app.extensions.sites.crossref is missing', () => {
+    expect(() => crossrefCredentialsFromConfig({ app: {} } as AppConfig)).toThrow(
+      /app\.extensions\.sites\.crossref/,
+    );
   });
 
   test('strips a trailing slash from the host and the resource URL base', () => {
-    const config = {
-      api: {
-        crossref: {
-          ...creds,
-          host: 'https://crossref.example.com/',
-          resourceUrlBase: 'https://doi.example.com/',
-        },
-      },
-    } as AppConfig;
+    const config = configWith({
+      ...creds,
+      host: 'https://crossref.example.com/',
+      resourceUrlBase: 'https://doi.example.com/',
+    });
     const parsed = crossrefCredentialsFromConfig(config);
     expect(parsed.host).toBe('https://crossref.example.com');
     expect(parsed.resourceUrlBase).toBe('https://doi.example.com');
   });
 
   test('names invalid fields without leaking the password', () => {
-    const config = {
-      api: { crossref: { ...creds, host: 'crossref.example.com', depositorEmail: 'nope' } },
-    } as AppConfig;
+    const config = configWith({ ...creds, host: 'crossref.example.com', depositorEmail: 'nope' });
     let message = '';
     try {
       crossrefCredentialsFromConfig(config);
     } catch (e: any) {
       message = e.message;
     }
-    expect(message).toContain('api.crossref.host');
-    expect(message).toContain('api.crossref.depositorEmail');
+    expect(message).toContain('app.extensions.sites.crossref.host');
+    expect(message).toContain('app.extensions.sites.crossref.depositorEmail');
     expect(message).not.toContain('s3cret');
   });
 
   test('returns the Curvenote prefix and role', () => {
-    const config = {
-      api: { crossref: { ...creds, host: 'https://crossref.example.com/' } },
-    } as unknown as AppConfig;
+    const config = configWith({ ...creds, host: 'https://crossref.example.com/' });
     expect(crossrefCredentialsFromConfig(config)).toMatchObject({
       prefix: '10.62329',
       role: 'curv',
@@ -138,47 +136,41 @@ describe('crossrefCredentialsFromConfig', () => {
   test('names the missing prefix and role, never the password', () => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { prefix: _p, role: _r, ...partial } = creds;
-    const config = { api: { crossref: partial } } as unknown as AppConfig;
+    const config = configWith(partial);
     expect(() => crossrefCredentialsFromConfig(config)).toThrow(
-      /api\.crossref\.prefix.*api\.crossref\.role/,
+      /sites\.crossref\.prefix.*sites\.crossref\.role/,
     );
     expect(() => crossrefCredentialsFromConfig(config)).not.toThrow(/s3cret/);
   });
 
   test('refuses test.crossref.org unless allowTestHost is set', () => {
-    const config = {
-      api: { crossref: { ...creds, host: 'https://test.crossref.org' } },
-    } as AppConfig;
+    const config = configWith({ ...creds, host: 'https://test.crossref.org' });
     expect(() => crossrefCredentialsFromConfig(config)).toThrow(
-      'api.crossref.host (test.crossref.org needs api.crossref.allowTestHost: true)',
+      'app.extensions.sites.crossref.host (test.crossref.org needs allowTestHost: true)',
     );
   });
 
   test('accepts test.crossref.org with allowTestHost', () => {
-    const config = {
-      api: { crossref: { ...creds, host: 'https://test.crossref.org/', allowTestHost: true } },
-    } as AppConfig;
+    const config = configWith({
+      ...creds,
+      host: 'https://test.crossref.org/',
+      allowTestHost: true,
+    });
     expect(crossrefCredentialsFromConfig(config).host).toBe('https://test.crossref.org');
   });
 
   test('accepts any other host without the flag', () => {
-    const config = {
-      api: { crossref: { ...creds, host: 'https://doi.crossref.org' } },
-    } as AppConfig;
+    const config = configWith({ ...creds, host: 'https://doi.crossref.org' });
     expect(crossrefCredentialsFromConfig(config).host).toBe('https://doi.crossref.org');
   });
 
   test('refuses test.crossref.org with a trailing slash too', () => {
-    const config = {
-      api: { crossref: { ...creds, host: 'https://test.crossref.org/' } },
-    } as AppConfig;
+    const config = configWith({ ...creds, host: 'https://test.crossref.org/' });
     expect(() => crossrefCredentialsFromConfig(config)).toThrow(/allowTestHost/);
   });
 
   test('refuses the test host regardless of case or an explicit port', () => {
-    const config = {
-      api: { crossref: { ...creds, host: 'https://TEST.crossref.org:443' } },
-    } as AppConfig;
+    const config = configWith({ ...creds, host: 'https://TEST.crossref.org:443' });
     expect(() => crossrefCredentialsFromConfig(config)).toThrow(/allowTestHost/);
   });
 });

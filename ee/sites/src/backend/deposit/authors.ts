@@ -10,7 +10,7 @@ import type {
   DepositSummary,
 } from './types.js';
 
-type ParsedName = { literal: string; given: string; family: string };
+type ParsedName = { literal: string; given?: string; family: string };
 
 function parseName(
   author: DepositAuthor,
@@ -26,15 +26,24 @@ function parseName(
     };
   }
   const literal = (author.name ?? parsed?.literal ?? '').trim();
-  const cut = literal.lastIndexOf(' ');
-  if (cut <= 0) {
+  if (!literal) {
     issues.push({
       severity: 'blocking',
-      code: 'author_single_name',
-      message: `"${literal || '(empty)'}" has only one name and cannot be included in the Crossref record. If it is an organization, mark it as a collaboration; if it is a person, add their given name.`,
+      code: 'author_missing_name',
+      message: 'An author has no name. Add it before registering the DOI.',
       path: `authors[${index}]`,
     });
     return null;
+  }
+  const cut = literal.lastIndexOf(' ');
+  if (cut <= 0) {
+    issues.push({
+      severity: 'warning',
+      code: 'author_single_name',
+      message: `Is "${literal}" a person or an organization? It will be registered as a person with a single name. If it is an organization, mark it as a collaboration (collaboration: true) in the Work's MyST source and publish a new version before registering.`,
+      path: `authors[${index}]`,
+    });
+    return { literal, family: literal };
   }
   issues.push({
     severity: 'warning',
@@ -43,6 +52,23 @@ function parseName(
     path: `authors[${index}]`,
   });
   return { literal, given: literal.slice(0, cut), family: literal.slice(cut + 1) };
+}
+
+type PersonOptions = Omit<ContributorOptions, 'nameParsed'> & { nameParsed: ParsedName };
+
+/** Crossref allows a person with only a surname; `contributorXml` always writes `given_name`. */
+function personXml({ nameParsed, ...options }: PersonOptions): Element {
+  const { given } = nameParsed;
+  const element = contributorXml({ ...options, nameParsed: { ...nameParsed, given: given ?? '' } });
+  if (given) {
+    return element;
+  }
+  return {
+    ...element,
+    children: element.children.filter(
+      (child) => !(child.type === 'element' && child.name === 'given_name'),
+    ),
+  };
 }
 
 function affiliationsFor(
@@ -69,7 +95,7 @@ function organizationXml(name: string, sequence: 'first' | 'additional'): Elemen
 
 /**
  * Crossref `<contributors>` from merged frontmatter: collaborations as organizations, everyone
- * else as people. A single-name person blocks; other gaps are warnings. Never throws.
+ * else as people. An author with no name blocks; other gaps are warnings. Never throws.
  */
 export function contributorsFromFrontmatter(fm: DepositFrontmatter): {
   element?: Element;
@@ -99,7 +125,7 @@ export function contributorsFromFrontmatter(fm: DepositFrontmatter): {
       : undefined;
     authors.push({ name: nameParsed.literal, orcid });
     elements.push(
-      contributorXml({
+      personXml({
         nameParsed,
         orcid,
         affiliations: affiliationsFor(author, records),

@@ -1,14 +1,15 @@
 import { getCdnBaseUrl, getCdnLocation, getConfig, getPage } from '@curvenote/cdn';
 import { ensureTrailingSlash, isDoiContentType } from '@curvenote/scms-core';
 import type { Context } from '@curvenote/scms-server';
-import { getPrismaClient, getSignedCDNQuery } from '@curvenote/scms-server';
+import { createSiteRootUrl, getPrismaClient, getSignedCDNQuery } from '@curvenote/scms-server';
 import { extractPart } from 'myst-common';
 import type { GenericParent } from 'myst-common';
+import { SITE_DOI_CONTAINER_TYPE } from '../doi/types.js';
 import { kindTitle } from '../kinds.utils.js';
 import { mergeFrontmatter } from './overlay.js';
 import { depositSourceSelect } from './select.server.js';
 import type { DepositSourceRow } from './select.server.js';
-import type { DepositSource } from './types.js';
+import type { DepositJournal, DepositSource } from './types.js';
 
 export class DepositSourceError extends Error {
   constructor(
@@ -50,6 +51,20 @@ function citationsOf(page: PageJson): Record<string, string> {
     }
   }
   return out;
+}
+
+function journalOf(row: DepositSourceRow): DepositJournal | null {
+  const container = row.submission.site.doiContainer;
+  if (container?.type !== SITE_DOI_CONTAINER_TYPE.JOURNAL) {
+    return null;
+  }
+  return {
+    title: container.title,
+    abbrevTitle: container.abbrev_title ?? undefined,
+    doi: container.doi,
+    issnElectronic: container.issn_electronic ?? undefined,
+    issnPrint: container.issn_print ?? undefined,
+  };
 }
 
 async function loadCdn(ctx: Context, row: DepositSourceRow) {
@@ -109,6 +124,8 @@ export async function loadDepositSource(
         : null,
     },
     doiConfig: row.submission.site.doiConfig,
+    journal: journalOf(row),
+    siteUrl: createSiteRootUrl(row.submission.site),
     dates: {
       submissionPublished: row.submission.date_published ?? undefined,
       versionPublished: row.date_published ?? undefined,

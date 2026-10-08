@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import { ExternalLink, Link2 } from 'lucide-react';
 import { ui } from '@curvenote/scms-core';
 import type { DepositIssue, DepositSummary } from '../../backend/deposit/types.js';
-import { formatPublicationDate } from '../../publicationDateCalendar.js';
 import type { RegisterDoiFetcher } from './DoiRow.js';
 import { ReadyAlert } from './ReadyAlert.js';
+import { RegistrationDetails } from './RegistrationDetails.js';
 import { SUBMISSION_DETAIL_FORM_ACTIONS } from './SubmissionDetails.utils.js';
 
 type SectionProps = {
@@ -22,22 +22,6 @@ function Section({ title, children }: SectionProps) {
     </section>
   );
 }
-
-type DetailRowProps = {
-  label: string;
-  children: ReactNode;
-};
-
-function DetailRow({ label, children }: DetailRowProps) {
-  return (
-    <div className="grid grid-cols-[10rem_1fr] gap-3 text-sm">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 break-words">{children}</dd>
-    </div>
-  );
-}
-
-const authorList = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
 
 type RegisterDoiDialogProps = {
   prefix: string;
@@ -76,19 +60,7 @@ export function RegisterDoiDialog({
         </ui.DialogHeader>
         <ReadyAlert warnings={warnings} />
         <Section title="Registration details">
-          <dl className="space-y-2">
-            <DetailRow label="Work">{summary.title}</DetailRow>
-            <DetailRow label="Authors">
-              {summary.authors.length === 0
-                ? 'None'
-                : authorList.format(summary.authors.map((author) => author.name))}
-            </DetailRow>
-            {/* Preprint is the only DOI content type a kind can be eligible with. */}
-            <DetailRow label="Content type">Preprint</DetailRow>
-            <DetailRow label="Publication date">{formatPublicationDate(summary.date)}</DetailRow>
-            <DetailRow label="Registration agency">Crossref</DetailRow>
-            <DetailRow label="DOI prefix">{prefix}</DetailRow>
-          </dl>
+          <RegistrationDetails prefix={prefix} summary={summary} />
           <div className="text-sm">
             <p className="text-muted-foreground">DOI resolves to</p>
             <a

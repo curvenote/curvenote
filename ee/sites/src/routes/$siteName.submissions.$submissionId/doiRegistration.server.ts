@@ -47,6 +47,30 @@ export async function loadDoiRegistrationView(
   }
 }
 
+type DoiAccessInput = {
+  canSeeDoi: boolean;
+  canRegister: boolean;
+  sitePrivate: boolean;
+};
+
+export function doiRegistrationAccess({ canSeeDoi, canRegister, sitePrivate }: DoiAccessInput) {
+  const offered = canSeeDoi && !sitePrivate;
+  return { offered, canRegister: offered && canRegister };
+}
+
+type LiveDoiLockInput = {
+  liveDoi: string | null;
+  canSeeDoi: boolean;
+  canOverrideDoiLock: boolean;
+};
+
+export function liveDoiLock({ liveDoi, canSeeDoi, canOverrideDoiLock }: LiveDoiLockInput) {
+  return {
+    unpublishLocked: liveDoi !== null && !canOverrideDoiLock,
+    liveDoi: canSeeDoi ? liveDoi : null,
+  };
+}
+
 type DoiRowSources = {
   /** The DOI the rest of the page shows for the active version (`resolveSiteWorkDoi`). */
   doi: string | undefined;

@@ -2,7 +2,7 @@ import { formatDate, type TagDTO } from '@curvenote/common';
 import type { SiteContext } from '@curvenote/scms-server';
 import { signPrivateUrls } from '@curvenote/scms-server';
 import { coerceToObject, resolveSiteWorkDoi, type WorkflowTransition } from '@curvenote/scms-core';
-import { describeDoiFailure } from '../../backend/registration/failure.js';
+import { describeDoiFailure, summaryText } from '../../backend/registration/failure.js';
 import { formatSiteLayoutSite } from '../$siteName/layout.format.server.js';
 import { findImportantVersions } from '../$siteName.submissions._index/listing.utils.server.js';
 import type {
@@ -93,7 +93,7 @@ function formatDoiRegistrationActivity(
   const failure = typeof error === 'string' && error ? describeDoiFailure(error) : undefined;
   return {
     doi,
-    reason: failure?.summary,
+    reason: failure && summaryText(failure),
     detail: failure?.detail,
     warning: typeof warning === 'string' && warning ? warning : undefined,
   };
@@ -102,6 +102,7 @@ function formatDoiRegistrationActivity(
 function formatDetailActivity(
   ctx: SiteContext,
   activity: SubmissionDetailRow['activity'][number],
+  { canSeeDoi }: SubmissionDetailViewer,
 ): SubmissionDetailActivity {
   const data = coerceToObject(activity.data);
   const jobFailure =
@@ -125,7 +126,9 @@ function formatDetailActivity(
       : undefined;
 
   const doiRegistration =
-    activity.activity_type.startsWith('DOI_REGISTRATION_') && typeof data?.doi === 'string'
+    canSeeDoi &&
+    activity.activity_type.startsWith('DOI_REGISTRATION_') &&
+    typeof data?.doi === 'string'
       ? formatDoiRegistrationActivity(data.doi, data.error, data.warning)
       : undefined;
 
@@ -160,9 +163,12 @@ export function formatSubmissionDetailTags(rows: SubmissionDetailRow['tags']): T
   return rows.map((row) => ({ id: row.tag.id, name: row.tag.name, label: row.tag.label }));
 }
 
+type SubmissionDetailViewer = { canSeeDoi: boolean };
+
 export function formatSubmissionDetailSubmission(
   ctx: SiteContext,
   row: SubmissionDetailRow,
+  viewer: SubmissionDetailViewer,
 ): { submission: SubmissionDetailSubmission; versions: SubmissionDetailVersion[] } {
   const idx = findImportantVersions(row.versions);
   const activeVersion = row.versions[idx.active ?? idx.published ?? 0];
@@ -197,7 +203,7 @@ export function formatSubmissionDetailSubmission(
     active_version_id: activeVersion?.id,
     published_version_id: publishedVersion?.id,
     retracted_version_id: retractedVersion?.id,
-    activity: row.activity.map((activity) => formatDetailActivity(ctx, activity)),
+    activity: row.activity.map((activity) => formatDetailActivity(ctx, activity, viewer)),
   };
 
   const versions = row.versions.map((v) => formatDetailVersion(ctx, v, row));

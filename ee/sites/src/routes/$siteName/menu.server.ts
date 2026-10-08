@@ -10,6 +10,7 @@ interface AdminMenuItem {
   scope: string;
   /** Extra per-user app scope required in addition to `scope`. Checked with `userHasScope`. */
   appScope?: string;
+  hiddenOnPrivateSites?: true;
 }
 
 interface AdminMenuSection {
@@ -52,6 +53,7 @@ export function administrationMenus(baseUrl: string): AdminMenuItem[] {
       // Per-user preview flag, granted through a Role (e.g. doi-preview), independent of the
       // Enterprise site.data.doiCustomPrefixEnabled flag on Site > Advanced.
       appScope: scopes.app.sites.doi.feature,
+      hiddenOnPrivateSites: true,
     },
     {
       name: 'admin.users',
@@ -127,6 +129,9 @@ export async function buildMenu(ctx: SiteContextWithUser): Promise<MenuContents>
           return false;
         }
         if (menu.appScope && !userHasScope(ctx.user, menu.appScope)) {
+          return false;
+        }
+        if (menu.hiddenOnPrivateSites && ctx.site.private) {
           return false;
         }
         return true;

@@ -115,7 +115,6 @@ export function minimalSiteConfig(
       },
       jupyter: {
         mecaBundle: true,
-        binderUrlOverride: 'https://xhrtcvh6l53u.curvenote.dev/services/binder/',
       },
       landing: {
         grid: 'article-left-grid',
@@ -163,7 +162,7 @@ export function minimalSiteConfig(
     },
   };
   const additionalFields = {
-    submission_cdn: 'https://prv.curvenote.dev/',
+    submission_cdn: 'https://prv.curvenote.example/',
     content: 'curvenote-landing.curve.space/',
   };
   return { ...baseConfig, ...additionalFields };

@@ -1,12 +1,18 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from 'react-router';
 import { data } from 'react-router';
-import { withAppSiteContext, validateFormData } from '@curvenote/scms-server';
+import {
+  getPrismaClient,
+  userHasScope,
+  withAppSiteContext,
+  validateFormData,
+} from '@curvenote/scms-server';
 import type { Prisma } from '@curvenote/scms-db';
 import {
   SystemAdminBadge,
   PageFrame,
   ui,
   site as siteScopes,
+  scopes,
   getBrandingFromMetaMatches,
   joinPageTitle,
   error404,
@@ -26,6 +32,7 @@ import type { FontLicense, SiteThemeConfig } from '../../themeConfig/types.js';
 import { SiteSettingsForm } from './SiteSettingsForm.js';
 import type { SiteDTO } from '@curvenote/common';
 import { getSiteWithAppData } from '../../backend/db.server.js';
+import { dbCountSiteLiveRegistrations } from '../../backend/doi/db.server.js';
 import type { SiteWithAppData } from '../../backend/db.server.js';
 import { z } from 'zod';
 import { zfd } from 'zod-form-data';
@@ -34,6 +41,8 @@ interface LoaderData {
   site: SiteDTO;
   siteWithAppData: SiteWithAppData;
   metadata: Prisma.JsonObject;
+  liveDoiCount: number;
+  canOverrideDoiLock: boolean;
 }
 
 export async function loader(args: LoaderFunctionArgs): Promise<LoaderData> {
@@ -58,10 +67,16 @@ export async function loader(args: LoaderFunctionArgs): Promise<LoaderData> {
     ...filteredMetadata
   } = metadata as Prisma.JsonObject;
 
+  const liveDoiCount = ctx.site.private
+    ? 0
+    : await dbCountSiteLiveRegistrations(await getPrismaClient(), ctx.site.id);
+
   return {
     site: ctx.siteDTO,
     siteWithAppData,
     metadata: filteredMetadata,
+    liveDoiCount,
+    canOverrideDoiLock: userHasScope(ctx.user, scopes.system.admin),
   };
 }
 
@@ -111,7 +126,7 @@ export const meta: MetaFunction = ({ matches }) => {
 };
 
 export default function Settings({ loaderData }: { loaderData: LoaderData }) {
-  const { site, siteWithAppData, metadata } = loaderData;
+  const { site, siteWithAppData, metadata, liveDoiCount, canOverrideDoiLock } = loaderData;
 
   return (
     <PageFrame title="Site Settings" subtitle={`Manage the settings for ${site.title}`}>
@@ -131,7 +146,12 @@ export default function Settings({ loaderData }: { loaderData: LoaderData }) {
             </div>
           </div>
         </ui.Card>
-        <SiteSettingsForm site={site} siteWithAppData={siteWithAppData} />
+        <SiteSettingsForm
+          site={site}
+          siteWithAppData={siteWithAppData}
+          liveDoiCount={liveDoiCount}
+          canOverrideDoiLock={canOverrideDoiLock}
+        />
         <DoiCustomPrefixForm siteWithAppData={siteWithAppData} />
         <SubmissionSettingsForm site={site} />
         <FontLicenseForm

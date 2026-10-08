@@ -8,6 +8,8 @@ const enqueueAndDispatchJob = vi.fn(async () => ({
   status: 'DISPATCHED' as const,
 }));
 
+const registerExtensionJobs = vi.fn((): { jobType: string }[] => []);
+
 vi.mock('@curvenote/scms-server', async (importOriginal) => {
   const actual = await importOriginal();
   return {
@@ -15,7 +17,7 @@ vi.mock('@curvenote/scms-server', async (importOriginal) => {
     withContext: vi.fn(async () => ({ user: { id: 'user-1' } })),
     ensureJsonBodyFromMethod: vi.fn(async () => requestBody),
     enqueueAndDispatchJob,
-    registerExtensionJobs: vi.fn(() => []),
+    registerExtensionJobs,
   };
 });
 
@@ -82,6 +84,35 @@ describe('POST /v1/jobs action', () => {
   });
 
   it('creates a job when the body matches the schema', async () => {
+    const response = await action({ request: createRequest() } as never);
+
+    expect(response.status).toBe(201);
+    expect(enqueueAndDispatchJob).toHaveBeenCalledOnce();
+  });
+
+  it('returns 400 for DOI_SERVICE_ADD, which only the server schedules', async () => {
+    registerExtensionJobs.mockReturnValueOnce([
+      { jobType: KnownJobTypes.CROSSREF_DEPOSIT },
+      { jobType: KnownJobTypes.DOI_SERVICE_ADD },
+    ]);
+    requestBody = {
+      job_type: KnownJobTypes.DOI_SERVICE_ADD,
+      payload: { depositId: 'deposit-1', siteId: 'site-1', attempt: 7 },
+    };
+
+    await expect(action({ request: createRequest() } as never)).rejects.toMatchObject({
+      status: 400,
+    });
+    expect(enqueueAndDispatchJob).not.toHaveBeenCalled();
+  });
+
+  it('still creates other extension jobs', async () => {
+    registerExtensionJobs.mockReturnValueOnce([
+      { jobType: KnownJobTypes.CROSSREF_DEPOSIT },
+      { jobType: KnownJobTypes.DOI_SERVICE_ADD },
+    ]);
+    requestBody = { job_type: KnownJobTypes.CROSSREF_DEPOSIT, payload: {} };
+
     const response = await action({ request: createRequest() } as never);
 
     expect(response.status).toBe(201);

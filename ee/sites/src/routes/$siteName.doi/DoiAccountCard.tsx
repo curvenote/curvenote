@@ -6,10 +6,10 @@ import type { SiteDoiConfigDTO } from '../../backend/doi/types.js';
 import { DoiConfirmAction } from './DoiConfirmAction.js';
 import { DoiPrefixForm } from './DoiPrefixForm.js';
 import { LockedLabel } from './LockedLabel.js';
-import { CONTACT_SALES_URL, CROSSREF_MEMBERSHIP_URL, CURVENOTE_OWNER_NAME } from './doi.utils.js';
+import { CONTACT_SALES_URL, CROSSREF_MEMBERSHIP_URL, prefixOwner } from './doi.utils.js';
 import type { DoiActionData } from './doi.utils.js';
 
-function EnterpriseUpsell({ siteTitle }: { siteTitle: string }) {
+function EnterpriseUpsell() {
   return (
     <div className="p-4 space-y-2 border border-dashed rounded-sm border-stone-300 bg-stone-50 dark:border-stone-600 dark:bg-stone-800">
       <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
@@ -18,8 +18,8 @@ function EnterpriseUpsell({ siteTitle }: { siteTitle: string }) {
         <ui.Badge variant="primary">Enterprise</ui.Badge>
       </div>
       <p className="text-sm font-light">
-        This Site registers DOIs under Curvenote&apos;s prefix. Enterprise lets you register under a
-        prefix owned by {siteTitle}, with your own Crossref membership.
+        This Site registers DOIs under Curvenote&apos;s prefix. Enterprise lets you register under
+        an organization-owned prefix, with your own Crossref membership.
       </p>
       <ui.Button asChild variant="outline" size="sm">
         <a href={CONTACT_SALES_URL} target="_blank" rel="noopener noreferrer">
@@ -34,10 +34,11 @@ type DoiAccountCardProps = {
   config: SiteDoiConfigDTO;
   siteTitle: string;
   customPrefixEnabled: boolean;
-  /** The depositor a customer grants access to at Crossref, from api.crossref config. */
+  /** The depositor a customer grants access to at Crossref, from the sites extension's crossref config. */
   depositorEmail: string;
   isSystemAdmin: boolean;
   roleBoundBy?: { name: string; date: string };
+  journalTitle?: string;
 };
 
 export function DoiAccountCard({
@@ -47,11 +48,12 @@ export function DoiAccountCard({
   depositorEmail,
   isSystemAdmin,
   roleBoundBy,
+  journalTitle,
 }: DoiAccountCardProps) {
   const fetcher = useFetcher<DoiActionData>();
   useEffect(() => {
     if (fetcher.state === 'idle' && fetcher.data) {
-      if (fetcher.data.error) {
+      if (fetcher.data.error && !fetcher.data.field) {
         ui.toastError(fetcher.data.error);
       } else if (fetcher.data.info) {
         ui.toastSuccess(fetcher.data.info);
@@ -61,7 +63,7 @@ export function DoiAccountCard({
   const isCustom = config.mode === SITE_DOI_CONFIG_MODE.CUSTOM_PREFIX;
   const isPending = config.status === SITE_DOI_CONFIG_STATUS.PENDING_ROLE;
   const editable = isCustom && isPending && customPrefixEnabled;
-  const owner = isCustom ? config.prefix_owner : CURVENOTE_OWNER_NAME;
+  const owner = prefixOwner(config);
   // A system admin waiting for the role gets the field on their own card, so repeating it here
   // read-only would show two fields for the same thing.
   const showRole = isCustom && !(isSystemAdmin && isPending);
@@ -84,6 +86,7 @@ export function DoiAccountCard({
         config={config}
         editable={editable}
         owner={owner}
+        journalTitle={journalTitle}
         fetcher={fetcher}
       >
         {showRole && (
@@ -128,7 +131,7 @@ export function DoiAccountCard({
         )}
       </DoiPrefixForm>
 
-      {!isCustom && !customPrefixEnabled && <EnterpriseUpsell siteTitle={siteTitle} />}
+      {!isCustom && !customPrefixEnabled && <EnterpriseUpsell />}
 
       {canStartOver && (
         <div className="pt-4 border-t border-stone-200 dark:border-stone-700">
@@ -142,7 +145,11 @@ export function DoiAccountCard({
                 : 'Returns this Site to the first-time setup, so you can choose a different registration method.'
             }
             confirmTitle="Start over?"
-            confirmDescription={`This will remove the DOI setup of ${siteTitle} and return it to the first-time setup. No DOIs have been registered, so nothing is lost.`}
+            confirmDescription={
+              journalTitle
+                ? `This will remove the DOI setup and the journal "${journalTitle}", and return "${siteTitle}" to the first-time setup. You can set the journal up again afterwards.`
+                : `This will remove the DOI setup and return "${siteTitle}" to the first-time setup. No DOIs have been registered, so nothing is lost.`
+            }
             buttonLabel="Start over"
             confirmVariant="destructive"
             fetcher={fetcher}

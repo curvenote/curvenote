@@ -36,7 +36,10 @@ services:
       start_period: 10s
 
   minio:
-    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    # Built from source (services/minio): MinIO no longer publishes images. The first `up` takes
+    # a minute or more to compile it; after that Docker reuses the build.
+    build:
+      context: ./services/minio
     container_name: scms-minio
     restart: unless-stopped
     command: server /data --console-address ':9001'
@@ -60,7 +63,9 @@ services:
       start_period: 10s
 
   minio-init:
-    image: minio/mc:RELEASE.2025-04-16T18-13-26Z
+    # Same build as `minio`, from Docker's cache: it has mc as well as the server.
+    build:
+      context: ./services/minio
     container_name: scms-minio-init
     depends_on:
       minio:

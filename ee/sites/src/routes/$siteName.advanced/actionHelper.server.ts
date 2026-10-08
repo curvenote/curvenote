@@ -1,12 +1,18 @@
 import { data } from 'react-router';
 import type { SiteContext } from '@curvenote/scms-server';
-import { getPrismaClient, safeSiteMetadataUpdate, withValidFormData } from '@curvenote/scms-server';
+import {
+  getPrismaClient,
+  safeSiteMetadataUpdate,
+  userHasScope,
+  withValidFormData,
+} from '@curvenote/scms-server';
 import { zfd } from 'zod-form-data';
 import { z } from 'zod';
-import { coerceToObject } from '@curvenote/scms-core';
+import { coerceToObject, scopes } from '@curvenote/scms-core';
 import { ActivityType, type Prisma } from '@curvenote/scms-db';
 import { logSiteActivity } from '../../themeConfig/siteActivity.server.js';
 import { dbSetSiteRestricted } from './db.server.js';
+import { refuseMakingSitePrivate } from '../../backend/doi/sitePrivacy.server.js';
 import type {
   FontLicense,
   ThemeFontsConfig,
@@ -119,6 +125,13 @@ const UpdateSiteSettingsSchema = zfd.formData({
 export async function actionUpdateSiteSettings(ctx: SiteContext, formData: FormData) {
   return withValidFormData(UpdateSiteSettingsSchema, formData, async (payload) => {
     const prisma = await getPrismaClient();
+    const refusal = await refuseMakingSitePrivate(prisma, {
+      siteId: ctx.site.id,
+      wasPrivate: ctx.site.private,
+      makePrivate: payload.private,
+      isSystemAdmin: userHasScope(ctx.user, scopes.system.admin),
+    });
+    if (refusal) return data({ error: refusal }, { status: 409 });
 
     try {
       // Get existing site.data to preserve other fields

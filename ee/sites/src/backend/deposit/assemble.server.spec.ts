@@ -1,6 +1,7 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, it, vi } from 'vitest';
 import { lapalmaSource } from './fixtures/source.lapalma.js';
+import { em000009Source } from './fixtures/source.em000009.js';
 import type * as SourceServer from './source.server.js';
 
 const source = vi.hoisted(() => ({ loadDepositSource: vi.fn() }));
@@ -31,11 +32,36 @@ describe('assembleDeposit', () => {
     expect(result.doi).toBe('10.62329/abcd1234');
     expect(result.xml).toContain('<doi_batch_id>batch-1</doi_batch_id>');
     expect(result.xml).toContain('<posted_content>');
-    expect(result.contentType).toBe('PREPRINT');
+    expect(result.ready).toBe(true);
+    expect(result.target).toEqual({ contentType: 'PREPRINT' });
     expect(result.xml).toContain(
       '<resource content_version="vor">https://doi.example.com/10.62329/abcd1234</resource>',
     );
     expect(result.summary?.title).toBe('La Palma Seismicity 2021');
+  });
+
+  it('deposits a Journal Article inside its journal', async () => {
+    source.loadDepositSource.mockResolvedValue(em000009Source());
+    const result = await assembleDeposit({} as any, 'sv-em000009', {
+      ...opts,
+      doi: '10.69761/abcd1234',
+    });
+    expect(result.target).toMatchObject({
+      contentType: 'JOURNAL_ARTICLE',
+      journal: { title: 'Elemental Microscopy', doi: '10.69761/EM' },
+    });
+    expect(result.xml).toContain(
+      '<journal><journal_metadata><full_title>Elemental Microscopy</full_title>',
+    );
+    expect(result.xml).toContain(
+      '<doi_data><doi>10.69761/EM</doi><resource content_version="vor">https://www.elementalmicroscopy.org</resource></doi_data>',
+    );
+    expect(result.xml).toContain('<journal_article>');
+    expect(result.xml).toContain(
+      '<resource content_version="vor">https://doi.example.com/10.69761/abcd1234</resource>',
+    );
+    expect(result.xml).not.toContain('<posted_content>');
+    expect(result.summary?.journal).toEqual({ title: 'Elemental Microscopy', doi: '10.69761/EM' });
   });
 
   it('still produces XML when only warnings are raised', async () => {
@@ -57,6 +83,7 @@ describe('assembleDeposit', () => {
   it('returns issues and no xml when the mapper blocks', async () => {
     source.loadDepositSource.mockResolvedValue(lapalmaSource({ frontmatter: { authors: [] } }));
     const result = await assembleDeposit({} as any, 'sv-lapalma', opts);
+    expect(result.ready).toBe(false);
     expect(result.xml).toBeUndefined();
     expect(result.summary).toBeUndefined();
     expect(result.issues.map((i) => i.code)).toContain('missing_title');

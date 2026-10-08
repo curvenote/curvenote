@@ -110,10 +110,6 @@ All dependencies for `curvenote` are included in this repository (a monorepo!).
 
 Each package and app is 100% [TypeScript](https://www.typescriptlang.org/).
 
-### Versioning & Publishing
-
-Curvenote uses [changesets](https://github.com/changesets/changesets) to document changes to this monorepo, call `bunx changeset` and follow the prompts. Later, `bun run version` will be called and then `bun run publish`. CI uses Bun for install/build/test; `changeset publish` still shells out to `npm publish` so npm OIDC trusted publishing keeps working.
-
 ### Utilities
 
 `curvenote` is built and developed using:
@@ -162,22 +158,23 @@ To build all packages, run the following command:
 
 ```
 cd curvenote
-bun install
+git submodule update --init --recursive
+bun run install:workspace
 bun run build
 
 cd platform/scms
 bun run build
 ```
 
-> **Note:** This repo uses [Bun](https://bun.sh) (`bun@1.3.10`) for install, build, and test. Releases use Bun for those steps too, but the registry publish itself still goes through `npm publish` (OIDC trusted publishing). Some Docker images still use npm.
+> **Note:** This repo uses [Bun](https://bun.sh) (the version in `package.json`'s `packageManager`) for install, build, and test. Some Docker images still use npm.
 
 ### Develop the Curvenote CLI
 
 ```
-bun install
+bun run install:workspace
 bun run dev
 ```
 
 ### Develop the Curvenote SCMS
 
-Follow **[`DEVELOPMENT.md`](DEVELOPMENT.md)** (install, Docker infra, optional seed overlay, `platform/scms` `bun run dev`).
+Follow **[`DEVELOPMENT.md`](DEVELOPMENT.md)** (install, Docker infra, `platform/scms` `bun run dev`).

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { verificationInvalidated } from './license.js';
 
-const cdn = 'https://cdn.curvenote.com/static/site/dhr';
+const cdn = 'https://cdn.curvenote.com/static/site/demo';
 const matter = { family: 'Matter', faces: [{ src: `${cdn}/Matter-Regular.woff2`, weight: 400 }] };
 const license = { files: [{ src: `${cdn}/license.pdf`, name: 'license.pdf' }], verified: true };
 const before = { fonts: { body: matter }, license };

@@ -28,6 +28,10 @@ export async function lookupOwner(
   }
 }
 
+function invalidPrefix(error: string): DoiFailure {
+  return { ok: false, status: 400, error, field: 'prefix' };
+}
+
 /** What a customer typed, to a prefix we can store: format, not Curvenote's, known to Crossref. */
 export async function resolveCustomPrefix(
   deps: DoiDeps,
@@ -35,14 +39,14 @@ export async function resolveCustomPrefix(
 ): Promise<{ ok: true; prefix: string; ownerName: string } | DoiFailure> {
   const prefix = normalizePrefix(raw);
   if (!prefix) {
-    return { ok: false, status: 400, error: DOI_ERRORS.prefixFormat };
+    return invalidPrefix(DOI_ERRORS.prefixFormat);
   }
   if (prefix === deps.creds.prefix) {
-    return { ok: false, status: 400, error: DOI_ERRORS.prefixIsCurvenote };
+    return invalidPrefix(DOI_ERRORS.prefixIsCurvenote);
   }
   const owner = await lookupOwner(deps, prefix);
   if (!owner.ok) {
-    return owner;
+    return owner.status === 400 ? invalidPrefix(owner.error) : owner;
   }
   return { ok: true, prefix, ownerName: owner.ownerName };
 }

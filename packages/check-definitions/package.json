@@ -2,7 +2,7 @@
   "name": "@curvenote/check-definitions",
   "description": "Definitions for Curvenote checks",
   "author": "Franklin Koch <franklin@curvenote.com>",
-  "version": "0.17.5",
+  "version": "0.17.6",
   "type": "module",
   "exports": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -29,6 +29,7 @@
     "myst-templates": "^1.0.27"
   },
   "devDependencies": {
+    "@curvenote/tsconfig": "workspace:*",
     "@types/unist": "3.0.1"
   }
 }

@@ -13,18 +13,18 @@ const COMPACT_LOCKFILE = `{
       "name": "curvenote",
       "dependencies": {
         "react": "^18.0.0",
-        "@hhmi/compliance": "workspace:*",
+        "@demo/compliance": "workspace:*",
       },
     },
     "packages/foo": {
       "name": "@curvenote/foo",
       "dependencies": {
-        "@hhmi/compliance": "workspace:*",
+        "@demo/compliance": "workspace:*",
         "react": "^18.0.0",
       },
     },
-    "extensions/hhmi/packages/compliance": {
-      "name": "@hhmi/compliance",
+    "extensions/demo/packages/compliance": {
+      "name": "@demo/compliance",
       "version": "0.0.1",
       "dependencies": {
         "react": "^18.0.0",
@@ -34,11 +34,11 @@ const COMPACT_LOCKFILE = `{
   "packages": {
     "@alloc/quick-lru": ["@alloc/quick-lru@5.2.0", "", {}, "sha512-aaa"],
 
-    "@hhmi/compliance": ["@hhmi/compliance@workspace:extensions/hhmi/packages/compliance"],
+    "@demo/compliance": ["@demo/compliance@workspace:extensions/demo/packages/compliance"],
 
-    "@hhmi/compliance/react": ["@hhmi/compliance@workspace:extensions/hhmi/packages/compliance"],
+    "@demo/compliance/react": ["@demo/compliance@workspace:extensions/demo/packages/compliance"],
 
-    "@curvenote/foo": ["@curvenote/foo@workspace:packages/foo", "", { "dependencies": { "@hhmi/compliance": "workspace:*", "react": "^18.0.0" } }],
+    "@curvenote/foo": ["@curvenote/foo@workspace:packages/foo", "", { "dependencies": { "@demo/compliance": "workspace:*", "react": "^18.0.0" } }],
 
     "react": ["react@18.3.1", "", {}, "sha512-bbb"],
   }
@@ -61,8 +61,8 @@ test('scrubs extension workspaces, packages, and dependency refs without reforma
   assert.ok(removedPackageCount >= 2);
   parseBunLock(content);
 
-  assert.equal(content.includes('extensions/hhmi'), false);
-  assert.equal(content.includes('@hhmi/compliance'), false);
+  assert.equal(content.includes('extensions/demo'), false);
+  assert.equal(content.includes('@demo/compliance'), false);
   assert.match(content, /"@alloc\/quick-lru": \["@alloc\/quick-lru@5\.2\.0"/);
   assert.match(content, /"react": \["react@18\.3\.1"/);
   assert.equal(content.includes('\n    "@alloc/quick-lru": [\n'), false);
@@ -77,7 +77,7 @@ test('repairs compact packages closed then pretty-printed duplicate', () => {
   assert.equal(repaired, true);
   assert.equal(changed, true);
   parseBunLock(content);
-  assert.equal(content.includes('extensions/hhmi'), false);
+  assert.equal(content.includes('extensions/demo'), false);
   assert.match(content, /"@alloc\/quick-lru": \["@alloc\/quick-lru@5\.2\.0"/);
   assert.equal(tryRepairConcatenatedPackages(content), null);
 });

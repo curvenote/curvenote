@@ -6,7 +6,7 @@
     "name": "newscience",
     "title": "New Science",
     "description": "A brand new scientific journal",
-    "submission_cdn": "https://prv.curvenote.dev/",
+    "submission_cdn": "https://prv.curvenote.example/",
     "favicon": "https://localhost:3031/logos/curvenote/favicon.ico",
     "tagline": "Digital transformation towards geosciences 4.0",
     "content": "newscience-content.curve.space",

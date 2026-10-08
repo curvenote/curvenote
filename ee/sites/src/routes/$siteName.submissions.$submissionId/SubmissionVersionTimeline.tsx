@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useFetcher } from 'react-router';
 import { Activity, FileText } from 'lucide-react';
 import {
@@ -29,7 +29,11 @@ import {
   getSubmissionTimelineSections,
   getSubmissionVersionBadgeTags,
   groupSubmissionActivitiesByVersion,
+  takeDownHelpDescription,
+  transitionBlockedReason,
+  transitionConfirmMessage,
 } from './SubmissionVersionTimeline.utils.js';
+import { CurvenoteSupportDialog } from '../../components/ContactCurvenote.js';
 
 type SubmissionVersionTimelineProps = {
   workflow: Workflow;
@@ -38,6 +42,8 @@ type SubmissionVersionTimelineProps = {
   checkServiceRunsByWorkVersionId: Record<string, TimelineCheckServiceRunRow[]>;
   checkServices?: ClientExtensionCheckService[];
   canUpdateStatus: boolean;
+  unpublishLocked: boolean;
+  liveDoi: string | null;
   site: SubmissionDetailSiteContext;
   signature: string;
 };
@@ -206,15 +212,19 @@ function SubmissionVersionTimelineItem({
   versionNumber,
   workflow,
   canUpdateStatus,
+  unpublishLocked,
   previewUrl,
   onUpdateStatus,
+  onBlockedClick,
 }: {
   version: SubmissionDetailVersion;
   versionNumber: number;
   workflow: Workflow;
   canUpdateStatus: boolean;
+  unpublishLocked: boolean;
   previewUrl: string;
   onUpdateStatus: (version: SubmissionDetailVersion, nextStatus: string) => void;
+  onBlockedClick: () => void;
 }) {
   const date = (
     <DateWithPopover
@@ -242,6 +252,10 @@ function SubmissionVersionTimelineItem({
       buildUrl={version.links.build}
       onClickAction={(next) => onUpdateStatus(version, next)}
       canUpdateStatus={canUpdateStatus}
+      blockedTransitions={{
+        reason: transitionBlockedReason(workflow, version.status, unpublishLocked),
+        onClick: onBlockedClick,
+      }}
     />
   );
 
@@ -262,10 +276,17 @@ function SubmissionVersionTimelineInner({
   checkServiceRunsByWorkVersionId,
   checkServices = [],
   canUpdateStatus,
+  unpublishLocked,
+  liveDoi,
   site,
   signature,
 }: SubmissionVersionTimelineProps) {
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<{ error?: { message?: string } }>();
+  const [takeDownHelpOpen, setTakeDownHelpOpen] = useState(false);
+  useEffect(() => {
+    if (fetcher.state !== 'idle' || !fetcher.data?.error) return;
+    ui.toastError(fetcher.data.error.message ?? 'The status could not be changed.');
+  }, [fetcher.state, fetcher.data]);
   const config = useDeploymentConfig();
   const { showActivities } = useTimelineActivitiesVisibility();
   const baseUrl = config.renderServiceUrl || site.links.html || '';
@@ -291,7 +312,7 @@ function SubmissionVersionTimelineInner({
     if (!canUpdateStatus) return;
 
     setTimeout(() => {
-      if (confirm(`Updating status from "${version.status}" to "${nextStatus}", are you sure?`)) {
+      if (confirm(transitionConfirmMessage(workflow, version.status, nextStatus, liveDoi))) {
         fetcher.submit(
           { submissionVersionId: version.id, status: nextStatus },
           { method: 'POST', action: `/app/sites/${site.name}/submissions` },
@@ -389,14 +410,25 @@ function SubmissionVersionTimelineInner({
                   versionNumber={entry.versionNumber}
                   workflow={workflow}
                   canUpdateStatus={canUpdateStatus}
+                  unpublishLocked={unpublishLocked}
                   previewUrl={previewUrl}
                   onUpdateStatus={handleUpdateStatusSubmit}
+                  onBlockedClick={() => setTakeDownHelpOpen(true)}
                 />
               );
             })}
           </TimelineSection>
         );
       })}
+      {unpublishLocked && (
+        <CurvenoteSupportDialog
+          open={takeDownHelpOpen}
+          onOpenChange={setTakeDownHelpOpen}
+          title="Take down a submission with a DOI"
+          prompt="Why does this submission need to be taken down?"
+          description={takeDownHelpDescription(liveDoi)}
+        />
+      )}
     </Timeline>
   );
 }

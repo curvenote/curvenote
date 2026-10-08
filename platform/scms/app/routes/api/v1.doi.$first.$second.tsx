@@ -9,7 +9,7 @@ import {
 
 /**
  * `GET …/doi/:first/:second` — resolve a DOI (e.g. `10.1101` / `711317`) to a published work
- * **without a site name**, for site-less consumers like the openrxiv `/content/*` routes.
+ * **without a site name**, for site-less consumers like a reader's `/content/*` routes.
  * Site-agnostic sibling of `…/sites/:siteName/doi/:first/:second`; resolution lives in
  * `doi.resolve`. Optional `tag` query narrows to the version carrying that tag.
  *

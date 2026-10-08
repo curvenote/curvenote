@@ -2,6 +2,7 @@ import type { TagDTO } from '@curvenote/common';
 import { scopes } from '@curvenote/scms-core';
 import type { Context, TimelineCheckServiceRunRow, Workflow } from '@curvenote/scms-core';
 import {
+  canOverrideLiveDoiLock,
   createPreviewToken,
   getConfiguredWorkflow,
   resolveWorkVersionCdnMedia,
@@ -25,7 +26,12 @@ import {
   formatSubmissionDetailSubmission,
   formatSubmissionEditorCollections,
 } from './detail.format.server.js';
-import { doiRowState, loadDoiRegistrationView } from './doiRegistration.server.js';
+import {
+  doiRegistrationAccess,
+  doiRowState,
+  liveDoiLock,
+  loadDoiRegistrationView,
+} from './doiRegistration.server.js';
 import type {
   DoiRowState,
   MagicLinkWithAccessCount,
@@ -59,12 +65,14 @@ export type SubmissionDetailPageData = {
   activeVersionCdnConfig: WorkVersionCdnMedia['cdnConfig'];
   siteTags: TagDTO[];
   /**
-   * What the DOI row shows. Registration and the Register flow need site:doi:read and the per-user
-   * DOI preview flag; without them the row only ever shows the DOI.
+   * What the DOI row shows. Registration needs site:doi:read and the per-user DOI preview flag, and
+   * the Register flow also a public Site; without them the row only ever shows the DOI.
    */
   doiRow: DoiRowState;
-  /** Whether the viewer may register or retry a DOI: site.doi.register plus the feature flag. */
+  /** Whether the viewer may register or retry a DOI: site.doi.register plus the feature flag, on a public Site. */
   canRegisterDoi: boolean;
+  unpublishLocked: boolean;
+  liveDoi: string | null;
 };
 
 export async function loadSubmissionDetailPage(
@@ -77,10 +85,14 @@ export async function loadSubmissionDetailPage(
     return null;
   }
 
+  const canSeeDoi =
+    userHasSiteScope(ctx.user, scopes.site.doi.read, ctx.site.id) &&
+    userHasScope(ctx.user, scopes.app.sites.doi.feature);
   const site = formatSubmissionDetailSiteContext(ctx);
   const { submission, versions: submissionVersions } = formatSubmissionDetailSubmission(
     ctx,
     loaded.submission,
+    { canSeeDoi },
   );
   const collections = formatSubmissionEditorCollections(loaded.collections);
 
@@ -90,11 +102,11 @@ export async function loadSubmissionDetailPage(
     ctx.$config.api.previewSigningSecret,
   );
 
-  const canSeeDoi =
-    userHasSiteScope(ctx.user, scopes.site.doi.read, ctx.site.id) &&
-    userHasScope(ctx.user, scopes.app.sites.doi.feature);
-  const canRegisterDoi =
-    canSeeDoi && userHasSiteScope(ctx.user, scopes.site.doi.register, ctx.site.id);
+  const doiAccess = doiRegistrationAccess({
+    canSeeDoi,
+    canRegister: userHasSiteScope(ctx.user, scopes.site.doi.register, ctx.site.id),
+    sitePrivate: ctx.site.private,
+  });
 
   const [
     siteWithAppData,
@@ -135,11 +147,10 @@ export async function loadSubmissionDetailPage(
   const rawActiveVersion =
     loaded.submission.versions.find((version) => version.id === activeVersion.id) ??
     loaded.submission.versions[0];
-  const { mediaThumbnailUrl, cdnConfig: activeVersionCdnConfig } = await resolveWorkVersionCdnMedia(
-    ctx,
-    siteName,
-    rawActiveVersion.work_version,
-  );
+  const [{ mediaThumbnailUrl, cdnConfig: activeVersionCdnConfig }, liveDoi] = await Promise.all([
+    resolveWorkVersionCdnMedia(ctx, siteName, rawActiveVersion.work_version),
+    sites.submissions.dbGetSubmissionVersionLiveDoi(activeVersion.id),
+  ]);
 
   if (!ctx.user) {
     return null;
@@ -167,8 +178,15 @@ export async function loadSubmissionDetailPage(
     doiRow: doiRowState({
       doi: activeVersion.site_work.doi,
       registration: doiRegistration,
-      startReadiness: canSeeDoi ? () => loadDoiReadiness(ctx, submissionId) : null,
+      startReadiness: doiAccess.offered
+        ? () => loadDoiReadiness(ctx, submissionId, workflow)
+        : null,
     }),
-    canRegisterDoi,
+    canRegisterDoi: doiAccess.canRegister,
+    ...liveDoiLock({
+      liveDoi,
+      canSeeDoi,
+      canOverrideDoiLock: canOverrideLiveDoiLock(ctx.user),
+    }),
   };
 }

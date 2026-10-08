@@ -1,6 +1,11 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, test } from 'vitest';
-import { SITE_DOI_CONFIG_MODE, SITE_DOI_CONFIG_STATUS, isDoiContentType } from './siteDoiConfig.js';
+import {
+  SITE_DOI_CONFIG_MODE,
+  SITE_DOI_CONFIG_STATUS,
+  DOI_CONTENT_TYPE_LABELS,
+  isDoiContentType,
+} from './siteDoiConfig.js';
 
 describe('SiteDoiConfig constants', () => {
   test('mode matches the values documented on SiteDoiConfig.mode', () => {
@@ -17,7 +22,17 @@ describe('isDoiContentType', () => {
     expect(isDoiContentType('PREPRINT')).toBe(true);
   });
 
-  test.each([[null], [''], ['JOURNAL_ARTICLE'], ['toString'], [42]])('rejects %j', (value) => {
+  test.each([[null], [''], ['DATASET'], ['toString'], [42]])('rejects %j', (value) => {
     expect(isDoiContentType(value)).toBe(false);
+  });
+});
+
+describe('DOI content types', () => {
+  test('knows Journal Article, with a label for every type', () => {
+    expect(isDoiContentType('JOURNAL_ARTICLE')).toBe(true);
+    expect(DOI_CONTENT_TYPE_LABELS).toEqual({
+      PREPRINT: 'Preprint',
+      JOURNAL_ARTICLE: 'Journal Article',
+    });
   });
 });

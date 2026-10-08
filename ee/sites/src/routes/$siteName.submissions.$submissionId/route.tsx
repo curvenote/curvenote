@@ -179,6 +179,8 @@ export default function SubmissionDetailRoute({
     activeVersion,
     checkServiceRunsByWorkVersionId,
     mediaThumbnailUrl,
+    unpublishLocked,
+    liveDoi,
   } = loaderData;
 
   const { date_published } = submission;
@@ -226,6 +228,8 @@ export default function SubmissionDetailRoute({
           activities={submission.activity}
           checkServiceRunsByWorkVersionId={checkServiceRunsByWorkVersionId}
           canUpdateStatus={canUpdateStatus}
+          unpublishLocked={unpublishLocked}
+          liveDoi={liveDoi}
           site={site}
           signature={signature}
         />

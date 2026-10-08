@@ -6,8 +6,8 @@ import {
   userHasSiteScope,
   type SiteContextWithUser,
 } from '@curvenote/scms-server';
-import { crossrefCredentialsFromConfig } from '../../backend/crossref/client.server.js';
 import type { DoiDeps } from '../../backend/doi/types.js';
+import { registrationCredentialsFromConfig } from '../../backend/registration/config.server.js';
 import { startRegistration } from '../../backend/registration/start.server.js';
 
 export type RegisterDoiActionData = { info?: string; error?: string };
@@ -30,7 +30,10 @@ export async function actionRegisterDoi(ctx: SiteContextWithUser, submissionId: 
   }
   let deps: DoiDeps;
   try {
-    deps = { prisma: await getPrismaClient(), creds: crossrefCredentialsFromConfig(ctx.$config) };
+    deps = {
+      prisma: await getPrismaClient(),
+      creds: registrationCredentialsFromConfig(ctx.$config),
+    };
   } catch (error: any) {
     console.error('[doi]', error?.message);
     return data(

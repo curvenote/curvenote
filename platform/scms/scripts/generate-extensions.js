@@ -53,10 +53,10 @@ const TURBO_OPTIONAL_BUILD_INPUTS = [
 /**
  * Convert an npm package name to a unique camelCase variable name.
  * Uses the full package name (scope + name) so two packages that share a
- * folder basename (e.g. @hhmi/compliance and @opensci-dashboard/compliance)
+ * folder basename (e.g. @demo/compliance and @sample-extensions/compliance)
  * do not collide when generating client.ts / server.ts.
- * @param {string} packageName - e.g. "@hhmi/compliance"
- * @returns {string} - e.g. "hhmiCompliance"
+ * @param {string} packageName - e.g. "@demo/compliance"
+ * @returns {string} - e.g. "demoCompliance"
  */
 function packageNameToVarName(packageName) {
   const withoutAt = packageName.replace(/^@/, '');

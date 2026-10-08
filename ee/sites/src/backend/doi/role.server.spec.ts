@@ -2,7 +2,15 @@
 import { describe, expect, test, vi } from 'vitest';
 import { bindRole, resetConfig, unlinkRole } from './role.server.js';
 import { DOI_ERRORS } from './errors.js';
-import { fakeFetch, makeDeps, okPrefixBody, roleOkBody, row, wroteNothing } from './testing.js';
+import {
+  fakeFetch,
+  journalRow,
+  makeDeps,
+  okPrefixBody,
+  roleOkBody,
+  row,
+  wroteNothing,
+} from './testing.js';
 
 vi.mock('@curvenote/scms-db', () => ({
   ActivityType: { SITE_DOI_CONFIG_UPDATED: 'SITE_DOI_CONFIG_UPDATED' },
@@ -14,6 +22,15 @@ const uniqueViolation = Object.assign(new Error('unique'), { code: 'P2002' });
 const ownerOk = { status: 200, body: okPrefixBody('EMS (renamed)') };
 const roleOk = { status: 200, body: roleOkBody };
 const unauthorized = { status: 401, body: 'Wrong credentials.' };
+
+const liveOrReceivedJournal = [
+  { status: { in: ['REGISTERED', 'SUBMITTING'] } },
+  {
+    content_type: 'JOURNAL_ARTICLE',
+    status: 'FAILED',
+    attempts: { some: { received_at: { not: null } } },
+  },
+];
 
 describe('bindRole', () => {
   const input = { siteId: 'site-a', actor: admin, role: ' elms ', occ: 0 };
@@ -85,7 +102,9 @@ describe('bindRole', () => {
   ])('writes nothing when %s', async (_name, replies, error) => {
     const { deps, prisma } = makeDeps(fakeFetch(...replies));
     prisma.siteDoiConfig.findUnique.mockResolvedValue(row());
-    expect(await bindRole(deps, input)).toMatchObject({ ok: false, error });
+    const result = await bindRole(deps, input);
+    expect(result).toMatchObject({ ok: false, error });
+    expect(result).not.toHaveProperty('field');
     expect(wroteNothing(prisma)).toBe(true);
   });
 
@@ -147,7 +166,7 @@ describe('unlinkRole', () => {
     expect(wroteNothing(prisma)).toBe(true);
   });
 
-  test('refuses while the site has registered or registering DOIs', async () => {
+  test('refuses while the site has DOIs registered, registering, or a failed Journal Article Crossref received', async () => {
     const { deps, prisma } = makeDeps();
     prisma.siteDoiConfig.findUnique.mockResolvedValue(row({ status: 'ACTIVE', role: 'elms' }));
     prisma.doiRegistration.findFirst.mockResolvedValue({ id: 'reg-1' });
@@ -157,7 +176,7 @@ describe('unlinkRole', () => {
       error: DOI_ERRORS.hasRegistrations,
     });
     expect(prisma.doiRegistration.findFirst.mock.calls[0][0]).toMatchObject({
-      where: { site_id: 'site-a', status: { in: ['REGISTERED', 'SUBMITTING'] } },
+      where: { site_id: 'site-a', OR: liveOrReceivedJournal },
     });
     expect(wroteNothing(prisma)).toBe(true);
   });
@@ -178,6 +197,22 @@ describe('resetConfig', () => {
     expect(prisma.activity.create.mock.calls[0][0].data.data).toEqual({
       action: 'reset',
       config: null,
+    });
+    expect(prisma.siteDoiContainer.delete).not.toHaveBeenCalled();
+  });
+
+  test('deletes the journal too and logs it', async () => {
+    const { deps, prisma } = makeDeps();
+    prisma.siteDoiConfig.findUnique.mockResolvedValue(row());
+    prisma.siteDoiConfig.delete.mockResolvedValue({ id: 'cfg-1' });
+    prisma.siteDoiContainer.findUnique.mockResolvedValue(journalRow());
+
+    expect(await resetConfig(deps, input)).toEqual({ ok: true, config: null });
+    expect(prisma.siteDoiContainer.delete.mock.calls[0][0].where).toEqual({ site_id: 'site-a' });
+    expect(prisma.activity.create.mock.calls[0][0].data.data).toEqual({
+      action: 'reset',
+      config: null,
+      journal: null,
     });
   });
 
@@ -220,7 +255,7 @@ describe('resetConfig', () => {
     expect(wroteNothing(prisma)).toBe(true);
   });
 
-  test('refuses while the site has registered or registering DOIs', async () => {
+  test('refuses while the site has DOIs registered, registering, or a failed Journal Article Crossref received', async () => {
     const { deps, prisma } = makeDeps();
     prisma.siteDoiConfig.findUnique.mockResolvedValue(row({ status: 'ACTIVE', role: 'elms' }));
     prisma.doiRegistration.findFirst.mockResolvedValue({ id: 'reg-1' });
@@ -230,7 +265,7 @@ describe('resetConfig', () => {
       error: DOI_ERRORS.hasRegistrations,
     });
     expect(prisma.doiRegistration.findFirst.mock.calls[0][0]).toMatchObject({
-      where: { site_id: 'site-a', status: { in: ['REGISTERED', 'SUBMITTING'] } },
+      where: { site_id: 'site-a', OR: liveOrReceivedJournal },
     });
     expect(wroteNothing(prisma)).toBe(true);
   });

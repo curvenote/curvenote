@@ -1,7 +1,9 @@
+import { DOI_CONTENT_TYPE } from '@curvenote/scms-core';
 import type { DoiContentType } from '@curvenote/scms-core';
 import { commitDoiWrite, dbGetDoiConfig, toDTO } from './db.server.js';
 import { DOI_ERRORS, STALE } from './errors.js';
 import { dbGetSiteKinds, dbSetKindContentType } from './kinds.db.server.js';
+import { dbGetJournal } from './journal.db.server.js';
 import type { DoiActor, DoiDeps, DoiFailure, DoiResult } from './types.js';
 
 const UNKNOWN_KIND: DoiFailure = { ok: false, status: 400, error: DOI_ERRORS.unknownKind };
@@ -38,6 +40,12 @@ export async function updateKindMapping(
   );
   if (input.kinds.some((entry) => !current.has(entry.kindId))) {
     return UNKNOWN_KIND;
+  }
+  const wantsJournal = input.kinds.some(
+    (entry) => entry.doiContentType === DOI_CONTENT_TYPE.JOURNAL_ARTICLE,
+  );
+  if (wantsJournal && !(await dbGetJournal(deps.prisma, siteId))) {
+    return { ok: false, status: 400, error: DOI_ERRORS.kindsNeedJournal };
   }
   const changes = input.kinds.flatMap((entry) => {
     const kind = current.get(entry.kindId);

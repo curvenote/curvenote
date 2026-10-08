@@ -1,5 +1,5 @@
 import type { GenericParent } from 'myst-common';
-import type { DoiBatchOptions, Preprint } from 'crossref-utils-sdk';
+import type { DoiBatchOptions, JournalArticle, Preprint } from 'crossref-utils-sdk';
 import type { DoiContentType } from '@curvenote/scms-core';
 
 export type DepositIssue = {
@@ -41,12 +41,24 @@ export type DepositFrontmatter = {
   affiliations?: DepositAffiliation[];
 };
 
+/** The Site's journal as the deposit writes it. */
+export type DepositJournal = {
+  title: string;
+  abbrevTitle?: string;
+  doi: string;
+  issnElectronic?: string;
+  issnPrint?: string;
+};
+
 export type DepositSource = {
   submissionVersionId: string;
   siteId: string;
   /** The submission's kind: its title for messages, and what its DOIs register as (null: none). */
   kind: { title: string; doiContentType: DoiContentType | null };
   doiConfig: { status: string; prefix: string; role: string | null } | null;
+  journal: DepositJournal | null;
+  /** The Site's home page; the journal DOI resolves there. */
+  siteUrl?: string;
   dates: {
     /** `Submission.date_published`. */
     submissionPublished?: string;
@@ -69,33 +81,40 @@ export type DepositOptions = {
   depositor: { name: string; email: string };
 };
 
-/** What the Register DOI dialog shows: the same values the preprint is built from, readable. */
+/** What the Register DOI dialog shows: the same values the deposit is built from, readable. */
 export type DepositSummary = {
+  contentType: DoiContentType;
   title: string;
   subtitle?: string;
-  /** Posted date as deposited: the UTC calendar day, `YYYY-MM-DD`. */
+  /** Publication date as deposited: the UTC calendar day, `YYYY-MM-DD`. */
   date: string;
   authors: { name: string; orcid?: string }[];
   license?: string;
   hasAbstract: boolean;
   citationCount: number;
+  journal?: { title: string; doi: string };
 };
 
-export type MappedDeposit = {
-  preprint?: Preprint;
-  /** Present exactly when `preprint` is. */
-  summary?: DepositSummary;
-  batch: DoiBatchOptions;
-  issues: DepositIssue[];
-};
+/** The SDK input the XML is built from, by content type. */
+export type DepositBody =
+  | { contentType: 'PREPRINT'; preprint: Preprint }
+  | {
+      contentType: 'JOURNAL_ARTICLE';
+      article: JournalArticle;
+      journal: DepositJournal;
+      journalUrl: string;
+    };
 
-export type AssembledDeposit = {
-  xml?: string;
-  /** Present with `xml`: what that XML registers the DOI as. */
-  contentType?: DoiContentType;
-  summary?: DepositSummary;
-  issues: DepositIssue[];
-  doi: string;
-};
+/** What the XML registers the DOI as, and for a Journal Article the journal it was built from. */
+export type DepositTarget =
+  { contentType: 'PREPRINT' } | { contentType: 'JOURNAL_ARTICLE'; journal: DepositJournal };
+
+export type MappedDeposit = { batch: DoiBatchOptions; issues: DepositIssue[] } & (
+  { ready: false } | { ready: true; body: DepositBody; summary: DepositSummary }
+);
+
+export type AssembledDeposit = { issues: DepositIssue[]; doi: string } & (
+  { ready: false } | { ready: true; xml: string; target: DepositTarget; summary: DepositSummary }
+);
 
 export const DEPOSITOR_NAME = 'Curvenote';

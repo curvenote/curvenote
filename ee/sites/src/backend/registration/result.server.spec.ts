@@ -3,6 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const activity = vi.hoisted(() => ({ writeRegistrationActivity: vi.fn() }));
 vi.mock('./activity.server.js', () => activity);
+const analytics = vi.hoisted(() => ({ trackDoiOutcome: vi.fn() }));
+vi.mock('./analytics.server.js', () => analytics);
+const schedule = vi.hoisted(() => ({ insertJobRow: vi.fn() }));
+vi.mock('../jobs/schedule.server.js', () => schedule);
 
 import { CROSSREF_REJECTED } from './failure.js';
 import { applyDepositResult, failDeposit } from './result.server.js';
@@ -90,6 +94,41 @@ describe('failDeposit', () => {
 });
 
 describe('applyDepositResult', () => {
+  it('schedules adding the DOI to the DOI service in the transaction that registers it', async () => {
+    await applyDepositResult(p, {
+      deposit,
+      result: completed('success', [{ status: 'success', message: 'ok' }]),
+      resultXmlPath,
+      userId: 'sa-1',
+    });
+    expect(schedule.insertJobRow).toHaveBeenCalledWith(p, {
+      jobType: 'DOI_SERVICE_ADD',
+      payload: { depositId: 'dep-1', siteId: 'site-a', attempt: 1 },
+      scheduledAt: expect.any(String),
+    });
+  });
+
+  it('schedules nothing when the registration was already resolved (redelivered poll)', async () => {
+    p.doiRegistration.updateMany.mockResolvedValue({ count: 0 });
+    await applyDepositResult(p, {
+      deposit,
+      result: completed('success', [{ status: 'success', message: 'ok' }]),
+      resultXmlPath,
+      userId: 'sa-1',
+    });
+    expect(schedule.insertJobRow).not.toHaveBeenCalled();
+  });
+
+  it('schedules nothing when Crossref rejected the deposit', async () => {
+    await applyDepositResult(p, {
+      deposit,
+      result: completed('failure', [{ status: 'failure', message: 'bad' }]),
+      resultXmlPath,
+      userId: 'sa-1',
+    });
+    expect(schedule.insertJobRow).not.toHaveBeenCalled();
+  });
+
   it('registers on success: attempt SUCCEEDED, registration REGISTERED, Submission.doi set, activity written', async () => {
     await applyDepositResult(p, {
       deposit,
@@ -209,5 +248,114 @@ describe('applyDepositResult', () => {
     });
     expect(p.submission.update).not.toHaveBeenCalled();
     expect(activity.writeRegistrationActivity).not.toHaveBeenCalled();
+  });
+});
+
+describe('analytics', () => {
+  const config = { analytics: { posthog: { projectToken: 'phc_test' } } } as any;
+
+  it('reports a failed registration once, with the coarse code', async () => {
+    await failDeposit(p, { deposit, error: 'no_result_after_horizon', userId: 'sa-1', config });
+    expect(analytics.trackDoiOutcome).toHaveBeenCalledTimes(1);
+    expect(analytics.trackDoiOutcome).toHaveBeenCalledWith(p, config, {
+      depositId: 'dep-1',
+      outcome: 'failed',
+      failureCode: 'no_result_after_horizon',
+    });
+  });
+
+  it('reports nothing when no config is passed', async () => {
+    await failDeposit(p, { deposit, error: 'internal_error', userId: 'sa-1' });
+    expect(analytics.trackDoiOutcome).not.toHaveBeenCalled();
+  });
+
+  it('reports nothing on a redelivered message (the attempt already has a result)', async () => {
+    p.doiDeposit.updateMany.mockResolvedValue({ count: 0 });
+    await failDeposit(p, { deposit, error: 'internal_error', userId: 'sa-1', config });
+    expect(analytics.trackDoiOutcome).not.toHaveBeenCalled();
+  });
+
+  it('reports nothing when the registration had already left SUBMITTING', async () => {
+    p.doiRegistration.updateMany.mockResolvedValue({ count: 0 });
+    await failDeposit(p, { deposit, error: 'internal_error', userId: 'sa-1', config });
+    expect(analytics.trackDoiOutcome).not.toHaveBeenCalled();
+  });
+
+  it('reports the event only after the transaction has committed', async () => {
+    let committed = false;
+    p.$transaction = vi.fn(async (fn: (tx: unknown) => unknown) => {
+      const result = await fn(p);
+      committed = true;
+      return result;
+    });
+    analytics.trackDoiOutcome.mockImplementation(async () => {
+      expect(committed).toBe(true);
+    });
+    await failDeposit(p, { deposit, error: 'internal_error', userId: 'sa-1', config });
+    expect(analytics.trackDoiOutcome).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports success, without a warning', async () => {
+    await applyDepositResult(p, {
+      deposit,
+      result: completed('success', [{ status: 'success', message: 'Successfully added' }]),
+      resultXmlPath,
+      userId: 'sa-1',
+      config,
+    });
+    expect(analytics.trackDoiOutcome).toHaveBeenCalledTimes(1);
+    expect(analytics.trackDoiOutcome).toHaveBeenCalledWith(p, config, {
+      depositId: 'dep-1',
+      outcome: 'succeeded',
+      hasWarning: false,
+    });
+  });
+
+  it('reports success with a warning as success, flagged', async () => {
+    await applyDepositResult(p, {
+      deposit,
+      result: completed('warning', [{ status: 'warning', message: 'Added with conflict' }]),
+      resultXmlPath,
+      userId: 'sa-1',
+      config,
+    });
+    expect(analytics.trackDoiOutcome).toHaveBeenCalledWith(p, config, {
+      depositId: 'dep-1',
+      outcome: 'succeeded',
+      hasWarning: true,
+    });
+  });
+
+  it("reports a Crossref rejection as the coarse code, never Crossref's message", async () => {
+    await applyDepositResult(p, {
+      deposit,
+      result: completed('failure', [
+        { status: 'failure', message: 'Title "Secret thesis" is bad' },
+      ]),
+      resultXmlPath,
+      userId: 'sa-1',
+      config,
+    });
+    expect(analytics.trackDoiOutcome).toHaveBeenCalledTimes(1);
+    expect(analytics.trackDoiOutcome).toHaveBeenCalledWith(p, config, {
+      depositId: 'dep-1',
+      outcome: 'failed',
+      failureCode: CROSSREF_REJECTED,
+    });
+    expect(JSON.stringify(analytics.trackDoiOutcome.mock.calls)).not.toContain('Secret thesis');
+  });
+
+  it('reports a result once even when it is delivered twice', async () => {
+    const input = {
+      deposit,
+      result: completed('success', [{ status: 'success', message: 'ok' }]),
+      resultXmlPath,
+      userId: 'sa-1',
+      config,
+    };
+    await applyDepositResult(p, input);
+    p.doiDeposit.updateMany.mockResolvedValue({ count: 0 });
+    await applyDepositResult(p, input);
+    expect(analytics.trackDoiOutcome).toHaveBeenCalledTimes(1);
   });
 });

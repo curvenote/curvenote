@@ -1,6 +1,6 @@
 {
   "name": "curvenote",
-  "version": "0.17.5",
+  "version": "0.17.6",
   "description": "Command line tools for using Curvenote",
   "author": "Curvenote Inc. <support@curvenote.com>",
   "license": "MIT",
@@ -46,7 +46,7 @@
     "build": "bun run clean && bun run copy:version && bun run build:cli"
   },
   "dependencies": {
-    "@curvenote/cli": "^0.17.5",
+    "@curvenote/cli": "^0.17.6",
     "chalk": "^5.2.0",
     "commander": "^10.0.1",
     "core-js": "^3.31.1",
@@ -56,6 +56,7 @@
     "myst-to-tex": "^1.0.46"
   },
   "devDependencies": {
+    "@curvenote/tsconfig": "workspace:*",
     "js-yaml": "^4.1.0"
   },
   "engines": {

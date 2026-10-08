@@ -2,15 +2,11 @@ import { Lock } from 'lucide-react';
 import { ui } from '@curvenote/scms-core';
 import { CONTACT_SALES_URL } from './doi.utils.js';
 
-type RegistrationMethodPickerProps = {
-  siteTitle: string;
-};
-
 /**
  * Shown only to sites without the own-prefix flag: Curvenote-managed is the one choice, and the
  * own prefix is listed locked so the Enterprise option stays visible.
  */
-export function RegistrationMethodPicker({ siteTitle }: RegistrationMethodPickerProps) {
+export function RegistrationMethodPicker() {
   return (
     <ui.RadioGroup value="curvenote" className="grid gap-3">
       <label
@@ -37,7 +33,7 @@ export function RegistrationMethodPicker({ siteTitle }: RegistrationMethodPicker
             <ui.Badge variant="primary">Enterprise</ui.Badge>
           </div>
           <p className="text-sm font-light">
-            Register DOIs using {siteTitle}&apos;s own prefix and Crossref account.
+            Register DOIs using your organization&apos;s own prefix and Crossref account.
           </p>
           <ui.Button asChild variant="outline" size="sm">
             <a href={CONTACT_SALES_URL} target="_blank" rel="noopener noreferrer">

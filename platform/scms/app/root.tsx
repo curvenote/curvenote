@@ -37,6 +37,7 @@ import sonnerStyles from './styles/sonner.css?url';
 import rootStyle from './styles/root.css?url';
 import { extensions } from './extensions/server';
 import { extensions as clientExtensions } from './extensions/client';
+import { PostHogRoot } from './components/posthog';
 
 export const links: LinksFunction = () => [
   { rel: 'stylesheet', href: rootStyle },
@@ -281,12 +282,22 @@ export const loader = async (args: Route.LoaderArgs) => {
   // Load authentication configuration
   const signupConfig = loadAndValidateSigninSignupConfig(ctx.$config);
 
+  const posthogToken = ctx.$config.analytics?.posthog?.projectToken?.trim();
+
   const clientSideConfig: ClientDeploymentConfig = strictObject<ClientDeploymentConfig>({
     name: ctx.$config.name ?? 'Unknown',
     editorApiUrl: ctx.$config.api?.editorApiUrl,
     renderServiceUrl: ctx.$config.app?.renderServiceUrl,
     workVersionPreviewUrl: ctx.$config.app.workVersionPreviewUrl,
     fbClientConfig: ctx.$config.auth?.firebase?.clientConfig ?? undefined,
+    posthog: posthogToken
+      ? {
+          projectToken: posthogToken,
+          apiHost: ctx.$config.analytics?.posthog?.apiHost?.trim() || 'https://us.i.posthog.com',
+          app: ctx.$config.analytics?.posthog?.appName?.trim() || 'scms-app',
+          environment: ctx.$config.analytics?.posthog?.environment,
+        }
+      : undefined,
     authProviders,
     signupConfig: {
       signin: {
@@ -354,6 +365,11 @@ export const loader = async (args: Route.LoaderArgs) => {
     'renderServiceUrl',
     'workVersionPreviewUrl',
     'fbClientConfig',
+    'posthog',
+    'posthog.projectToken',
+    'posthog.apiHost',
+    'posthog.app',
+    'posthog.environment',
     'authProviders',
     'authProviders.*.provider',
     'authProviders.*.displayName',
@@ -515,9 +531,11 @@ export default function App({ loaderData }: Route.ComponentProps) {
         <DeploymentProvider config={clientSideConfig}>
           <ThemeProvider specifiedTheme={theme}>
             <MyUserProvider user={user} scopes={scopes}>
-              <NavigationTracker />
-              <Outlet />
-              <ClientOnly>{() => <ui.Toaster />}</ClientOnly>
+              <PostHogRoot config={clientSideConfig.posthog} userId={user?.id}>
+                <NavigationTracker />
+                <Outlet />
+                <ClientOnly>{() => <ui.Toaster />}</ClientOnly>
+              </PostHogRoot>
             </MyUserProvider>
           </ThemeProvider>
         </DeploymentProvider>

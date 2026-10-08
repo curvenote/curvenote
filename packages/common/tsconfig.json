@@ -1,8 +1,11 @@
 {
-  "extends": "../tsconfig/base.json",
-  "include": ["."],
-  "exclude": ["dist", "build", "node_modules", "src/**/*.spec.ts", "tests"],
+  "extends": "@curvenote/tsconfig/node.json",
+  "include": ["src"],
+  "exclude": ["dist", "build", "node_modules", "src/**/*.spec.ts", "src/**/*.test.ts", "tests"],
   "compilerOptions": {
-    "outDir": "dist"
+    // DOM declares the `URL` and `console` globals the redirect matcher uses; base.json is ES2022 only.
+    "lib": ["ES2022", "DOM"],
+    "outDir": "dist",
+    "rootDir": "src"
   }
 }

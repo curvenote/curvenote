@@ -2,6 +2,7 @@ import { cn } from '../utils/cn.js';
 import { getStatusButtonClasses } from '../utils/status.js';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { ArrowTopRightOnSquareIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
+import { HelpCircle } from 'lucide-react';
 import type { Workflow, WorkflowTransition } from '../workflow/types.js';
 import { LoadingSpinner } from './LoadingSpinner.js';
 
@@ -43,6 +44,7 @@ export function SubmissionActionsDropdown({
   buildUrl,
   canUpdateStatus,
   onClickAction,
+  blockedTransitions,
   compact = false,
 }: {
   workflow: Workflow;
@@ -54,6 +56,10 @@ export function SubmissionActionsDropdown({
   buildUrl?: string;
   canUpdateStatus?: boolean;
   onClickAction: (status: string) => any;
+  blockedTransitions?: {
+    reason: (transition: WorkflowTransition) => string | undefined;
+    onClick: (transition: WorkflowTransition) => void;
+  };
   compact?: boolean;
 }) {
   const transitions = canUpdateStatus
@@ -149,20 +155,32 @@ export function SubmissionActionsDropdown({
           {transitions.length > 0 && (
             <DropdownMenu.Separator className="h-[1px] bg-gray-300 m-[5px]" />
           )}
-          {transitions.map((tr: WorkflowTransition) => (
-            <DropdownMenu.Item
-              key={`${keyStub}-actions-${tr.name}`}
-              title={tr.help}
-              className="group leading-none text-stone-800 rounded-[3px] flex items-center h-[2rem] p-2 relative pl-[25px] select-none outline-hidden data-disabled:text-stone-800 data-disabled:pointer-events-none data-highlighted:bg-stone-100 data-highlighted:text-stone-800 cursor-default"
-              onClick={(e) => {
-                e.stopPropagation();
-                e.currentTarget.blur();
-                onClickAction(tr.targetStateName);
-              }}
-            >
-              {`${tr.labels.button}...`}
-            </DropdownMenu.Item>
-          ))}
+          {transitions.map((tr: WorkflowTransition) => {
+            const blockedReason = blockedTransitions?.reason(tr);
+            return (
+              <DropdownMenu.Item
+                key={`${keyStub}-actions-${tr.name}`}
+                title={blockedReason ?? tr.help}
+                className={cn(
+                  'group leading-none rounded-[3px] flex items-center h-[2rem] p-2 relative pl-[25px] select-none outline-hidden data-highlighted:bg-stone-100',
+                  blockedReason
+                    ? 'text-stone-500 data-highlighted:text-stone-700 cursor-pointer'
+                    : 'text-stone-800 data-highlighted:text-stone-800 data-disabled:text-stone-800 data-disabled:pointer-events-none cursor-default',
+                )}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  e.currentTarget.blur();
+                  if (blockedReason) blockedTransitions?.onClick(tr);
+                  else onClickAction(tr.targetStateName);
+                }}
+              >
+                {`${tr.labels.button}...`}
+                {blockedReason && (
+                  <HelpCircle className="ml-auto pl-[20px] box-content w-4 h-4" aria-hidden />
+                )}
+              </DropdownMenu.Item>
+            );
+          })}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

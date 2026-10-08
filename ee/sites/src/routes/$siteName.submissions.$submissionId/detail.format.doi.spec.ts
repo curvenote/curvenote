@@ -21,6 +21,8 @@ function createActivity(overrides: Partial<SubmissionDetailRow['activity'][numbe
   };
 }
 
+const DOI_VIEWER = { canSeeDoi: true };
+
 function createRow(activities: SubmissionDetailRow['activity']): SubmissionDetailRow {
   return {
     id: 'submission-1',
@@ -76,7 +78,7 @@ describe('formatDetailActivity - DOI Registration', () => {
       }),
     ]);
 
-    const { submission } = formatSubmissionDetailSubmission(createContext(), row);
+    const { submission } = formatSubmissionDetailSubmission(createContext(), row, DOI_VIEWER);
 
     expect(submission.activity[0].doi_registration).toEqual({ doi: '10.1/x' });
   });
@@ -88,7 +90,7 @@ describe('formatDetailActivity - DOI Registration', () => {
         data: { doi: '10.62329/abc', depositId: 'dep-1', error: 'cvc-complex-type.2.4.a' },
       }),
     ]);
-    const { submission } = formatSubmissionDetailSubmission(createContext(), row);
+    const { submission } = formatSubmissionDetailSubmission(createContext(), row, DOI_VIEWER);
     expect(submission.activity[0].doi_registration).toEqual({
       doi: '10.62329/abc',
       reason: 'Crossref rejected the metadata. Fix the submission and retry.',
@@ -103,10 +105,25 @@ describe('formatDetailActivity - DOI Registration', () => {
         data: { doi: '10.62329/abc', depositId: 'dep-1', error: 'internal_error' },
       }),
     ]);
-    const { submission } = formatSubmissionDetailSubmission(createContext(), row);
+    const { submission } = formatSubmissionDetailSubmission(createContext(), row, DOI_VIEWER);
     expect(submission.activity[0].doi_registration).toEqual({
       doi: '10.62329/abc',
       reason: "We couldn't submit the registration to Crossref. No DOI was registered.",
+    });
+  });
+
+  test('a failed registration shows its linked reason as plain text', () => {
+    const row = createRow([
+      createActivity({
+        activity_type: 'DOI_REGISTRATION_FAILED',
+        data: { doi: '10.62329/abc', depositId: 'dep-1', error: 'site_credentials_rejected' },
+      }),
+    ]);
+    const { submission } = formatSubmissionDetailSubmission(createContext(), row, DOI_VIEWER);
+    expect(submission.activity[0].doi_registration).toEqual({
+      doi: '10.62329/abc',
+      reason:
+        "Crossref did not accept the registration credentials for this Site. Contact Curvenote support to check the connection. Retry once it's fixed.",
     });
   });
 
@@ -117,7 +134,7 @@ describe('formatDetailActivity - DOI Registration', () => {
         data: { doi: '10.62329/abc', depositId: 'dep-1', warning: 'Added with conflict' },
       }),
     ]);
-    const { submission } = formatSubmissionDetailSubmission(createContext(), row);
+    const { submission } = formatSubmissionDetailSubmission(createContext(), row, DOI_VIEWER);
     expect(submission.activity[0].doi_registration).toEqual({
       doi: '10.62329/abc',
       warning: 'Added with conflict',
@@ -132,10 +149,29 @@ describe('formatDetailActivity - DOI Registration', () => {
       }),
     ]);
 
-    const { submission } = formatSubmissionDetailSubmission(createContext(), row);
+    const { submission } = formatSubmissionDetailSubmission(createContext(), row, DOI_VIEWER);
 
     expect(submission.activity[0].doi_registration).toEqual({ doi: '10.3/z' });
   });
+
+  test.each(['DOI_REGISTRATION_STARTED', 'DOI_REGISTRATION_FAILED', 'DOI_REGISTRATION_COMPLETED'])(
+    '%s gives no DOI to a viewer who cannot see DOIs',
+    (activity_type) => {
+      const row = createRow([
+        createActivity({
+          activity_type,
+          data: { doi: '10.62329/abc', depositId: 'dep-1', error: 'internal_error' },
+        }),
+      ]);
+
+      const { submission } = formatSubmissionDetailSubmission(createContext(), row, {
+        canSeeDoi: false,
+      });
+
+      expect(submission.activity[0].activity_type).toBe(activity_type);
+      expect(submission.activity[0].doi_registration).toBeUndefined();
+    },
+  );
 
   test('SUBMISSION_KIND_CHANGE activity does not have doi_registration', () => {
     const row = createRow([
@@ -146,7 +182,7 @@ describe('formatDetailActivity - DOI Registration', () => {
       }),
     ]);
 
-    const { submission } = formatSubmissionDetailSubmission(createContext(), row);
+    const { submission } = formatSubmissionDetailSubmission(createContext(), row, DOI_VIEWER);
 
     expect(submission.activity[0].doi_registration).toBeUndefined();
   });
@@ -160,18 +196,18 @@ describe('formatDetailSiteWork - DOI precedence', () => {
       work: { doi: '10.1/work', key: null },
     };
     row.versions[0].work_version.doi = '10.1/version';
-    const { versions } = formatSubmissionDetailSubmission(createContext(), row);
+    const { versions } = formatSubmissionDetailSubmission(createContext(), row, DOI_VIEWER);
     expect(versions[0].site_work.doi).toBe('10.62329/registered');
   });
 
   test('without a registration the work version DOI, then the work DOI, still show', () => {
     const row = { ...createRow([]), work: { doi: '10.1/work', key: null } };
-    expect(formatSubmissionDetailSubmission(createContext(), row).versions[0].site_work.doi).toBe(
-      '10.1/work',
-    );
+    expect(
+      formatSubmissionDetailSubmission(createContext(), row, DOI_VIEWER).versions[0].site_work.doi,
+    ).toBe('10.1/work');
     row.versions[0].work_version.doi = '10.1/version';
-    expect(formatSubmissionDetailSubmission(createContext(), row).versions[0].site_work.doi).toBe(
-      '10.1/version',
-    );
+    expect(
+      formatSubmissionDetailSubmission(createContext(), row, DOI_VIEWER).versions[0].site_work.doi,
+    ).toBe('10.1/version');
   });
 });

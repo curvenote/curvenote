@@ -2,8 +2,13 @@ import { uuidv7 } from 'uuidv7';
 import type { Prisma } from '@curvenote/scms-db';
 import { ActivityType } from '@curvenote/scms-db';
 import type { SiteDoiConfigMode, SiteDoiConfigStatus } from '@curvenote/scms-core';
-import { DOI_REGISTRATION_STATUS } from '@curvenote/scms-core';
+import {
+  DOI_CONTENT_TYPE,
+  DOI_REGISTRATION_STATUS,
+  LIVE_DOI_REGISTRATION_STATUSES,
+} from '@curvenote/scms-core';
 import { writeSiteDoiConfigActivity } from './activity.server.js';
+import { FAILED_AFTER_CROSSREF_RECEIVED } from './journal.db.server.js';
 import { STALE } from './errors.js';
 import type {
   DoiActor,
@@ -14,6 +19,7 @@ import type {
   DoiIntent,
   DoiResult,
   DoiTx,
+  JournalSnapshot,
   KindMappingSnapshot,
   SiteDoiConfigDTO,
 } from './types.js';
@@ -127,7 +133,8 @@ export async function dbGetRoleBoundBy(client: DoiDeps['prisma'], siteId: string
 
 /**
  * A registered DOI must keep resolving under the prefix and role it was deposited with, and a
- * deposit in flight must be able to finish polling. Either one blocks unlink and reset.
+ * deposit in flight must be able to finish polling. Either one blocks unlink and reset, and so does
+ * a journal Crossref may have created from a Journal Article that then failed.
  */
 export async function dbSiteHasLiveRegistrations(
   client: Pick<DoiDeps['prisma'], 'doiRegistration'>,
@@ -136,13 +143,30 @@ export async function dbSiteHasLiveRegistrations(
   const found = await client.doiRegistration.findFirst({
     where: {
       site_id: siteId,
-      status: {
-        in: [DOI_REGISTRATION_STATUS.REGISTERED, DOI_REGISTRATION_STATUS.SUBMITTING],
-      },
+      OR: [
+        {
+          status: {
+            in: [DOI_REGISTRATION_STATUS.REGISTERED, DOI_REGISTRATION_STATUS.SUBMITTING],
+          },
+        },
+        { content_type: DOI_CONTENT_TYPE.JOURNAL_ARTICLE, ...FAILED_AFTER_CROSSREF_RECEIVED },
+      ],
     },
     select: { id: true },
   });
   return found !== null;
+}
+
+export async function dbCountSiteLiveRegistrations(
+  client: Pick<DoiDeps['prisma'], 'doiRegistration'>,
+  siteId: string,
+) {
+  return client.doiRegistration.count({
+    where: {
+      site_id: siteId,
+      status: { in: [...LIVE_DOI_REGISTRATION_STATUSES] },
+    },
+  });
 }
 
 type DoiWrite = {
@@ -153,17 +177,26 @@ type DoiWrite = {
   onUnique: DoiFailure;
   /** Logged with the write; see writeSiteDoiConfigActivity. */
   kinds?: KindMappingSnapshot[];
+  /** Logged with the write; see writeSiteDoiConfigActivity. */
+  journal?: JournalSnapshot | null;
 };
+
+/** Thrown inside a `commitDoiWrite` callback to roll the write back and answer with `failure`. */
+export class DoiWriteRefused extends Error {
+  constructor(readonly failure: DoiFailure) {
+    super(failure.error);
+  }
+}
 
 /**
  * Run a write and its SITE_DOI_CONFIG_UPDATED activity in one transaction, so every change is
  * logged with who made it. `fn` returns the row after the write, or null when it deleted it.
  *
  * The two expected Prisma errors become results. P2002 (unique violation) is mapped by the caller,
- * which knows the only unique constraint its write can hit: `site_id` on create, the custom
- * prefix/role pair on bind. We do not read `meta.target`, because the pair index is raw SQL that
- * Prisma's schema does not know. P2025 (no row matched `id` + `occ`) means another request changed
- * or removed the row.
+ * which knows the unique constraints its write can hit: `site_id` on create, the custom
+ * prefix/role pair on bind, `site_id` or the journal DOI on a journal save. We do not read
+ * `meta.target`, because the pair and journal DOI indexes are raw SQL that Prisma's schema does
+ * not know. P2025 (no row matched the `where`) means another request changed or removed the row.
  */
 export async function commitDoiWrite(
   deps: DoiDeps,
@@ -179,11 +212,15 @@ export async function commitDoiWrite(
         action: write.action,
         config: written ? toSnapshot(written) : null,
         kinds: write.kinds,
+        journal: write.journal,
       });
       return written;
     });
     return { ok: true, config: row ? toDTO(row) : null };
   } catch (e: any) {
+    if (e instanceof DoiWriteRefused) {
+      return e.failure;
+    }
     if (e?.code === 'P2002') {
       return write.onUnique;
     }

@@ -1,20 +1,32 @@
 import { generateDoi } from 'crossref-utils-sdk';
 import { uuidv7 } from 'uuidv7';
+import type { Workflow } from '@curvenote/scms-core';
 import type { SiteContext } from '@curvenote/scms-server';
 import { getPrismaClient } from '@curvenote/scms-server';
-import { crossrefCredentialsFromConfig } from '../crossref/client.server.js';
+import {
+  hasCrossrefBlock,
+  registrationCredentialsFromConfig,
+} from '../registration/config.server.js';
 import { assembleDeposit } from './assemble.server.js';
 import type { DepositIssue, DepositSummary } from './types.js';
 
 export type DoiReadiness =
   | { kind: 'not_configured' }
   | { kind: 'not_published' }
+  | { kind: 'rejected' }
+  | { kind: 'unsupported_workflow' }
   /** The check itself failed (CDN unreachable, unexpected error); nothing is known about the data. */
   | { kind: 'unavailable' }
   | { kind: 'blocked'; issues: DepositIssue[] }
   | { kind: 'ready'; prefix: string; warnings: DepositIssue[]; summary: DepositSummary };
 
+/**
+ * DOI code recognizes workflow states by name: a PUBLISHED version is what gets registered, and a
+ * REJECTED latest version picks the rejection copy. A workflow without PUBLISHED cannot register
+ * DOIs; one that rejects under another name shows the not_published copy for those submissions.
+ */
 const PUBLISHED = 'PUBLISHED';
+const REJECTED = 'REJECTED';
 
 /** Overlaps the detail page's versions on purpose: keeps readiness self-contained for one small query. */
 async function dbLoadSubmissionForDoi(siteId: string, submissionId: string) {
@@ -31,28 +43,38 @@ async function dbLoadSubmissionForDoi(siteId: string, submissionId: string) {
   });
 }
 
-async function checkDoiReadiness(ctx: SiteContext, submissionId: string): Promise<DoiReadiness> {
+async function checkDoiReadiness(
+  ctx: SiteContext,
+  submissionId: string,
+  workflow: Workflow,
+): Promise<DoiReadiness> {
   let depositorEmail: string;
   let deploymentPrefix: string;
   let resourceUrlBase: string;
   try {
-    const creds = crossrefCredentialsFromConfig(ctx.$config);
+    const creds = registrationCredentialsFromConfig(ctx.$config);
     depositorEmail = creds.depositorEmail;
     deploymentPrefix = creds.prefix;
     resourceUrlBase = creds.resourceUrlBase;
   } catch (error: any) {
-    // Most deployments have no api.crossref yet, so its absence stays quiet. A block that is
-    // present but invalid (e.g. test host without allowTestHost) is a deployment mistake.
-    if (ctx.$config.api?.crossref) {
-      console.error('[doi] api.crossref is invalid', error?.message);
+    // Most deployments have no Crossref config yet, so only a present block is worth logging.
+    if (hasCrossrefBlock(ctx.$config.app?.extensions?.sites)) {
+      console.error('[doi] DOI registration config is invalid', error?.message);
     }
     return { kind: 'not_configured' };
   }
 
+  if (!workflow.states[PUBLISHED]?.published) {
+    return { kind: 'unsupported_workflow' };
+  }
+
   const row = await dbLoadSubmissionForDoi(ctx.site.id, submissionId);
-  const published = row?.versions.find((version) => version.status === PUBLISHED);
-  if (!row || !published) {
+  if (!row) {
     return { kind: 'not_published' };
+  }
+  const published = row.versions.find((version) => version.status === PUBLISHED);
+  if (!published) {
+    return { kind: row.versions[0]?.status === REJECTED ? 'rejected' : 'not_published' };
   }
 
   // The site's own prefix when it has a DOI config; otherwise the mapper blocks with
@@ -64,7 +86,7 @@ async function checkDoiReadiness(ctx: SiteContext, submissionId: string): Promis
     depositorEmail,
     resourceUrlBase,
   });
-  if (!assembled.summary) {
+  if (!assembled.ready) {
     return {
       kind: 'blocked',
       issues: assembled.issues.filter((issue) => issue.severity === 'blocking'),
@@ -82,9 +104,10 @@ async function checkDoiReadiness(ctx: SiteContext, submissionId: string): Promis
 export async function loadDoiReadiness(
   ctx: SiteContext,
   submissionId: string,
+  workflow: Workflow,
 ): Promise<DoiReadiness> {
   try {
-    return await checkDoiReadiness(ctx, submissionId);
+    return await checkDoiReadiness(ctx, submissionId, workflow);
   } catch (error: any) {
     console.error('[doi] readiness check failed', submissionId, error?.message);
     return { kind: 'unavailable' };

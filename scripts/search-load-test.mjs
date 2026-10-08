@@ -70,7 +70,7 @@ const SEARCH_PARAMETERS = [
 function usage() {
   console.error('Usage: node scripts/search-load-test.mjs "<reader-search-url>"');
   console.error(
-    'Example: node scripts/search-load-test.mjs "https://openrxiv-scms.curvenote.dev/v1/sites/demo/works"',
+    'Example: node scripts/search-load-test.mjs "https://scms.example.com/v1/sites/demo/works"',
   );
 }
 

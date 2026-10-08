@@ -1,11 +1,13 @@
 import type { FileUploadResponse, UploadFileInfo } from '@curvenote/blocks';
 export type { UploadFileInfo, FileUploadResponse, SignedUploadInfo } from '@curvenote/blocks';
 import type { CheckDTO } from './checks.js';
-import type { JournalThemeConfig } from './journal.js';
+import type { SiteThemeConfig } from './journal.js';
 import type { MystPlugin } from 'myst-common';
 export * from './journal.js';
 export * from './checks.js';
 export * from './tasks.js';
+export * from './design.js';
+export * from './redirects.js';
 
 export type HostSpec = { cdn: string; key: string; query?: string };
 export type Host = string | HostSpec;
@@ -26,7 +28,8 @@ export type SocialSite =
   | 'discord'
   | 'website'
   | 'youtube'
-  | 'discourse';
+  | 'discourse'
+  | 'semble';
 
 export type SocialLink = {
   kind: SocialSite | string;
@@ -52,12 +55,13 @@ export type SiteConfig = {
   favicon?: string;
   tagline?: string;
   logo: string;
+  logo_url?: string;
   logo_dark?: string;
   footer_logo?: string;
   footer_logo_dark?: string;
   footer_links?: FooterLink[][];
   social_links?: SocialLink[];
-  theme_config?: JournalThemeConfig;
+  theme_config?: SiteThemeConfig;
   collections: CollectionSummaryDTO[]; // is this needed on the site?
 };
 
@@ -147,6 +151,7 @@ export type WorkVersion = {
   id: string;
   date_created: string;
   cdn?: string;
+  /** Myst/CDN bundle key when using a normal CDN; when `cdn` is `atproto`, the `at://…/site.standard.document/…` URI of the record. */
   cdn_key?: string;
   cdn_query?: string;
   title: string;
@@ -156,6 +161,7 @@ export type WorkVersion = {
   doi?: string;
   collection: Pick<CollectionDTO, 'id' | 'name' | 'slug' | 'content' | 'open' | 'workflow'>;
   canonical?: boolean;
+  /** Submission/work-version tags, including version tags such as `v1`, `v2`. */
   tags?: string[];
 };
 

@@ -1,5 +1,42 @@
 # @curvenote/scms-sites-ext
 
+## 0.30.0
+
+### Minor Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - DOI Registration has a Site type card: a Site Admin marks the Site as a Journal and sets up the
+  journal its Journal Articles are registered under, picking it up from Crossref when Crossref
+  already has it, or entering a new one that Crossref creates with the first article.
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The submission page names a DOI that is still being registered only to members who can see DOIs. Other members still see unpublish as unavailable and can contact Curvenote, and the timeline shows them DOI registration events without the DOI or the failure details.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A submission with a DOI registered or being registered can no longer be unpublished or retracted, from the site, the API, the jobs endpoint or a queued job, and a Site with such DOIs can no longer be made private; a Curvenote system admin still can, after a warning that names the DOI on the submission page and counts the DOIs that break in the Site settings. The submission page and the Site settings show those actions as unavailable with a way to contact Curvenote, and a refused change now shows a message. DOI registration waits until an unpublish in progress finishes, and a private Site cannot register DOIs: it no longer shows Register, Retry or DOI Registration.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Show the publication date in the Register DOI dialog as the calendar day sent to Crossref. It was
+  formatted from a UTC timestamp in the browser's timezone, so users west of UTC saw the day before.
+  Publication dates stored with a time now show their UTC day everywhere (submission details,
+  listing, DOI dialog), matching the deposit. Add `utcDayFromDate` to `@curvenote/scms-core` for the
+  UTC calendar day of a `Date`.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The Register DOI dialog lists missing authors, abstract and license as separate recommended-metadata
+  warnings. Any license with a URL is now deposited, not only Creative Commons ones. MyST collaborations
+  are deposited as Crossref organizations, and a person with a single name now blocks registration
+  instead of being left out of the record.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Send PostHog events for the life of a DOI registration: `doi_registration_attempted`, `doi_registration_succeeded`, `doi_registration_failed` and `doi_registration_refused`. Adds `captureServerEvent` (never throws, short timeout) to `@curvenote/scms-server` and the `analytics.posthog.apiName` and `analytics.posthog.environment` options. A refused registration now carries a coarse `code`.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Journal setup fixes: journal saves and removal no longer carry a version from the browser; Crossref ISSNs are compared normalized and a mismatch points at the field that differs; an unchanged save writes nothing; a locked journal reads as locked; the lookup offers Cancel before it finds anything; Curvenote's prefix is no longer called the Site's own.
+
+- Updated dependencies:
+  - @curvenote/common@0.11.0
+  - @curvenote/scms-server@0.30.0
+  - @curvenote/scms-core@0.30.0
+  - @curvenote/cdn@0.11.0
+  - @curvenote/check-definitions@0.17.6
+  - @curvenote/scms-db@0.30.0
+
 ## 0.29.0
 
 ### Minor Changes
@@ -23,27 +60,27 @@
 
 ### Minor Changes
 
-- [#1098](https://github.com/curvenote/curvenote/pull/1098) [`4b20cec`](https://github.com/curvenote/curvenote/commit/4b20cec34fc1ae71b276b7ed2e30540b4fbb2e7c) Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Crossref deposit builder (`assembleDeposit` over crossref-utils-sdk). The submission detail DOI row checks deposit readiness, lists what is missing, and opens a Register DOI dialog summarising what Crossref would receive. Register is disabled and no DOI is reserved yet (CN-2509).
+- [#1098](https://github.com/curvenote/curvenote/pull/1098) [`4b20cec`](https://github.com/curvenote/curvenote/commit/4b20cec34fc1ae71b276b7ed2e30540b4fbb2e7c) Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Crossref deposit builder (`assembleDeposit` over crossref-utils-sdk). The submission detail DOI row checks deposit readiness, lists what is missing, and opens a Register DOI dialog summarising what Crossref would receive. Register is disabled and no DOI is reserved yet.
 
-- [#1099](https://github.com/curvenote/curvenote/pull/1099) [`a6bcd5d`](https://github.com/curvenote/curvenote/commit/a6bcd5dcbf271ce3fb3728183fbaac0f11144780) Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Register DOIs: the Register DOI dialog reserves a DOI under the site's prefix, stores the deposit XML and posts it to Crossref from a `CROSSREF_DEPOSIT` job. The submission DOI row shows the registration in progress, or unsuccessful with Retry. The result poll arrives in CN-2582 (CN-2581).
+- [#1099](https://github.com/curvenote/curvenote/pull/1099) [`a6bcd5d`](https://github.com/curvenote/curvenote/commit/a6bcd5dcbf271ce3fb3728183fbaac0f11144780) Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Register DOIs: the Register DOI dialog reserves a DOI under the site's prefix, stores the deposit XML and posts it to Crossref from a `CROSSREF_DEPOSIT` job. The submission DOI row shows the registration in progress, or unsuccessful with Retry. The result poll arrives in a later release.
 
 - [#1099](https://github.com/curvenote/curvenote/pull/1099) [`749e4a3`](https://github.com/curvenote/curvenote/commit/749e4a36cd81e64c3b9591d807ecea26a8d5be23) Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Show each step of a DOI registration in the submission DOI row: sending, waiting for Crossref,
   registered (with Crossref's warning, if any), or unsuccessful with a readable reason and Retry. The
   row refreshes itself while Crossref works, and the timeline shows the result with the same reason.
   A DOI registered on the submission now wins over the work's DOI in the site submissions list and on
-  the work's submission page. The failed activity reads "DOI registration unsuccessful" (CN-2582).
+  the work's submission page. The failed activity reads "DOI registration unsuccessful".
 
 - [#1099](https://github.com/curvenote/curvenote/pull/1099) [`67959cf`](https://github.com/curvenote/curvenote/commit/67959cfc8ef1dacb33903ec08274244dae4fb2b3) Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Follow a DOI deposit up with Crossref: a `CROSSREF_POLL` job reads the deposit's result, rescheduling
   itself until Crossref has processed it (72 hours at most), and settles the registration. On success
   it sets `Submission.doi`, so the DOI resolves through the platform lookup; on failure it keeps
-  Crossref's message on the deposit (CN-2582).
+  Crossref's message on the deposit.
 
 - [#1099](https://github.com/curvenote/curvenote/pull/1099) [`3a0c253`](https://github.com/curvenote/curvenote/commit/3a0c253670582c49d2a04fc08f6338d2f3653420) Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Choose which Submission Kinds can register DOIs, and as what: Site > DOI Registration gains an
   Eligible Submission Kinds card (Preprint for now) and a read-only Versioning policy card. Register
   and Retry refuse submissions of a kind that is not eligible, and every existing kind starts not
   eligible, so a site admin enables a kind before its submissions can register. Adds
   `SubmissionKind.doi_content_type`, `DoiRegistration.content_type` (backfilled to `PREPRINT`), and
-  `DOI_CONTENT_TYPE` / `isDoiContentType` in scms-core (CN-2589).
+  `DOI_CONTENT_TYPE` / `isDoiContentType` in scms-core.
 
 - [#1096](https://github.com/curvenote/curvenote/pull/1096) [`a0a1436`](https://github.com/curvenote/curvenote/commit/a0a14367e750a3a306bba5714f0f67fb2d4aa4d2) Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Add the DOI registration foundation: `DoiRegistration`, `DoiDeposit` and `Submission.doi`,
   registration statuses and Crossref job types, a Crossref deposit and result client in the sites

@@ -8,6 +8,7 @@ import {
   dbUpdateDoiConfig,
 } from './db.server.js';
 import { DOI_ERRORS, STALE } from './errors.js';
+import { dbDeleteJournal, dbGetJournal } from './journal.db.server.js';
 import type { DoiActor, DoiDeps, DoiFailure, DoiResult } from './types.js';
 import { ROLE_RE, lookupOwner, validateRole } from './validation.server.js';
 
@@ -119,6 +120,8 @@ export type ResetConfigInput = {
  * It stops being theirs once a Curvenote system admin has validated and linked a Crossref role:
  * that binding is our work and frees the prefix/role pair for other Sites, so only a system admin
  * can throw it away. Registered DOIs, or a registration in progress, block it for everyone.
+ *
+ * The journal goes too: its DOI was checked against the prefix being removed.
  */
 export async function resetConfig(deps: DoiDeps, input: ResetConfigInput): Promise<DoiResult> {
   const existing = await dbGetDoiConfig(deps.prisma, input.siteId);
@@ -133,11 +136,21 @@ export async function resetConfig(deps: DoiDeps, input: ResetConfigInput): Promi
   if (await dbSiteHasLiveRegistrations(deps.prisma, input.siteId)) {
     return HAS_REGISTRATIONS;
   }
+  const journal = await dbGetJournal(deps.prisma, input.siteId);
   return commitDoiWrite(
     deps,
-    { siteId: input.siteId, actor: input.actor, action: 'reset', onUnique: STALE },
+    {
+      siteId: input.siteId,
+      actor: input.actor,
+      action: 'reset',
+      onUnique: STALE,
+      journal: journal ? null : undefined,
+    },
     async (tx) => {
       await dbDeleteDoiConfig(tx, existing);
+      if (journal) {
+        await dbDeleteJournal(tx, input.siteId);
+      }
       return null;
     },
   );

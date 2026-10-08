@@ -39,6 +39,7 @@
     "simple-validators": "^1.0.5"
   },
   "devDependencies": {
+    "@curvenote/tsconfig": "workspace:*",
     "moment": "^2.29.4"
   }
 }

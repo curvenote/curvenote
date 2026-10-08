@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "display": "Node React library",
+  "extends": "./node.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM"],
+    "target": "ES6",
+    "jsx": "react-jsx"
+  }
+}

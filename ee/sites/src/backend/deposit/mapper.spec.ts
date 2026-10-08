@@ -5,10 +5,22 @@ import { toXml } from 'xast-util-to-xml';
 import { publicationDateXml } from 'crossref-utils-sdk';
 import { toDeposit } from './mapper.js';
 import { lapalmaOptions, lapalmaSource } from './fixtures/source.lapalma.js';
+import { em000009Source } from './fixtures/source.em000009.js';
+
+function mapPreprint(...args: Parameters<typeof toDeposit>) {
+  const mapped = toDeposit(...args);
+  if (!mapped.ready) {
+    return { ...mapped, preprint: undefined, summary: undefined };
+  }
+  if (mapped.body.contentType !== 'PREPRINT') {
+    throw new Error(`Expected a Preprint, got ${mapped.body.contentType}`);
+  }
+  return { ...mapped, preprint: mapped.body.preprint };
+}
 
 describe('toDeposit', () => {
   it('blocks a kind that cannot receive DOIs, naming it', () => {
-    const { preprint, issues } = toDeposit(
+    const { preprint, issues } = mapPreprint(
       lapalmaSource({ kind: { title: 'Blog', doiContentType: null } }),
       lapalmaOptions,
     );
@@ -22,7 +34,7 @@ describe('toDeposit', () => {
   });
 
   it('maps a complete source with no issues', () => {
-    const { preprint, batch, issues } = toDeposit(lapalmaSource(), lapalmaOptions);
+    const { preprint, batch, issues } = mapPreprint(lapalmaSource(), lapalmaOptions);
     expect(issues).toEqual([]);
     expect(batch).toEqual({
       id: '019a-batch',
@@ -45,8 +57,9 @@ describe('toDeposit', () => {
   });
 
   it('summarises the same values the preprint is built from', () => {
-    const { summary } = toDeposit(lapalmaSource(), lapalmaOptions);
+    const { summary } = mapPreprint(lapalmaSource(), lapalmaOptions);
     expect(summary).toEqual({
+      contentType: 'PREPRINT',
       title: 'La Palma Seismicity 2021',
       subtitle: 'An analysis of earthquake swarms',
       date: '2022-10-11',
@@ -58,7 +71,7 @@ describe('toDeposit', () => {
   });
 
   it('summarises the calendar day the preprint deposits', () => {
-    const { preprint, summary } = toDeposit(
+    const { preprint, summary } = mapPreprint(
       lapalmaSource({ dates: { submissionPublished: '2026-06-19' } }),
       lapalmaOptions,
     );
@@ -67,12 +80,15 @@ describe('toDeposit', () => {
   });
 
   it('leaves the summary out when something blocks', () => {
-    const { summary } = toDeposit(lapalmaSource({ frontmatter: { authors: [] } }), lapalmaOptions);
+    const { summary } = mapPreprint(
+      lapalmaSource({ frontmatter: { authors: [] } }),
+      lapalmaOptions,
+    );
     expect(summary).toBeUndefined();
   });
 
   it('uses the first publication as posted date, then WorkVersion.date', () => {
-    const withoutSubmission = toDeposit(
+    const withoutSubmission = mapPreprint(
       lapalmaSource({ dates: { workVersion: '2021-11-10T00:00:00.000Z' } }),
       lapalmaOptions,
     );
@@ -80,7 +96,7 @@ describe('toDeposit', () => {
   });
 
   it('blocks on missing title, missing date and inactive site', () => {
-    const { preprint, issues } = toDeposit(
+    const { preprint, issues } = mapPreprint(
       lapalmaSource({
         frontmatter: { authors: [] },
         dates: {},
@@ -97,7 +113,7 @@ describe('toDeposit', () => {
   });
 
   it('warns on missing abstract, license and authors', () => {
-    const { preprint, issues } = toDeposit(
+    const { preprint, issues } = mapPreprint(
       lapalmaSource({
         abstractMdast: undefined,
         frontmatter: { title: 'T', authors: [], license: undefined },
@@ -115,7 +131,7 @@ describe('toDeposit', () => {
   });
 
   it('deposits a non-CC license that has a URL', () => {
-    const { preprint, summary, issues } = toDeposit(
+    const { preprint, summary, issues } = mapPreprint(
       lapalmaSource({
         frontmatter: {
           ...lapalmaSource().frontmatter,
@@ -130,7 +146,7 @@ describe('toDeposit', () => {
   });
 
   it('names a license that has no URL and leaves it out', () => {
-    const { preprint, issues } = toDeposit(
+    const { preprint, issues } = mapPreprint(
       lapalmaSource({
         frontmatter: {
           ...lapalmaSource().frontmatter,
@@ -149,22 +165,21 @@ describe('toDeposit', () => {
     ]);
   });
 
-  it('blocks when a person has a single name', () => {
-    const { preprint, summary, issues } = toDeposit(
+  it('registers a single-name person with a warning', () => {
+    const { preprint, summary, issues } = mapPreprint(
       lapalmaSource({
-        frontmatter: { ...lapalmaSource().frontmatter, authors: [{ name: 'BNextLabs' }] },
+        frontmatter: { ...lapalmaSource().frontmatter, authors: [{ name: 'NorthLabs' }] },
       }),
       lapalmaOptions,
     );
-    expect(preprint).toBeUndefined();
-    expect(summary).toBeUndefined();
-    expect(issues.filter((i) => i.severity === 'blocking').map((i) => i.code)).toEqual([
-      'author_single_name',
-    ]);
+    expect(preprint).toBeDefined();
+    expect(summary?.authors).toEqual([{ name: 'NorthLabs', orcid: undefined }]);
+    expect(issues.filter((i) => i.severity === 'blocking')).toEqual([]);
+    expect(issues.map((i) => i.code)).toContain('author_single_name');
   });
 
   it('omits citations when there are none', () => {
-    const { preprint } = toDeposit(lapalmaSource({ citations: {} }), lapalmaOptions);
+    const { preprint } = mapPreprint(lapalmaSource({ citations: {} }), lapalmaOptions);
     expect(preprint?.citations).toBeUndefined();
   });
 
@@ -187,5 +202,74 @@ describe('toDeposit', () => {
     const before = structuredClone(source.abstractMdast);
     toDeposit(source, lapalmaOptions);
     expect(source.abstractMdast).toEqual(before);
+  });
+});
+
+const emOptions = {
+  ...lapalmaOptions,
+  doi: '10.69761/abcd1234',
+  resourceUrl: 'https://doi.example.com/10.69761/abcd1234',
+};
+
+describe('toDeposit for a Journal Article', () => {
+  it('maps the article and its journal', () => {
+    const mapped = toDeposit(em000009Source(), emOptions);
+    expect(mapped.issues.filter((i) => i.severity === 'blocking')).toEqual([]);
+    expect(mapped).toMatchObject({
+      ready: true,
+      body: {
+        contentType: 'JOURNAL_ARTICLE',
+        journal: { title: 'Elemental Microscopy', abbrevTitle: 'EM', doi: '10.69761/EM' },
+        journalUrl: 'https://www.elementalmicroscopy.org',
+        article: {
+          title: expect.stringMatching(/^Unveiling Interfaces/),
+          publication_dates: [new Date('2025-10-21')],
+          doi_data: { doi: '10.69761/abcd1234' },
+        },
+      },
+      summary: {
+        contentType: 'JOURNAL_ARTICLE',
+        date: '2025-10-21',
+        journal: { title: 'Elemental Microscopy', doi: '10.69761/EM' },
+      },
+    });
+  });
+
+  it.each([
+    ['journal_not_configured', { journal: null }],
+    [
+      'journal_doi_prefix_mismatch',
+      { journal: { title: 'Elemental Microscopy', doi: '10.12345/EM' } },
+    ],
+    ['site_url_missing', { siteUrl: undefined }],
+  ])('blocks with %s', (code, overrides) => {
+    const mapped = toDeposit(em000009Source(overrides), emOptions);
+    expect(mapped.ready).toBe(false);
+    expect(mapped.issues.map((i) => i.code)).toContain(code);
+  });
+
+  it('reads a lowercased journal DOI as the same prefix', () => {
+    const { issues } = toDeposit(
+      em000009Source({ journal: { title: 'Elemental Microscopy', doi: '10.69761/em' } }),
+      emOptions,
+    );
+    expect(issues.map((i) => i.code)).not.toContain('journal_doi_prefix_mismatch');
+  });
+
+  it('adds no warning for a journal without ISSN', () => {
+    const { issues } = toDeposit(em000009Source(), emOptions);
+    expect(issues.map((i) => i.code).filter((c) => c.includes('issn'))).toEqual([]);
+  });
+
+  it('never checks the journal for a Preprint', () => {
+    const { preprint, issues } = mapPreprint(lapalmaSource({ journal: null }), lapalmaOptions);
+    expect(preprint).toBeDefined();
+    expect(issues.map((i) => i.code).filter((c) => c.startsWith('journal_'))).toEqual([]);
+  });
+
+  it('blocks a Preprint on a site without a domain, since its DOI would have nowhere to open', () => {
+    const mapped = toDeposit(lapalmaSource({ siteUrl: undefined }), lapalmaOptions);
+    expect(mapped.ready).toBe(false);
+    expect(mapped.issues.map((i) => i.code)).toContain('site_url_missing');
   });
 });

@@ -6,7 +6,7 @@
     "name": "science",
     "title": "Science",
     "description": "A scientific journal",
-    "submission_cdn": "https://prv.curvenote.dev/",
+    "submission_cdn": "https://prv.curvenote.example/",
     "favicon": "https://localhost:3031/logos/curvenote/favicon.ico",
     "tagline": "Digital transformation towards geosciences 4.0",
     "content": "science-content.curve.space",
@@ -67,14 +67,14 @@
         {
           "id": "cdd87129-6ea8-4ed5-8c9f-14aa94a60a01",
           "cdn_key": "tests/058beab0-a837-423b-90d4-db1353b50821",
-          "cdn": "https://cdn.curvenote.dev/",
+          "cdn": "https://cdn.curvenote.example/",
           "date_created": "2022-05-11T00:00:00.000Z",
           "canonical": false
         },
         {
           "id": "c29ed7d3-53e5-4b98-ba16-752f16fd9eac",
           "cdn_key": "tests/6cec16c6-dccc-4f88-b850-9e2203e86c1c",
-          "cdn": "https://cdn.curvenote.dev/",
+          "cdn": "https://cdn.curvenote.example/",
           "date_created": "2022-05-11T00:00:00.000Z",
           "canonical": true
         }
@@ -93,7 +93,7 @@
         {
           "id": "943ef9fc-1f48-409b-958c-1a4a6238c702",
           "cdn_key": "tests/6738b173-0acc-469d-9a8d-85fddf58414d",
-          "cdn": "https://cdn.curvenote.dev/",
+          "cdn": "https://cdn.curvenote.example/",
           "date_created": "2022-06-30T00:00:00.000Z",
           "canonical": true
         }

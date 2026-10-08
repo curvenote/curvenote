@@ -12,18 +12,22 @@ const server = vi.hoisted(() => ({ prisma: { submissionVersion: { findUnique: vi
 vi.mock('@curvenote/scms-server', () => ({
   getPrismaClient: async () => server.prisma,
   getSignedCDNQuery: () => 'Signature=abc',
+  createSiteRootUrl: (site: { domains: { default: boolean; hostname: string }[] }) => {
+    const domain = site.domains.find((d) => d.default) ?? site.domains[0];
+    return domain ? `https://${domain.hostname}` : undefined;
+  },
 }));
 
 import { loadDepositSource } from './source.server.js';
 
-const ctx = { privateCdnUrls: () => new Set(['https://prv.curvenote.dev/']) } as any;
+const ctx = { privateCdnUrls: () => new Set(['https://prv.curvenote.example/']) } as any;
 
 function row() {
   return {
     id: 'sv-1',
     date_published: '2022-10-12T00:00:00.000Z',
     work_version: {
-      cdn: 'https://prv.curvenote.dev/',
+      cdn: 'https://prv.curvenote.example/',
       cdn_key: 'abc.def',
       title: 'DB title',
       date: '2021-11-10',
@@ -44,7 +48,18 @@ function row() {
         content: { title: 'Research Article' },
         doi_content_type: 'PREPRINT',
       },
-      site: { doiConfig: { status: 'ACTIVE', prefix: '10.62329', role: null } },
+      site: {
+        domains: [{ default: true, hostname: 'www.elementalmicroscopy.org' }],
+        doiConfig: { status: 'ACTIVE', prefix: '10.62329', role: null },
+        doiContainer: {
+          type: 'JOURNAL',
+          title: 'Elemental Microscopy',
+          abbrev_title: 'EM',
+          doi: '10.62329/EM',
+          issn_electronic: null,
+          issn_print: '0317-8471',
+        },
+      },
     },
   };
 }
@@ -74,8 +89,8 @@ const page = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  cdn.getCdnLocation.mockResolvedValue({ cdn: 'https://prv.curvenote.dev/', key: 'abc.def' });
-  cdn.getCdnBaseUrl.mockResolvedValue('https://prv.curvenote.dev/abc/def/');
+  cdn.getCdnLocation.mockResolvedValue({ cdn: 'https://prv.curvenote.example/', key: 'abc.def' });
+  cdn.getCdnBaseUrl.mockResolvedValue('https://prv.curvenote.example/abc/def/');
   cdn.getConfig.mockResolvedValue({
     projects: [
       { title: 'Project title', license: { content: { CC: true, url: 'https://cc/by' } } },
@@ -101,12 +116,12 @@ describe('loadDepositSource', () => {
     expect(source.doiConfig).toEqual({ status: 'ACTIVE', prefix: '10.62329', role: null });
     expect(source.kind).toEqual({ title: 'Research Article', doiContentType: 'PREPRINT' });
     expect(cdn.getConfig).toHaveBeenCalledWith({
-      cdn: 'https://prv.curvenote.dev/',
+      cdn: 'https://prv.curvenote.example/',
       key: 'abc.def',
       query: 'Signature=abc',
     });
     expect(cdn.getPage).toHaveBeenCalledWith(
-      { cdn: 'https://prv.curvenote.dev/', key: 'abc.def', query: 'Signature=abc' },
+      { cdn: 'https://prv.curvenote.example/', key: 'abc.def', query: 'Signature=abc' },
       { loadIndexPage: true },
     );
   });
@@ -129,7 +144,7 @@ describe('loadDepositSource', () => {
       ...row(),
       submission: {
         ...row().submission,
-        kind: { name: 'Article', content: {}, doi_content_type: 'JOURNAL_ARTICLE' },
+        kind: { name: 'Article', content: {}, doi_content_type: 'DATASET' },
       },
     });
     const source = await loadDepositSource(ctx, 'sv-1');
@@ -169,5 +184,32 @@ describe('loadDepositSource', () => {
       work_version: { ...row().work_version, cdn: null },
     });
     await expect(loadDepositSource(ctx, 'sv-1')).rejects.toMatchObject({ code: 'no_cdn' });
+  });
+
+  it('reads the journal and the Site URL', async () => {
+    server.prisma.submissionVersion.findUnique.mockResolvedValue(row());
+    const source = await loadDepositSource(ctx, 'sv-1');
+    expect(source.journal).toEqual({
+      title: 'Elemental Microscopy',
+      abbrevTitle: 'EM',
+      doi: '10.62329/EM',
+      issnElectronic: undefined,
+      issnPrint: '0317-8471',
+    });
+    expect(source.siteUrl).toBe('https://www.elementalmicroscopy.org');
+  });
+
+  it('has no journal and no Site URL when the Site has neither', async () => {
+    const base = row();
+    server.prisma.submissionVersion.findUnique.mockResolvedValue({
+      ...base,
+      submission: {
+        ...base.submission,
+        site: { ...base.submission.site, domains: [], doiContainer: null },
+      },
+    });
+    const source = await loadDepositSource(ctx, 'sv-1');
+    expect(source.journal).toBeNull();
+    expect(source.siteUrl).toBeUndefined();
   });
 });

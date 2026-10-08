@@ -208,7 +208,7 @@ Launchers share a pattern: brief loading state → POST `get-drafts` → resume 
 | Response | JSON `{ intent: 'create-deposit', workId, submissionVersionId }` |
 | Navigate | `/app/works/:workId/site/pmc/deposit/:submissionVersionId` |
 
-**Route:** `extensions/hhmi-os-ext/packages/pmc/src/routes/pmc.tsx`  
+**Route:** `extensions/demo-ext/packages/pmc/src/routes/pmc.tsx`  
 **UI:** `PMCDepositLauncher.tsx`
 
 ```mermaid
@@ -351,16 +351,16 @@ Paths relative to repository root.
 | Dashboard tasks | `platform/scms/app/routes/app/dashboard/route.tsx` |
 | Built-in Check My Work card | `packages/scms-core/src/modules/builtinTasks/AutomatedChecksTaskCard.tsx` |
 
-### PMC extension (hhmi-os-ext)
+### PMC extension
 
 | Purpose | Location |
 |---------|----------|
-| PMC task card | `extensions/hhmi-os-ext/packages/pmc/src/DepositTaskCard.tsx` |
-| PMC launcher UI | `extensions/hhmi-os-ext/packages/pmc/src/PMCDepositLauncher.tsx` |
-| PMC launcher action | `extensions/hhmi-os-ext/packages/pmc/src/routes/pmc.tsx` |
-| Create option registration | `extensions/hhmi-os-ext/packages/pmc/src/client.ts` |
-| Create-new-version handler | `extensions/hhmi-os-ext/packages/pmc/src/createWorkVersion.server.ts` |
-| Resume-draft path hook | `extensions/hhmi-os-ext/packages/pmc/src/resolveResumeDraftPath.server.ts` |
+| PMC task card | `extensions/demo-ext/packages/pmc/src/DepositTaskCard.tsx` |
+| PMC launcher UI | `extensions/demo-ext/packages/pmc/src/PMCDepositLauncher.tsx` |
+| PMC launcher action | `extensions/demo-ext/packages/pmc/src/routes/pmc.tsx` |
+| Create option registration | `extensions/demo-ext/packages/pmc/src/client.ts` |
+| Create-new-version handler | `extensions/demo-ext/packages/pmc/src/createWorkVersion.server.ts` |
+| Resume-draft path hook | `extensions/demo-ext/packages/pmc/src/resolveResumeDraftPath.server.ts` |
 
 ### Action intents (create flows)
 

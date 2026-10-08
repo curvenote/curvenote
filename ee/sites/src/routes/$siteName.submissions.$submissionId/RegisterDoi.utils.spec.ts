@@ -27,6 +27,45 @@ describe('describeDoiBlockers', () => {
     });
   });
 
+  const openSetup = { kind: 'setup', action: 'Open DOI Registration' };
+
+  it('sends a missing journal to the journal setup, hiding submission fixes', () => {
+    expect(describeDoiBlockers([issue('missing_title'), issue('journal_not_configured')])).toEqual({
+      ...openSetup,
+      sentence: 'Set up your journal in DOI Registration to register Journal Articles.',
+    });
+  });
+
+  it("asks to update a journal DOI that no longer uses the Site's prefix", () => {
+    expect(describeDoiBlockers([issue('journal_doi_prefix_mismatch')])).toEqual({
+      ...openSetup,
+      sentence:
+        "Your journal DOI doesn't use this Site's DOI prefix. Update it in DOI Registration to register Journal Articles.",
+    });
+  });
+
+  it('sends a Site without a domain to Curvenote support', () => {
+    expect(describeDoiBlockers([issue('missing_title'), issue('site_url_missing')])).toEqual({
+      kind: 'support',
+      sentence: "DOIs need a domain for this Site, and it doesn't have one yet.",
+    });
+  });
+
+  it('asks for the journal before the domain', () => {
+    expect(
+      describeDoiBlockers([issue('site_url_missing'), issue('journal_not_configured')]),
+    ).toMatchObject({ kind: 'setup', action: 'Open DOI Registration' });
+  });
+
+  it('asks for kind eligibility before the journal', () => {
+    expect(
+      describeDoiBlockers([
+        issue('journal_not_configured'),
+        issue('kind_not_eligible', 'Not eligible.'),
+      ]),
+    ).toMatchObject({ sentence: 'Not eligible.' });
+  });
+
   it('asks for site setup before kind eligibility', () => {
     expect(describeDoiBlockers([issue('kind_not_eligible'), issue('site_not_active')])).toEqual(
       siteSetup,

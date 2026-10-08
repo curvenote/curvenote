@@ -15,7 +15,7 @@ import {
 import { explainRedirect } from './explain.js';
 import { buildFontCss, googleFontsHref } from './fonts.js';
 
-const cdn = 'https://cdn.curvenote.com/static/site/dhr';
+const cdn = 'https://cdn.curvenote.com/static/site/demo';
 
 describe('fontsError', () => {
   it('is fine with nothing set, or a complete config', () => {
@@ -52,7 +52,7 @@ describe('fontsError', () => {
     ).toBe('Body fallback should be a list of font names, like "Georgia, serif".');
   });
 
-  it('schema accepts the DHR config and rejects a bad display', () => {
+  it('schema accepts a full config and rejects a bad display', () => {
     expect(
       FontsSchema.safeParse({
         body: { family: 'Matter', faces: [{ src: `${cdn}/Matter.woff2`, weight: 400 }] },
@@ -163,7 +163,7 @@ describe('patternBindings', () => {
 });
 
 describe('redirectsError', () => {
-  it('is fine with nothing set, or the DHR config', () => {
+  it('is fine with nothing set, or a full config', () => {
     expect(redirectsError(undefined)).toBeUndefined();
     expect(
       redirectsError(

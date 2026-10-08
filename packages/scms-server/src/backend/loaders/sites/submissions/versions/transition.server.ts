@@ -8,6 +8,7 @@ import {
   getValidTransition,
   getJobType,
   asSiteSubmissionUrl,
+  takesVersionOffline,
 } from '@curvenote/scms-core';
 import { getPrismaClient } from '../../../../prisma.server.js';
 import {
@@ -87,6 +88,7 @@ const submissionVersionTransitionUpdateSelect = {
   work_version: { select: siteWorkWorkVersionWithWorkSelect },
 } satisfies Prisma.SubmissionVersionSelect;
 import { userHasScopes } from '../../../../scopes.helpers.server.js';
+import { assertLiveDoiAllowsUnpublish } from '../../../../jobs/liveDoi.server.js';
 import * as slugs from '../slugs.server.js';
 import type { SiteContext } from '../../../../context.site.server.js';
 import { enqueueAndDispatchJob } from '../../../../jobs/enqueue/enqueueAndDispatchJob.server.js';
@@ -326,6 +328,13 @@ export default async function transitionSubmissionVersion(
     throw error403(
       `User does not have required scopes for transition [${transition.name}: ${transition.requiredScopes.join(', ')}]`,
     );
+  }
+
+  if (takesVersionOffline(workflow, existing.status, targetStateName)) {
+    await assertLiveDoiAllowsUnpublish({
+      submissionVersionId: existing.id,
+      invokedById: ctx.user?.id,
+    });
   }
 
   const isJobBasedTransition = transition.requiresJob;

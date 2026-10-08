@@ -1,5 +1,6 @@
 import { uuidv7 } from 'uuidv7';
 import {
+  DOI_CONTENT_TYPE,
   DOI_DEPOSIT_STATUS,
   DOI_REGISTRATION_STATUS,
   KnownJobTypes,
@@ -7,6 +8,8 @@ import {
   isDoiContentType,
 } from '@curvenote/scms-core';
 import type { DoiContentType } from '@curvenote/scms-core';
+import type { DepositJournal, DepositTarget } from '../deposit/types.js';
+import { SITE_DOI_CONTAINER_TYPE } from '../doi/types.js';
 import type { DoiTx } from '../doi/types.js';
 import { kindTitle } from '../kinds.utils.js';
 import { insertJobRow } from '../jobs/schedule.server.js';
@@ -21,9 +24,17 @@ export type Plan = {
   versionId: string;
   prefix: string;
   doi: string;
+  /** The Kind's DOI content type when the DOI was chosen. */
+  contentType: DoiContentType | null;
   /** Set on a FAILED retry: the row to flip back to SUBMITTING, matched on its current doi. */
   retry?: { id: string; doi: string };
 };
+
+export const PUBLISHED = 'PUBLISHED';
+
+export function isUnpublishing(versions: { transition: unknown }[]) {
+  return versions.some((v) => v.transition !== null);
+}
 
 /** Bumping occ with ACTIVE in the WHERE serializes against unlink-role / reset, which bump it too. */
 async function lockActiveSite(tx: DoiTx, siteId: string) {
@@ -34,43 +45,80 @@ async function lockActiveSite(tx: DoiTx, siteId: string) {
   return count === 1;
 }
 
+/**
+ * Fails when the journal's title, DOI or ISSNs changed since the XML was built (what Crossref
+ * matches every deposit against), and holds the journal's row lock until commit, so a journal
+ * edit or removal running at the same time waits and then sees this registration.
+ */
+async function lockJournal(tx: DoiTx, siteId: string, journal: DepositJournal) {
+  const { count } = await tx.siteDoiContainer.updateMany({
+    where: {
+      site_id: siteId,
+      type: SITE_DOI_CONTAINER_TYPE.JOURNAL,
+      title: journal.title,
+      doi: journal.doi,
+      issn_electronic: journal.issnElectronic ?? null,
+      issn_print: journal.issnPrint ?? null,
+    },
+    data: { date_modified: new Date().toISOString() },
+  });
+  return count === 1;
+}
+
 type CommitInput = {
   plan: Plan;
   depositId: string;
   xmlPath: string;
   /** What the XML at `xmlPath` registers the DOI as. */
-  contentType: DoiContentType;
+  target: DepositTarget;
   userId: string;
 };
 
 /** The only write: registration SUBMITTING, attempt PENDING, job row and activity together. */
 export async function commitStart(
   tx: DoiTx,
-  { plan, depositId, xmlPath, contentType, userId }: CommitInput,
+  { plan, depositId, xmlPath, target, userId }: CommitInput,
 ): Promise<{ registrationId: string; jobId: string } | RegistrationFailure> {
   if (!(await lockActiveSite(tx, plan.siteId))) {
     return errors.NOT_ACTIVE;
   }
   const site = await tx.siteDoiConfig.findUnique({
     where: { site_id: plan.siteId },
-    select: { prefix: true },
+    select: { prefix: true, site: { select: { private: true } } },
   });
-  if (site?.prefix !== plan.prefix) {
+  if (!site || site.prefix !== plan.prefix) {
     return errors.PREFIX_CHANGED;
   }
-  // The kind is read again: its mapping may have changed while the deposit was assembled.
+  if (site.site.private) {
+    return errors.SITE_PRIVATE;
+  }
+  // The kind and the published versions are read again: the kind's mapping may have changed, or an
+  // unpublish started, while the deposit was assembled.
   const submission = await tx.submission.findUnique({
     where: { id: plan.submissionId },
-    select: { kind: { select: { name: true, content: true, doi_content_type: true } } },
+    select: {
+      kind: { select: { name: true, content: true, doi_content_type: true } },
+      versions: { where: { status: PUBLISHED }, select: { transition: true } },
+    },
   });
   if (!submission) {
     return errors.NOT_FOUND;
   }
+  if (isUnpublishing(submission.versions)) {
+    return errors.UNPUBLISH_IN_PROGRESS;
+  }
   if (!isDoiContentType(submission.kind.doi_content_type)) {
     return errors.kindNotEligible(kindTitle(submission.kind));
   }
-  if (submission.kind.doi_content_type !== contentType) {
+  const { contentType } = target;
+  if (submission.kind.doi_content_type !== contentType || plan.contentType !== contentType) {
     return errors.KIND_CHANGED;
+  }
+  if (
+    target.contentType === DOI_CONTENT_TYPE.JOURNAL_ARTICLE &&
+    !(await lockJournal(tx, plan.siteId, target.journal))
+  ) {
+    return errors.JOURNAL_CHANGED;
   }
   const now = new Date().toISOString();
   let registrationId: string;

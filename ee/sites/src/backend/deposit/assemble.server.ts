@@ -1,23 +1,41 @@
 import { DoiBatch, preprintXml } from 'crossref-utils-sdk';
+import type { DoiBatchOptions } from 'crossref-utils-sdk';
+import { DOI_CONTENT_TYPE } from '@curvenote/scms-core';
 import type { Context } from '@curvenote/scms-server';
+import { journalDepositXml } from './journal.js';
 import { toDeposit } from './mapper.js';
 import { DepositSourceError, loadDepositSource } from './source.server.js';
 import { DEPOSITOR_NAME } from './types.js';
-import type { AssembledDeposit } from './types.js';
+import type { AssembledDeposit, DepositBody, DepositTarget } from './types.js';
 
 export type AssembleOptions = {
   doi: string;
   batchId: string;
   depositorEmail: string;
-  /** `api.crossref.resourceUrlBase`, no trailing slash. */
+  /** `app.extensions.sites.crossref.resourceUrlBase`, no trailing slash. */
   resourceUrlBase: string;
   timestamp?: number;
 };
 
+function build(batch: DoiBatchOptions, body: DepositBody): { xml: string; target: DepositTarget } {
+  if (body.contentType === DOI_CONTENT_TYPE.JOURNAL_ARTICLE) {
+    const { journal, journalUrl, article } = body;
+    return {
+      xml: new DoiBatch(batch, journalDepositXml(journal, journalUrl, article)).toXml(),
+      target: { contentType: body.contentType, journal },
+    };
+  }
+  // preprintXml writes no `type` attribute: `preprint` is the schema default for posted_content.
+  return {
+    xml: new DoiBatch(batch, preprintXml(body.preprint)).toXml(),
+    target: { contentType: body.contentType },
+  };
+}
+
 /**
- * Loader -> mapper -> preprintXml + DoiBatch. The single entry point for the DOI page readiness
- * check (CN-2509) and for `startRegistration`, so what the page promises and what gets sent cannot
- * drift apart. `xml` is present only when nothing blocks.
+ * Loader -> mapper -> Crossref XML + DoiBatch. The single entry point for the DOI page readiness
+ * check and for `startRegistration`, so what the page promises and what gets sent cannot
+ * drift apart. `ready` only when nothing blocks.
  *
  * No local XSD validation: Crossref validates the deposit against the same schema on receipt and
  * the poll reports any schema error as a failed registration with Crossref's message.
@@ -37,6 +55,7 @@ export async function assembleDeposit(
   } catch (e) {
     if (e instanceof DepositSourceError) {
       return {
+        ready: false,
         issues: [{ severity: 'blocking', code: e.code, message: e.message }],
         doi: opts.doi,
       };
@@ -50,13 +69,9 @@ export async function assembleDeposit(
     resourceUrl: `${opts.resourceUrlBase}/${opts.doi}`,
     depositor: { name: DEPOSITOR_NAME, email: opts.depositorEmail },
   });
-  // The mapper blocks a kind with no content type; the null check narrows it for the return.
-  const contentType = source.kind.doiContentType;
-  if (!mapped.preprint || !contentType) {
-    return { issues: mapped.issues, doi: opts.doi };
+  if (!mapped.ready) {
+    return { ready: false, issues: mapped.issues, doi: opts.doi };
   }
-  // PREPRINT is the only DOI content type, and Crossref's posted_content. preprintXml writes no
-  // `type` attribute: `preprint` is the schema default for posted_content.
-  const xml = new DoiBatch(mapped.batch, preprintXml(mapped.preprint)).toXml();
-  return { xml, contentType, summary: mapped.summary, issues: mapped.issues, doi: opts.doi };
+  const { summary, issues } = mapped;
+  return { ready: true, ...build(mapped.batch, mapped.body), summary, issues, doi: opts.doi };
 }

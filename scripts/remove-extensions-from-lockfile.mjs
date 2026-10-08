@@ -8,7 +8,7 @@
  * committed. This script strips:
  *   1. `workspaces` entries whose keys are under `extensions/`
  *   2. `packages` entries that resolve to `workspace:extensions/...`
- *   3. Nested package keys for those package names (e.g. `@hhmi/foo/react`)
+ *   3. Nested package keys for those package names (e.g. `@demo/foo/react`)
  *   4. Dependency references to those package names elsewhere in the lockfile
  *
  * Edits are surgical: Bun's compact packages formatting is preserved.
@@ -184,7 +184,7 @@ function removeDependencyStringProps(s, names) {
 
 /**
  * Extract workspace path from a Bun packages entry, e.g.
- * `["@hhmi/foo@workspace:extensions/hhmi/packages/foo"]` → `extensions/hhmi/packages/foo`
+ * `["@demo/foo@workspace:extensions/demo/packages/foo"]` → `extensions/demo/packages/foo`
  */
 function workspaceResolutionPath(pkgEntry) {
   const spec = Array.isArray(pkgEntry) ? pkgEntry[0] : pkgEntry;
@@ -203,8 +203,8 @@ function packageNameFromWorkspaceSpec(pkgEntry) {
 
 /**
  * Bare package name for a packages-map key.
- * `@hhmi/foo` → `@hhmi/foo`
- * `@hhmi/foo/react` → `@hhmi/foo`
+ * `@demo/foo` → `@demo/foo`
+ * `@demo/foo/react` → `@demo/foo`
  * `lodash` → `lodash`
  */
 function barePackageNameFromKey(key) {

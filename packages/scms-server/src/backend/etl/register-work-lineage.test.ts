@@ -7,16 +7,16 @@ describe('buildSubmissionMetadataWithSupersedes', () => {
     expect(
       buildSubmissionMetadataWithSupersedes(
         {
-          biorxiv: {
+          mypress: {
             version: 'v1',
             source_key: 'key.meca',
           },
         },
-        'biorxiv',
+        'mypress',
         'old-sv-uuid',
       ),
     ).toEqual({
-      biorxiv: {
+      mypress: {
         version: 'v1',
         source_key: 'key.meca',
         supersedes: 'old-sv-uuid',

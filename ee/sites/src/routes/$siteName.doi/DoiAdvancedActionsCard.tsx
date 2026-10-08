@@ -13,9 +13,14 @@ import type { DoiActionData } from './doi.utils.js';
 type DoiAdvancedActionsCardProps = {
   config: SiteDoiConfigDTO;
   siteTitle: string;
+  journalTitle?: string;
 };
 
-export function DoiAdvancedActionsCard({ config, siteTitle }: DoiAdvancedActionsCardProps) {
+export function DoiAdvancedActionsCard({
+  config,
+  siteTitle,
+  journalTitle,
+}: DoiAdvancedActionsCardProps) {
   const fetcher = useFetcher<DoiActionData>();
   useEffect(() => {
     if (fetcher.state === 'idle' && fetcher.data) {
@@ -44,7 +49,7 @@ export function DoiAdvancedActionsCard({ config, siteTitle }: DoiAdvancedActions
             title="Unlink the Crossref role"
             description="Returns the Site to “Waiting for Crossref role”. The prefix is kept and becomes editable again."
             confirmTitle="Unlink the Crossref role?"
-            confirmDescription={`This will unlink the Crossref role "${config.role}" from ${siteTitle}. The prefix is kept and becomes editable again.`}
+            confirmDescription={`This will unlink the Crossref role "${config.role}" from "${siteTitle}". The prefix is kept and becomes editable again.`}
             buttonLabel="Unlink role"
             confirmVariant="default"
             fetcher={fetcher}
@@ -56,7 +61,7 @@ export function DoiAdvancedActionsCard({ config, siteTitle }: DoiAdvancedActions
           title="Reset DOI setup"
           description="Removes the prefix and role and returns the Site to the first-time setup. Only possible while the Site has no registered DOIs."
           confirmTitle="Reset DOI setup?"
-          confirmDescription={`This will remove the prefix and role and return ${siteTitle} to the first-time setup state. Any unsaved changes will be lost.`}
+          confirmDescription={`This will remove the prefix and role${journalTitle ? ` and the journal "${journalTitle}"` : ''} and return "${siteTitle}" to the first-time setup. Any unsaved changes will be lost.`}
           buttonLabel="Reset setup"
           confirmVariant="destructive"
           fetcher={fetcher}

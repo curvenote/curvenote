@@ -5,9 +5,9 @@ import { CROSSREF_MEMBERSHIP_URL } from './doi.utils.js';
 import type { DoiActionData } from './doi.utils.js';
 import { normalizePrefix } from '../../backend/crossref/prefix.js';
 import { RegistrationMethodPicker } from './RegistrationMethodPicker.js';
+import { usePrefixFieldError } from './usePrefixFieldError.js';
 
 type DoiSetupProps = {
-  siteTitle: string;
   customPrefixEnabled: boolean;
 };
 
@@ -15,12 +15,13 @@ type DoiSetupProps = {
  * First-time setup. A site with the own-prefix flag registers under its own prefix by default,
  * so it goes straight to the prefix form; every other site picks Curvenote-managed registration.
  */
-export function DoiSetup({ siteTitle, customPrefixEnabled }: DoiSetupProps) {
+export function DoiSetup({ customPrefixEnabled }: DoiSetupProps) {
   const fetcher = useFetcher<DoiActionData>();
   const busy = fetcher.state !== 'idle';
+  const prefixError = usePrefixFieldError(fetcher);
   useEffect(() => {
     if (fetcher.state === 'idle' && fetcher.data) {
-      if (fetcher.data.error) {
+      if (fetcher.data.error && !fetcher.data.field) {
         ui.toastError(fetcher.data.error);
       } else if (fetcher.data.info) {
         ui.toastSuccess(fetcher.data.info);
@@ -39,7 +40,7 @@ export function DoiSetup({ siteTitle, customPrefixEnabled }: DoiSetupProps) {
         <p className="text-sm font-light">
           Choose how this Site will register DOIs for published Works.
         </p>
-        <RegistrationMethodPicker siteTitle={siteTitle} />
+        <RegistrationMethodPicker />
         <div className="flex justify-end">
           <ui.StatefulButton type="button" onClick={onContinue} busy={busy} overlayBusy>
             Continue
@@ -54,7 +55,7 @@ export function DoiSetup({ siteTitle, customPrefixEnabled }: DoiSetupProps) {
       <ui.Badge variant="outline-muted">Not configured</ui.Badge>
       <h2>Connect your organization&apos;s Crossref account</h2>
       <p className="text-sm font-light">
-        Register DOIs using {siteTitle}&apos;s own prefix and Crossref account.
+        Register DOIs using your organization&apos;s own prefix and Crossref account.
       </p>
       <fetcher.Form method="POST" className="m-0 space-y-4">
         <input type="hidden" name="intent" value="configure-custom" />
@@ -63,6 +64,7 @@ export function DoiSetup({ siteTitle, customPrefixEnabled }: DoiSetupProps) {
             DOI prefix
           </label>
           <ui.Input
+            ref={prefixError.inputRef}
             id="doi-setup-prefix"
             name="prefix"
             className="max-w-sm font-mono"
@@ -73,7 +75,14 @@ export function DoiSetup({ siteTitle, customPrefixEnabled }: DoiSetupProps) {
             }}
             disabled={busy}
             required
+            aria-invalid={!!prefixError.error}
+            aria-describedby={prefixError.error ? 'doi-setup-prefix-error' : undefined}
           />
+          {prefixError.error && (
+            <p id="doi-setup-prefix-error" className="text-sm text-destructive">
+              {prefixError.error}
+            </p>
+          )}
           <p className="text-xs text-muted-foreground">
             The DOI prefix assigned to your organization by Crossref.
           </p>

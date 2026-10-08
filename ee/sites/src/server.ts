@@ -1,15 +1,18 @@
 import type { JobRegistration, ServerExtension } from '@curvenote/scms-core';
 import { KnownJobTypes } from '@curvenote/scms-core';
+import { getExtensionAdminActionHandlers } from './admin/actionHandlers.server.js';
+import { getSafeDoiServiceConfig } from './admin/doiServiceAdmin.server.js';
 import { crossrefDepositHandler } from './backend/jobs/crossrefDeposit.server.js';
 import { crossrefPollHandler } from './backend/jobs/crossrefPoll.server.js';
+import { doiServiceAddHandler } from './backend/jobs/doiServiceAdd.server.js';
 import { registerRoutes } from './routes.js';
 import { extension as clientExtension } from './client.js';
 
-/** Crossref deposit and result polling run as extension-owned jobs. */
 function getJobs(): JobRegistration[] {
   return [
     { jobType: KnownJobTypes.CROSSREF_DEPOSIT, handler: crossrefDepositHandler },
     { jobType: KnownJobTypes.CROSSREF_POLL, handler: crossrefPollHandler },
+    { jobType: KnownJobTypes.DOI_SERVICE_ADD, handler: doiServiceAddHandler },
   ];
 }
 
@@ -33,6 +36,7 @@ function getSafeAdminConfig(config: Record<string, unknown>): Record<string, unk
             thumbnail: (config.video as Record<string, unknown>).thumbnail,
           }
         : undefined,
+    doiService: getSafeDoiServiceConfig(config),
     featured: featuredConfig
       ? {
           title: featuredConfig.title,
@@ -54,4 +58,5 @@ export const extension: ServerExtension = {
   registerRoutes,
   getSafeAdminConfig,
   getJobs,
+  getExtensionAdminActionHandlers,
 };

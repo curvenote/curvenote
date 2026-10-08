@@ -53,7 +53,7 @@ PAYLOAD_JSON=$(cat <<'PAYLOAD_EOF'
           "label": "paper",
           "order": 1,
           "uploadDate": "2026-02-09T12:27:40.648Z",
-          "signedUrl": "https://storage.googleapis.com/cdn-curvenote-dev-1/static/very-simple.docx"
+          "signedUrl": "https://example.com/very-simple.docx"
         }
       },
       "checks": {

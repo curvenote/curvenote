@@ -13,3 +13,4 @@ export {
   notifyNewSubmissionCreated,
 } from './create.server.js';
 export * from './slugs.server.js';
+export * from './liveDoi.server.js';

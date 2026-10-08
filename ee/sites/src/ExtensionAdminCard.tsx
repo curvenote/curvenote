@@ -1,8 +1,19 @@
 import { ExtensionAdminCardContent, type ExtensionAdminCardProps } from '@curvenote/scms-core';
+import { DoiServicePanel } from './admin/DoiServicePanel.js';
+import type { DoiServiceAdminConfig } from './admin/doiServiceAdmin.js';
 
 function ExtensionAdminCard({ name, extension, record, ExtensionIcon }: ExtensionAdminCardProps) {
   const video = record?.video as { title?: string; url?: string; thumbnail?: string } | undefined;
-  const capabilityKeys = ['task', 'routes', 'dataModels', 'workflows', 'navigation', 'video'];
+  const doiService = record?.doiService as DoiServiceAdminConfig | undefined;
+  const capabilityKeys = [
+    'task',
+    'routes',
+    'dataModels',
+    'workflows',
+    'navigation',
+    'video',
+    'doiService',
+  ];
   const recordFiltered =
     record &&
     (Object.fromEntries(
@@ -35,6 +46,7 @@ function ExtensionAdminCard({ name, extension, record, ExtensionIcon }: Extensio
           </p>
         </div>
       )}
+      {doiService && <DoiServicePanel config={doiService} />}
     </ExtensionAdminCardContent>
   );
 }

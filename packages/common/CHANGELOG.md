@@ -1,5 +1,91 @@
 # @curvenote/common
 
+## 0.11.0
+
+### Minor Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Merge the themes' fork of `@curvenote/common` into the canonical package. Adds `SiteThemeConfig` (with `ThemeFontsConfig` fonts), theme `design` and `redirects` config and their helpers, `logo_url` on `SiteConfig`, and the `semble` social link kind. `SiteConfig['theme_config']` is now typed as `SiteThemeConfig`; the never-read `JournalThemeConfig` members are marked deprecated.
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Add `article_bar_downloads` design option
+
+  Downloads other than the PDF were only reachable through the Downloads submenu in the article actions menu. Setting `article_bar_downloads` gives them their own labelled buttons in the article bar, next to the existing PDF button. `true` shows a button for every download, a number caps how many are shown, and the default of `false` keeps the previous behaviour. Every download stays in the actions menu either way, and the buttons are hidden on small screens.
+
+  Download icons also fall back to the filename when the format does not match a known icon, so these buttons show something meaningful for downloads with an unusual or missing format. A new `getExtension` helper does that lookup: it lowercases the extension, keeps compound extensions such as `tar.gz` whole, and treats a leading dot as a hidden file rather than an extension.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Add `content_grid` and `center_nav_logo` design options
+
+  `content_grid` selects the column grid for article content: `default` (unchanged) offsets the body to the left to leave room for the margin column, `center` centres it with symmetric margins, and `left` pins it to the left edge. It maps onto the `article-grid` / `article-center-grid` / `article-left-grid` classes that already existed in `@myst-theme/styles` but were never reachable from config. Only applies to the `article` layout, since the `app` layout uses the sidebar grid.
+
+  `center_nav_logo` lifts the site logo out of the header flow and centres it, leaving the sidebar toggle on the left. Nav links move to the left in that mode so they cannot collide with it.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Configurable site fonts
+
+  A site can now set its own fonts through `theme_config.fonts`, self-hosted or from Google, across four semantic slots:
+
+  | token            | used by                                                   |
+  | ---------------- | --------------------------------------------------------- |
+  | `--font-heading` | h1–h6, title block                                        |
+  | `--font-body`    | prose body, abstract                                      |
+  | `--font-small`   | footnotes, captions, backmatter, outline                  |
+  | `--font-mono`    | code                                                      |
+  | `--font-ui`      | nav, buttons, sidebar — **deliberately not configurable** |
+
+  UI chrome stays on the system stack, which is Roboto on Android/ChromeOS and costs no bytes, so a site's fonts never make the interface feel foreign.
+
+  `buildFontCss()` in `@curvenote/theme-ui` turns the config into `@font-face` rules and token assignments, rendered server-side by `<FontStyles />` so there is no flash of the fallback family. It also emits `preconnect` + a single combined stylesheet link for Google slots, `preload` for self-hosted woff2, and supports `size-adjust` / `ascent-override` metric overrides to stop the page reflowing when a face swaps in. Font URLs are validated so a config value cannot break out of `url()`.
+
+  The defaults are the fonts each app already used, with two exceptions that are fixes:
+
+  - **Article text now renders in a font that is actually loaded.** Six apps set `.prose` to `"Noto Sans"` while `root.tsx` only ever loaded Inter and Noto Serif, so body text had been falling back to a locally-installed Noto Sans or to generic `sans-serif`. Noto Sans is now the default `--font-body`. `theme`, `docs` and `preview-theme` load it through `<FontStyles defaults={DEFAULT_SITE_FONTS} />`, which only fetches a default for slots the site leaves unset — a site with its own body font makes no request to Google at all. `preview`, `curvespace` and `local` have no site config and link it directly, in place of the unused Inter + Noto Serif pair. Because `--font-sans` follows the body slot, chrome in those apps moves from Inter to Noto Sans too.
+
+  Also adds `SiteThemeConfig`, which supersedes `JournalThemeConfig` — same shape minus its two never-read members (`fonts`, `styles`), plus this config. `SiteConfig.theme_config` points at it, and the old members are marked deprecated so nothing new lands on them.
+
+  Note that fonts have to be set through the typography plugin config, not through `--font-sans`: `.prose` is emitted into Tailwind's `utilities` layer, which beats preflight's `html` rule whatever the specificity. `proseCss()` reads the tokens for exactly this reason, and consequently no longer takes a `fontFamily` argument — an app with a different body font overrides the token instead.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Emit spec-compliant ESM: add explicit `.js` / `/index.js` extensions to every relative import and export specifier (including bare `.` / `..` directory imports) so the published `dist` resolves under Node's native ESM loader. Without this, importing these packages outside a bundler — e.g. when left external in an SSR/Node build — throws `ERR_UNSUPPORTED_DIR_IMPORT` (notably `@curvenote/theme-ui`'s `./components` barrel).
+
+  `@curvenote/renderers` additionally no longer imports `./hero.css` from JS — a runtime CSS import made the package unresolvable by Node (`ERR_UNKNOWN_FILE_EXTENSION`) when left external. The hero styles still ship via `@curvenote/renderers/dist/index.css` (which `@import`s `hero.css`); consumers must import that stylesheet. With this, every `@curvenote/*` package is fully resolvable by Node's ESM loader and no longer needs to be bundled by SSR consumers.
+
+  No API changes.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Add a `hide_site_footer` design option
+
+  When set, `SiteFooter` skips the journal footer entirely. A configured brand footer still renders on its own; if there is none, nothing is output at all.
+
+  The `footer.brandFooter` and `footer.brandFooterText` fields of `JournalThemeConfig` are now optional, since a site can hide the footer without configuring either.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Add `banner_style: 'inline'` and `banner_attribution` design options
+
+  `inset` (the default) keeps the existing parallax banner behind the title block. `inline` instead renders the banner in the article flow, between the authors list and the abstract, sized to the body column, with an optional `banner_attribution` credit line underneath. Like the project banner it draws from, it only appears on the project's index page.
+
+  Banner placement now resolves through one shared helper in `banner.tsx` — `useBannerStyle()` returns `'inset' | 'inline' | 'none'`, filling in the default when `hide_banner` is not set — so the layouts and the new `InlineBanner` cannot disagree about which banner to draw. `DocsArticleLayout` previously used a half-version of that check (`!hide_banner && project?.banner`) and would have drawn both banners for a site opting into `inline`; it now goes through the same helper.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Redirects via `theme_config.redirects`
+
+  A site can now declare redirects on its own record, the way it declares `design`, so a venue can point its landing page, its info pages, or anything that would 404 at another URL without a code change. `ThemeRedirectsConfig` takes an ordered `rules` list (`/about`, `/tags/:tag`, and `/docs/*` patterns, binding `:param`, `:splat`, and `:path`) plus the reserved `$landing`, `$info`, and `$notFound` groups, matched in that order — so a rule can carve an exception out of a blanket `$info` redirect.
+
+  The matcher lives in `@curvenote/common` so the theme, the other apps, and any config validation share one implementation. Destinations default to 302, forward the incoming query string, must be http(s), and are skipped when they would send a request back to itself — which means the same config is safe to serve from two hostnames without looping. Theme-owned paths (`/api/*`, `/robots.txt`, `/sitemap.xml`, `/sitemap_style.xsl`, `/objects.inv`, `/favicon.ico`, `/.well-known/*`, `/previews/*`, and `/login`) are only redirected by a rule that names them literally, so a blanket `$info` or `$notFound` cannot break the sitemap or the auth flow.
+
+  In the theme, redirects are resolved in three places. Root middleware handles matched routes, so a redirect short-circuits before any route loader fetches content. A new `routes/$.tsx` splat route handles paths that match no route at all, which React Router short-circuits before the middleware pipeline runs. The `$info` and `home` loaders apply `$notFound` when the CDN has no page for a slug that otherwise routes fine; the article routes deliberately do not, since a mistyped DOI showing an error page is better than it silently bouncing off-site. `sitemap.xml` filters its path list through the same matcher, so a URL that redirects is never advertised as canonical.
+
+  Adding the splat route changes what an unknown URL looks like even without any redirect configured: root's loader now runs for those requests, so they render the styled error page inside the real site header and footer instead of the bare fallback.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Wire `outline_maxdepth` into the document outline, and list backmatter sections in it
+
+  `outline_maxdepth` existed in `DesignOptions` but was never read. `DocumentOutline` now resolves depth as `outline_maxdepth ?? maxLevels ?? 2`, so a site's config wins over the default a layout asks for. Depth is counted from the shallowest heading present rather than from `h1`, so an article body starting at `h2` still gets its first level listed.
+
+  The `maxdepth` prop is renamed `maxLevels` to match that meaning — it is a count of levels, not an absolute heading depth. `DocsArticleLayout` is updated.
+
+  The outline also lists the rendered backmatter sections (References, Footnotes, License, …) as a second group below the document headings, separated by a gap with its own left rule. They participate in scroll-spy like any other entry. On by default; set `hide_outline_backmatter: true` to opt out.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Add the UNSTABLE `unstable_dhr_cta_buttons` design option
+
+  A hard-coded call-to-action button, rendered above the title block where breadcrumbs would sit, with a pixel-art arrow. On the article's main page it reads "Back" and links to the site root; on the other pages of a multi-page article it reads "Full text" and links back to the main page.
+
+  Expect the option name and the component to change once this generalizes beyond a single journal.
+
 ## 0.10.0
 
 ### Minor Changes

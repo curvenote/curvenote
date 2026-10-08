@@ -5,10 +5,10 @@ const DEFAULT_PLATFORM_APP_URL = 'https://scms.curvenote.com';
 export const DEFAULT_EDITOR_API_URL = 'https://api.curvenote.com';
 const DEFAULT_EDITOR_URL = 'https://curvenote.com';
 
-const STAGING_PLATFORM_API_URL = 'https://scms.curvenote.dev/v1';
-const STAGING_PLATFORM_APP_URL = 'https://scms.curvenote.dev';
-const STAGING_EDITOR_API_URL = 'https://api.curvenote.one';
-const STAGING_EDITOR_URL = 'https://curvenote.one';
+const STAGING_PLATFORM_API_URL = 'https://scms.curvenote.example/v1';
+const STAGING_PLATFORM_APP_URL = 'https://scms.curvenote.example';
+const STAGING_EDITOR_API_URL = 'https://api.curvenote.example';
+const STAGING_EDITOR_URL = 'https://curvenote.example';
 
 const LOCAL_PLATFORM_API_URL = 'http://localhost:3031/v1';
 const LOCAL_PLATFORM_APP_URL = 'http://localhost:3031';
@@ -41,10 +41,10 @@ export function makeDefaultConfig(audience?: string): CLIConfigData {
     adminUrl = STAGING_PLATFORM_APP_URL;
     editorApiUrl = STAGING_EDITOR_API_URL;
     editorUrl = STAGING_EDITOR_URL;
-    privateCdnUrl = 'https://prv.curvenote.dev';
-    tempCdnUrl = 'https://tmp.curvenote.dev';
-    publicCdnUrl = 'https://cdn.curvenote.dev';
-    deploymentCdnUrl = 'https://cdn.curvenote.dev';
+    privateCdnUrl = 'https://prv.curvenote.example';
+    tempCdnUrl = 'https://tmp.curvenote.example';
+    publicCdnUrl = 'https://cdn.curvenote.example';
+    deploymentCdnUrl = 'https://cdn.curvenote.example';
   } else if (
     audience?.startsWith(LOCAL_EDITOR_API_URL) ||
     audience?.startsWith(LOCAL_PLATFORM_API_URL)
@@ -53,10 +53,10 @@ export function makeDefaultConfig(audience?: string): CLIConfigData {
     adminUrl = LOCAL_PLATFORM_APP_URL;
     editorApiUrl = LOCAL_EDITOR_API_URL;
     editorUrl = LOCAL_EDITOR_URL;
-    privateCdnUrl = 'https://prv.curvenote.dev';
-    tempCdnUrl = 'https://tmp.curvenote.dev';
-    publicCdnUrl = 'https://cdn.curvenote.dev';
-    deploymentCdnUrl = 'https://cdn.curvenote.dev';
+    privateCdnUrl = 'https://prv.curvenote.example';
+    tempCdnUrl = 'https://tmp.curvenote.example';
+    publicCdnUrl = 'https://cdn.curvenote.example';
+    deploymentCdnUrl = 'https://cdn.curvenote.example';
   }
 
   return {

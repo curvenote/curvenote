@@ -22,6 +22,7 @@ describe('administrationMenus', () => {
       url: '/app/sites/science/doi',
       scope: scopes.site.doi.configure,
       appScope: scopes.app.sites.doi.feature,
+      hiddenOnPrivateSites: true,
     });
     expect(names.indexOf('admin.doi')).toBe(names.indexOf('admin.forms') + 1);
   });
@@ -70,6 +71,16 @@ describe('buildMenu', () => {
     const names = menuContents.flatMap((section) => section.menus.map((menu) => menu.name));
 
     expect(names).toContain('admin.doi');
+  });
+
+  test('hides DOI Registration on a private Site, even with every scope', async () => {
+    vi.mocked(userHasScope).mockReturnValue(true);
+    const privateCtx = { ...ctx, site: { ...ctx.site, private: true } } as SiteContextWithUser;
+    const menuContents = await buildMenu(privateCtx);
+    const names = menuContents.flatMap((section) => section.menus.map((menu) => menu.name));
+
+    expect(names).not.toContain('admin.doi');
+    expect(names).toContain('admin.forms');
   });
 
   test('does not require app:sites:doi:feature for items without an appScope', async () => {

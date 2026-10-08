@@ -42,10 +42,6 @@ _build
 yalc.lock
 .yalc
 
-/extensions/
-!/extensions/README.md
-!/extensions/plugins/README.md
-
 .app-config.*
 !.app-config.meta.yml
 !.app-config.schema.yml
@@ -61,13 +57,11 @@ types/app-config.d.ts
 # local caches (rich seed overlay, etc.)
 .cache/
 
-# Local agent harness links (bun run agents:setup)
-.cursor/skills
-.codex/skills
-.claude/skills
-.claude/CLAUDE.md
 CLAUDE.md
 # brainstorming mockups (root session dir, not docs/superpowers/)
 # Superpowers session dir and local design docs
 /.superpowers/
 docs/superpowers/plans/
+
+# Local users' passwords
+prisma/.local-users.secrets.json

@@ -1,7 +1,7 @@
 {
   "name": "@curvenote/scms-server",
   "private": true,
-  "version": "0.29.0",
+  "version": "0.30.0",
   "description": "Server-side library for Curvenote SCMS applications",
   "author": "Rowan Cockett <rowan@curvenote.com>",
   "homepage": "https://github.com/curvenote/curvenote",
@@ -37,9 +37,7 @@
     "build": "tsup && bunx tsc --emitDeclarationOnly --declarationMap --project tsconfig.json",
     "dev": "tsc -w",
     "format": "bunx prettier --write \"**/*.{ts,tsx,md}\"",
-    "test": "vitest run",
-    "changeset": "changeset",
-    "version": "changeset version && bun install"
+    "test": "vitest run"
   },
   "bugs": {
     "url": "https://github.com/curvenote/curvenote/issues"
@@ -57,13 +55,13 @@
     "@aws-sdk/client-s3": "^3.1012.0",
     "@aws-sdk/s3-request-presigner": "^3.1012.0",
     "@azure/storage-blob": "^12.31.0",
-    "@curvenote/cdn": "^0.10.0",
-    "@curvenote/check-definitions": "^0.17.5",
-    "@curvenote/common": "^0.10.0",
+    "@curvenote/cdn": "^0.11.0",
+    "@curvenote/check-definitions": "^0.17.6",
+    "@curvenote/common": "^0.11.0",
     "@curvenote/remix-auth-google": "^3.0.0",
     "@curvenote/remix-auth-okta": "^3.0.0",
-    "@curvenote/scms-core": "0.29.0",
-    "@curvenote/scms-db": "0.29.0",
+    "@curvenote/scms-core": "0.30.0",
+    "@curvenote/scms-db": "0.30.0",
     "@google-cloud/pubsub": "^5.2.0",
     "@google-cloud/storage": "^7.17.3",
     "@react-email/components": "0.5.7",
@@ -82,6 +80,7 @@
     "jsonwebtoken": "^9.0.2",
     "node-cache": "^5.1.2",
     "p-limit": "^3.1.0",
+    "posthog-node": "^5.24.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router": "7.18.2",
@@ -89,7 +88,7 @@
     "remix-auth-oauth2": "^3.1.0",
     "resend": "^6.2.0-preview-contacts.0",
     "semver": "^7.7.1",
-    "undici": "^6.28.0",
+    "undici": "^6.28.1",
     "uuidv7": "^1.0.2",
     "zod": "^4.1.12",
     "zod-form-data": "^3.0.1"
@@ -99,7 +98,6 @@
     "@rollup/rollup-linux-x64-gnu": "^4.35.0"
   },
   "devDependencies": {
-    "@changesets/cli": "^2.29.7",
     "@react-router/serve": "7.18.2",
     "@tailwindcss/postcss": "^4.0.14",
     "@types/color": "^4.2.0",

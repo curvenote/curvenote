@@ -6,7 +6,7 @@
     "name": "private",
     "title": "Private",
     "description": "A private portal",
-    "submission_cdn": "https://prv.curvenote.dev/",
+    "submission_cdn": "https://prv.curvenote.example/",
     "favicon": "https://localhost:3031/logos/curvenote/favicon.ico",
     "tagline": "Somewhere private to communicate cmputaitonal science",
     "content": "private-content.curve.space",
@@ -47,7 +47,7 @@
         {
           "id": "951204c5-e8d4-4833-9def-eabe4f4d26cc",
           "cdn_key": "tests/a904a43e-f04b-4e76-b118-9b080a400564",
-          "cdn": "https://prv.curvenote.dev/",
+          "cdn": "https://prv.curvenote.example/",
           "date_created": "2021-10-31",
           "canonical": true
         }

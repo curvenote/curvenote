@@ -114,6 +114,13 @@ export type ClientDeploymentConfig = {
   };
   dashboard?: ClientDashboardConfig;
   fbClientConfig?: string;
+  /** PostHog browser settings; undefined when analytics is not configured. */
+  posthog?: {
+    projectToken: string;
+    apiHost: string;
+    app: string;
+    environment?: string;
+  };
   branding?: ClientDeploymentBranding;
   statusBar?: {
     reportProblem?: {

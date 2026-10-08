@@ -1,5 +1,5 @@
 import type { UserConfig } from 'vite';
-import { defineConfig, loadEnv, searchForWorkspaceRoot } from 'vite';
+import { defaultServerConditions, defineConfig, loadEnv, searchForWorkspaceRoot } from 'vite';
 import { reactRouter } from '@react-router/dev/vite';
 import tsconfigPaths from 'vite-tsconfig-paths';
 import appConfigVite from '@app-config/vite';
@@ -12,10 +12,13 @@ import tailwindcss from '@tailwindcss/vite';
 const WORKSPACE_ROOT = path.resolve(process.cwd(), '../..');
 
 /** Workspace UI packages resolve to source in dev via package.json "development" exports. */
-const WORKSPACE_UI_PATTERNS = [
-  /^@curvenote\/(?!scms-server$|scms-db$|scms-doc-preview$|cdn$)/,
-  /^@hhmi\//,
-];
+const WORKSPACE_UI_PATTERNS = [/^@curvenote\/(?!scms-server$|scms-db$|scms-doc-preview$|cdn$)/];
+
+/**
+ * Public workspace packages (e.g. @curvenote/common) expose src under this condition rather
+ * than "development", so npm consumers never resolve files that are not published.
+ */
+const SOURCE_CONDITION = '@curvenote/source';
 
 const SERVER_WORKSPACE_PACKAGES = [
   '@curvenote/scms-server',
@@ -31,9 +34,7 @@ function getWorkspacePackageNames(): string[] {
     devDependencies?: Record<string, string>;
   };
   const deps = { ...pkg.dependencies, ...pkg.devDependencies };
-  return Object.keys(deps).filter(
-    (name) => name.startsWith('@curvenote/') || name.startsWith('@hhmi/'),
-  );
+  return Object.keys(deps).filter((name) => name.startsWith('@curvenote/'));
 }
 
 export default defineConfig(async ({ mode }) => {
@@ -99,6 +100,12 @@ export default defineConfig(async ({ mode }) => {
       ],
     },
     ssr: {
+      resolve: {
+        conditions:
+          mode === 'development'
+            ? [SOURCE_CONDITION, ...defaultServerConditions]
+            : [...defaultServerConditions],
+      },
       external: ['crypto', ...SERVER_WORKSPACE_PACKAGES, '@napi-rs/canvas'],
       noExternal: [
         ...WORKSPACE_UI_PATTERNS,
@@ -115,6 +122,8 @@ export default defineConfig(async ({ mode }) => {
         'myst-to-jats',
         'myst-transforms',
         'katex',
+        'posthog-js',
+        '@posthog/react',
       ],
     },
     plugins: [
@@ -150,6 +159,8 @@ export default defineConfig(async ({ mode }) => {
           '../../packages/*/package.json',
           '../../packages/*/tsconfig.json',
           '../../packages/scms-server/dist/index.js',
+          '../../packages/common/package.json',
+          '../../packages/tsconfig/*.json',
           '../../ee/*/package.json',
           '../../ee/*/tsconfig.json',
           '../../extensions/*/packages/*/package.json',
@@ -160,7 +171,7 @@ export default defineConfig(async ({ mode }) => {
     resolve: {
       conditions:
         mode === 'development'
-          ? ['development', 'import', 'module', 'default']
+          ? [SOURCE_CONDITION, 'development', 'import', 'module', 'default']
           : ['import', 'module', 'default'],
       dedupe: [
         'react',
@@ -171,6 +182,8 @@ export default defineConfig(async ({ mode }) => {
         'firebase',
         '@firebase/app',
         '@firebase/auth',
+        'posthog-js',
+        '@posthog/react',
       ],
     },
   };

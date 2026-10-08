@@ -9,7 +9,7 @@ Default local SCMS development uses **MinIO** (fully local). You can switch to t
 | Profile             | Compose          | App storage                                                            | CDN / private reads                                         | Upload protocol     |
 | ------------------- | ---------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------- |
 | **MinIO** (default) | Postgres + MinIO + task-converter | `api.storage.provider: s3` → `127.0.0.1:9000` | Path-style MinIO HTTP URLs; CDN bases stay `127.0.0.1:9000`  | S3 **`put`**        |
-| **GCP** (opt-in)    | Postgres only                     | Secrets `storageSASecretKeyfile` (no `api.storage` in development.yml) | Real `*.curvenote.dev` + `privateCDNSigningInfo` URLPrefix  | **`gcs-resumable`** |
+| **GCP** (opt-in)    | Postgres only                     | Secrets `storageSASecretKeyfile` (no `api.storage` in development.yml) | Real `*.curvenote.example` + `privateCDNSigningInfo` URLPrefix  | **`gcs-resumable`** |
 
 Fragments: [`docker/minio/storage.minio.yml`](../../docker/minio/storage.minio.yml), [`docker/minio/storage.gcp.yml`](../../docker/minio/storage.gcp.yml).
 
@@ -90,7 +90,7 @@ They do **not** start Docker or move objects. `dx:reset` / `dx:rebuild` run `sto
 
 | Symptom                                                             | Likely cause                                                                             |
 | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Works point at wrong host (`prv.curvenote.dev` vs `127.0.0.1:9000`) | Switched profile without `dx:reset` / `dev:db:reset`                                     |
+| Works point at wrong host (`prv.curvenote.example` vs `127.0.0.1:9000`) | Switched profile without `dx:reset` / `dev:db:reset`                                     |
 | Uploads fail to MinIO                                               | `dx:up` not run, or still on GCP profile                                                 |
 | Uploads fail with `getaddrinfo ENOTFOUND host.docker.internal` | S3 `endpoint` still `host.docker.internal` — the host Node process cannot resolve that name. Use `http://127.0.0.1:9000`. |
 | Converter cannot download/upload (ECONNREFUSED `127.0.0.1:9000`)    | Signed URLs were minted for the host. From Compose, use `minio:9000` or `host.docker.internal:9000`, not `127.0.0.1`. |

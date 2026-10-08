@@ -1,5 +1,19 @@
 # curvenote
 
+## 0.17.6
+
+### Patch Changes
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - Depend on `@curvenote/ext-blog` and `@curvenote/ext-person` 2.x, which share `@curvenote/common` with the CLI instead of pulling in older copies and an extra React
+
+- Updated dependencies:
+  - @curvenote/common@0.11.0
+  - @curvenote/ext-blog@2.0.2
+  - @curvenote/ext-person@2.0.2
+  - @curvenote/cli-plugin@0.17.6
+  - @curvenote/check-definitions@0.17.6
+  - @curvenote/check-implementations@0.17.6
+
 ## 0.17.5
 
 ### Patch Changes

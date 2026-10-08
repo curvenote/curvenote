@@ -1,6 +1,27 @@
 import { ui } from '@curvenote/scms-core';
 import type { DepositIssue } from '../../backend/deposit/types.js';
 
+type WarningListProps = {
+  intro: string;
+  warnings: DepositIssue[];
+};
+
+function WarningList({ intro, warnings }: WarningListProps) {
+  if (warnings.length === 0) {
+    return null;
+  }
+  return (
+    <>
+      <span className="block mt-2 first-of-type:mt-0">{intro}</span>
+      <ul className="pl-5 mt-1 mb-0 list-disc [&>li]:my-0">
+        {warnings.map((issue, index) => (
+          <li key={`${issue.code}-${index}`}>{issue.message}</li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 type ReadyAlertProps = {
   warnings: DepositIssue[];
 };
@@ -22,6 +43,7 @@ export function ReadyAlert({ warnings }: ReadyAlertProps) {
       />
     );
   }
+  const aboutAnAuthor = (issue: DepositIssue) => issue.path?.startsWith('authors[') ?? false;
   return (
     <ui.SimpleAlert
       type="warning"
@@ -29,13 +51,14 @@ export function ReadyAlert({ warnings }: ReadyAlertProps) {
       message={
         <>
           <strong>Ready to register</strong>
-          <br />
-          This DOI can be registered, but some recommended metadata will not be included:
-          <ul className="pl-5 mt-1 mb-0 list-disc [&>li]:my-0">
-            {warnings.map((issue, index) => (
-              <li key={`${issue.code}-${index}`}>{issue.message}</li>
-            ))}
-          </ul>
+          <WarningList
+            intro="This DOI can be registered, but some recommended metadata will not be included:"
+            warnings={warnings.filter((issue) => !aboutAnAuthor(issue))}
+          />
+          <WarningList
+            intro="Check the author information before registering:"
+            warnings={warnings.filter(aboutAnAuthor)}
+          />
         </>
       }
     />

@@ -12,7 +12,7 @@ describe('dbListKindMappings', () => {
   test('shows a DOI content type Curvenote does not have as not eligible', async () => {
     const { deps, prisma } = makeDeps();
     prisma.submissionKind.findMany.mockResolvedValue([
-      { id: 'kind-news', name: 'News', content: {}, doi_content_type: 'JOURNAL_ARTICLE' },
+      { id: 'kind-news', name: 'News', content: {}, doi_content_type: 'DATASET' },
     ]);
 
     expect(await dbListKindMappings(deps.prisma, 'site-a')).toEqual([

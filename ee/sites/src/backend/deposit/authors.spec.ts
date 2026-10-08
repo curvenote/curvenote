@@ -83,20 +83,38 @@ describe('contributorsFromFrontmatter', () => {
     expect(xml).toContain('<ORCID>https://orcid.org/0000-0002-1825-009X</ORCID>');
   });
 
-  it('blocks on a single-name person instead of leaving them out', () => {
-    const { element, issues } = contributorsFromFrontmatter({
+  it('deposits a single-name person with only a surname and asks whether it is an organization', () => {
+    const { element, authors, issues } = contributorsFromFrontmatter({
       authors: [
         { name: 'Steve Purves', nameParsed: { given: 'Steve', family: 'Purves' } },
-        { name: 'BNextLabs' },
+        { name: 'NorthLabs', nameParsed: { literal: 'NorthLabs', family: 'NorthLabs' } },
       ],
     });
-    expect(toXml(element!)).not.toContain('BNextLabs');
+    expect(toXml(element!)).toContain(
+      '<person_name sequence="additional" contributor_role="author"><surname>NorthLabs</surname><alt-name><string-name>NorthLabs</string-name></alt-name></person_name>',
+    );
+    expect(authors.map((author) => author.name)).toEqual(['Steve Purves', 'NorthLabs']);
+    expect(issues).toEqual([
+      {
+        severity: 'warning',
+        code: 'author_single_name',
+        message:
+          'Is "NorthLabs" a person or an organization? It will be registered as a person with a single name. If it is an organization, mark it as a collaboration (collaboration: true) in the Work\'s MyST source and publish a new version before registering.',
+        path: 'authors[1]',
+      },
+    ]);
+  });
+
+  it('blocks on an author with no name instead of leaving them out', () => {
+    const { element, issues } = contributorsFromFrontmatter({
+      authors: [{ name: 'Steve Purves', nameParsed: { given: 'Steve', family: 'Purves' } }, {}],
+    });
+    expect(toXml(element!)).toContain('Purves');
     expect(issues).toEqual([
       {
         severity: 'blocking',
-        code: 'author_single_name',
-        message:
-          '"BNextLabs" has only one name and cannot be included in the Crossref record. If it is an organization, mark it as a collaboration; if it is a person, add their given name.',
+        code: 'author_missing_name',
+        message: 'An author has no name. Add it before registering the DOI.',
         path: 'authors[1]',
       },
     ]);
@@ -105,7 +123,7 @@ describe('contributorsFromFrontmatter', () => {
   it('deposits a collaboration as an organization, in author order', () => {
     const { element, authors, issues } = contributorsFromFrontmatter({
       authors: [
-        { name: 'BNextLabs', collaboration: true },
+        { name: 'NorthLabs', collaboration: true },
         { name: 'Steve Purves', nameParsed: { given: 'Steve', family: 'Purves' } },
         { name: 'Project Jupyter', collaboration: true },
       ],
@@ -113,13 +131,13 @@ describe('contributorsFromFrontmatter', () => {
     expect(issues).toEqual([]);
     const xml = toXml(element!);
     expect(xml).toContain(
-      '<contributors><organization sequence="first" contributor_role="author">BNextLabs</organization><person_name sequence="additional" contributor_role="author">',
+      '<contributors><organization sequence="first" contributor_role="author">NorthLabs</organization><person_name sequence="additional" contributor_role="author">',
     );
     expect(xml).toContain(
       '<organization sequence="additional" contributor_role="author">Project Jupyter</organization></contributors>',
     );
     expect(authors.map((author) => author.name)).toEqual([
-      'BNextLabs',
+      'NorthLabs',
       'Steve Purves',
       'Project Jupyter',
     ]);

@@ -36,13 +36,3 @@ Published when the `curvenote` npm package is released:
 | `0.16` / `0.16-slim` | Latest patch for that minor |
 | `0` / `0-slim` | Latest minor/patch for that major |
 | `latest` / `latest-slim` | Latest CLI release |
-
-## Publishing
-
-Images are built by `.github/workflows/release.yml` after a successful changesets publish of the `curvenote` package. The workflow waits for the version to appear on npm, then builds and pushes both variants.
-
-For a one-off rebuild without a new CLI release, run **Actions → Publish CLI Image → Run workflow** (optional version input; defaults to npm `latest`).
-
-After the first publish, make the GHCR package public:
-
-**GitHub → Packages → curvenote/cli → Package settings → Change visibility → Public**

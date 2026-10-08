@@ -1,7 +1,7 @@
 {
   "name": "@curvenote/scms-core",
   "private": true,
-  "version": "0.29.0",
+  "version": "0.30.0",
   "description": "Core library for Curvenote SCMS applications",
   "author": "Rowan Cockett <rowan@curvenote.com>",
   "homepage": "https://github.com/curvenote/curvenote",
@@ -35,9 +35,7 @@
     "build": "tsup && bunx tsc --emitDeclarationOnly --declarationMap --project tsconfig.json",
     "dev": "tsc -w",
     "format": "bunx prettier --write \"**/*.{ts,tsx,md}\"",
-    "test": "vitest run",
-    "changeset": "changeset",
-    "version": "changeset version && bun install"
+    "test": "vitest run"
   },
   "bugs": {
     "url": "https://github.com/curvenote/curvenote/issues"
@@ -55,13 +53,12 @@
     "@codemirror/search": "^6.5.8",
     "@codemirror/state": "^6.4.1",
     "@codemirror/view": "^6.35.0",
-    "@curvenote/cdn": "^0.10.0",
-    "@curvenote/check-definitions": "^0.17.5",
-    "@curvenote/check-ui": "^1.0.1",
-    "@curvenote/common": "^0.10.0",
+    "@curvenote/cdn": "^0.11.0",
+    "@curvenote/check-definitions": "^0.17.6",
+    "@curvenote/common": "^0.11.0",
     "@curvenote/icons": "^0.0.4",
     "@curvenote/remix-auth-okta": "^3.0.0",
-    "@curvenote/scms-db": "0.29.0",
+    "@curvenote/scms-db": "0.30.0",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
@@ -127,7 +124,6 @@
     "@rollup/rollup-linux-x64-gnu": "^4.35.0"
   },
   "devDependencies": {
-    "@changesets/cli": "^2.29.7",
     "@react-router/serve": "7.18.2",
     "@tailwindcss/postcss": "^4.0.14",
     "@types/color": "^4.2.0",

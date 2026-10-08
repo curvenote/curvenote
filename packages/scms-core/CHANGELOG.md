@@ -1,5 +1,27 @@
 # @curvenote/scms-core
 
+## 0.30.0
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A submission with a DOI registered or being registered can no longer be unpublished or retracted, from the site, the API, the jobs endpoint or a queued job, and a Site with such DOIs can no longer be made private; a Curvenote system admin still can, after a warning that names the DOI on the submission page and counts the DOIs that break in the Site settings. The submission page and the Site settings show those actions as unavailable with a way to contact Curvenote, and a refused change now shows a message. DOI registration waits until an unpublish in progress finishes, and a private Site cannot register DOIs: it no longer shows Register, Retry or DOI Registration.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Show the publication date in the Register DOI dialog as the calendar day sent to Crossref. It was
+  formatted from a UTC timestamp in the browser's timezone, so users west of UTC saw the day before.
+  Publication dates stored with a time now show their UTC day everywhere (submission details,
+  listing, DOI dialog), matching the deposit. Add `utcDayFromDate` to `@curvenote/scms-core` for the
+  UTC calendar day of a `Date`.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Send PostHog events for the life of a DOI registration: `doi_registration_attempted`, `doi_registration_succeeded`, `doi_registration_failed` and `doi_registration_refused`. Adds `captureServerEvent` (never throws, short timeout) to `@curvenote/scms-server` and the `analytics.posthog.apiName` and `analytics.posthog.environment` options. A refused registration now carries a coarse `code`.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Add an optional `posthog` field to `ClientDeploymentConfig` so the SCMS root can pass PostHog browser settings (token, API host, `app`) to the client. The SCMS loads posthog-js when `analytics.posthog.projectToken` is configured.
+
+- Updated dependencies:
+  - @curvenote/common@0.11.0
+  - @curvenote/cdn@0.11.0
+  - @curvenote/check-definitions@0.17.6
+  - @curvenote/scms-db@0.30.0
+
 ## 0.29.0
 
 ### Minor Changes
@@ -25,7 +47,7 @@
   and Retry refuse submissions of a kind that is not eligible, and every existing kind starts not
   eligible, so a site admin enables a kind before its submissions can register. Adds
   `SubmissionKind.doi_content_type`, `DoiRegistration.content_type` (backfilled to `PREPRINT`), and
-  `DOI_CONTENT_TYPE` / `isDoiContentType` in scms-core (CN-2589).
+  `DOI_CONTENT_TYPE` / `isDoiContentType` in scms-core.
 
 - [#1096](https://github.com/curvenote/curvenote/pull/1096) [`a0a1436`](https://github.com/curvenote/curvenote/commit/a0a14367e750a3a306bba5714f0f67fb2d4aa4d2) Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Add the DOI registration foundation: `DoiRegistration`, `DoiDeposit` and `Submission.doi`,
   registration statuses and Crossref job types, a Crossref deposit and result client in the sites
@@ -43,7 +65,7 @@
   registered (with Crossref's warning, if any), or unsuccessful with a readable reason and Retry. The
   row refreshes itself while Crossref works, and the timeline shows the result with the same reason.
   A DOI registered on the submission now wins over the work's DOI in the site submissions list and on
-  the work's submission page. The failed activity reads "DOI registration unsuccessful" (CN-2582).
+  the work's submission page. The failed activity reads "DOI registration unsuccessful".
 
 - [#1073](https://github.com/curvenote/curvenote/pull/1073) [`e63c0eb`](https://github.com/curvenote/curvenote/commit/e63c0eb50ceeea766c3c2317ecb5ffafe7007bbf) Thanks [@stevejpurves](https://github.com/stevejpurves)! - Add optional `JobRegistration.onJobPatch` hook invoked after `PATCH /api/v1/jobs/:jobId` so extension jobs can map worker updates onto metadata.
 

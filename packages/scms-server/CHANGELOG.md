@@ -1,5 +1,22 @@
 # @curvenote/scms-server
 
+## 0.30.0
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The submission page names a DOI that is still being registered only to members who can see DOIs. Other members still see unpublish as unavailable and can contact Curvenote, and the timeline shows them DOI registration events without the DOI or the failure details.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A submission with a DOI registered or being registered can no longer be unpublished or retracted, from the site, the API, the jobs endpoint or a queued job, and a Site with such DOIs can no longer be made private; a Curvenote system admin still can, after a warning that names the DOI on the submission page and counts the DOIs that break in the Site settings. The submission page and the Site settings show those actions as unavailable with a way to contact Curvenote, and a refused change now shows a message. DOI registration waits until an unpublish in progress finishes, and a private Site cannot register DOIs: it no longer shows Register, Retry or DOI Registration.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Send PostHog events for the life of a DOI registration: `doi_registration_attempted`, `doi_registration_succeeded`, `doi_registration_failed` and `doi_registration_refused`. Adds `captureServerEvent` (never throws, short timeout) to `@curvenote/scms-server` and the `analytics.posthog.apiName` and `analytics.posthog.environment` options. A refused registration now carries a coarse `code`.
+
+- Updated dependencies:
+  - @curvenote/common@0.11.0
+  - @curvenote/scms-core@0.30.0
+  - @curvenote/cdn@0.11.0
+  - @curvenote/check-definitions@0.17.6
+  - @curvenote/scms-db@0.30.0
+
 ## 0.29.0
 
 ### Minor Changes
@@ -41,7 +58,7 @@
   registered (with Crossref's warning, if any), or unsuccessful with a readable reason and Retry. The
   row refreshes itself while Crossref works, and the timeline shows the result with the same reason.
   A DOI registered on the submission now wins over the work's DOI in the site submissions list and on
-  the work's submission page. The failed activity reads "DOI registration unsuccessful" (CN-2582).
+  the work's submission page. The failed activity reads "DOI registration unsuccessful".
 
 - [#1073](https://github.com/curvenote/curvenote/pull/1073) [`e63c0eb`](https://github.com/curvenote/curvenote/commit/e63c0eb50ceeea766c3c2317ecb5ffafe7007bbf) Thanks [@stevejpurves](https://github.com/stevejpurves)! - Add optional `JobRegistration.onJobPatch` hook invoked after `PATCH /api/v1/jobs/:jobId` so extension jobs can map worker updates onto metadata.
 

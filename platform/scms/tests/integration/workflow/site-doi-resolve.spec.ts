@@ -158,9 +158,9 @@ describe('site doi resolve — delivered package', () => {
   });
 
   test('tag path resolves the tagged version; an absent tag is a 404', async () => {
-    const seed = await seedPublishedWorkWithDoi(testData, { svTags: ['hhmi'] });
+    const seed = await seedPublishedWorkWithDoi(testData, { svTags: ['demo'] });
 
-    const dto = await sites.doi(testData.context, seed.rawDoi, { tag: 'hhmi' });
+    const dto = await sites.doi(testData.context, seed.rawDoi, { tag: 'demo' });
     expect(dto.submission_version_id).toBe(seed.svId);
 
     await expectRejects404(sites.doi(testData.context, seed.rawDoi, { tag: 'nope' }));
@@ -226,9 +226,9 @@ describe('site doi resolve — delivered package', () => {
   test('a submission DOI with no version under the tag is a 404, not another work with that DOI', async () => {
     const registered = `10.62329/cn-${uuidv7()}`;
     await seedPublishedWorkWithDoi(testData, { workDoi: false, submissionDoi: registered });
-    await seedWorkCarryingDoi(testData, registered, { svTags: ['hhmi'] });
+    await seedWorkCarryingDoi(testData, registered, { svTags: ['demo'] });
 
-    await expectRejects404(sites.doi(testData.context, registered, { tag: 'hhmi' }));
+    await expectRejects404(sites.doi(testData.context, registered, { tag: 'demo' }));
   });
 
   test('a submission DOI owned on another site is a 404, not this site’s work with that DOI', async () => {
@@ -369,14 +369,14 @@ describe('cross-site doi resolve — public-only security', () => {
   test('tag path resolves the tagged public version; an absent tag is a 404', async () => {
     const seed = await seedPublishedWorkWithDoi(testData, {
       datePublished: '2024-01-01',
-      svTags: ['hhmi'],
+      svTags: ['demo'],
     });
     await addPublishedVersion(testData, seed, {
       datePublished: '2024-06-01',
       svTags: ['v2'],
     });
 
-    const dto = await doi.resolve(testData.context, seed.rawDoi, { tag: 'hhmi' });
+    const dto = await doi.resolve(testData.context, seed.rawDoi, { tag: 'demo' });
     expect(dto.submission_version_id).toBe(seed.svId);
 
     await expectRejects404(
@@ -389,11 +389,11 @@ describe('cross-site doi resolve — public-only security', () => {
     const privateSiteId = await createBareSite({ private: true });
     const seed = await seedPublishedWorkWithDoi(testData, {
       siteId: privateSiteId,
-      svTags: ['hhmi'],
+      svTags: ['demo'],
     });
 
     await expectRejects404(
-      doi.resolve(testData.context, seed.rawDoi, { tag: 'hhmi' }),
+      doi.resolve(testData.context, seed.rawDoi, { tag: 'demo' }),
       'Not Found - No published submission version with that tag for this DOI on any public site',
     );
   });
@@ -455,10 +455,10 @@ describe('cross-site doi resolve — public-only security', () => {
   test('a submission DOI with no version under the tag is a 404, not another work with that DOI', async () => {
     const registered = `10.62329/cn-${uuidv7()}`;
     await seedPublishedWorkWithDoi(testData, { workDoi: false, submissionDoi: registered });
-    await seedWorkCarryingDoi(testData, registered, { svTags: ['hhmi'] });
+    await seedWorkCarryingDoi(testData, registered, { svTags: ['demo'] });
 
     await expectRejects404(
-      doi.resolve(testData.context, registered, { tag: 'hhmi' }),
+      doi.resolve(testData.context, registered, { tag: 'demo' }),
       'Not Found - No published submission version with that tag for this DOI on any public site',
     );
   });

@@ -38,7 +38,7 @@ const CredentialsSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['host'],
-        message: 'test.crossref.org needs api.crossref.allowTestHost: true',
+        message: 'test.crossref.org needs allowTestHost: true',
       });
     }
   });
@@ -133,10 +133,10 @@ export async function lookupPrefix(prefix: string, opts?: LookupOpts) {
 
 /** Errors name the invalid fields only; zod issues never carry the input, so no password leaks. */
 export function crossrefCredentialsFromConfig(config: AppConfig): CrossrefCredentials {
-  const parsed = CredentialsSchema.safeParse(config.api?.crossref);
+  const parsed = CredentialsSchema.safeParse(config.app?.extensions?.sites?.crossref);
   if (!parsed.success) {
     const fields = parsed.error.issues.map((issue) => {
-      const field = ['api.crossref', ...issue.path].join('.');
+      const field = ['app.extensions.sites.crossref', ...issue.path].join('.');
       return issue.code === 'custom' ? `${field} (${issue.message})` : field;
     });
     throw new Error(`Crossref config is missing or invalid: ${fields.join(', ')}`);

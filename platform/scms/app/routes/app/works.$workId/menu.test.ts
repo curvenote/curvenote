@@ -18,7 +18,7 @@ describe('buildMenu', () => {
       baseUrl,
       false,
       [
-        makeSubmission('biorxiv', 'BioRxiv', 'sv-1', 'https://example.com/biorxiv.png'),
+        makeSubmission('mypress', 'MyPress', 'sv-1', 'https://example.com/mypress.png'),
         makeSubmission('pmc', 'PMC', 'sv-2'),
       ],
       [scopes.app.works.checks.feature],
@@ -33,10 +33,10 @@ describe('buildMenu', () => {
       label: 'Submissions',
       subMenus: [
         {
-          label: 'BioRxiv',
-          url: `${baseUrl}/site/biorxiv/submission/sv-1`,
-          logo: 'https://example.com/biorxiv.png',
-          siteName: 'biorxiv',
+          label: 'MyPress',
+          url: `${baseUrl}/site/mypress/submission/sv-1`,
+          logo: 'https://example.com/mypress.png',
+          siteName: 'mypress',
         },
         {
           label: 'PMC',
@@ -45,7 +45,7 @@ describe('buildMenu', () => {
         },
       ],
     });
-    expect(items.filter((item) => item.name === 'biorxiv' || item.name === 'pmc')).toHaveLength(0);
+    expect(items.filter((item) => item.name === 'mypress' || item.name === 'pmc')).toHaveLength(0);
   });
 
   it('omits Submissions when there are no submission versions', () => {
@@ -72,7 +72,7 @@ describe('buildMenu', () => {
       false,
       [
         {
-          site: { name: 'biorxiv', title: 'BioRxiv' },
+          site: { name: 'mypress', title: 'MyPress' },
           versions: [],
         } as unknown as Parameters<typeof buildMenu>[2][number],
       ],

@@ -197,6 +197,34 @@ properties:
             description: >-
               Login hint for Atproto OAuth (handle, DID, or https PDS URL). Bare bsky.social is normalized to https://bsky.social.
             default: https://bsky.social
+  analytics:
+    type: object
+    description: Client analytics integrations
+    properties:
+      posthog:
+        type: object
+        description: PostHog product analytics (posthog-js in the browser). Analytics is disabled when projectToken is not set.
+        properties:
+          projectToken:
+            type: string
+            secret: true
+            description: PostHog project (client) token (phc_* key). Sent to the browser via the root loader.
+          apiHost:
+            type: string
+            default: https://us.i.posthog.com
+            description: PostHog event ingestion host (e.g. https://us.i.posthog.com or a first-party capture proxy such as Pluto).
+          appName:
+            type: string
+            default: scms-app
+            description: Value of the `app` property registered on every browser event, used to tell the SCMS UI apart from the themes (e.g. scms-theme) in a shared PostHog project.
+          apiName:
+            type: string
+            default: scms-api
+            description: Value of the `app` property for server-side events (e.g. DOI registration outcomes), so they can be told apart from browser events.
+          environment:
+            type: string
+            enum: [development, staging, production]
+            description: Value of the `environment` property on every browser and server event, so local development and staging traffic can be separated from production in a shared PostHog project. Omitted from events when not set.
   api:
     type: object
     required:
@@ -373,33 +401,6 @@ properties:
             type: string
             secret: true
             description: Anthropic API key for Claude
-      crossref:
-        type: object
-        description: Crossref deposit system. Host is doi.crossref.org in production, test.crossref.org elsewhere.
-        required: [host, depositorEmail, password, prefix, role, resourceUrlBase]
-        properties:
-          host:
-            type: string
-            description: Base URL, e.g. https://test.crossref.org
-          allowTestHost:
-            type: boolean
-            description: Needed to use test.crossref.org; production never sets it.
-          depositorEmail:
-            type: string
-            description: Account email; the login is <depositorEmail>/<role>, e.g. doi@curvenote.com
-          password:
-            type: string
-            secret: true
-            description: Password for depositorEmail on this host
-          prefix:
-            type: string
-            description: Curvenote's own DOI prefix, e.g. 10.62329. Used by sites on Curvenote-managed registration.
-          role:
-            type: string
-            description: Curvenote's own Crossref role, e.g. curv. The login is <depositorEmail>/<role>.
-          resourceUrlBase:
-            type: string
-            description: Base of the landing page URL each deposited DOI resolves to, e.g. https://doi.curvenote.com. The DOI is appended as <resourceUrlBase>/<doi>.
       sessionTokenIssuer:
         type: string
       tokenConfigUrl:

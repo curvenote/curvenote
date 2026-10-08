@@ -1,14 +1,27 @@
 import { SITE_DOI_CONFIG_MODE, SITE_DOI_CONFIG_STATUS } from '@curvenote/scms-core';
-import type { DoiContentType } from '@curvenote/scms-core';
+import type { CrossrefJournalDTO, DoiField, SiteDoiConfigDTO } from '../../backend/doi/types.js';
 
 /** What the `doi` action answers; every card types its fetcher with it. */
-export type DoiActionData = { error?: string; info?: string };
+export type DoiActionData = {
+  error?: string;
+  info?: string;
+  field?: DoiField;
+  found?: CrossrefJournalDTO | null;
+};
 
-/** Placeholder until Sales provides the destination (asked in CN-2508). */
+/** Where a Site asks about DOI registration. */
 export const CONTACT_SALES_URL = 'https://curvenote.com/contact';
 export const CROSSREF_MEMBERSHIP_URL = 'https://www.crossref.org/membership/';
 /** Owner shown for Curvenote's own prefix; CURVENOTE_PREFIX rows store no prefix_owner. */
 export const CURVENOTE_OWNER_NAME = 'Curvenote Inc.';
+
+export function prefixOwner(
+  config: Pick<SiteDoiConfigDTO, 'mode' | 'prefix_owner'>,
+): string | null {
+  return config.mode === SITE_DOI_CONFIG_MODE.CUSTOM_PREFIX
+    ? config.prefix_owner
+    : CURVENOTE_OWNER_NAME;
+}
 
 type BadgeVariant = 'warning' | 'success' | 'destructive' | 'neutral';
 
@@ -40,9 +53,5 @@ export function methodLabel(mode: string): string {
     ? 'Curvenote-managed'
     : 'Organization-managed';
 }
-
-export const DOI_CONTENT_TYPE_LABELS: Record<DoiContentType, string> = {
-  PREPRINT: 'Preprint',
-};
 
 export const DOI_VERSIONING_DOCS_URL = 'https://docs.curvenote.com/publish';

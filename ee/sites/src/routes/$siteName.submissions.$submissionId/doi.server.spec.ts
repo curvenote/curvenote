@@ -4,6 +4,7 @@ import type { SiteContextWithUser } from '@curvenote/scms-server';
 import { userHasScope, userHasSiteScope } from '@curvenote/scms-server';
 import { scopes } from '@curvenote/scms-core';
 import { crossrefCredentialsFromConfig } from '../../backend/crossref/client.server.js';
+import { doiServiceFromConfig } from '../../backend/doiService/config.server.js';
 import { startRegistration } from '../../backend/registration/start.server.js';
 import { actionRegisterDoi } from './doi.server.js';
 
@@ -14,6 +15,9 @@ vi.mock('@curvenote/scms-server', () => ({
 }));
 vi.mock('../../backend/crossref/client.server.js', () => ({
   crossrefCredentialsFromConfig: vi.fn(),
+}));
+vi.mock('../../backend/doiService/config.server.js', () => ({
+  doiServiceFromConfig: vi.fn(),
 }));
 vi.mock('../../backend/registration/start.server.js', () => ({
   startRegistration: vi.fn(),
@@ -36,6 +40,7 @@ describe('actionRegisterDoi', () => {
       (_user, scope) => scope === scopes.app.sites.doi.feature,
     );
     vi.mocked(crossrefCredentialsFromConfig).mockReturnValue({ prefix: '10.62329' } as never);
+    vi.mocked(doiServiceFromConfig).mockReset();
   });
 
   it('refuses without site.doi.register', async () => {
@@ -69,6 +74,20 @@ describe('actionRegisterDoi', () => {
   it('reports an unconfigured deployment', async () => {
     vi.mocked(crossrefCredentialsFromConfig).mockImplementation(() => {
       throw new Error('Crossref config is missing or invalid: api.crossref.password');
+    });
+    const result = (await actionRegisterDoi(ctx, 'sub-1')) as Rejection;
+    expect(result.init?.status).toBe(500);
+    expect(result.data).toEqual({
+      error: 'DOI registration is not configured on this deployment.',
+    });
+    expect(vi.mocked(startRegistration)).not.toHaveBeenCalled();
+  });
+
+  it('reports an unconfigured deployment when the DOI service config is missing', async () => {
+    vi.mocked(doiServiceFromConfig).mockImplementation(() => {
+      throw new Error(
+        'DOI service config is missing or invalid: app.extensions.sites.doiService.url',
+      );
     });
     const result = (await actionRegisterDoi(ctx, 'sub-1')) as Rejection;
     expect(result.init?.status).toBe(500);

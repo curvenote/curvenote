@@ -4,11 +4,6 @@ import type { Prisma } from '@curvenote/scms-db';
 import { dbUpdateJob } from '@curvenote/scms-server';
 import type { DoiDeps } from '../doi/types.js';
 
-/**
- * Shared by the Crossref job handlers: loads the deposit row, parses the job payload, and writes
- * the job row's terminal status. Kept out of each handler so every Crossref job handler reads the
- * same shapes and the same completion helpers.
- */
 const depositRowSelect = {
   id: true,
   status: true,
@@ -39,19 +34,19 @@ const PayloadSchema = z.object({
   attempt: z.number().int().min(1).default(1),
 });
 
-export type CrossrefJobPayload = z.output<typeof PayloadSchema>;
+export type DoiJobPayload = z.output<typeof PayloadSchema>;
 
-export function parsePayload(payload: unknown): CrossrefJobPayload {
+export function parsePayload(payload: unknown): DoiJobPayload {
   return PayloadSchema.parse(payload);
 }
 
 /** Handlers end through here: a message on the job row, a terminal status back to the runner. */
 export function complete(jobId: string, message: string) {
-  console.log('[crossref-job]', jobId, message);
+  console.log('[doi-job]', jobId, message);
   return dbUpdateJob(jobId, { status: JobStatus.COMPLETED, message });
 }
 
 export function fail(jobId: string, message: string) {
-  console.error('[crossref-job]', jobId, message);
+  console.error('[doi-job]', jobId, message);
   return dbUpdateJob(jobId, { status: JobStatus.FAILED, message });
 }

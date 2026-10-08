@@ -108,6 +108,7 @@ describe('crossrefPollHandler', () => {
       result: expect.objectContaining({ outcome: 'success' }),
       resultXmlPath: 'crossref/results/dep-1.xml',
       userId: 'sa-1',
+      config: ctx.$config,
     });
     expect(mocks.insertJobRow).not.toHaveBeenCalled();
     expect(out).toMatchObject({ status: 'COMPLETED' });
@@ -207,6 +208,7 @@ describe('crossrefPollHandler', () => {
       deposit: expect.objectContaining({ id: 'dep-1' }),
       error: 'no_result_after_horizon',
       userId: 'sa-1',
+      config: ctx.$config,
     });
     expect(mocks.insertJobRow).not.toHaveBeenCalled();
   });
@@ -228,6 +230,7 @@ describe('crossrefPollHandler', () => {
       deposit: expect.objectContaining({ id: 'dep-1' }),
       error: 'site_credentials_rejected',
       userId: 'sa-1',
+      config: ctx.$config,
     });
     expect(mocks.insertJobRow).not.toHaveBeenCalled();
   });

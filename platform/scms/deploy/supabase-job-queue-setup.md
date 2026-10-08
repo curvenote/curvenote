@@ -85,7 +85,7 @@ The **public base URL** of SCMS for that environment, **no trailing slash**.
 
 Examples:
 
-- Staging: `https://scms.curvenote.dev`
+- Staging: `https://scms.curvenote.example`
 - Production: `https://scms.curvenote.com`
 
 Used when the app wakes push-to-drain after enqueue (`{api.url}/v1/jobs/push-to-drain`).
@@ -108,7 +108,7 @@ Add under `api:` in secrets YAML:
 
 ```yaml
 api:
-  url: 'https://scms.curvenote.dev' # example — use your env’s host
+  url: 'https://scms.curvenote.example' # example — use your env’s host
   queueConsumerSecret: '<paste generated secret here>'
   databaseUrl: 'postgresql://...' # existing Supabase URL
   # ... other required api fields unchanged
@@ -139,7 +139,7 @@ This table tells the **database** how to call push-to-drain. It is used by **bot
 INSERT INTO "_JobQueueDrainConfig" (id, drain_url, drain_secret)
 VALUES (
   1,
-  'https://scms.curvenote.dev/v1/jobs/push-to-drain',
+  'https://scms.curvenote.example/v1/jobs/push-to-drain',
   'paste-the-same-queueConsumerSecret-from-app-config-here'
 )
 ON CONFLICT (id) DO UPDATE
@@ -174,7 +174,7 @@ From your machine:
 
 ```bash
 curl -sS -o /dev/null -w '%{http_code}\n' \
-  -X POST 'https://scms.curvenote.dev/v1/jobs/push-to-drain' \
+  -X POST 'https://scms.curvenote.example/v1/jobs/push-to-drain' \
   -H "Authorization: Bearer YOUR_queueConsumerSecret" \
   -H 'Content-Type: application/json' \
   -d '{}'

@@ -9,6 +9,7 @@ import {
 } from './seed.utils.mjs';
 import { uuidv7 } from 'uuidv7';
 import { DEFAULT_SYSTEM_ROLE_SCOPES } from '../packages/scms-server/src/backend/roles.server.js';
+import { LOCAL_USERS } from './local-users.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -139,6 +140,25 @@ async function main() {
   });
   summary.users++;
   console.log(`   ✓ Created user: ${adrian.display_name} (${adrian.email})`);
+
+  // Email/password sign-in for scripts and headless browsers; never in a production seed.
+  const devOnlyUsers = [];
+  if (isDevelopmentSeed) {
+    const localAdmin = await prisma.user.create({
+      data: {
+        date_created: startDateString,
+        date_modified: startDateString,
+        id: LOCAL_USERS.admin.id,
+        email: LOCAL_USERS.admin.email,
+        display_name: LOCAL_USERS.admin.displayName,
+        system_role: SystemRole.ADMIN,
+        primaryProvider: 'firebase-email',
+      },
+    });
+    devOnlyUsers.push(localAdmin);
+    summary.users++;
+    console.log(`   ✓ Created user: ${localAdmin.display_name} (${localAdmin.email})`);
+  }
   console.log(`   Total users created: ${summary.users}\n`);
 
   const now = new Date().toISOString();
@@ -291,7 +311,14 @@ async function main() {
 
   console.log('🔗 Assigning roles to users...');
   // Assign roles to all users except Support for admin roles
-  const usersToAssignRoles = [franklin, rowanStaging, steveStaging, mikeStaging, adrian];
+  const usersToAssignRoles = [
+    franklin,
+    rowanStaging,
+    steveStaging,
+    mikeStaging,
+    adrian,
+    ...devOnlyUsers,
+  ];
 
   for (const user of usersToAssignRoles) {
     // Assign Platform Admin role
@@ -309,7 +336,15 @@ async function main() {
   }
 
   // Assign My Works Preview role to ALL users including support
-  const allUsers = [franklin, rowanStaging, steveStaging, mikeStaging, support, adrian];
+  const allUsers = [
+    franklin,
+    rowanStaging,
+    steveStaging,
+    mikeStaging,
+    support,
+    adrian,
+    ...devOnlyUsers,
+  ];
   for (const user of allUsers) {
     await prisma.userRole.create({
       data: {
@@ -378,7 +413,7 @@ async function main() {
     startDateString,
     {
       support,
-      others: [franklin, rowanStaging, steveStaging, mikeStaging, adrian],
+      others: [franklin, rowanStaging, steveStaging, mikeStaging, adrian, ...devOnlyUsers],
     },
     { environmentOverride: 'development' },
   );

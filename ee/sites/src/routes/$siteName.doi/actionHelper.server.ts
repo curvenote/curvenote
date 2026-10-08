@@ -11,6 +11,8 @@ import {
   configureCustom,
   updatePrefix,
 } from '../../backend/doi/configure.server.js';
+import { lookupSiteJournal } from '../../backend/doi/journal.lookup.server.js';
+import { removeJournal, updateJournal } from '../../backend/doi/journal.server.js';
 import { updateKindMapping } from '../../backend/doi/kinds.server.js';
 import { bindRole, resetConfig, unlinkRole } from '../../backend/doi/role.server.js';
 import { DOI_INTENTS } from '../../backend/doi/types.js';
@@ -24,6 +26,16 @@ const PrefixSchema = zfd.formData({ prefix: Text });
 const PrefixOccSchema = zfd.formData({ prefix: Text, occ: Occ });
 const RoleOccSchema = zfd.formData({ role: Text, occ: Occ });
 const OccSchema = zfd.formData({ occ: Occ });
+// Looser than Text: updateJournal owns the length messages, shown next to the field.
+const JournalText = zfd.text(z.string().max(1000).optional());
+const JournalSchema = zfd.formData({
+  title: JournalText,
+  abbrevTitle: JournalText,
+  doi: JournalText,
+  issnElectronic: JournalText,
+  issnPrint: JournalText,
+});
+const LookupJournalSchema = zfd.formData({ doi: JournalText });
 const KindMappingSchema = zfd.formData({
   kinds: zfd.json(
     z
@@ -44,11 +56,14 @@ const INFO: Partial<Record<DoiIntent, string>> = {
   'bind-role': 'Role validated and linked. This Site can now register DOIs.',
   'unlink-role': 'Role unlinked. The Site is waiting for a role again.',
   'update-kind-mapping': 'Eligible Submission Kinds saved.',
+  'remove-journal': 'Journal removed. This Site is a General Site again.',
 };
 
-async function isCustomPrefixEnabled(ctx: SiteContextWithUser) {
+async function siteDoiFlags(ctx: SiteContextWithUser) {
   const site = await getSiteWithAppData(ctx.site.name);
-  return site?.data?.doiCustomPrefixEnabled ?? false;
+  return {
+    customPrefixEnabled: site?.data?.doiCustomPrefixEnabled ?? false,
+  };
 }
 
 const badRequest = (error: any) =>
@@ -71,12 +86,12 @@ async function dispatch(
       return configureCurvenote(deps, { siteId, actor });
     case 'configure-custom': {
       const { prefix } = validateFormData(PrefixSchema, formData);
-      const customPrefixEnabled = await isCustomPrefixEnabled(ctx);
+      const { customPrefixEnabled } = await siteDoiFlags(ctx);
       return configureCustom(deps, { siteId, actor, customPrefixEnabled, prefix: prefix ?? '' });
     }
     case 'update-prefix': {
       const { prefix, occ } = validateFormData(PrefixOccSchema, formData);
-      const customPrefixEnabled = await isCustomPrefixEnabled(ctx);
+      const { customPrefixEnabled } = await siteDoiFlags(ctx);
       return updatePrefix(deps, { siteId, actor, customPrefixEnabled, prefix: prefix ?? '', occ });
     }
     case 'bind-role': {
@@ -95,6 +110,24 @@ async function dispatch(
       const { kinds } = validateFormData(KindMappingSchema, formData);
       return updateKindMapping(deps, { siteId, actor, kinds });
     }
+    case 'update-journal': {
+      const fields = validateFormData(JournalSchema, formData);
+      return updateJournal(deps, {
+        siteId,
+        actor,
+        title: fields.title ?? '',
+        abbrevTitle: fields.abbrevTitle ?? '',
+        doi: fields.doi ?? '',
+        issnElectronic: fields.issnElectronic ?? '',
+        issnPrint: fields.issnPrint ?? '',
+      });
+    }
+    case 'lookup-journal': {
+      const { doi } = validateFormData(LookupJournalSchema, formData);
+      return lookupSiteJournal(deps, { siteId, doi: doi ?? '' });
+    }
+    case 'remove-journal':
+      return removeJournal(deps, { siteId, actor });
     default:
       // A new intent must get its own case: never fall through to a destructive one.
       throw new Error(`Unhandled DOI intent: ${intent satisfies never}`);
@@ -138,8 +171,14 @@ export async function runDoiIntent(ctx: SiteContextWithUser, formData: FormData)
     throw error;
   }
   if (!result.ok) {
-    return data({ error: result.error }, { status: result.status });
+    return data(
+      result.field ? { error: result.error, field: result.field } : { error: result.error },
+      { status: result.status },
+    );
   }
-  const info = INFO[intent];
-  return info ? { info } : {};
+  const info = result.info ?? INFO[intent];
+  return {
+    ...(info ? { info } : {}),
+    ...(result.found !== undefined ? { found: result.found } : {}),
+  };
 }

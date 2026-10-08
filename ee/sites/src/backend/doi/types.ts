@@ -12,6 +12,9 @@ export const DOI_INTENTS = [
   'unlink-role',
   'reset',
   'update-kind-mapping',
+  'update-journal',
+  'lookup-journal',
+  'remove-journal',
 ] as const;
 export type DoiIntent = (typeof DOI_INTENTS)[number];
 
@@ -34,13 +37,29 @@ export type DoiConfigRowData = Partial<
   Pick<DoiConfigSnapshot, 'prefix' | 'prefix_owner' | 'role' | 'status'>
 >;
 
+/** `field` names the input the error belongs to, shown next to it. */
 export type DoiFailure = {
   ok: false;
   status: 400 | 403 | 409 | 502;
   error: string;
+  field?: DoiField;
 };
 
-export type DoiResult = { ok: true; config: SiteDoiConfigDTO | null } | DoiFailure;
+export type JournalField = 'title' | 'abbrevTitle' | 'doi' | 'issnElectronic' | 'issnPrint';
+export type DoiField = JournalField | 'prefix';
+
+/** A journal as Crossref has it, shown in the modal before the admin uses it. */
+export type CrossrefJournalDTO = {
+  title: string;
+  doi: string;
+  issnElectronic: string | null;
+  issnPrint: string | null;
+};
+
+/** `info` replaces the intent's default success message; `found` answers lookup-journal, null when Crossref has no journal at the DOI. */
+export type DoiResult =
+  | { ok: true; config: SiteDoiConfigDTO | null; info?: string; found?: CrossrefJournalDTO | null }
+  | DoiFailure;
 
 export type DoiDeps = {
   prisma: Awaited<ReturnType<typeof getPrismaClient>>;
@@ -63,3 +82,19 @@ export type EligibleKindDTO = {
   title: string;
   doiContentType: DoiContentType | null;
 };
+
+/** Values of `SiteDoiContainer.type`. A Site with no container row is a General Site. */
+export const SITE_DOI_CONTAINER_TYPE = { JOURNAL: 'JOURNAL' } as const;
+
+export type SiteJournalDTO = {
+  title: string;
+  abbrevTitle: string | null;
+  doi: string;
+  issnElectronic: string | null;
+  issnPrint: string | null;
+  /** Crossref had this journal when its title, DOI and ISSNs were last saved. */
+  crossrefKnown: boolean;
+};
+
+/** What the activity log keeps of a journal, and what a save writes. */
+export type JournalSnapshot = Omit<SiteJournalDTO, 'crossrefKnown'>;

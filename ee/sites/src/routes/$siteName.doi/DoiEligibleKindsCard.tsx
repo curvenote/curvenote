@@ -1,25 +1,33 @@
 import { useEffect, useState } from 'react';
 import type { FetcherWithComponents } from 'react-router';
 import { Link, useFetcher } from 'react-router';
-import { Info } from 'lucide-react';
-import { DOI_CONTENT_TYPE, cn, isDoiContentType, ui } from '@curvenote/scms-core';
+import { Info, TriangleAlert } from 'lucide-react';
+import { cn, isDoiContentType, ui } from '@curvenote/scms-core';
 import type { DoiContentType } from '@curvenote/scms-core';
 import type { EligibleKindDTO } from '../../backend/doi/types.js';
-import { DOI_CONTENT_TYPE_LABELS } from './doi.utils.js';
 import type { DoiActionData } from './doi.utils.js';
+import type { KindDraftValue } from './eligibleKinds.utils.js';
 import {
+  canSave,
   draftFromKinds,
   draftToField,
   isDraftDirty,
+  rowProblem,
   savedMappingKey,
   setEligible,
+  typeOptions,
 } from './eligibleKinds.utils.js';
+
+const JOURNAL_MISSING_ID = 'doi-kinds-journal-missing';
+const JOURNAL_MISSING_NOTICE =
+  'Journal Article needs a journal. Set one up, or choose another type for the marked Kinds.';
 
 const COLUMNS = 'grid grid-cols-2 gap-4 items-center px-4';
 
 type EligibleKindRowProps = {
   kind: EligibleKindDTO;
-  value: DoiContentType | null;
+  value: KindDraftValue;
+  journalTitle: string | null;
   busy: boolean;
   onEligibleChange: (eligible: boolean) => void;
   onContentTypeChange: (value: DoiContentType) => void;
@@ -28,12 +36,14 @@ type EligibleKindRowProps = {
 function EligibleKindRow({
   kind,
   value,
+  journalTitle,
   busy,
   onEligibleChange,
   onContentTypeChange,
 }: EligibleKindRowProps) {
   const checkboxId = `doi-kind-${kind.id}`;
   const eligible = value !== null;
+  const problem = rowProblem(value, journalTitle !== null);
   return (
     <li className={cn('py-3', !eligible && 'bg-stone-50 dark:bg-stone-800/50')}>
       <div className={COLUMNS}>
@@ -60,13 +70,25 @@ function EligibleKindRow({
           }}
           disabled={busy || !eligible}
         >
-          <ui.SelectTrigger className="w-full" aria-label={`DOI content type for ${kind.title}`}>
-            <ui.SelectValue placeholder="Select…" />
+          <ui.SelectTrigger
+            className="w-full"
+            aria-label={`DOI content type for ${kind.title}`}
+            aria-describedby={problem === 'no_journal' ? JOURNAL_MISSING_ID : undefined}
+          >
+            <span className="flex gap-2 items-center min-w-0">
+              {problem === 'no_journal' && (
+                <TriangleAlert
+                  className="w-4 h-4 text-yellow-600 shrink-0 dark:text-yellow-400"
+                  aria-hidden
+                />
+              )}
+              <ui.SelectValue placeholder="Select…" />
+            </span>
           </ui.SelectTrigger>
           <ui.SelectContent>
-            {Object.values(DOI_CONTENT_TYPE).map((type) => (
-              <ui.SelectItem key={type} value={type}>
-                {DOI_CONTENT_TYPE_LABELS[type]}
+            {typeOptions(journalTitle, value).map((option) => (
+              <ui.SelectItem key={option.value} value={option.value} disabled={option.disabled}>
+                {option.label}
               </ui.SelectItem>
             ))}
           </ui.SelectContent>
@@ -79,19 +101,29 @@ function EligibleKindRow({
 type EligibleKindsFormProps = {
   kinds: EligibleKindDTO[];
   fetcher: FetcherWithComponents<DoiActionData>;
+  journalTitle: string | null;
   /** The note under the table; it sits between the rows and the actions. */
   children: React.ReactNode;
 };
 
 /** Owns the draft. The card owns the fetcher, so its toast survives the remount after a save. */
-function EligibleKindsForm({ kinds, fetcher, children }: EligibleKindsFormProps) {
+function EligibleKindsForm({ kinds, fetcher, journalTitle, children }: EligibleKindsFormProps) {
   const [draft, setDraft] = useState(() => draftFromKinds(kinds));
   const dirty = isDraftDirty(kinds, draft);
+  const journalSite = journalTitle !== null;
   const busy = fetcher.state !== 'idle';
+  const anyFlagged = kinds.some(
+    (kind) => rowProblem(draft[kind.id] ?? null, journalSite) === 'no_journal',
+  );
   return (
     <fetcher.Form method="POST" className="m-0 space-y-4">
       <input type="hidden" name="intent" value="update-kind-mapping" />
       <input type="hidden" name="kinds" value={draftToField(kinds, draft)} />
+      {anyFlagged && (
+        <div id={JOURNAL_MISSING_ID}>
+          <ui.SimpleAlert type="warning" size="compact" message={JOURNAL_MISSING_NOTICE} />
+        </div>
+      )}
       <div className="overflow-hidden rounded-sm border border-stone-200 dark:border-stone-600">
         <div
           className={cn(
@@ -109,8 +141,11 @@ function EligibleKindsForm({ kinds, fetcher, children }: EligibleKindsFormProps)
               key={kind.id}
               kind={kind}
               value={draft[kind.id] ?? null}
+              journalTitle={journalTitle}
               busy={busy}
-              onEligibleChange={(eligible) => setDraft(setEligible(draft, kind.id, eligible))}
+              onEligibleChange={(eligible) =>
+                setDraft(setEligible(draft, kind.id, eligible, journalSite))
+              }
               onContentTypeChange={(value) => setDraft({ ...draft, [kind.id]: value })}
             />
           ))}
@@ -126,7 +161,12 @@ function EligibleKindsForm({ kinds, fetcher, children }: EligibleKindsFormProps)
         >
           Discard
         </ui.Button>
-        <ui.StatefulButton type="submit" disabled={!dirty} busy={busy} overlayBusy>
+        <ui.StatefulButton
+          type="submit"
+          disabled={!dirty || !canSave(kinds, draft, journalSite)}
+          busy={busy}
+          overlayBusy
+        >
           Save
         </ui.StatefulButton>
       </div>
@@ -156,9 +196,10 @@ type DoiEligibleKindsCardProps = {
   kinds: EligibleKindDTO[];
   /** The site's Submission Kinds settings. */
   kindsUrl: string;
+  journalTitle: string | null;
 };
 
-export function DoiEligibleKindsCard({ kinds, kindsUrl }: DoiEligibleKindsCardProps) {
+export function DoiEligibleKindsCard({ kinds, kindsUrl, journalTitle }: DoiEligibleKindsCardProps) {
   const fetcher = useFetcher<DoiActionData>();
   useEffect(() => {
     if (fetcher.state === 'idle' && fetcher.data) {
@@ -187,7 +228,12 @@ export function DoiEligibleKindsCard({ kinds, kindsUrl }: DoiEligibleKindsCardPr
       ) : (
         // Keyed by the saved mapping: a save remounts the form, which reseeds the draft without an
         // effect.
-        <EligibleKindsForm key={savedMappingKey(kinds)} kinds={kinds} fetcher={fetcher}>
+        <EligibleKindsForm
+          key={savedMappingKey(kinds)}
+          kinds={kinds}
+          fetcher={fetcher}
+          journalTitle={journalTitle}
+        >
           {note}
         </EligibleKindsForm>
       )}

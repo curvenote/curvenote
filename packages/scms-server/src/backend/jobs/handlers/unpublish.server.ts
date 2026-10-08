@@ -13,6 +13,7 @@ import { $updateSubmissionVersion } from '../../db.server.js';
 import { SlackEventType } from '../../services/slack.server.js';
 import { getPrismaClient } from '../../prisma.server.js';
 import { createFolder } from '../../storage/folder.server.js';
+import { assertLiveDoiAllowsUnpublish } from '../liveDoi.server.js';
 
 export async function unpublishHandler(
   ctx: Context,
@@ -34,6 +35,10 @@ export async function unpublishHandler(
   });
 
   await validateSitePublishingScopes(ctx, submission_version_id);
+  await assertLiveDoiAllowsUnpublish({
+    submissionVersionId: submission_version_id,
+    invokedById: data.invoked_by_id,
+  });
 
   if (!storageBackend) {
     throw httpError(500, 'Storage backend is required for unpublish operations');

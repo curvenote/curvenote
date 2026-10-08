@@ -1,5 +1,6 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, it } from 'vitest';
+import { LIVE_DOI_BLOCKS_UNPUBLISH_SHORT, SIMPLE_PUBLIC_WORKFLOW } from '@curvenote/scms-core';
 import * as timelineUtils from './SubmissionVersionTimeline.utils.js';
 import { sortEntriesNewestFirst, type TimelineEntry } from './SubmissionVersionTimeline.js';
 import type { SubmissionDetailActivity, SubmissionDetailVersion } from './types.js';
@@ -131,5 +132,103 @@ describe('sortEntriesNewestFirst', () => {
         entry('version', 'version-1', date),
       ]).map((item) => item.kind),
     ).toEqual(['version', 'check-service-run', 'activity']);
+  });
+});
+
+describe('transitionBlockedReason', () => {
+  const unpublish = SIMPLE_PUBLIC_WORKFLOW.transitions.find((t) => t.name === 'unpublish')!;
+  const retract = SIMPLE_PUBLIC_WORKFLOW.transitions.find((t) => t.name === 'retract')!;
+  const publish = SIMPLE_PUBLIC_WORKFLOW.transitions.find(
+    (t) => t.sourceStateName === 'PENDING' && t.targetStateName === 'PUBLISHED',
+  )!;
+
+  it('blocks unpublish and retract on a published version while the DOI is locked', () => {
+    const reason = timelineUtils.transitionBlockedReason(SIMPLE_PUBLIC_WORKFLOW, 'PUBLISHED', true);
+
+    expect(reason(unpublish)).toBe(LIVE_DOI_BLOCKS_UNPUBLISH_SHORT);
+    expect(reason(retract)).toBe(LIVE_DOI_BLOCKS_UNPUBLISH_SHORT);
+  });
+
+  it('blocks nothing when the DOI is not locked', () => {
+    const reason = timelineUtils.transitionBlockedReason(
+      SIMPLE_PUBLIC_WORKFLOW,
+      'PUBLISHED',
+      false,
+    );
+
+    expect(reason(unpublish)).toBeUndefined();
+  });
+
+  it('never blocks publishing', () => {
+    const reason = timelineUtils.transitionBlockedReason(SIMPLE_PUBLIC_WORKFLOW, 'PENDING', true);
+
+    expect(reason(publish)).toBeUndefined();
+  });
+});
+
+describe('transitionConfirmMessage', () => {
+  it('names the DOI that stops resolving when a version goes offline', () => {
+    expect(
+      timelineUtils.transitionConfirmMessage(
+        SIMPLE_PUBLIC_WORKFLOW,
+        'PUBLISHED',
+        'UNPUBLISHED',
+        '10.62329/abc12',
+      ),
+    ).toBe(
+      'Taking this version offline breaks the DOI 10.62329/abc12: readers who follow it will see "not found". Continue?',
+    );
+  });
+
+  it('says the same when retracting, not "unpublishing"', () => {
+    expect(
+      timelineUtils.transitionConfirmMessage(
+        SIMPLE_PUBLIC_WORKFLOW,
+        'PUBLISHED',
+        'RETRACTED',
+        '10.62329/abc12',
+      ),
+    ).toBe(
+      'Taking this version offline breaks the DOI 10.62329/abc12: readers who follow it will see "not found". Continue?',
+    );
+  });
+
+  it('keeps the usual confirmation without a live DOI', () => {
+    expect(
+      timelineUtils.transitionConfirmMessage(
+        SIMPLE_PUBLIC_WORKFLOW,
+        'PUBLISHED',
+        'UNPUBLISHED',
+        null,
+      ),
+    ).toBe('Updating status from "PUBLISHED" to "UNPUBLISHED", are you sure?');
+  });
+
+  it('keeps the usual confirmation for changes that do not take the version offline', () => {
+    expect(
+      timelineUtils.transitionConfirmMessage(
+        SIMPLE_PUBLIC_WORKFLOW,
+        'PENDING',
+        'PUBLISHED',
+        '10.62329/abc12',
+      ),
+    ).toBe('Updating status from "PENDING" to "PUBLISHED", are you sure?');
+  });
+});
+
+describe('takeDownHelpDescription', () => {
+  it('names the DOI and still says the request carries the sender', () => {
+    const description = timelineUtils.takeDownHelpDescription('10.62329/abc12');
+
+    expect(description).toContain('the DOI 10.62329/abc12');
+    expect(description).toContain('your name and email address');
+  });
+
+  it('explains the lock without a DOI for a viewer who cannot see it', () => {
+    const description = timelineUtils.takeDownHelpDescription(null);
+
+    expect(description).toContain('This submission has a DOI.');
+    expect(description).not.toContain('null');
+    expect(description).toContain('your name and email address');
   });
 });

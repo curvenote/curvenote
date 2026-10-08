@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "display": "Node library",
+  "extends": "./base.json",
+  "compilerOptions": {
+    "module": "node18",
+    "moduleResolution": "node16",
+    "typeRoots": [
+      "./types",
+      "./node_modules/@types",
+      "../../node_modules/@types",
+      "../../../node_modules/@types",
+      "../../../../node_modules/@types"
+    ]
+  }
+}

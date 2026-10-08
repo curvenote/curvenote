@@ -28,7 +28,9 @@ describe('doiRowRefreshKey', () => {
 
   it('never polls for a settled registration or none at all', () => {
     expect(doiRowRefreshKey({ status: 'REGISTERED', doi })).toBeNull();
-    expect(doiRowRefreshKey({ status: 'FAILED', doi, reason: { summary: 'x' } })).toBeNull();
+    expect(
+      doiRowRefreshKey({ status: 'FAILED', doi, reason: { heading: 'h', summary: ['x'] } }),
+    ).toBeNull();
     expect(doiRowRefreshKey(null)).toBeNull();
   });
 });

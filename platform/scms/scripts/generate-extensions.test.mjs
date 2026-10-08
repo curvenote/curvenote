@@ -3,10 +3,10 @@ import test from 'node:test';
 import { packageNameToVarName } from './generate-extensions.js';
 
 test('creates unique identifiers from scoped extension package names', () => {
-  assert.equal(packageNameToVarName('@hhmi/compliance'), 'hhmiCompliance');
-  assert.equal(packageNameToVarName('@opensci-dashboard/compliance'), 'opensciDashboardCompliance');
+  assert.equal(packageNameToVarName('@demo/compliance'), 'demoCompliance');
+  assert.equal(packageNameToVarName('@sample-extensions/compliance'), 'sampleExtensionsCompliance');
   assert.notEqual(
-    packageNameToVarName('@hhmi/compliance'),
-    packageNameToVarName('@opensci-dashboard/compliance'),
+    packageNameToVarName('@demo/compliance'),
+    packageNameToVarName('@sample-extensions/compliance'),
   );
 });

@@ -1,11 +1,9 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
   "display": "React Library",
-  "extends": "./base.json",
+  "extends": "./bundler.json",
   "compilerOptions": {
-    "lib": ["ES2022", "DOM"],
-    "target": "ES6",
-    "jsx": "react-jsx",
-    "skipLibCheck": true
+    "lib": ["DOM", "DOM.Iterable", "ES2022"],
+    "jsx": "react-jsx"
   }
 }

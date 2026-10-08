@@ -13,6 +13,6 @@
     "dev": "bun run build:local && ./run.sh"
   },
   "dependencies": {
-    "express": "^4.22.2"
+    "express": "^4.22.3"
   }
 }

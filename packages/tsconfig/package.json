@@ -2,9 +2,13 @@
   "name": "@curvenote/tsconfig",
   "version": "0.1.0",
   "private": true,
-  "main": "index.js",
   "files": [
-    "base.json"
+    "base.json",
+    "node.json",
+    "node-react.json",
+    "bundler.json",
+    "react-library.json",
+    "vitest.config.ts"
   ],
   "devDependencies": {
     "eslint": "^8.21.0"

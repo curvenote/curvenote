@@ -5,6 +5,7 @@ import { uuidv7 } from 'uuidv7';
 import { getPrismaClient } from '../../prisma.server.js';
 import { dispatchJobWithHandshake } from './dispatchJob.server.js';
 import { ensureJobRow } from './ensureJobRow.server.js';
+import { validateEnqueueLiveDoi } from './validateEnqueueLiveDoi.server.js';
 import { validateEnqueuePublishingScopes } from './validateEnqueuePublishingScopes.server.js';
 
 /** CLI drives lifecycle via PATCH with API token; no queue consumer work. */
@@ -34,6 +35,7 @@ export async function enqueueAndDispatchJob(params: EnqueueJobParams): Promise<E
   });
 
   await validateEnqueuePublishingScopes(params);
+  await validateEnqueueLiveDoi(params);
 
   const nowIso = new Date().toISOString();
   const isFutureScheduled = Boolean(params.scheduled_at && params.scheduled_at > nowIso);
