@@ -33,6 +33,18 @@ describe('userHasScope', () => {
     expect(userHasScope(user, 'anything')).toBe(true);
   });
 
+  test('system admin needs web-article-generation granted when ignoreSystemAdmin is set', () => {
+    const scope = 'app:works:web-article-generation';
+    const admin = createUser({ system_role: SystemRole.ADMIN });
+    expect(userHasScope(admin, scope, undefined, { ignoreSystemAdmin: true })).toBe(false);
+
+    const grantedAdmin = createUser({
+      system_role: SystemRole.ADMIN,
+      roles: [roleWithScopes([scope])],
+    });
+    expect(userHasScope(grantedAdmin, scope, undefined, { ignoreSystemAdmin: true })).toBe(true);
+  });
+
   test('aggregates user.role.scopes across all roles', () => {
     const user = createUser({
       roles: [roleWithScopes(['a']), roleWithScopes(['b', 'c'])],

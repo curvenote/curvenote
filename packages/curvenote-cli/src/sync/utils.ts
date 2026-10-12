@@ -9,6 +9,7 @@ import type { ISession } from '../session/types.js';
 import type { SyncCiHelperOptions } from './types.js';
 import { oxaLinkToId } from '@curvenote/blocks';
 import { getFromJournals } from '../utils/api.js';
+import { DEFAULT_SITE_TEMPLATE_NAME } from '../utils/siteTemplate.js';
 import CurvenoteVersion from '../version.js';
 
 export function projectLogString(project: Project) {
@@ -20,6 +21,7 @@ export const INIT_LOGO_PATH = path.join('public', 'logo.svg');
 export function getDefaultSiteConfig(title?: string): SiteConfig {
   return {
     title: title || 'My Curve Space',
+    template: DEFAULT_SITE_TEMPLATE_NAME,
     domains: [],
     options: { logo: INIT_LOGO_PATH, logo_text: title || 'My Curve Space' },
     nav: [],

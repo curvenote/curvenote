@@ -45,17 +45,17 @@ export const LISTING_SORT_LABEL: Record<ListingSort, string> = {
 /* -----------------------------------------------------------------------------
  * Status options
  *
- * Filter applies to the *newest* SubmissionVersion's status (matching the
- * listing card semantics in `format.server.ts`). `is_listed = true` already
+ * Filter applies to the status of the version the card shows (see
+ * `LISTING_CARD_STATUSES` in `listing.utils.server.ts`). `is_listed = true` already
  * excludes DRAFT and INCOMPLETE submissions, so those are not offered.
  *
- * The set is intentionally narrow: the five terminal / stable states that
- * reviewers most often slice the list by. Transitional states (PUBLISHING,
- * UNPUBLISHING) and the workflow-specific IN_REVIEW / RETRACTED states are
- * deliberately omitted — they can be re-introduced if user feedback shows
- * demand for filtering by them. Note that UNPUBLISHED (the terminal state
- * reached after an unpublish job completes) is offered rather than
- * UNPUBLISHING (the transient in-progress status during the job).
+ * The set is intentionally narrow: the stable states that reviewers most
+ * often slice the list by. Transitional states (PUBLISHING, UNPUBLISHING) and
+ * the workflow-specific IN_REVIEW state are deliberately omitted — they can be
+ * re-introduced if user feedback shows demand for filtering by them. Note that
+ * UNPUBLISHED (the terminal state reached after an unpublish job completes) is
+ * offered rather than UNPUBLISHING (the transient in-progress status during the
+ * job). RETRACTED is offered so it can sit in the "Inactive" preset below.
  *
  * The options are surfaced unconditionally — even on sites where only one
  * status is in active use — so the toolbar stays predictable across sites.
@@ -71,12 +71,39 @@ export const LISTING_STATUS_OPTIONS: readonly ListingStatusOption[] = [
   { id: 'APPROVED', name: 'Approved' },
   { id: 'PUBLISHED', name: 'Published' },
   { id: 'UNPUBLISHED', name: 'Unpublished' },
+  { id: 'RETRACTED', name: 'Retracted' },
   { id: 'REJECTED', name: 'Rejected' },
 ];
 
 export const LISTING_STATUS_IDS: ReadonlySet<string> = new Set(
   LISTING_STATUS_OPTIONS.map((option) => option.id),
 );
+
+export interface ListingStatusPreset {
+  label: string;
+  ids: readonly string[];
+}
+
+const ACTIVE_STATUS_IDS = ['PENDING', 'PUBLISHED'] as const;
+
+/**
+ * Named status selections. When the status filter is exactly one of these sets
+ * the chip reads `<label>` (e.g. `Active`) instead of a generic count.
+ * APPROVED is in neither set: it is still selectable on its own.
+ */
+export const LISTING_STATUS_PRESETS: readonly ListingStatusPreset[] = [
+  { label: 'Active', ids: ACTIVE_STATUS_IDS },
+  { label: 'Inactive', ids: ['UNPUBLISHED', 'RETRACTED', 'REJECTED'] },
+];
+
+/**
+ * Statuses selected when the URL has no `statuses` param. The status chip
+ * rewrites the URL to state them (history replace), and the loader applies
+ * them to the first request, so the first paint is already filtered.
+ * `?statuses=` (present but empty) means "All". An empty array here means no
+ * default filter.
+ */
+export const LISTING_STATUS_DEFAULT_IDS: readonly string[] = ACTIVE_STATUS_IDS;
 
 /* -----------------------------------------------------------------------------
  * Search
@@ -317,11 +344,23 @@ export function readListingCsvParam(searchParams: URLSearchParams, key: ListingP
   return raw.split(',').filter(Boolean);
 }
 
+/**
+ * With `keepEmpty`, an empty selection is written as a present-but-empty param
+ * (`?statuses=`) instead of removing it — needed when absence means "use the
+ * default", so that "All" survives a reload.
+ */
 export function setListingCsvParam(
   searchParams: URLSearchParams,
   key: ListingParamKey,
   values: readonly string[],
+  { keepEmpty = false }: { keepEmpty?: boolean } = {},
 ): URLSearchParams {
+  if (keepEmpty && values.length === 0) {
+    const next = new URLSearchParams(searchParams);
+    next.set(key, '');
+    next.delete('page');
+    return next;
+  }
   return setListingParam(searchParams, key, values.length ? values.join(',') : undefined);
 }
 
@@ -340,6 +379,8 @@ export function clearListingFilters(searchParams: URLSearchParams): URLSearchPar
   for (const key of CLEARABLE_PARAMS) {
     next.delete(key);
   }
+  // Absent `statuses` means "use the default", so clearing must say "All".
+  if (LISTING_STATUS_DEFAULT_IDS.length > 0) next.set('statuses', '');
   next.delete('page');
   return next;
 }

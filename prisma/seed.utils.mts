@@ -468,7 +468,8 @@ export async function seedBySites(
       })),
     ];
 
-    if (item.url === undefined) throw new Error('URL is required');
+    // External sites (e.g. PMC) have no domain, so no URL.
+    if (!item.site.external && item.url === undefined) throw new Error('URL is required');
     if (item.private === undefined) throw new Error('Private is required');
 
     const siteData = await prisma.site.create({
@@ -480,6 +481,7 @@ export async function seedBySites(
         default_workflow: item.site.default_workflow,
         title: item.site.title,
         private: item.private ?? false,
+        external: item.site.external ?? false,
         restricted: item.site.restricted ?? true,
         description: item.site.description,
         slug_strategy: item.site.slug_strategy,
@@ -569,20 +571,22 @@ export async function seedBySites(
     );
 
     console.log(`   ✓ Linked collections to submission kinds`);
-    const domain = await prisma.domain.create({
-      data: {
-        id: uuid(),
-        date_created: startDateString,
-        date_modified: startDateString,
-        hostname: new URL(item.url).hostname,
-        site: {
-          connect: {
-            id: siteData.id,
+    if (!item.site.external) {
+      const domain = await prisma.domain.create({
+        data: {
+          id: uuid(),
+          date_created: startDateString,
+          date_modified: startDateString,
+          hostname: new URL(item.url).hostname,
+          site: {
+            connect: {
+              id: siteData.id,
+            },
           },
         },
-      },
-    });
-    console.log(`   ✓ Created domain: ${domain.hostname}`);
+      });
+      console.log(`   ✓ Created domain: ${domain.hostname}`);
+    }
 
     if (siteData.name === 'scipy') {
       const defaultKind =

@@ -1,7 +1,14 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+
+vi.mock('react-router', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useFetcher: () => ({ state: 'idle', data: undefined, submit: vi.fn() }),
+  useLocation: () => ({ pathname: '/app/sites/north/submissions/sub-1', search: '', hash: '' }),
+}));
+
 import { DoiRegistrationState } from './DoiRegistrationState.js';
 import type { RegisterDoiFetcher } from './DoiRow.js';
 import type { DoiRegistrationView } from './types.js';
@@ -77,7 +84,7 @@ describe('DoiRegistrationState', () => {
     expect(html).toContain('cvc-complex-type.2.4.a');
   });
 
-  it('links support and Crossref status inside the summary and keeps Retry', () => {
+  it('opens the help dialog for support, links Crossref status and keeps Retry', () => {
     const html = render({
       status: 'FAILED',
       doi,
@@ -85,7 +92,13 @@ describe('DoiRegistrationState', () => {
         heading: 'Registration needs attention',
         summary: [
           'Try again, or ',
-          { text: 'contact Curvenote support', href: 'mailto:support@curvenote.com' },
+          {
+            text: 'contact Curvenote support',
+            support: {
+              title: 'Confirm the result of a DOI registration',
+              prompt: 'What happened?',
+            },
+          },
           '. You can also ',
           { text: "view Crossref's status", href: 'https://status.crossref.org/' },
           '.',
@@ -93,13 +106,14 @@ describe('DoiRegistrationState', () => {
       },
     });
     expect(html).toContain('Registration needs attention');
-    expect(html).toContain('Try again, or <a href="mailto:support@curvenote.com"');
-    expect(html).toContain('>contact Curvenote support</a>. You can also <a');
+    expect(html).toMatch(
+      /Try again, or <button type="button"[^>]*>contact Curvenote support<\/button>\. You can also <a/,
+    );
     expect(html).toContain('>view Crossref&#x27;s status</a>.');
     expect(html).toMatch(
       /href="https:\/\/status.crossref.org\/" target="_blank" rel="noopener noreferrer"/,
     );
-    expect(html).not.toMatch(/href="mailto:[^"]*" target=/);
+    expect(html).not.toContain('mailto:');
     expect(html).toContain('Retry');
   });
 
@@ -112,14 +126,22 @@ describe('DoiRegistrationState', () => {
           heading: 'Registration needs attention',
           summary: [
             'Contact ',
-            { text: 'Curvenote support', href: 'mailto:support@curvenote.com' },
+            {
+              text: 'Curvenote support',
+              support: {
+                title: 'Fix the Crossref connection for this Site',
+                prompt: 'What happened?',
+              },
+            },
             ' to check the connection.',
           ],
         },
       },
       false,
     );
-    expect(html).toContain('Contact <a href="mailto:support@curvenote.com"');
+    expect(html).toMatch(
+      /Contact <button type="button"[^>]*>Curvenote support<\/button> to check the connection\./,
+    );
     expect(html).not.toContain('Retry');
   });
 

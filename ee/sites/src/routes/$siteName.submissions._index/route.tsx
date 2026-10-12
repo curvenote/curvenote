@@ -1,4 +1,4 @@
-import type { LoaderFunctionArgs, MetaFunction } from 'react-router';
+import type { LoaderFunctionArgs, MetaFunction, ShouldRevalidateFunction } from 'react-router';
 import { withAppSiteContext } from '@curvenote/scms-server';
 import {
   PageFrame,
@@ -25,6 +25,7 @@ import {
   LISTING_SORTS,
   LISTING_SORT_DEFAULT,
   LISTING_SORTS_AWAITING_DENORMALISATION,
+  LISTING_STATUS_DEFAULT_IDS,
   LISTING_STATUS_IDS,
   type ListingQuery,
   type ListingSort,
@@ -73,12 +74,13 @@ const csvStatusIds = z.preprocess(
     .string()
     .optional()
     .transform((s) =>
-      s
-        ? s
+      // Absent -> the default; present-but-empty (`?statuses=`) -> "All".
+      s === undefined
+        ? [...LISTING_STATUS_DEFAULT_IDS]
+        : s
             .split(',')
             .filter(Boolean)
-            .filter((id) => LISTING_STATUS_IDS.has(id))
-        : [],
+            .filter((id) => LISTING_STATUS_IDS.has(id)),
     ),
 );
 
@@ -95,7 +97,8 @@ const csvStatusIds = z.preprocess(
  *                    ids are kept and match no extra rows.
  *   statuses       — CSV of newest-version statuses (LISTING_STATUS_OPTIONS).
  *                    Unknown ids are dropped silently so links survive enum
- *                    additions/removals.
+ *                    additions/removals. Absent means LISTING_STATUS_DEFAULT_IDS;
+ *                    present-but-empty (`?statuses=`) means no status filter.
  *   from, to       — ISO yyyy-mm-dd window applied strictly to date_published.
  *                    Submissions whose date_published is NULL are excluded
  *                    when any window is active.
@@ -226,6 +229,30 @@ export async function loader(args: LoaderFunctionArgs): Promise<LoaderData> {
     availableTags,
   };
 }
+
+/**
+ * The status chip rewrites a bare URL to state its default (history replace).
+ * That changes the URL but not the parsed query, so don't re-run the loader.
+ */
+export const shouldRevalidate: ShouldRevalidateFunction = ({
+  currentUrl,
+  nextUrl,
+  formMethod,
+  defaultShouldRevalidate,
+}) => {
+  if (!formMethod && currentUrl.pathname === nextUrl.pathname) {
+    const current = ListingQuerySchema.safeParse(Object.fromEntries(currentUrl.searchParams));
+    const next = ListingQuerySchema.safeParse(Object.fromEntries(nextUrl.searchParams));
+    if (
+      current.success &&
+      next.success &&
+      JSON.stringify(current.data) === JSON.stringify(next.data)
+    ) {
+      return false;
+    }
+  }
+  return defaultShouldRevalidate;
+};
 
 export const meta: MetaFunction<typeof loader> = ({ matches, loaderData }) => {
   const branding = getBrandingFromMetaMatches(matches);

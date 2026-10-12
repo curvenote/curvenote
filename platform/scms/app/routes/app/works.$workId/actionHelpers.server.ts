@@ -97,9 +97,9 @@ export async function retryWebConversionAction(ctx: WorkContext, formData: FormD
 
   const { workVersionId } = parsed.data;
 
-  const canRetry =
-    userHasScope(ctx.user, scopes.app.works.webArticleGeneration) ||
-    userHasScope(ctx.user, scopes.system.admin);
+  const canRetry = userHasScope(ctx.user, scopes.app.works.webArticleGeneration, undefined, {
+    ignoreSystemAdmin: true,
+  });
   if (!canRetry) {
     return data(
       {

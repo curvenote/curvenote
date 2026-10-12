@@ -1,7 +1,7 @@
 import chalk from 'chalk';
 import fs from 'node:fs';
 import inquirer from 'inquirer';
-import { loadConfig, selectors, writeConfigs } from 'myst-cli';
+import { loadConfig, selectors } from 'myst-cli';
 import { LogLevel } from 'myst-cli-utils';
 import type { ProjectConfig, SiteConfig } from 'myst-config';
 import type { Project } from '../models.js';
@@ -17,6 +17,7 @@ import {
   validateLinkIsAProject,
   cleanProjectConfigForWrite,
 } from './utils.js';
+import { writeConfigsKeepingTemplate } from './writeConfigs.js';
 
 type Options = {
   remote?: string;
@@ -93,7 +94,7 @@ export async function clone(session: ISession, remote?: string, path?: string, o
     remote,
     path,
   });
-  await writeConfigs(session, siteProject.path, {
+  await writeConfigsKeepingTemplate(session, siteProject.path, {
     projectConfig: cleanProjectConfigForWrite(projectConfig),
   });
   if (!siteConfig && remote) {
@@ -103,7 +104,7 @@ export async function clone(session: ISession, remote?: string, path?: string, o
       projectIdFromLink(session, remote),
       siteProject,
     );
-    await writeConfigs(session, '.', { siteConfig: newSiteConfig });
+    await writeConfigsKeepingTemplate(session, '.', { siteConfig: newSiteConfig });
   } else if (siteConfig) {
     const newSiteConfig: SiteConfig = {
       ...siteConfig,
@@ -113,7 +114,7 @@ export async function clone(session: ISession, remote?: string, path?: string, o
       ],
       projects: [...(siteConfig?.projects || []), siteProject],
     };
-    await writeConfigs(session, '.', { siteConfig: newSiteConfig });
+    await writeConfigsKeepingTemplate(session, '.', { siteConfig: newSiteConfig });
   }
   await pullProject(session, siteProject.path, { level: LogLevel.info, ci: opts?.ci });
 }

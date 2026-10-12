@@ -1,4 +1,4 @@
-import { DOI_REGISTRATION_STATUS, KnownJobTypes } from '@curvenote/scms-core';
+import { DOI_REGISTRATION_STATUS } from '@curvenote/scms-core';
 import type { Context, CreateJob } from '@curvenote/scms-core';
 import { SlackEventType, createArticleUrl, getPrismaClient } from '@curvenote/scms-server';
 import type { DoiDeps } from '../doi/types.js';
@@ -8,6 +8,7 @@ import { scheduledAtAfter } from './backoff.js';
 import { complete, fail, parsePayload } from './handler.server.js';
 import type { DoiJobPayload } from './handler.server.js';
 import { insertJobRow } from './schedule.server.js';
+import { DoiJobTypes } from './names.js';
 
 type Target = { doi: string; status: string; url?: string };
 
@@ -101,7 +102,7 @@ async function retry({ ctx, jobId, payload, subject, metadata, reason }: RetryIn
   try {
     scheduledAt = scheduledAtAfter(new Date(), payload.attempt);
     await insertJobRow(await getPrismaClient(), {
-      jobType: KnownJobTypes.DOI_SERVICE_ADD,
+      jobType: DoiJobTypes.DOI_SERVICE_ADD,
       payload: { ...payload, attempt: next },
       scheduledAt,
     });

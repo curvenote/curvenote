@@ -1,4 +1,4 @@
-import { DOI_DEPOSIT_STATUS, KnownJobTypes, SITE_DOI_CONFIG_STATUS } from '@curvenote/scms-core';
+import { DOI_DEPOSIT_STATUS, SITE_DOI_CONFIG_STATUS } from '@curvenote/scms-core';
 import type { Context, CreateJob } from '@curvenote/scms-core';
 import { getPrismaClient } from '@curvenote/scms-server';
 import { CrossrefError, crossrefCredentialsFromConfig } from '../crossref/client.server.js';
@@ -11,6 +11,7 @@ import { complete, fail, loadDeposit, parsePayload } from './handler.server.js';
 import type { DoiJobPayload, JobDepositRow } from './handler.server.js';
 import { insertJobRow } from './schedule.server.js';
 import { loadJobSite } from './site.server.js';
+import { DoiJobTypes } from './names.js';
 
 const NO_RESULT = 'no_result_after_horizon';
 
@@ -100,7 +101,7 @@ async function reschedulePoll({ prisma, row, payload, crossrefSubmissionId }: Re
       return false;
     }
     const job = await insertJobRow(tx, {
-      jobType: KnownJobTypes.CROSSREF_POLL,
+      jobType: DoiJobTypes.CROSSREF_POLL,
       payload: { ...payload, attempt: payload.attempt + 1 },
       scheduledAt,
     });

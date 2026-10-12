@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { extension } from './server.js';
 
 describe('sites extension jobs', () => {
-  it('registers the Crossref deposit and poll handlers, and adding DOIs to the DOI service', () => {
+  it('registers the Crossref deposit and poll handlers, failing their DOI attempt, and adding DOIs to the DOI service', () => {
     const jobs = extension.getJobs!();
     expect(jobs.map((j) => j.jobType)).toEqual([
       'CROSSREF_DEPOSIT',
       'CROSSREF_POLL',
+      'DOI_DEPOSIT_FAIL',
       'DOI_SERVICE_ADD',
     ]);
     expect(jobs.every((j) => typeof j.handler === 'function')).toBe(true);

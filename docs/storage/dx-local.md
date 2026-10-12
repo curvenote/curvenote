@@ -2,8 +2,6 @@
 
 Default local SCMS development uses **MinIO** (fully local). You can switch to the previous **shared GCP/GCS + Cloud CDN** setup when you need production-like signing or GCS resumable uploads.
 
-**Design:** [`docs/superpowers/specs/2026-08-14-local-storage-dx-design.md`](../superpowers/specs/2026-08-14-local-storage-dx-design.md)
-
 ## Profiles
 
 | Profile             | Compose          | App storage                                                            | CDN / private reads                                         | Upload protocol     |

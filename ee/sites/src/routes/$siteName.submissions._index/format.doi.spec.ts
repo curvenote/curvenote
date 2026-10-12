@@ -14,22 +14,22 @@ describe('formatIndexItemDoi', () => {
       formatIndexItemDoi({
         doi: '10.62329/registered',
         work: { doi: '10.1000/work' },
-        versions: [version('10.1000/version')],
+        cardVersion: version('10.1000/version'),
       }),
     ).toBe('10.62329/registered');
   });
 
-  test('falls back to the newest version DOI, then the work DOI', () => {
+  test('falls back to the card version DOI, then the work DOI', () => {
     expect(
       formatIndexItemDoi({
         doi: null,
         work: { doi: '10.1000/work' },
-        versions: [version('10.1000/version')],
+        cardVersion: version('10.1000/version'),
       }),
     ).toBe('10.1000/version');
     expect(
-      formatIndexItemDoi({ doi: null, work: { doi: '10.1000/work' }, versions: [version(null)] }),
+      formatIndexItemDoi({ doi: null, work: { doi: '10.1000/work' }, cardVersion: version(null) }),
     ).toBe('10.1000/work');
-    expect(formatIndexItemDoi({ doi: null, work: null, versions: [] })).toBeUndefined();
+    expect(formatIndexItemDoi({ doi: null, work: null })).toBeUndefined();
   });
 });

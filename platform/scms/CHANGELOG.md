@@ -1,5 +1,35 @@
 # @curvenote/scms
 
+## 0.31.0
+
+### Minor Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Pages on any website can read a public site's published content from the v1 API: the site, its works, collections, kinds, published works and DOI lookups answer `GET` and `OPTIONS` from any origin. Cross-origin calls are anonymous, and private sites stay same-origin.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @curvenote/scms-core@0.31.0
+  - @curvenote/scms-server@0.31.0
+  - @curvenote/scms-db@0.31.0
+  - @curvenote/scms-doc-preview@0.31.0
+  - @curvenote/scms-sites-ext@0.31.0
+
+## 0.30.1
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The build page's checks use the in-repo `@curvenote/check-ui` 2.x instead of 0.6 from npm, and SCMS moves `@myst-theme/providers` and `myst-to-react` from 0.17 to 1.x. Vite dedupes both so `check-ui` renders with SCMS's React 18 copies. Tailwind now scans `check-ui` and `myst-to-react` again: their paths pointed at a `node_modules` folder that no longer exists since the single root install.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - System admins no longer get `app:works:web-article-generation` by default, so uploading a Word file as a system admin no longer starts a web conversion. The Web Version timeline row, its preview link and Retry now follow the same rule as starting the conversion: only users granted the scope see them, and being a system admin is not enough. Grant the scope under **System → Roles** where it is wanted.
+
+- Updated dependencies:
+  - @curvenote/scms-core@0.30.1
+  - @curvenote/scms-server@0.30.1
+  - @curvenote/scms-sites-ext@0.30.1
+  - @curvenote/scms-db@0.30.1
+  - @curvenote/scms-doc-preview@0.30.1
+
 ## 0.30.0
 
 ### Patch Changes

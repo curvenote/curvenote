@@ -90,6 +90,7 @@ export type ISession = IMystSession & {
   activeTokens: TokenPair;
   plugins: ValidatedCurvenotePlugin | undefined;
   server: ServerInfo | undefined;
+  siteTemplateOverride: string | undefined;
 
   refreshSessionToken(opts?: { checkStatusOnFailure: boolean }): Promise<void>;
   getHeaders(): Promise<Record<string, string>>;

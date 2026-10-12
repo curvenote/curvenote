@@ -14,3 +14,11 @@ export async function dbGetSubmissionVersionLiveDoi(
   });
   return found?.doi ?? null;
 }
+
+export async function dbGetSubmissionVersionStatuses(submissionVersionId: string) {
+  const prisma = await getPrismaClient();
+  return prisma.submissionVersion.findMany({
+    where: { submission: { versions: { some: { id: submissionVersionId } } } },
+    select: { id: true, status: true, transition: true },
+  });
+}

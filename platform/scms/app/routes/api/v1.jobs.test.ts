@@ -90,28 +90,9 @@ describe('POST /v1/jobs action', () => {
     expect(enqueueAndDispatchJob).toHaveBeenCalledOnce();
   });
 
-  it('returns 400 for DOI_SERVICE_ADD, which only the server schedules', async () => {
-    registerExtensionJobs.mockReturnValueOnce([
-      { jobType: KnownJobTypes.CROSSREF_DEPOSIT },
-      { jobType: KnownJobTypes.DOI_SERVICE_ADD },
-    ]);
-    requestBody = {
-      job_type: KnownJobTypes.DOI_SERVICE_ADD,
-      payload: { depositId: 'deposit-1', siteId: 'site-1', attempt: 7 },
-    };
-
-    await expect(action({ request: createRequest() } as never)).rejects.toMatchObject({
-      status: 400,
-    });
-    expect(enqueueAndDispatchJob).not.toHaveBeenCalled();
-  });
-
-  it('still creates other extension jobs', async () => {
-    registerExtensionJobs.mockReturnValueOnce([
-      { jobType: KnownJobTypes.CROSSREF_DEPOSIT },
-      { jobType: KnownJobTypes.DOI_SERVICE_ADD },
-    ]);
-    requestBody = { job_type: KnownJobTypes.CROSSREF_DEPOSIT, payload: {} };
+  it('creates any job an extension registers', async () => {
+    registerExtensionJobs.mockReturnValueOnce([{ jobType: 'EXTENSION_JOB' }]);
+    requestBody = { job_type: 'EXTENSION_JOB', payload: {} };
 
     const response = await action({ request: createRequest() } as never);
 

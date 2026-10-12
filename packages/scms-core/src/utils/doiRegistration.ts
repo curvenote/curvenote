@@ -15,9 +15,22 @@ export const LIVE_DOI_REGISTRATION_STATUSES: readonly DoiRegistrationStatus[] = 
 ];
 
 export const liveDoiBlocksUnpublish = (doi: string) =>
-  `This submission has the DOI ${doi}, registered or being registered, so its versions cannot be unpublished or retracted. Contact Curvenote support if it needs to be taken down.`;
+  `This submission has the DOI ${doi}, registered or being registered, so its last published version cannot be unpublished or retracted. Contact Curvenote support if it needs to be taken down.`;
 
 export const LIVE_DOI_BLOCKS_UNPUBLISH_SHORT = 'Unavailable: this submission has a DOI';
+
+type VersionPublicationState = { id: string; status: string; transition?: unknown };
+
+/** A DOI resolves to the submission's latest `PUBLISHED` version, so it survives while another one stays up. */
+export function hasOtherPublishedVersion(
+  versions: readonly VersionPublicationState[],
+  versionId: string,
+) {
+  return versions.some(
+    (version) =>
+      version.id !== versionId && version.status === 'PUBLISHED' && version.transition == null,
+  );
+}
 
 /**
  * Values of `DoiDeposit.status`: one per deposit attempt. A record Crossref accepted with a

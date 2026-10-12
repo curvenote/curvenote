@@ -1,7 +1,6 @@
 import { uuidv7 } from 'uuidv7';
 import {
   DOI_REGISTRATION_STATUS,
-  KnownJobTypes,
   SITE_DOI_CONFIG_STATUS,
   isDoiContentType,
 } from '@curvenote/scms-core';
@@ -18,6 +17,7 @@ import { generateFreeDoi } from './doi.server.js';
 import * as errors from './errors.js';
 import { failDeposit } from './result.server.js';
 import type { RegistrationFailure } from './errors.js';
+import { DoiJobTypes } from '../jobs/names.js';
 
 type StartRegistrationInput = { siteId: string; submissionId: string; userId: string };
 
@@ -208,7 +208,7 @@ async function runStart(
   }
   await trackDoiAttempted(deps.prisma, ctx.$config, { depositId, userId: input.userId });
   try {
-    await dispatchJob(committed.jobId, KnownJobTypes.CROSSREF_DEPOSIT);
+    await dispatchJob(committed.jobId, DoiJobTypes.CROSSREF_DEPOSIT);
   } catch (error) {
     // The rows are committed but the job may never run, so the registration would stay SUBMITTING
     // with no Retry. Failing the attempt offers Retry instead.

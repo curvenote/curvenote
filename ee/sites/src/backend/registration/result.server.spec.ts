@@ -9,7 +9,7 @@ const schedule = vi.hoisted(() => ({ insertJobRow: vi.fn() }));
 vi.mock('../jobs/schedule.server.js', () => schedule);
 
 import { CROSSREF_REJECTED } from './failure.js';
-import { applyDepositResult, failDeposit } from './result.server.js';
+import { applyDepositResult, failDeposit, isOpenDeposit } from './result.server.js';
 
 function prisma() {
   const p: any = {
@@ -52,6 +52,17 @@ let p: any;
 beforeEach(() => {
   vi.clearAllMocks();
   p = prisma();
+});
+
+describe('isOpenDeposit', () => {
+  it.each([
+    ['PENDING', true],
+    ['QUEUED', true],
+    ['SUCCEEDED', false],
+    ['FAILED', false],
+  ])('treats a %s attempt as open: %s', (status, open) => {
+    expect(isOpenDeposit(status)).toBe(open);
+  });
 });
 
 describe('failDeposit', () => {

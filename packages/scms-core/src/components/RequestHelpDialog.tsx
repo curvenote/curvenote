@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useFetcher } from 'react-router';
+import { useFetcher, useLocation } from 'react-router';
 import { SimpleDialog } from './ui/dialogs/index.js';
 import { Button } from './ui/button.js';
 import { LimitedTextarea } from './ui/limited-textarea.js';
@@ -7,31 +7,11 @@ import { Label } from './ui/label.js';
 import { CircleCheck } from 'lucide-react';
 import { toastError } from './ui/toast.js';
 import type { GeneralError } from '../backend/types.js';
+import { buildRequestHelpFormData, type HelpRequestPublication } from './requestHelpFormData.js';
 
-/**
- * Publication data structure for help requests
- */
-export interface HelpRequestPublication {
-  id: string;
-  title?: string;
-  compliant?: boolean;
-  everNonCompliant?: boolean;
-  dateResolved?: string;
-  pmid?: string;
-  pmcid?: string;
-  journal?: {
-    doi?: string;
-    complianceIssueType?: string;
-    complianceIssueStatus?: string;
-  };
-  preprint?: {
-    doi?: string;
-    complianceIssueType?: string;
-    complianceIssueStatus?: string;
-  };
-}
+export type { HelpRequestPublication } from './requestHelpFormData.js';
 
-interface RequestHelpDialogProps {
+type RequestHelpDialogProps = {
   /**
    * Optional publication data for publication-specific help requests
    */
@@ -73,7 +53,7 @@ interface RequestHelpDialogProps {
    */
   successMessage?: string;
   /**
-   * Current page URL for context
+   * Page reported to support; defaults to the page the user is on. An empty string sends no page.
    */
   currentPage?: string;
   /**
@@ -90,7 +70,7 @@ interface RequestHelpDialogProps {
    * Defaults to false (message is required)
    */
   messageOptional?: boolean;
-}
+};
 
 const MAX_MESSAGE_LENGTH = 2000;
 
@@ -126,6 +106,7 @@ export function RequestHelpDialog({
     success?: boolean;
     error?: GeneralError | string;
   }>({ key: fetcherKey });
+  const location = useLocation();
   const [message, setMessage] = useState('');
   const [showSuccess, setShowSuccess] = useState(false);
   // Use ref to track if we've already handled this success/error to prevent duplicate toasts
@@ -198,58 +179,15 @@ export function RequestHelpDialog({
       return;
     }
 
-    const formData = new FormData();
-    // Always append message field (backend handles optional/empty messages)
-    // Append empty string if message is empty but optional, otherwise append trimmed message
-    formData.append('message', trimmedMessage || '');
-
-    // Add intent if provided
-    if (intent) {
-      formData.append('intent', intent);
-    }
-
-    // If context is provided, use it (new API)
-    if (context) {
-      Object.entries(context).forEach(([key, value]) => {
-        formData.append(key, value);
-      });
-    } else {
-      // Otherwise use individual props (legacy API)
-      if (orcid) {
-        formData.append('orcid', orcid);
-      }
-    }
-
-    // Send current page if provided
-    if (currentPage) {
-      formData.append('currentPage', currentPage);
-    }
-
-    // Send publication data if available
-    if (publication) {
-      formData.append(
-        'publicationData',
-        JSON.stringify({
-          id: publication.id,
-          title: publication.title || '',
-          compliant: publication.compliant || false,
-          everNonCompliant: publication.everNonCompliant || false,
-          dateResolved: publication.dateResolved || '',
-          pmid: publication.pmid || '',
-          pmcid: publication.pmcid || '',
-          journal: {
-            doi: publication.journal?.doi || '',
-            complianceIssueType: publication.journal?.complianceIssueType || '',
-            complianceIssueStatus: publication.journal?.complianceIssueStatus || '',
-          },
-          preprint: {
-            doi: publication.preprint?.doi || '',
-            complianceIssueType: publication.preprint?.complianceIssueType || '',
-            complianceIssueStatus: publication.preprint?.complianceIssueStatus || '',
-          },
-        }),
-      );
-    }
+    const formData = buildRequestHelpFormData({
+      message: trimmedMessage,
+      location,
+      currentPage,
+      intent,
+      context,
+      orcid,
+      publication,
+    });
 
     fetcher.submit(formData, {
       method: 'post',

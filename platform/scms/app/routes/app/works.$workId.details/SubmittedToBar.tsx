@@ -1,4 +1,4 @@
-import { Link, useFetcher, useLocation, useNavigate } from 'react-router';
+import { Link, useFetcher, useNavigate } from 'react-router';
 import {
   primitives,
   SiteLogo,
@@ -194,7 +194,6 @@ function SubmitCheckSummaryBadgeSlot({ children }: { children: ReactNode }) {
 
 function SubmitToSiteEarlyAccessMessage() {
   const [supportOpen, setSupportOpen] = useState(false);
-  const location = useLocation();
   const user = useMyUser();
   const config = useDeploymentConfig();
   const helpConfig = config.statusBar?.items?.find((item) => item.type === 'request-help');
@@ -204,7 +203,6 @@ function SubmitToSiteEarlyAccessMessage() {
     (account) => account.provider === 'orcid' && !account.pending,
   );
   const orcid = orcidAccount?.idAtProvider || 'unknown';
-  const currentPage = `${location.pathname}${location.search}${location.hash}`;
 
   return (
     <>
@@ -233,7 +231,6 @@ function SubmitToSiteEarlyAccessMessage() {
         description={helpProps?.description}
         actionUrl="/app/request-help"
         successMessage={helpProps?.successMessage}
-        currentPage={currentPage}
       />
     </>
   );

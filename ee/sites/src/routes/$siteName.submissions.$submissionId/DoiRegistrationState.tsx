@@ -1,6 +1,11 @@
 import { AlertCircle, Clock, Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
 import { ui } from '@curvenote/scms-core';
-import type { DoiFailureReason, SummaryLink } from '../../backend/registration/failure.js';
+import type {
+  DoiFailureReason,
+  SummaryLink,
+  SummaryPart,
+} from '../../backend/registration/failure.js';
+import { CurvenoteSupportLink } from '../../components/ContactCurvenote.js';
 import { DoiLink } from './DoiLink.js';
 import type { RegisterDoiFetcher } from './DoiRow.js';
 import type { DoiRegistrationView } from './types.js';
@@ -82,6 +87,8 @@ function Registered({ registration }: RegisteredProps) {
   );
 }
 
+const LINK_CLASS = 'font-medium text-primary underline underline-offset-2 hover:no-underline';
+
 function SummaryAnchor({ text, href }: SummaryLink) {
   const external = href.startsWith('http');
   return (
@@ -89,17 +96,29 @@ function SummaryAnchor({ text, href }: SummaryLink) {
       href={href}
       target={external ? '_blank' : undefined}
       rel={external ? 'noopener noreferrer' : undefined}
-      className="font-medium text-primary underline underline-offset-2 hover:no-underline"
+      className={LINK_CLASS}
     >
       {text}
     </a>
   );
 }
 
+function SummaryItem({ part }: { part: SummaryPart }) {
+  if (typeof part === 'string') {
+    return part;
+  }
+  if ('support' in part) {
+    return (
+      <CurvenoteSupportLink {...part.support} className={LINK_CLASS}>
+        {part.text}
+      </CurvenoteSupportLink>
+    );
+  }
+  return <SummaryAnchor {...part} />;
+}
+
 function FailureSummary({ summary }: DoiFailureReason) {
-  return summary.map((part, index) =>
-    typeof part === 'string' ? part : <SummaryAnchor key={index} {...part} />,
-  );
+  return summary.map((part, index) => <SummaryItem key={index} part={part} />);
 }
 
 type UnsuccessfulProps = {

@@ -221,27 +221,11 @@ describe('crossrefDepositHandler', () => {
     );
   });
 
-  it('fails the attempt with internal_error and rethrows on an unexpected error', async () => {
+  it('rethrows an unexpected error without failing the attempt, so the queue can retry it', async () => {
     const boom = new Error('storage down');
     mocks.readPrivateXml.mockRejectedValue(boom);
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     await expect(crossrefDepositHandler(ctx, job)).rejects.toBe(boom);
-    expect(mocks.failDeposit).toHaveBeenCalledWith(mocks.prisma, {
-      deposit: expect.objectContaining({ id: 'dep-1' }),
-      error: 'internal_error',
-      userId: 'sa-1',
-      config: ctx.$config,
-    });
-    error.mockRestore();
-  });
-
-  it('still rethrows the original error when failing the attempt also throws', async () => {
-    const boom = new Error('storage down');
-    mocks.readPrivateXml.mockRejectedValue(boom);
-    mocks.failDeposit.mockRejectedValue(new Error('db down'));
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    await expect(crossrefDepositHandler(ctx, job)).rejects.toBe(boom);
-    error.mockRestore();
+    expect(mocks.failDeposit).not.toHaveBeenCalled();
   });
 
   it('completes as a no-op when the attempt is not PENDING', async () => {

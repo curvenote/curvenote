@@ -1,6 +1,7 @@
 import React from 'react';
 import * as RadixHoverCard from '@radix-ui/react-hover-card';
 import classNames from 'classnames';
+import { HoverCard, HoverCardTrigger } from '../ui/hover-card.js';
 
 export function HoverCardWrapper({
   className,
@@ -14,8 +15,8 @@ export function HoverCardWrapper({
 }>) {
   if (skip) return <>{children}</>;
   return (
-    <RadixHoverCard.Root>
-      <RadixHoverCard.Trigger asChild>{children}</RadixHoverCard.Trigger>
+    <HoverCard>
+      <HoverCardTrigger asChild>{children}</HoverCardTrigger>
       <RadixHoverCard.Portal>
         <RadixHoverCard.Content
           className={classNames(
@@ -28,6 +29,6 @@ export function HoverCardWrapper({
           <RadixHoverCard.Arrow className="fill-white" />
         </RadixHoverCard.Content>
       </RadixHoverCard.Portal>
-    </RadixHoverCard.Root>
+    </HoverCard>
   );
 }

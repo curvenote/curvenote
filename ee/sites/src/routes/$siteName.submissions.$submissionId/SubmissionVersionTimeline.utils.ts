@@ -1,4 +1,8 @@
-import { LIVE_DOI_BLOCKS_UNPUBLISH_SHORT, takesVersionOffline } from '@curvenote/scms-core';
+import {
+  LIVE_DOI_BLOCKS_UNPUBLISH_SHORT,
+  getValidTransition,
+  takesVersionOffline,
+} from '@curvenote/scms-core';
 import type { Workflow, WorkflowTransition } from '@curvenote/scms-core';
 import type { SubmissionDetailActivity, SubmissionDetailVersion } from './types.js';
 
@@ -113,15 +117,25 @@ export function transitionBlockedReason(
       : undefined;
 }
 
-export function transitionConfirmMessage(
+export type StatusChangeConfirmation = {
+  action: string;
+  confirmation: string;
+  breaksDoi: string | null;
+};
+
+export function statusChangeConfirmation(
   workflow: Workflow,
   fromStatus: string,
   toStatus: string,
   liveDoi: string | null,
-) {
-  return liveDoi && takesVersionOffline(workflow, fromStatus, toStatus)
-    ? `Taking this version offline breaks the DOI ${liveDoi}: readers who follow it will see "not found". Continue?`
-    : `Updating status from "${fromStatus}" to "${toStatus}", are you sure?`;
+): StatusChangeConfirmation {
+  const labels = getValidTransition(workflow, fromStatus, toStatus)?.labels;
+  return {
+    action: labels?.action ?? 'Change status',
+    confirmation:
+      labels?.confirmation ?? `Change the status from "${fromStatus}" to "${toStatus}"?`,
+    breaksDoi: liveDoi && takesVersionOffline(workflow, fromStatus, toStatus) ? liveDoi : null,
+  };
 }
 
 export function takeDownHelpDescription(doi: string | null) {

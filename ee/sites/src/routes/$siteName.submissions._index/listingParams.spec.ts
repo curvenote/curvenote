@@ -5,8 +5,10 @@ import {
   LISTING_SEARCH_MIN_LENGTH,
   LISTING_SORTS,
   LISTING_SORTS_AWAITING_DENORMALISATION,
+  LISTING_STATUS_DEFAULT_IDS,
   LISTING_STATUS_IDS,
   LISTING_STATUS_OPTIONS,
+  LISTING_STATUS_PRESETS,
   clearListingFilters,
   computeDatePresetRange,
   hasActiveListingFilters,
@@ -93,7 +95,8 @@ describe('listingParams: URL helpers', () => {
     expect(after.get('kindIds')).toBeNull();
     expect(after.get('collectionIds')).toBeNull();
     expect(after.get('tagIds')).toBeNull();
-    expect(after.get('statuses')).toBeNull();
+    // `statuses` has a default, so clearing states "All" explicitly.
+    expect(after.get('statuses')).toBe('');
     expect(after.get('from')).toBeNull();
     expect(after.get('to')).toBeNull();
     expect(after.get('unpublishedOnly')).toBeNull();
@@ -145,6 +148,29 @@ describe('listingParams: URL helpers', () => {
 
     const toggled = toggleListingCsvParam(new URLSearchParams('tagIds=a'), 'tagIds', 'b');
     expect(toggled.get('tagIds')).toBe('a,b');
+  });
+
+  it('setListingCsvParam keeps an empty selection as a present param with keepEmpty', () => {
+    const before = new URLSearchParams('statuses=PENDING&page=3&sort=recent_created');
+    const kept = setListingCsvParam(before, 'statuses', [], { keepEmpty: true });
+    expect(kept.has('statuses')).toBe(true);
+    expect(kept.get('statuses')).toBe('');
+    expect(kept.get('page')).toBeNull();
+    expect(kept.get('sort')).toBe('recent_created');
+
+    const removed = setListingCsvParam(before, 'statuses', []);
+    expect(removed.has('statuses')).toBe(false);
+  });
+
+  it('keepEmpty does not affect a non-empty selection', () => {
+    const next = setListingCsvParam(new URLSearchParams(), 'statuses', ['PENDING'], {
+      keepEmpty: true,
+    });
+    expect(next.get('statuses')).toBe('PENDING');
+  });
+
+  it('a present-but-empty statuses param is not an active filter', () => {
+    expect(hasActiveListingFilters(new URLSearchParams('statuses='))).toBe(false);
   });
 
   it('toggleListingCsvParam works for the statuses key (same shape as other CSVs)', () => {
@@ -200,23 +226,39 @@ describe('listingParams: status taxonomy', () => {
     expect(LISTING_STATUS_IDS.has('INCOMPLETE')).toBe(false);
   });
 
-  it('offers exactly the curated five-status set', () => {
+  it('offers exactly the curated six-status set', () => {
     expect(LISTING_STATUS_OPTIONS.map((option) => option.id)).toEqual([
       'PENDING',
       'APPROVED',
       'PUBLISHED',
       'UNPUBLISHED',
+      'RETRACTED',
       'REJECTED',
     ]);
   });
 
   it('excludes transitional and workflow-specific statuses', () => {
-    // PUBLISHING / UNPUBLISHING are transient job states; IN_REVIEW and
-    // RETRACTED are workflow-specific and deliberately omitted until product
-    // feedback shows demand. See the comment block in listingParams.ts.
-    for (const id of ['PUBLISHING', 'UNPUBLISHING', 'IN_REVIEW', 'RETRACTED']) {
+    // PUBLISHING / UNPUBLISHING are transient job states; IN_REVIEW is
+    // workflow-specific and deliberately omitted until product feedback shows
+    // demand. See the comment block in listingParams.ts.
+    for (const id of ['PUBLISHING', 'UNPUBLISHING', 'IN_REVIEW']) {
       expect(LISTING_STATUS_IDS.has(id)).toBe(false);
     }
+  });
+
+  it('presets and the default only reference offered statuses', () => {
+    for (const preset of LISTING_STATUS_PRESETS) {
+      for (const id of preset.ids) expect(LISTING_STATUS_IDS.has(id)).toBe(true);
+    }
+    for (const id of LISTING_STATUS_DEFAULT_IDS) expect(LISTING_STATUS_IDS.has(id)).toBe(true);
+  });
+
+  it('defines the Active and Inactive presets, and defaults to Active', () => {
+    expect(LISTING_STATUS_PRESETS).toEqual([
+      { label: 'Active', ids: ['PENDING', 'PUBLISHED'] },
+      { label: 'Inactive', ids: ['UNPUBLISHED', 'RETRACTED', 'REJECTED'] },
+    ]);
+    expect([...LISTING_STATUS_DEFAULT_IDS]).toEqual(['PENDING', 'PUBLISHED']);
   });
 });
 

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   findImportantVersions,
+  LISTING_CARD_STATUSES,
   mergeListingVersionChips,
   pickListingActiveVersionId,
   type ListingVersionChip,
@@ -82,4 +83,40 @@ describe('mergeListingVersionChips + findImportantVersions', () => {
       expect(fromMerged.retracted).toBe(fromFull.retracted);
     });
   }
+});
+
+describe('LISTING_CARD_STATUSES', () => {
+  const statuses = [
+    'PENDING',
+    'APPROVED',
+    'PUBLISHED',
+    'UNPUBLISHED',
+    'RETRACTED',
+    'REJECTED',
+    'IN_REVIEW',
+  ];
+
+  /** Every newest-first status sequence of length 1–3. */
+  function sequences(length: number): string[][] {
+    if (length === 0) return [[]];
+    return sequences(length - 1).flatMap((rest) => statuses.map((s) => [s, ...rest]));
+  }
+
+  const all = [1, 2, 3].flatMap(sequences);
+
+  it.each(all.map((seq) => [seq.join(',')] as const))(
+    'picks the same card version as findImportantVersions for %s',
+    (joined) => {
+      const versions = joined.split(',').map((status) => ({ status }));
+      const idx = findImportantVersions(versions);
+      const expected = versions[idx.active ?? idx.published ?? 0];
+      const picked = versions.find((v) => LISTING_CARD_STATUSES.includes(v.status)) ?? versions[0];
+      expect(picked).toBe(expected);
+    },
+  );
+
+  it('surfaces the latest PUBLISHED version over a newer UNPUBLISHED one', () => {
+    const versions = [{ status: 'UNPUBLISHED' }, { status: 'PUBLISHED' }, { status: 'PUBLISHED' }];
+    expect(versions.find((v) => LISTING_CARD_STATUSES.includes(v.status))).toBe(versions[1]);
+  });
 });

@@ -11,6 +11,7 @@ const depositRowSelect = {
   xml_path: true,
   date_created: true,
   submission_version_id: true,
+  job_id: true,
   registration: {
     select: {
       id: true,

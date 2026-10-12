@@ -10,6 +10,8 @@ import {
 } from '../transforms/links/index.js';
 import { startServer } from 'myst-cli';
 import { compositeLoggerFactory } from '../session/logger.js';
+import CLIENT_VERSION from '../version.js';
+import { encodeThemeParams, withThemeParamsInServerUrl } from './themeParams.js';
 
 export function resolvePath(optionalPath: string | undefined, filename: string) {
   if (optionalPath) return path.join(optionalPath, filename);
@@ -54,7 +56,19 @@ export function writeJsonLogs(session: ISession, name: string, logData: Record<s
 }
 
 export async function startServerWithLoggers(session: ISession, opts: Record<string, any>) {
-  const server = await startServer(session, addTransformersToOpts(session, opts));
+  // The link printed when the theme is running carries the CLI version in `?params=`
+  const original = session.log;
+  const logger = withThemeParamsInServerUrl(
+    original,
+    encodeThemeParams({ version: CLIENT_VERSION }),
+  );
+  session.setLogger(logger);
+  let server;
+  try {
+    server = await startServer(session, addTransformersToOpts(session, opts));
+  } finally {
+    if (session.log === logger) session.setLogger(original);
+  }
   if (server) {
     // Initial change here, potential for upstreaming to myst-cli
     session.server = server;

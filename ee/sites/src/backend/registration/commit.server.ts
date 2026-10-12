@@ -3,7 +3,6 @@ import {
   DOI_CONTENT_TYPE,
   DOI_DEPOSIT_STATUS,
   DOI_REGISTRATION_STATUS,
-  KnownJobTypes,
   SITE_DOI_CONFIG_STATUS,
   isDoiContentType,
 } from '@curvenote/scms-core';
@@ -16,6 +15,7 @@ import { insertJobRow } from '../jobs/schedule.server.js';
 import { writeRegistrationActivity } from './activity.server.js';
 import * as errors from './errors.js';
 import type { RegistrationFailure } from './errors.js';
+import { DoiJobTypes } from '../jobs/names.js';
 
 /** What the write transaction needs, decided before assembly. */
 export type Plan = {
@@ -162,7 +162,7 @@ export async function commitStart(
     registrationId = created.id;
   }
   const job = await insertJobRow(tx, {
-    jobType: KnownJobTypes.CROSSREF_DEPOSIT,
+    jobType: DoiJobTypes.CROSSREF_DEPOSIT,
     payload: { depositId, siteId: plan.siteId, attempt: 1 },
     invokedById: userId,
   });

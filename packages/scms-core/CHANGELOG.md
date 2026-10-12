@@ -1,5 +1,27 @@
 # @curvenote/scms-core
 
+## 0.31.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @curvenote/scms-db@0.31.0
+
+## 0.30.1
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A submission with a live DOI now only locks its last published version: while another version stays published, the DOI keeps resolving to it, so any version can be unpublished or retracted with the usual confirmation. Every status change on the submission page is confirmed in a dialog instead of a browser confirm, and a system admin taking the last published version offline sees which DOI stops resolving.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Hover cards (version timelines on the works and site submissions lists, and the submissions search help) now open only if the pointer is still on their trigger, or it has keyboard focus, when the delay ends. Moving the mouse across the list used to open every card it passed over, and they stayed open.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Remove two status menus nothing renders since June: the old submissions list (`SubmissionList`, `SubmissionListItem`, `SubmissionActionsArea` and their transition hooks) and `VersionsListing`. Neither applied the registered DOI lock. Status changes happen only on the submission page, which does.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - `RequestHelpDialog` sends the page the user is on (path, query string and hash) as `currentPage` with every help request, so screens no longer pass it. A `currentPage` prop still replaces it.
+
+- Updated dependencies []:
+  - @curvenote/scms-db@0.30.1
+
 ## 0.30.0
 
 ### Patch Changes

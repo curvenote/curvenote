@@ -144,13 +144,24 @@ describe('Registered DOI guard', () => {
     );
   });
 
-  test('an older published version is blocked too', async () => {
+  test('a version can be unpublished while another one stays published', async () => {
     const older = await publishedVersion();
     await publishedVersion();
     await registration('REGISTERED');
 
+    await sites.submissions.versions.transition(testData.context, older, simple, 'UNPUBLISHED');
+
+    await expectJobQueued(older.id, KnownJobTypes.UNPUBLISH);
+  });
+
+  test('the last version left published is blocked while the other one is being unpublished', async () => {
+    const older = await publishedVersion();
+    const newer = await publishedVersion();
+    await registration('REGISTERED');
+    await sites.submissions.versions.transition(testData.context, older, simple, 'UNPUBLISHED');
+
     await expectRefused(
-      sites.submissions.versions.transition(testData.context, older, simple, 'UNPUBLISHED'),
+      sites.submissions.versions.transition(testData.context, newer, simple, 'UNPUBLISHED'),
     );
   });
 

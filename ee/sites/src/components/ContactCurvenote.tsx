@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { useLocation } from 'react-router';
 import { RequestHelpDialog, ui } from '@curvenote/scms-core';
 
 type HelpRequest = { title: string; prompt: string };
@@ -16,7 +15,6 @@ export function CurvenoteSupportDialog({
   onOpenChange: (open: boolean) => void;
   description?: string;
 }) {
-  const location = useLocation();
   return (
     <RequestHelpDialog
       open={open}
@@ -25,7 +23,6 @@ export function CurvenoteSupportDialog({
       prompt={prompt}
       description={description}
       actionUrl="/app/request-help"
-      currentPage={`${location.pathname}${location.search}${location.hash}`}
     />
   );
 }

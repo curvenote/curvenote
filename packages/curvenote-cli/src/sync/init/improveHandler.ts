@@ -1,6 +1,5 @@
 import chalk from 'chalk';
 import inquirer from 'inquirer';
-import { writeConfigs } from 'myst-cli';
 import type { ProjectConfig } from 'myst-config';
 import type { ISession } from '../../session/types.js';
 import { lookupAuthor } from './peopleLookup.js';
@@ -8,6 +7,7 @@ import { cleanProjectConfigForWrite } from '../utils.js';
 import { loadTemplateFile } from './loadTemplateFile.js';
 import { DEFAULT_TEMPLATE_INIT_QUESTIONS } from './templateInitQuestions.js';
 import type { TemplateQuestionSpec } from './types.js';
+import { writeConfigsKeepingTemplate } from '../writeConfigs.js';
 
 /**
  * Handle --improve: Update existing project by re-answering template questions
@@ -99,7 +99,7 @@ export async function handleImproveProject(
     ...updates,
   };
 
-  await writeConfigs(session, currentPath, {
+  await writeConfigsKeepingTemplate(session, currentPath, {
     projectConfig: cleanProjectConfigForWrite(updatedProjectConfig),
   });
 

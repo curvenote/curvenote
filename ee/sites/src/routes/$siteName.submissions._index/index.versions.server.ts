@@ -1,5 +1,6 @@
 import { getPrismaClient } from '@curvenote/scms-server';
 import type { Prisma } from '@curvenote/scms-db';
+import { LISTING_CARD_STATUSES } from './listing.utils.server.js';
 
 type VersionDateRow = {
   submission_id: string;
@@ -81,4 +82,38 @@ export async function dbLoadIndexVersionDates(
   }
 
   return result;
+}
+
+export type ListingCardVersion = {
+  status: string;
+  tags: string[];
+  work_version: { title: string; authors: string[]; doi: string | null };
+};
+
+/**
+ * Newest version per submission whose status is in `LISTING_CARD_STATUSES`. Submissions
+ * with no such version are absent; the card falls back to their newest version.
+ */
+export async function dbLoadListingCardVersions(
+  submissionIds: string[],
+): Promise<Map<string, ListingCardVersion>> {
+  if (submissionIds.length === 0) {
+    return new Map();
+  }
+  const prisma = await getPrismaClient();
+  const rows = await prisma.submissionVersion.findMany({
+    where: {
+      submission_id: { in: submissionIds },
+      status: { in: LISTING_CARD_STATUSES },
+    },
+    distinct: ['submission_id'],
+    orderBy: distinctVersionOrderBy,
+    select: {
+      submission_id: true,
+      status: true,
+      tags: true,
+      work_version: { select: { title: true, authors: true, doi: true } },
+    },
+  });
+  return new Map(rows.map(({ submission_id, ...version }) => [submission_id, version]));
 }

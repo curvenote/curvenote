@@ -1,5 +1,27 @@
 # @curvenote/scms-sites-ext
 
+## 0.31.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @curvenote/scms-core@0.31.0
+  - @curvenote/scms-server@0.31.0
+  - @curvenote/scms-db@0.31.0
+
+## 0.30.1
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A submission with a live DOI now only locks its last published version: while another version stays published, the DOI keeps resolving to it, so any version can be unpublished or retracted with the usual confirmation. Every status change on the submission page is confirmed in a dialog instead of a browser confirm, and a system admin taking the last published version offline sees which DOI stops resolving.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Remove two status menus nothing renders since June: the old submissions list (`SubmissionList`, `SubmissionListItem`, `SubmissionActionsArea` and their transition hooks) and `VersionsListing`. Neither applied the registered DOI lock. Status changes happen only on the submission page, which does.
+
+- Updated dependencies:
+  - @curvenote/scms-core@0.30.1
+  - @curvenote/scms-server@0.30.1
+  - @curvenote/scms-db@0.30.1
+
 ## 0.30.0
 
 ### Minor Changes

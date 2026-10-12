@@ -1,11 +1,12 @@
 import chalk from 'chalk';
 import inquirer from 'inquirer';
-import { loadProjectFromDisk, selectors, writeConfigs } from 'myst-cli';
+import { loadProjectFromDisk, selectors } from 'myst-cli';
 import type { ProjectConfig } from 'myst-config';
 import type { Contributor } from 'myst-frontmatter';
 import type { ISession } from '../../session/types.js';
 import { isORCID, isGitHubUsername, lookupAuthor } from './peopleLookup.js';
 import { cleanProjectConfigForWrite } from '../utils.js';
+import { writeConfigsKeepingTemplate } from '../writeConfigs.js';
 
 // ============================================================================
 // PROJECT MODIFICATION HANDLERS
@@ -298,7 +299,7 @@ export async function handleAddAuthors(
     authors: updatedAuthors,
   };
 
-  await writeConfigs(session, currentPath, {
+  await writeConfigsKeepingTemplate(session, currentPath, {
     projectConfig: cleanProjectConfigForWrite(updatedProjectConfig),
   });
 

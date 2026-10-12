@@ -7,6 +7,7 @@ import {
   SEMI_STATIC_BURST_PROTECTION,
   vercelCacheHeaders,
 } from 'app/lib/vercel-cache';
+import { publicSiteCors } from 'app/lib/cors';
 
 /**
  * `GET …/sites/:siteName/doi/:first/:second` → DOI `:first/:second` (e.g. `10.1101` / `711317`).
@@ -23,39 +24,41 @@ import {
  */
 export async function loader(args: Route.LoaderArgs) {
   const ctx = await withSecureSiteContext(args);
-  if (ctx.site.external) {
-    throw httpError(405, 'External sites do not accept submissions');
-  }
-
-  const { first, second } = args.params;
-  if (!first || !second) throw httpError(400, 'Malformed DOI params');
-
-  const doiLookup = `${decodeURIComponent(first)}/${decodeURIComponent(second)}`;
-  const tagRaw = new URL(args.request.url).searchParams.get('tag');
-  const tag = tagRaw?.trim() ? tagRaw.trim() : undefined;
-
-  try {
-    const dto = await sites.doi(ctx, doiLookup, tag ? { tag } : undefined);
-    const headers = vercelCacheHeaders(
-      ctx.site.private ? PRIVATE_CACHE_OPTIONS : SEMI_STATIC_BURST_PROTECTION,
-    );
-    return Response.json(dto, { headers });
-  } catch (err) {
-    // `sites.doi` signals not-found by throwing a 404 Response (invalid DOI,
-    // unknown DOI, or absent tag). Re-emit it with edge-cache headers so the CDN
-    // absorbs repeat scans; preserve the original body and statusText so the
-    // distinct 404 messages are unchanged.
-    if (err instanceof Response && err.status === 404) {
-      const nfHeaders = vercelCacheHeaders(
-        ctx.site.private ? PRIVATE_CACHE_OPTIONS : NOT_FOUND_PUBLIC_BURST,
-      );
-      const body = await err.text();
-      return new Response(body, {
-        status: 404,
-        statusText: err.statusText,
-        headers: { ...Object.fromEntries(err.headers), ...nfHeaders },
-      });
+  return publicSiteCors(ctx.site, args.request, async () => {
+    if (ctx.site.external) {
+      throw httpError(405, 'External sites do not accept submissions');
     }
-    throw err;
-  }
+
+    const { first, second } = args.params;
+    if (!first || !second) throw httpError(400, 'Malformed DOI params');
+
+    const doiLookup = `${decodeURIComponent(first)}/${decodeURIComponent(second)}`;
+    const tagRaw = new URL(args.request.url).searchParams.get('tag');
+    const tag = tagRaw?.trim() ? tagRaw.trim() : undefined;
+
+    try {
+      const dto = await sites.doi(ctx, doiLookup, tag ? { tag } : undefined);
+      const headers = vercelCacheHeaders(
+        ctx.site.private ? PRIVATE_CACHE_OPTIONS : SEMI_STATIC_BURST_PROTECTION,
+      );
+      return Response.json(dto, { headers });
+    } catch (err) {
+      // `sites.doi` signals not-found by throwing a 404 Response (invalid DOI,
+      // unknown DOI, or absent tag). Re-emit it with edge-cache headers so the CDN
+      // absorbs repeat scans; preserve the original body and statusText so the
+      // distinct 404 messages are unchanged.
+      if (err instanceof Response && err.status === 404) {
+        const nfHeaders = vercelCacheHeaders(
+          ctx.site.private ? PRIVATE_CACHE_OPTIONS : NOT_FOUND_PUBLIC_BURST,
+        );
+        const body = await err.text();
+        return new Response(body, {
+          status: 404,
+          statusText: err.statusText,
+          headers: { ...Object.fromEntries(err.headers), ...nfHeaders },
+        });
+      }
+      throw err;
+    }
+  });
 }

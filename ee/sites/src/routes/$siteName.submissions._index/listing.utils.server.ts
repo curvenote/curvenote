@@ -46,6 +46,14 @@ export function mergeListingVersionChips(chips: {
   return [...byId.values()].sort((a, b) => b.date_created.localeCompare(a.date_created));
 }
 
+/**
+ * Statuses a listing card can show. The card shows the newest version in one of these
+ * statuses, or the newest version when there is none: the same version the details page
+ * resolves from `findImportantVersions` as `active ?? published ?? 0`. So a newer
+ * UNPUBLISHED / REJECTED / RETRACTED version does not hide the latest PUBLISHED one.
+ */
+export const LISTING_CARD_STATUSES = ['PENDING', 'APPROVED', 'PUBLISHED'];
+
 /** Version statuses only — used to pick active / published / retracted rows for the listing card. */
 export function findImportantVersions(versions: { status: string }[]): {
   published?: number;

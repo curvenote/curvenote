@@ -122,6 +122,10 @@ export async function registerRoutes(appConfig: AppConfig): Promise<RouteRegistr
               'routes/forms.$siteName.$formName.$pageName/route.tsx',
             ),
           ),
+          route(
+            'crossref/callback',
+            resolveRoutePath(import.meta.url, 'routes/crossref.callback/route.ts'),
+          ),
         ] satisfies RouteConfigEntry[],
     },
   ];

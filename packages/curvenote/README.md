@@ -54,6 +54,35 @@ The default website you create can have interactive Jupyter Notebook features, a
 
 These interactive scientific sites can be easily deployed on a hosting service called [curve.space](https://curve.space) or can also be hosted on your own custom domain.
 
+## Site templates
+
+`site.template` in `curvenote.yml` sets the theme used by `curvenote start`, `build` and `deploy`. `curvenote init` writes the default, the latest Curvenote theme:
+
+```yaml
+site:
+  template: curvenote@latest
+```
+
+| Value                                                                                                                  | What the CLI uses                                    |
+| ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Omitted                                                                                                                | The default, `curvenote@latest`                      |
+| `curvenote`                                                                                                            | The default, `curvenote@latest`                      |
+| `curvenote@latest`                                                                                                     | The `latest` branch of the Curvenote theme           |
+| `curvenote@v2.3.1` (or any tag, branch or commit)                                                                      | That tag, branch or commit of the Curvenote theme    |
+| `./my-theme`                                                                                                           | A local folder that contains a `template.yml`        |
+| `https://github.com/org/repo/archive/refs/tags/v1.2.0.zip`                                                             | That zip, as written                                 |
+| `https://github.com/org/repo`, `https://github.com/org/repo.git`, `git@github.com:org/repo.git`, `github.com/org/repo` | The `main` branch of the repo, as a zip              |
+| `https://github.com/org/repo@v1.2.0` (or `@latest`, `@main`, `@<commit>`)                                              | That tag, branch or commit of the repo, as a zip     |
+| `https://github.com/org/repo/releases/tag/v1.2.0`                                                                      | The `v1.2.0` tag, as a zip                           |
+
+`curvenote` is the only theme name. Anything else falls back to the default template and prints a warning with the value it ignored. That includes other names (such as `book-theme` or `Curvenote`), other hosts, `http://` URLs, files that are not zips, GitHub `/tree/` and `/blob/` links, and a bare `owner/repo`. The `--template` option of `start` follows the same rules.
+
+Downloaded templates are cached in `_build/templates/site/`, one folder per URL, and are not refreshed. Use a tag or commit to pin a version, or run `curvenote clean --templates` to download again. If a branch and a tag share a name, GitHub picks one; use the `/releases/tag/` link or a `.../archive/refs/tags/<tag>.zip` URL to ask for the tag. If a folder with a `template.yml` is named `curvenote`, it is used instead of the name; write `./curvenote` to be explicit. A template is code that runs on your machine, so only use templates you trust.
+
+Commands that rewrite `curvenote.yml` keep `site.template` as you wrote it.
+
+When the theme is running, the link that `curvenote start` prints ends in `?params=`, a base64url encoded JSON object with the CLI version, for example `{"version":"0.17.5"}`, for the theme to read.
+
 ## Work locally with Live Reload
 
 The client library is entirely local, and rebuilds in ~50ms for most projects. Meaning you can preview your content as you are writing!

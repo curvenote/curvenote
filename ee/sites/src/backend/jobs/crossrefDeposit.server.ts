@@ -1,4 +1,4 @@
-import { DOI_DEPOSIT_STATUS, KnownJobTypes, SITE_DOI_CONFIG_STATUS } from '@curvenote/scms-core';
+import { DOI_DEPOSIT_STATUS, SITE_DOI_CONFIG_STATUS } from '@curvenote/scms-core';
 import type { Context, CreateJob } from '@curvenote/scms-core';
 import { getPrismaClient } from '@curvenote/scms-server';
 import { CrossrefError, crossrefCredentialsFromConfig } from '../crossref/client.server.js';
@@ -11,6 +11,7 @@ import { complete, fail, loadDeposit, parsePayload } from './handler.server.js';
 import type { DoiJobPayload, JobDepositRow } from './handler.server.js';
 import { insertJobRow } from './schedule.server.js';
 import { loadJobSite } from './site.server.js';
+import { DoiJobTypes } from './names.js';
 
 const NO_DEPOSIT = 'no_deposit_after_horizon';
 /** Crossref answered, but neither with a received deposit nor with something worth retrying. */
@@ -46,7 +47,7 @@ async function markQueuedAndSchedulePoll(
       return false;
     }
     const job = await insertJobRow(tx, {
-      jobType: KnownJobTypes.CROSSREF_POLL,
+      jobType: DoiJobTypes.CROSSREF_POLL,
       payload: { depositId: payload.depositId, siteId: payload.siteId, attempt: 1 },
       scheduledAt: pollScheduledAt(new Date(), 1),
     });
@@ -77,7 +78,7 @@ async function rescheduleDeposit(
       return false;
     }
     const job = await insertJobRow(tx, {
-      jobType: KnownJobTypes.CROSSREF_DEPOSIT,
+      jobType: DoiJobTypes.CROSSREF_DEPOSIT,
       payload: { ...payload, attempt: payload.attempt + 1 },
       scheduledAt,
     });
@@ -175,21 +176,5 @@ export async function crossrefDepositHandler(ctx: Context, data: CreateJob) {
   if (row.status !== DOI_DEPOSIT_STATUS.PENDING) {
     return complete(data.id, `no-op: deposit ${row.id} is ${row.status}`);
   }
-  try {
-    return await postDeposit(ctx, prisma, row, payload, data.id);
-  } catch (error) {
-    // Not a Crossref answer (storage, database, a bug). The runner only marks the job FAILED, so
-    // without this the registration would stay SUBMITTING with no way to retry.
-    console.error('[doi-job]', data.id, `deposit ${row.id}: internal_error`, error);
-    const userId = ctx.$config.api.submissionsServiceAccount.id;
-    await failDeposit(prisma, {
-      deposit: row,
-      error: 'internal_error',
-      userId,
-      config: ctx.$config,
-    }).catch((failError) => {
-      console.error('[doi-job]', data.id, 'could not fail the attempt', failError);
-    });
-    throw error;
-  }
+  return postDeposit(ctx, prisma, row, payload, data.id);
 }

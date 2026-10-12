@@ -108,7 +108,8 @@ describe('formatDetailActivity - DOI Registration', () => {
     const { submission } = formatSubmissionDetailSubmission(createContext(), row, DOI_VIEWER);
     expect(submission.activity[0].doi_registration).toEqual({
       doi: '10.62329/abc',
-      reason: "We couldn't submit the registration to Crossref. No DOI was registered.",
+      reason:
+        "We couldn't complete the registration. Try again, or contact Curvenote support if the problem continues.",
     });
   });
 

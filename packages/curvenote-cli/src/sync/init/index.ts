@@ -2,7 +2,7 @@ import chalk from 'chalk';
 import fs from 'node:fs';
 import inquirer from 'inquirer';
 import { basename, resolve, join } from 'node:path';
-import { config, findProjectsOnPath, selectors, writeConfigs } from 'myst-cli';
+import { config, findProjectsOnPath, selectors } from 'myst-cli';
 import { LogLevel, writeFileToFolder } from 'myst-cli-utils';
 import type { ProjectConfig } from 'myst-config';
 import { LOGO } from '../../docs.js';
@@ -27,7 +27,8 @@ import {
   handleGithubImport,
 } from './initializationHandlers.js';
 import { writeTemplateFile } from './writeTemplateFile.js';
-import { writeProjectToTemplateYmlFile } from './utils.js';
+import { ensureCompliantSiteTemplate, writeProjectToTemplateYmlFile } from './utils.js';
+import { writeConfigsKeepingTemplate } from '../writeConfigs.js';
 
 /**
  * Initialize local curvenote project from folder or remote project
@@ -195,6 +196,8 @@ export async function init(session: ISession, opts: Options) {
     await writeProjectToTemplateYmlFile(session, currentPath, projectConfig);
     session.store.dispatch(config.actions.receiveCurrentProjectPath({ path: currentPath }));
   }
+  // The cloned repository's own site config is kept, but its template must follow the policy
+  if (content === 'github') ensureCompliantSiteTemplate(session, currentPath);
 
   const pullOpts = { level: LogLevel.debug };
   let pullProcess: Promise<void> | undefined;
@@ -215,7 +218,7 @@ export async function init(session: ISession, opts: Options) {
       if (twitter) siteConfig.options.twitter = twitter;
     }
     // Save site config to state and write to disk
-    await writeConfigs(session, currentPath, { siteConfig });
+    await writeConfigsKeepingTemplate(session, currentPath, { siteConfig });
     session.store.dispatch(config.actions.receiveCurrentSitePath({ path: currentPath }));
 
     if (!pullComplete) {

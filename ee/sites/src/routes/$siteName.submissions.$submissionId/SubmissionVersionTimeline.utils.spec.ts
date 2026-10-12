@@ -166,53 +166,61 @@ describe('transitionBlockedReason', () => {
   });
 });
 
-describe('transitionConfirmMessage', () => {
-  it('names the DOI that stops resolving when a version goes offline', () => {
+describe('statusChangeConfirmation', () => {
+  it("uses the transition's own wording when no DOI is at stake", () => {
     expect(
-      timelineUtils.transitionConfirmMessage(
+      timelineUtils.statusChangeConfirmation(SIMPLE_PUBLIC_WORKFLOW, 'PENDING', 'PUBLISHED', null),
+    ).toEqual({
+      action: 'Publish',
+      confirmation: 'Are you sure you want to publish this submission?',
+      breaksDoi: null,
+    });
+  });
+
+  it('names the live DOI when unpublishing breaks it', () => {
+    expect(
+      timelineUtils.statusChangeConfirmation(
         SIMPLE_PUBLIC_WORKFLOW,
         'PUBLISHED',
         'UNPUBLISHED',
         '10.62329/abc12',
       ),
-    ).toBe(
-      'Taking this version offline breaks the DOI 10.62329/abc12: readers who follow it will see "not found". Continue?',
-    );
+    ).toMatchObject({ action: 'Unpublish', breaksDoi: '10.62329/abc12' });
   });
 
-  it('says the same when retracting, not "unpublishing"', () => {
+  it('names the live DOI when retracting breaks it', () => {
     expect(
-      timelineUtils.transitionConfirmMessage(
+      timelineUtils.statusChangeConfirmation(
         SIMPLE_PUBLIC_WORKFLOW,
         'PUBLISHED',
         'RETRACTED',
         '10.62329/abc12',
       ),
-    ).toBe(
-      'Taking this version offline breaks the DOI 10.62329/abc12: readers who follow it will see "not found". Continue?',
-    );
+    ).toMatchObject({ action: 'Retract', breaksDoi: '10.62329/abc12' });
   });
 
-  it('keeps the usual confirmation without a live DOI', () => {
+  it('leaves the DOI out of changes that keep the version online', () => {
     expect(
-      timelineUtils.transitionConfirmMessage(
-        SIMPLE_PUBLIC_WORKFLOW,
-        'PUBLISHED',
-        'UNPUBLISHED',
-        null,
-      ),
-    ).toBe('Updating status from "PUBLISHED" to "UNPUBLISHED", are you sure?');
-  });
-
-  it('keeps the usual confirmation for changes that do not take the version offline', () => {
-    expect(
-      timelineUtils.transitionConfirmMessage(
+      timelineUtils.statusChangeConfirmation(
         SIMPLE_PUBLIC_WORKFLOW,
         'PENDING',
         'PUBLISHED',
         '10.62329/abc12',
-      ),
-    ).toBe('Updating status from "PENDING" to "PUBLISHED", are you sure?');
+      ).breaksDoi,
+    ).toBeNull();
+  });
+
+  it('falls back to the state names for a transition without labels', () => {
+    const workflow = {
+      ...SIMPLE_PUBLIC_WORKFLOW,
+      transitions: SIMPLE_PUBLIC_WORKFLOW.transitions.map((t) => ({ ...t, labels: {} })),
+    };
+
+    expect(timelineUtils.statusChangeConfirmation(workflow, 'PENDING', 'PUBLISHED', null)).toEqual({
+      action: 'Change status',
+      confirmation: 'Change the status from "PENDING" to "PUBLISHED"?',
+      breaksDoi: null,
+    });
   });
 });
 

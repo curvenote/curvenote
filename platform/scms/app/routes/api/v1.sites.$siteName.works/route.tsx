@@ -8,6 +8,7 @@ import {
   vercelCacheHeaders,
 } from 'app/lib/vercel-cache';
 import { listPublishedWorks } from './db.server';
+import { publicSiteCors } from 'app/lib/cors';
 
 /** Default page size when the client omits `limit` / `page` (offset pagination is always applied). */
 const DEFAULT_WORKS_LIMIT = 10;
@@ -83,38 +84,40 @@ const ParamsSchema = z.object({
 
 export async function loader(args: Route.LoaderArgs) {
   const ctx = await withSecureSiteContext(args);
-  const params = new URL(ctx.request.url).searchParams;
+  return publicSiteCors(ctx.site, args.request, async () => {
+    const params = new URL(ctx.request.url).searchParams;
 
-  // External sites do not list works, no matter the status
-  if (ctx.site.external) {
+    // External sites do not list works, no matter the status
+    if (ctx.site.external) {
+      const headers = vercelCacheHeaders(
+        ctx.site.private ? PRIVATE_CACHE_OPTIONS : SEMI_STATIC_BURST_PROTECTION,
+      );
+      return Response.json({ items: [], total: 0, links: {} }, { headers });
+    }
+
+    const { limit, page, sort, ...where } = validate(ParamsSchema, {
+      collection: params.get('collection') ?? undefined,
+      kind: params.get('kind') ?? undefined,
+      status: params.get('status') ?? undefined,
+      q: params.get('q') ?? undefined,
+      subject: params.get('subject') ?? undefined,
+      sort: params.get('sort') ?? undefined,
+      from: params.get('from') ?? undefined,
+      to: params.get('to') ?? undefined,
+      limit: params.has('limit') ? parseInt(params.get('limit')!, 10) : undefined,
+      page: params.has('page') ? parseInt(params.get('page')!, 10) : undefined,
+    });
+
+    const dto = await listPublishedWorks(
+      ctx,
+      extensions,
+      where,
+      { page, limit, sort },
+      ctx.request.signal,
+    );
     const headers = vercelCacheHeaders(
       ctx.site.private ? PRIVATE_CACHE_OPTIONS : SEMI_STATIC_BURST_PROTECTION,
     );
-    return Response.json({ items: [], total: 0, links: {} }, { headers });
-  }
-
-  const { limit, page, sort, ...where } = validate(ParamsSchema, {
-    collection: params.get('collection') ?? undefined,
-    kind: params.get('kind') ?? undefined,
-    status: params.get('status') ?? undefined,
-    q: params.get('q') ?? undefined,
-    subject: params.get('subject') ?? undefined,
-    sort: params.get('sort') ?? undefined,
-    from: params.get('from') ?? undefined,
-    to: params.get('to') ?? undefined,
-    limit: params.has('limit') ? parseInt(params.get('limit')!, 10) : undefined,
-    page: params.has('page') ? parseInt(params.get('page')!, 10) : undefined,
+    return Response.json(dto, { headers });
   });
-
-  const dto = await listPublishedWorks(
-    ctx,
-    extensions,
-    where,
-    { page, limit, sort },
-    ctx.request.signal,
-  );
-  const headers = vercelCacheHeaders(
-    ctx.site.private ? PRIVATE_CACHE_OPTIONS : SEMI_STATIC_BURST_PROTECTION,
-  );
-  return Response.json(dto, { headers });
 }

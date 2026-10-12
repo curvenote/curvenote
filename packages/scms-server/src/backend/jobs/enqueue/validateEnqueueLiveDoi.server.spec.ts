@@ -8,6 +8,7 @@ const mockGetUserById = vi.fn();
 
 vi.mock('../../loaders/sites/submissions/liveDoi.server.js', () => ({
   dbGetSubmissionVersionLiveDoi: (...args: unknown[]) => mockLiveDoi(...args),
+  dbGetSubmissionVersionStatuses: async () => [],
 }));
 
 vi.mock('../../context.server.js', () => ({

@@ -1,7 +1,13 @@
 import type { SiteContext } from '@curvenote/scms-server';
 import { getPrismaClient } from '@curvenote/scms-server';
 import { Prisma } from '@curvenote/scms-db';
-import { dbLoadIndexVersionDates, firstVersionTag } from './index.versions.server.js';
+import {
+  dbLoadIndexVersionDates,
+  dbLoadListingCardVersions,
+  firstVersionTag,
+  type ListingCardVersion,
+} from './index.versions.server.js';
+import { LISTING_CARD_STATUSES } from './listing.utils.server.js';
 import { toExclusiveDateUpperBound, type ListingQuery } from './listingParams.js';
 
 /**
@@ -46,9 +52,9 @@ import { toExclusiveDateUpperBound, type ListingQuery } from './listingParams.js
  * becomes `date_published IS NULL`. Both modes are mutually exclusive and the
  * UI enforces that by clearing the inactive params when the user switches.
  *
- * The `statuses` filter currently runs through a correlated subquery against
- * the newest `SubmissionVersion`, so any active status filter forces the raw
- * SQL path even when `q` is empty. This is intentional until the
+ * The `statuses` filter currently runs through correlated subqueries against
+ * the card's `SubmissionVersion` (see `LISTING_CARD_STATUSES`), so any active
+ * status filter forces the raw SQL path even when `q` is empty. This is intentional until the
  * denormalisation slice lands a cached `active_status` column on `Submission`,
  * after which the filter moves into `buildListingPrismaWhere` and the fast
  * path takes over.
@@ -59,7 +65,7 @@ import { toExclusiveDateUpperBound, type ListingQuery } from './listingParams.js
  * the next slice can extend it to maintain a handful of additional cached
  * columns on `Submission`, without introducing new triggers:
  *
- *   active_status        — the newest version's status; allows the status
+ *   active_status        — the card version's status; allows the status
  *                          filter to leave the raw SQL path.
  *   last_activity_at     — max(Activity.date_created) for the submission;
  *                          unlocks the `recent_activity` sort.
@@ -99,6 +105,8 @@ export type IndexListingRow = {
     tags: string[];
     work_version: WorkVersionMinimal;
   }[];
+  /** The version the card shows: see `LISTING_CARD_STATUSES`. */
+  cardVersion?: ListingCardVersion;
   publishedVersion?: { date_created: string };
   retractedVersion?: { date_created: string };
   versionTag?: string;
@@ -136,6 +144,7 @@ const INDEX_LISTING_SELECT = {
     select: { tag: { select: { id: true, name: true, label: true } } },
     orderBy: { tag: { label: 'asc' } },
   },
+  /** Newest version: the card shows it when no version is in `LISTING_CARD_STATUSES`. */
   versions: {
     take: 1,
     orderBy: { date_created: 'desc' },
@@ -262,16 +271,26 @@ function buildListingRawSqlWhere(siteId: string, query: ListingQuery): Prisma.Sq
     }
   }
   if (query.statuses.length) {
-    // Correlated subquery against the newest version. Matches the listing
-    // card semantics in `format.server.ts` (newest version's status), and
-    // returns NULL — i.e. fails the IN check — for submissions with no
-    // versions. The `is_listed = TRUE` predicate above guarantees there is
-    // at least one version, but we keep the subquery safe regardless.
-    conds.push(Prisma.sql`(
-      SELECT sv.status FROM "SubmissionVersion" sv
-      WHERE sv.submission_id = s.id
-      ORDER BY sv.date_created DESC
-      LIMIT 1
+    // Correlated subqueries for the card version's status: the newest version
+    // in LISTING_CARD_STATUSES, else the newest version. Matches the card
+    // (`cardVersion` in `dbListSubmissionsForIndex`), and returns NULL — i.e.
+    // fails the IN check — for submissions with no versions. The
+    // `is_listed = TRUE` predicate above guarantees there is at least one
+    // version, but we keep the subquery safe regardless.
+    conds.push(Prisma.sql`COALESCE(
+      (
+        SELECT sv.status FROM "SubmissionVersion" sv
+        WHERE sv.submission_id = s.id
+          AND sv.status IN (${Prisma.join(LISTING_CARD_STATUSES)})
+        ORDER BY sv.date_created DESC
+        LIMIT 1
+      ),
+      (
+        SELECT sv.status FROM "SubmissionVersion" sv
+        WHERE sv.submission_id = s.id
+        ORDER BY sv.date_created DESC
+        LIMIT 1
+      )
     ) IN (${Prisma.join(query.statuses)})`);
   }
   if (query.q) {
@@ -383,16 +402,21 @@ export async function dbListSubmissionsForIndex(
     rows = await loadRowsByIds(idRows.map((r) => r.id));
   }
 
-  const versionDates = await dbLoadIndexVersionDates(rows.map((row) => row.id));
+  const ids = rows.map((row) => row.id);
+  const [versionDates, cardVersions] = await Promise.all([
+    dbLoadIndexVersionDates(ids),
+    dbLoadListingCardVersions(ids),
+  ]);
 
   return rows.map((row) => {
     const dates = versionDates.get(row.id);
-    const newestVersion = row.versions[0];
+    const cardVersion = cardVersions.get(row.id) ?? row.versions[0];
     return {
       ...row,
+      cardVersion,
       publishedVersion: dates?.publishedVersion,
       retractedVersion: dates?.retractedVersion,
-      versionTag: newestVersion ? firstVersionTag(newestVersion) : undefined,
+      versionTag: cardVersion ? firstVersionTag(cardVersion) : undefined,
     };
   });
 }

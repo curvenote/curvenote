@@ -7,7 +7,6 @@ import { ExportFormats } from 'myst-frontmatter';
 import AdmZip from 'adm-zip';
 import {
   selectors,
-  writeConfigs,
   createTempFolder,
   buildSite,
   clean,
@@ -25,6 +24,7 @@ import { getFromJournals } from '../utils/api.js';
 import { addTransformersToOpts } from '../utils/utils.js';
 import { emitSiteRenderers } from '../utils/siteRenderers.js';
 import type { BaseOpts } from '../logs/types.js';
+import { writeConfigsKeepingTemplate } from '../sync/writeConfigs.js';
 
 export const CDN_KEY_RE =
   /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -287,7 +287,7 @@ export async function writeKeyToConfig(session: ISession, key: string) {
   session.log.info(`creating backup copy of config file ${file} -> ${tempFolder}`);
   await fs.copyFile(file, join(tempFolder, 'curvenote.yml'));
   session.log.info(`writing work key to ${file}`);
-  await writeConfigs(session, path, {
+  await writeConfigsKeepingTemplate(session, path, {
     projectConfig: cleanProjectConfigForWrite({ ...projectConfig, id: key }),
   });
 }

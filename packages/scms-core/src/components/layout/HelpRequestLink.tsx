@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useLocation } from 'react-router';
 import { HelpCircle } from 'lucide-react';
 import { RequestHelpDialog } from '../RequestHelpDialog.js';
 import { useMyUser } from '../../providers/MyUserProvider.js';
@@ -20,7 +19,6 @@ export function HelpRequestLink({
   successMessage,
 }: HelpRequestLinkProps) {
   const [open, setOpen] = useState(false);
-  const location = useLocation();
   const user = useMyUser();
 
   // Get ORCID from user's linked accounts, or use a placeholder
@@ -28,9 +26,6 @@ export function HelpRequestLink({
     (account) => account.provider === 'orcid' && !account.pending,
   );
   const orcid = orcidAccount?.idAtProvider || 'unknown';
-
-  // Get current page path for context
-  const currentPage = `${location.pathname}${location.search}${location.hash}`;
 
   return (
     <>
@@ -53,7 +48,6 @@ export function HelpRequestLink({
         description={description}
         actionUrl="/app/request-help"
         successMessage={successMessage}
-        currentPage={currentPage}
       />
     </>
   );

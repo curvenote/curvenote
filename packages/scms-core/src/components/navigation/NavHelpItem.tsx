@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useLocation } from 'react-router';
 import { RequestHelpDialog } from '../RequestHelpDialog.js';
 import { MenuIcon } from './MenuIcon.js';
 import { SimpleTooltip } from '../ui/tooltip.js';
@@ -17,7 +16,6 @@ export function NavHelpItem({
   extensions?: ClientExtension[];
 }) {
   const [open, setOpen] = useState(false);
-  const location = useLocation();
   const user = useMyUser();
 
   // Get ORCID from user's linked accounts, or use a placeholder
@@ -26,8 +24,6 @@ export function NavHelpItem({
   );
   const orcid = orcidAccount?.idAtProvider || 'unknown';
 
-  // Get current page path for context
-  const currentPage = `${location.pathname}${location.search}${location.hash}`;
   const { icon, properties } = helpItem;
 
   return (
@@ -51,7 +47,6 @@ export function NavHelpItem({
         description={properties.description}
         actionUrl="/app/request-help"
         successMessage={properties.successMessage}
-        currentPage={currentPage}
       />
     </>
   );

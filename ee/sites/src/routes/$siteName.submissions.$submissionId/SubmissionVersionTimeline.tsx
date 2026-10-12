@@ -11,6 +11,7 @@ import {
   TimelineItemPlain,
   TimelineSection,
   SubmissionActionsDropdown,
+  hasOtherPublishedVersion,
   useDeploymentConfig,
   useTimelineActivitiesVisibility,
   ui,
@@ -29,11 +30,13 @@ import {
   getSubmissionTimelineSections,
   getSubmissionVersionBadgeTags,
   groupSubmissionActivitiesByVersion,
+  statusChangeConfirmation,
   takeDownHelpDescription,
   transitionBlockedReason,
-  transitionConfirmMessage,
 } from './SubmissionVersionTimeline.utils.js';
+import type { StatusChangeConfirmation } from './SubmissionVersionTimeline.utils.js';
 import { CurvenoteSupportDialog } from '../../components/ContactCurvenote.js';
+import { StatusChangeDialog } from './StatusChangeDialog.js';
 
 type SubmissionVersionTimelineProps = {
   workflow: Workflow;
@@ -283,6 +286,10 @@ function SubmissionVersionTimelineInner({
 }: SubmissionVersionTimelineProps) {
   const fetcher = useFetcher<{ error?: { message?: string } }>();
   const [takeDownHelpOpen, setTakeDownHelpOpen] = useState(false);
+  const [statusChange, setStatusChange] = useState<
+    (StatusChangeConfirmation & { submissionVersionId: string; status: string }) | null
+  >(null);
+  const [statusChangeOpen, setStatusChangeOpen] = useState(false);
   useEffect(() => {
     if (fetcher.state !== 'idle' || !fetcher.data?.error) return;
     ui.toastError(fetcher.data.error.message ?? 'The status could not be changed.');
@@ -310,15 +317,26 @@ function SubmissionVersionTimelineInner({
 
   function handleUpdateStatusSubmit(version: SubmissionDetailVersion, nextStatus: string) {
     if (!canUpdateStatus) return;
+    setStatusChange({
+      ...statusChangeConfirmation(
+        workflow,
+        version.status,
+        nextStatus,
+        hasOtherPublishedVersion(submissionVersions, version.id) ? null : liveDoi,
+      ),
+      submissionVersionId: version.id,
+      status: nextStatus,
+    });
+    setStatusChangeOpen(true);
+  }
 
-    setTimeout(() => {
-      if (confirm(transitionConfirmMessage(workflow, version.status, nextStatus, liveDoi))) {
-        fetcher.submit(
-          { submissionVersionId: version.id, status: nextStatus },
-          { method: 'POST', action: `/app/sites/${site.name}/submissions` },
-        );
-      }
-    }, 100);
+  function confirmStatusChange() {
+    if (!statusChange) return;
+    fetcher.submit(
+      { submissionVersionId: statusChange.submissionVersionId, status: statusChange.status },
+      { method: 'POST', action: `/app/sites/${site.name}/submissions` },
+    );
+    setStatusChangeOpen(false);
   }
 
   return (
@@ -410,7 +428,10 @@ function SubmissionVersionTimelineInner({
                   versionNumber={entry.versionNumber}
                   workflow={workflow}
                   canUpdateStatus={canUpdateStatus}
-                  unpublishLocked={unpublishLocked}
+                  unpublishLocked={
+                    unpublishLocked &&
+                    !hasOtherPublishedVersion(submissionVersions, entry.version.id)
+                  }
                   previewUrl={previewUrl}
                   onUpdateStatus={handleUpdateStatusSubmit}
                   onBlockedClick={() => setTakeDownHelpOpen(true)}
@@ -427,6 +448,14 @@ function SubmissionVersionTimelineInner({
           title="Take down a submission with a DOI"
           prompt="Why does this submission need to be taken down?"
           description={takeDownHelpDescription(liveDoi)}
+        />
+      )}
+      {statusChange && (
+        <StatusChangeDialog
+          change={statusChange}
+          open={statusChangeOpen}
+          onOpenChange={setStatusChangeOpen}
+          onConfirm={confirmStatusChange}
         />
       )}
     </Timeline>

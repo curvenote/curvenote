@@ -2,6 +2,7 @@ import type { Route } from './+types/v1.sites.$siteName.kinds.$kindIdOrName';
 import { httpError } from '@curvenote/scms-core';
 import { withSecureSiteContext, validate, sites } from '@curvenote/scms-server';
 import { z } from 'zod';
+import { publicSiteCors } from 'app/lib/cors';
 
 const ParamsSchema = z.object({
   kindIdOrName: z.union([
@@ -21,9 +22,11 @@ const ParamsSchema = z.object({
 
 export async function loader(args: Route.LoaderArgs) {
   const ctx = await withSecureSiteContext(args);
-  const { kindIdOrName } = validate(ParamsSchema, args.params);
-  if (!kindIdOrName) throw httpError(400, 'No kindId or name provided');
-  const dto = await sites.kinds.get(ctx, { OR: [{ id: kindIdOrName }, { name: kindIdOrName }] });
-  if (!dto) throw httpError(404, 'Kind not found');
-  return Response.json(dto);
+  return publicSiteCors(ctx.site, args.request, async () => {
+    const { kindIdOrName } = validate(ParamsSchema, args.params);
+    if (!kindIdOrName) throw httpError(400, 'No kindId or name provided');
+    const dto = await sites.kinds.get(ctx, { OR: [{ id: kindIdOrName }, { name: kindIdOrName }] });
+    if (!dto) throw httpError(404, 'Kind not found');
+    return Response.json(dto);
+  });
 }

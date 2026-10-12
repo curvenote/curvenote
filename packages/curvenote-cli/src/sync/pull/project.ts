@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import pLimit from 'p-limit';
 import { join, dirname, basename, extname } from 'node:path';
 import { LogLevel, tic, isDirectory } from 'myst-cli-utils';
-import { config, getRawFrontmatterFromFile, loadConfig, selectors, writeConfigs } from 'myst-cli';
+import { config, getRawFrontmatterFromFile, loadConfig, selectors } from 'myst-cli';
 import { projectFrontmatterFromDTO, saveAffiliations } from '../../frontmatter.js';
 import { Project } from '../../models.js';
 import type { ISession } from '../../session/types.js';
@@ -12,6 +12,7 @@ import { processOption, projectLogString } from '../utils.js';
 import { projectToJupyterBook } from './jupyter-book/project.js';
 import { oxaLinkToMarkdown } from './markdown.js';
 import { oxaLinkToNotebook } from './notebook.js';
+import { writeConfigsKeepingTemplate } from '../writeConfigs.js';
 
 function logWithLevel(session: ISession, msg: string, level?: LogLevel) {
   if (level === LogLevel.info) {
@@ -41,7 +42,7 @@ export async function pullProject(
   session.store.dispatch(
     config.actions.receiveProjectConfig({ path, ...projectConfig, ...newFrontmatter }),
   );
-  await writeConfigs(session, path);
+  await writeConfigsKeepingTemplate(session, path);
   const toc = tic();
   logWithLevel(session, `📥 Pulling ${projectLogString(project)} into ${path}`, opts?.level);
   await projectToJupyterBook(session, project.id, {

@@ -239,4 +239,4 @@ Primary path is the **database enqueue trigger** (`pg_net`). pg_cron is a safety
 | Need to flush a backlog manually                                                               | Use **Drain now** on the Queues tab — processes up to 10 messages in-process without the `pg_net`/HTTP wake                                                                                                                                                      |
 | `pgmq.send` error in logs                                                                      | Migration not applied on **this** database, or wrong `databaseUrl`                                                                                                                                                                                               |
 
-Further design detail: [`docs/superpowers/specs/2026-06-16-job-manager-pgmq-design.md`](../../../docs/superpowers/specs/2026-06-16-job-manager-pgmq-design.md).
+Further design detail: [`plans/jobs/2026-06-16-job-manager-pgmq-design.md`](../../../../plans/jobs/2026-06-16-job-manager-pgmq-design.md).

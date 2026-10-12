@@ -1,18 +1,20 @@
 import type { JobRegistration, ServerExtension } from '@curvenote/scms-core';
-import { KnownJobTypes } from '@curvenote/scms-core';
 import { getExtensionAdminActionHandlers } from './admin/actionHandlers.server.js';
 import { getSafeDoiServiceConfig } from './admin/doiServiceAdmin.server.js';
 import { crossrefDepositHandler } from './backend/jobs/crossrefDeposit.server.js';
 import { crossrefPollHandler } from './backend/jobs/crossrefPoll.server.js';
 import { doiServiceAddHandler } from './backend/jobs/doiServiceAdd.server.js';
+import { doiDepositFailHandler } from './backend/jobs/failedJob.server.js';
+import { DoiJobTypes } from './backend/jobs/names.js';
 import { registerRoutes } from './routes.js';
 import { extension as clientExtension } from './client.js';
 
 function getJobs(): JobRegistration[] {
   return [
-    { jobType: KnownJobTypes.CROSSREF_DEPOSIT, handler: crossrefDepositHandler },
-    { jobType: KnownJobTypes.CROSSREF_POLL, handler: crossrefPollHandler },
-    { jobType: KnownJobTypes.DOI_SERVICE_ADD, handler: doiServiceAddHandler },
+    { jobType: DoiJobTypes.CROSSREF_DEPOSIT, handler: crossrefDepositHandler },
+    { jobType: DoiJobTypes.CROSSREF_POLL, handler: crossrefPollHandler },
+    { jobType: DoiJobTypes.DOI_DEPOSIT_FAIL, handler: doiDepositFailHandler },
+    { jobType: DoiJobTypes.DOI_SERVICE_ADD, handler: doiServiceAddHandler },
   ];
 }
 

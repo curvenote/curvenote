@@ -5,6 +5,7 @@ import {
   DOI_REGISTRATION_STATUS,
   LIVE_DOI_BLOCKS_UNPUBLISH_SHORT,
   LIVE_DOI_REGISTRATION_STATUSES,
+  hasOtherPublishedVersion,
   liveDoiBlocksUnpublish,
   resolveSiteWorkDoi,
 } from './doiRegistration.js';
@@ -66,5 +67,29 @@ describe('live DOI registrations', () => {
     ]) {
       expect(message).toMatch(/^[\x20-\x7E]+$/);
     }
+  });
+});
+
+describe('hasOtherPublishedVersion', () => {
+  const v2 = { id: 'v2', status: 'PUBLISHED', transition: null };
+
+  test('another published version keeps the DOI resolving', () => {
+    expect(
+      hasOtherPublishedVersion([v2, { id: 'v1', status: 'PUBLISHED', transition: null }], 'v2'),
+    ).toBe(true);
+  });
+
+  test('the version being taken offline does not count', () => {
+    expect(hasOtherPublishedVersion([v2, { id: 'v1', status: 'UNPUBLISHED' }], 'v2')).toBe(false);
+  });
+
+  test('a published version already being taken offline does not count', () => {
+    const v1Unpublishing = {
+      id: 'v1',
+      status: 'PUBLISHED',
+      transition: { targetStateName: 'UNPUBLISHED' },
+    };
+
+    expect(hasOtherPublishedVersion([v2, v1Unpublishing], 'v2')).toBe(false);
   });
 });

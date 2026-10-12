@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { cpus } from 'node:os';
 import type { Store } from 'redux';
-import { createStore } from 'redux';
+import { applyMiddleware, createStore } from 'redux';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import type { RequestInfo, RequestInit, Request, Response as FetchResponse } from 'node-fetch';
 import { default as nodeFetch } from 'node-fetch';
@@ -53,6 +53,7 @@ import {
 import jwt from 'jsonwebtoken';
 import { getLogLevel } from './utils/getLogLevel.js';
 import { checkUserTokenStatus } from './auth/checkUserTokenStatus.js';
+import { createSiteTemplateMiddleware } from './siteTemplateMiddleware.js';
 
 const LOCALHOSTS = ['localhost', '127.0.0.1', '::1'];
 
@@ -80,6 +81,8 @@ export class Session implements ISession {
   executionSemaphore: Semaphore;
   plugins: ValidatedCurvenotePlugin | undefined = combinePlugins([getBuiltInPlugins()]);
   server: ServerInfo | undefined;
+  /** A site template URL from the `--template` flag, used instead of `site.template` */
+  siteTemplateOverride: string | undefined;
 
   proxyAgent?: HttpsProxyAgent<string>;
   _shownUpgrade = false;
@@ -140,7 +143,15 @@ export class Session implements ISession {
     // We are still setting this as some of the myst-cli functions rely on it
     this.API_URL = DEFAULT_EDITOR_API_URL;
 
-    this.store = createStore(rootReducer);
+    this.store = createStore(
+      rootReducer,
+      applyMiddleware(
+        createSiteTemplateMiddleware({
+          getLogger: () => this.log,
+          getOverride: () => this.siteTemplateOverride,
+        }),
+      ),
+    );
     // Allow the latest version to be loaded
     latestVersion('curvenote')
       .then((latest) => {
@@ -327,6 +338,7 @@ export class Session implements ISession {
       configFiles: this.configFiles,
     });
 
+    cloneSession.siteTemplateOverride = this.siteTemplateOverride;
     await cloneSession.reload();
     // TODO: clean this up through better state handling
     cloneSession._jupyterSessionManagerPromise = this._jupyterSessionManagerPromise;

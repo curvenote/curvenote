@@ -61,6 +61,8 @@ export default defineConfig(async ({ mode }) => {
       // Cloudflare tunnel / reverse proxy: Host is the public hostname, not localhost.
       // host.docker.internal: async workers in Docker PATCH job status back to the host SCMS.
       allowedHosts: ['.curvenote.net', 'host.docker.internal', 'localhost'],
+      // Vite answers OPTIONS itself; the e2e CORS suite (tests/e2e/cors.spec.ts) needs the app's.
+      cors: env.VITE_APP_CONFIG_ENV === 'test' ? false : undefined,
       watch: {
         // Polling watches every file under fs.allow and can hit EMFILE on large monorepos.
         usePolling: false,
@@ -184,6 +186,11 @@ export default defineConfig(async ({ mode }) => {
         '@firebase/auth',
         'posthog-js',
         '@posthog/react',
+        // @curvenote/check-ui is a workspace package shared with the React 19 themes, so its own
+        // myst-to-react and @myst-theme/providers are the React 19 copies. Resolve SCMS's (React 18)
+        // so <MyST> in check-ui reads the ThemeProvider the build route renders.
+        '@myst-theme/providers',
+        'myst-to-react',
       ],
     },
   };

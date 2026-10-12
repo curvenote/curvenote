@@ -13,8 +13,6 @@ import {
 import { uuidv7 } from 'uuidv7';
 import { extensions } from '../../extensions/server';
 
-const SERVER_SCHEDULED_ONLY_JOB_TYPES: readonly string[] = [KnownJobTypes.DOI_SERVICE_ADD];
-
 async function getJobTypes(exts: ServerExtension[]): Promise<readonly string[]> {
   const coreJobTypes = [
     KnownJobTypes.CHECK,
@@ -23,9 +21,7 @@ async function getJobTypes(exts: ServerExtension[]): Promise<readonly string[]> 
     KnownJobTypes.UNPUBLISH,
     KnownJobTypes.CONVERTER_TASK,
   ];
-  const extensionJobTypes = registerExtensionJobs(exts)
-    .map((job) => job.jobType)
-    .filter((jobType) => !SERVER_SCHEDULED_ONLY_JOB_TYPES.includes(jobType));
+  const extensionJobTypes = registerExtensionJobs(exts).map((job) => job.jobType);
   return [...coreJobTypes, ...extensionJobTypes] as const;
 }
 

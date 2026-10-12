@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const server = vi.hoisted(() => ({ prisma: { doiRegistration: { findFirst: vi.fn() } } }));
 vi.mock('@curvenote/scms-server', () => ({ getPrismaClient: async () => server.prisma }));
 
+import { describeDoiFailure } from '../../backend/registration/failure.js';
 import {
   doiRegistrationAccess,
   doiRowState,
@@ -83,16 +84,7 @@ describe('loadDoiRegistrationView', () => {
     expect(await loadDoiRegistrationView('site-a', 'sub-1')).toEqual({
       status: 'FAILED',
       doi: 'd',
-      reason: {
-        heading: 'Registration needs attention',
-        summary: [
-          "We couldn't confirm DOI registration after 72 hours of attempts. Try again, or ",
-          { text: 'contact Curvenote support', href: 'mailto:support@curvenote.com' },
-          ' if the problem continues. You can also ',
-          { text: "view Crossref's status", href: 'https://status.crossref.org/' },
-          ' to check for a reported incident.',
-        ],
-      },
+      reason: describeDoiFailure('no_result_after_horizon'),
     });
   });
 

@@ -5,10 +5,12 @@ import type { UserWithRolesDBO } from '../db.types.js';
 
 const DOI = '10.62329/abc12';
 const mockLiveDoi = vi.fn();
+const mockVersions = vi.fn();
 const mockGetUserById = vi.fn();
 
 vi.mock('../loaders/sites/submissions/liveDoi.server.js', () => ({
   dbGetSubmissionVersionLiveDoi: (...args: unknown[]) => mockLiveDoi(...args),
+  dbGetSubmissionVersionStatuses: (...args: unknown[]) => mockVersions(...args),
 }));
 
 vi.mock('../context.server.js', () => ({
@@ -37,6 +39,7 @@ describe('assertLiveDoiAllowsUnpublish', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockLiveDoi.mockResolvedValue(null);
+    mockVersions.mockResolvedValue([{ id: 'sv-1', status: 'PUBLISHED', transition: null }]);
     mockGetUserById.mockResolvedValue(siteAdmin);
   });
 
@@ -67,6 +70,18 @@ describe('assertLiveDoiAllowsUnpublish', () => {
     mockGetUserById.mockResolvedValue(systemAdmin);
 
     await assertLiveDoiAllowsUnpublish({ submissionVersionId: 'sv-1', invokedById: 'u' });
+  });
+
+  it('lets anyone through while another version stays published', async () => {
+    mockLiveDoi.mockResolvedValue(DOI);
+    mockVersions.mockResolvedValue([
+      { id: 'sv-2', status: 'PUBLISHED', transition: null },
+      { id: 'sv-1', status: 'PUBLISHED', transition: null },
+    ]);
+
+    await assertLiveDoiAllowsUnpublish({ submissionVersionId: 'sv-1', invokedById: 'u' });
+
+    expect(mockVersions).toHaveBeenCalledWith('sv-1');
   });
 
   it('does not look the user up when the DOI is not live', async () => {

@@ -1,4 +1,4 @@
-import { DOI_DEPOSIT_STATUS, DOI_REGISTRATION_STATUS, KnownJobTypes } from '@curvenote/scms-core';
+import { DOI_DEPOSIT_STATUS, DOI_REGISTRATION_STATUS } from '@curvenote/scms-core';
 import type { ParsedDepositResult } from '../crossref/depositResult.server.js';
 import type { DoiDeps, DoiTx } from '../doi/types.js';
 import { scheduledAtAfter } from '../jobs/backoff.js';
@@ -8,6 +8,7 @@ import { trackDoiOutcome } from './analytics.server.js';
 import type { DoiAnalyticsConfig } from './analytics.server.js';
 import { CROSSREF_REJECTED } from './failure.js';
 import type { DoiFailureCode } from './failure.js';
+import { DoiJobTypes } from '../jobs/names.js';
 
 type DepositRow = {
   id: string;
@@ -23,7 +24,11 @@ type DepositRow = {
 type Completed = Extract<ParsedDepositResult, { state: 'completed' }>;
 
 /** An attempt is open while it is being sent (PENDING) or waiting for Crossref (QUEUED). */
-const OPEN = [DOI_DEPOSIT_STATUS.PENDING, DOI_DEPOSIT_STATUS.QUEUED];
+const OPEN_STATUSES = [DOI_DEPOSIT_STATUS.PENDING, DOI_DEPOSIT_STATUS.QUEUED];
+
+export function isOpenDeposit(status: string) {
+  return OPEN_STATUSES.some((open) => open === status);
+}
 
 type SettleDepositData = {
   status: string;
@@ -40,7 +45,7 @@ type SettleDepositData = {
 async function settleDeposit(tx: DoiTx, deposit: DepositRow, data: SettleDepositData) {
   const now = new Date().toISOString();
   const { count } = await tx.doiDeposit.updateMany({
-    where: { id: deposit.id, status: { in: OPEN } },
+    where: { id: deposit.id, status: { in: OPEN_STATUSES } },
     data: { ...data, completed_at: now, date_modified: now },
   });
   return count === 1;
@@ -106,7 +111,7 @@ async function registerSubmission(
   });
   await writeActivity(tx, deposit, userId, { type: 'DOI_REGISTRATION_COMPLETED', warning });
   await insertJobRow(tx, {
-    jobType: KnownJobTypes.DOI_SERVICE_ADD,
+    jobType: DoiJobTypes.DOI_SERVICE_ADD,
     payload: { depositId: deposit.id, siteId: deposit.registration.site_id, attempt: 1 },
     scheduledAt: scheduledAtAfter(new Date(), 1),
   });
