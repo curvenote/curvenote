@@ -3,16 +3,9 @@ import {
   type WorkVersionTimelineEntry,
   type Workflow,
   workVersionNumberAtNewestFirstIndex,
+  siteLogosFromMetadata,
 } from '@curvenote/scms-core';
 import { dbGetCheckServiceRunsByWorkVersionIds } from '../works.$workId/db.server.js';
-
-function siteLogoFromMetadata(metadata: unknown): string | undefined {
-  if (!metadata || typeof metadata !== 'object' || !('logo' in metadata)) {
-    return undefined;
-  }
-  const logo = (metadata as { logo?: unknown }).logo;
-  return typeof logo === 'string' ? logo : undefined;
-}
 
 function mapSubmissionVersions(
   submissionVersions: Array<{
@@ -45,7 +38,7 @@ function mapSubmissionVersions(
         site: {
           name: site.name,
           title: site.title ?? undefined,
-          logo: siteLogoFromMetadata(site.metadata),
+          ...siteLogosFromMetadata(site.metadata),
         },
       };
     })

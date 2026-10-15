@@ -86,7 +86,7 @@ cases:
           error: string
 
       - title: My work by ID endpoint obfuscates disabled user (404 for security)
-        url: /v1/my/works/CRV0001
+        url: /v1/my/works/9235b6bf-ccea-4a3d-9bd0-ef27730eb20a
         status: 401
         response:
           status: 401

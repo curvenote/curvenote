@@ -1,7 +1,7 @@
 {
   "name": "@curvenote/scms-doc-preview",
   "private": true,
-  "version": "0.31.0",
+  "version": "0.32.0",
   "description": "Document preview, metadata extraction, and thumbnail helpers for Curvenote SCMS",
   "author": "Rowan Cockett <rowan@curvenote.com>",
   "homepage": "https://github.com/curvenote/curvenote",
@@ -30,7 +30,7 @@
     "lint": "bunx eslint -c .eslintrc.cjs \"src/**/*.{ts,tsx}\"",
     "lint:format": "bunx prettier --check \"src/**/*.{ts,tsx}\"",
     "lint:format:fix": "bunx prettier --write \"src/**/*.{ts,tsx}\"",
-    "build": "tsup && bunx tsc --emitDeclarationOnly --declarationMap --project tsconfig.json",
+    "build": "tsup && node scripts/copy-pdfjs-assets.mjs && bunx tsc --emitDeclarationOnly --declarationMap --project tsconfig.json",
     "dev": "tsc -w",
     "test": "vitest run"
   },
@@ -39,9 +39,9 @@
   },
   "dependencies": {
     "@curvenote/common": "^0.11.0",
-    "@curvenote/scms-core": "^0.31.0",
-    "@curvenote/scms-db": "^0.31.0",
-    "@curvenote/scms-server": "^0.31.0",
+    "@curvenote/scms-core": "^0.32.0",
+    "@curvenote/scms-db": "^0.32.0",
+    "@curvenote/scms-server": "^0.32.0",
     "@napi-rs/canvas": "^0.1.100",
     "bmp-js": "^0.1.0",
     "officeparser": "^6.0.4",
@@ -54,6 +54,7 @@
     "@types/node": "^22.19.0",
     "@typescript-eslint/eslint-plugin": "^8.65.0",
     "@typescript-eslint/parser": "^8.65.0",
+    "@vercel/nft": "0.29.2",
     "eslint-config-curvenote": "^0.0.4",
     "fflate": "^0.8.3",
     "file-type": "^22.0.2",

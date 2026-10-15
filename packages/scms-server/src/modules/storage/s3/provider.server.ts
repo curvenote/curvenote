@@ -5,8 +5,8 @@ import {
   CopyObjectCommand,
   DeleteObjectCommand,
   HeadObjectCommand,
-  ListObjectsV2Command,
   PutObjectAclCommand,
+  paginateListObjectsV2,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { Readable } from 'stream';
@@ -253,15 +253,23 @@ export class S3StorageProvider implements IStorageProvider {
     prefix: string,
     opts?: { delimiter?: string; maxResults?: number },
   ): Promise<string[]> {
-    const resp = await this.client.send(
-      new ListObjectsV2Command({
+    // A single ListObjectsV2 call stops at 1000 keys, so follow continuation tokens
+    const keys: string[] = [];
+    const pages = paginateListObjectsV2(
+      { client: this.client, pageSize: opts?.maxResults },
+      {
         Bucket: this.getBucketName(bucket),
         Prefix: prefix,
         Delimiter: opts?.delimiter || undefined,
-        MaxKeys: opts?.maxResults,
-      }),
+      },
     );
-    return (resp.Contents ?? []).map((obj) => obj.Key!).filter(Boolean);
+    for await (const page of pages) {
+      for (const obj of page.Contents ?? []) {
+        if (obj.Key) keys.push(obj.Key);
+        if (opts?.maxResults && keys.length >= opts.maxResults) return keys;
+      }
+    }
+    return keys;
   }
 
   // ── Admin ──────────────────────────────────────────────────

@@ -1,5 +1,15 @@
 # @curvenote/scms-server
 
+## 0.32.0
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Publishing copies every file of a work version to the public CDN. Storage listings on GCS and S3 stopped at the first 1000 objects, so works with large `static_files` bundles were published with the tail of their files missing.
+
+- Updated dependencies:
+  - @curvenote/scms-core@0.32.0
+  - @curvenote/scms-db@0.32.0
+
 ## 0.31.0
 
 ### Patch Changes

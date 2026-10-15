@@ -2,8 +2,10 @@
  * Shared pdfjs-dist loader for upload preview helpers (text + figure extraction).
  *
  * pdfjs-dist evaluates `new DOMMatrix()` at module load time in Node. We install
- * @napi-rs/canvas polyfills before the first import and keep a direct require so
- * Vercel file tracing includes the native addon in serverless bundles.
+ * @napi-rs/canvas polyfills before the first import. Load canvas with a literal
+ * `import()`: Vercel's file tracing (@vercel/nft) follows that into the native addon,
+ * but not a `createRequire(import.meta.url)` require, which left canvas out of the
+ * serverless bundle.
  *
  * In Node, pdfjs uses a "fake worker" that dynamically imports pdf.worker.mjs.
  * Statically import the worker here and expose it on globalThis.pdfjsWorker so
@@ -11,7 +13,7 @@
  * at runtime (which fails on Vercel when the worker is not copied).
  */
 
-import { createRequire } from 'node:module';
+import type * as NapiCanvas from '@napi-rs/canvas';
 import * as pdfjsWorkerModule from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 
 declare global {
@@ -22,6 +24,22 @@ declare global {
 
 let pdfJsModulePromise: ReturnType<typeof importPdfJsModule> | null = null;
 
+export type NodeCanvasModule = typeof NapiCanvas;
+
+let nodeCanvasPromise: Promise<NodeCanvasModule> | null = null;
+
+/** Load @napi-rs/canvas through a literal `import()`, which Vercel's file tracing follows. */
+export function loadNodeCanvas(): Promise<NodeCanvasModule> {
+  if (!nodeCanvasPromise) {
+    nodeCanvasPromise = import('@napi-rs/canvas').then(
+      (mod) =>
+        (mod as unknown as { default?: NodeCanvasModule }).default ??
+        (mod as unknown as NodeCanvasModule),
+    );
+  }
+  return nodeCanvasPromise;
+}
+
 async function importPdfJsModule() {
   return import('pdfjs-dist/legacy/build/pdf.mjs');
 }
@@ -30,11 +48,10 @@ async function importPdfJsModule() {
  * Install DOMMatrix / ImageData / Path2D globals required by pdfjs-dist in Node.
  * Safe to call multiple times; no-op when globals are already present.
  */
-export function installPdfJsNodeGlobals(): void {
+export async function installPdfJsNodeGlobals(): Promise<void> {
   if (globalThis.DOMMatrix && globalThis.ImageData && globalThis.Path2D) return;
 
-  const require = createRequire(import.meta.url);
-  const canvas = require('@napi-rs/canvas') as {
+  const canvas = (await loadNodeCanvas()) as unknown as {
     DOMMatrix?: typeof globalThis.DOMMatrix;
     ImageData?: typeof globalThis.ImageData;
     Path2D?: typeof globalThis.Path2D;
@@ -76,7 +93,7 @@ export function installPdfJsWorkerGlobal(): void {
 }
 
 export async function loadPdfJs() {
-  installPdfJsNodeGlobals();
+  await installPdfJsNodeGlobals();
   installPdfJsWorkerGlobal();
 
   if (!pdfJsModulePromise) {

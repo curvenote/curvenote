@@ -179,11 +179,11 @@ export class GcsStorageProvider implements IStorageProvider {
     prefix: string,
     opts?: { delimiter?: string; maxResults?: number },
   ): Promise<string[]> {
+    // autoPaginate (the default) follows page tokens; a single page stops at 1000 objects
     const [files] = await this.getBucket(bucket).getFiles({
       prefix,
       delimiter: opts?.delimiter,
       maxResults: opts?.maxResults,
-      autoPaginate: false,
     });
     return files.map((file) => file.name);
   }

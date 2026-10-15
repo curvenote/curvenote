@@ -84,7 +84,7 @@ export const RetryWebConversionActionSchema = zfd.formData({
 /**
  * Re-enqueue the latest web conversion pipeline for a work version (timeline Retry).
  * Uses the failed job's conversion_type (Word-to-web vs Foundry MyST), not a fixed type.
- * Requires web-article-generation scope (same gate as the Web Version timeline row).
+ * Requires web-article-generation scope (same gate as the Web Version row's progress and Retry).
  */
 export async function retryWebConversionAction(ctx: WorkContext, formData: FormData) {
   const parsed = RetryWebConversionActionSchema.safeParse(formData);

@@ -1,14 +1,6 @@
 import type { MenuContents } from '@curvenote/scms-core';
 import type { SubmissionWithVersionsAndSite } from './types';
-import { scopes } from '@curvenote/scms-core';
-
-function siteLogoFromMetadata(metadata: unknown): string | undefined {
-  if (!metadata || typeof metadata !== 'object' || !('logo' in metadata)) {
-    return undefined;
-  }
-  const logo = (metadata as { logo?: unknown }).logo;
-  return typeof logo === 'string' ? logo : undefined;
-}
+import { scopes, siteLogosFromMetadata } from '@curvenote/scms-core';
 
 export function buildMenu(
   baseUrl: string,
@@ -55,7 +47,7 @@ export function buildMenu(
       {
         label: submission.site.title,
         url: `${baseUrl}/site/${submission.site.name}/submission/${latestVersionId}`,
-        logo: siteLogoFromMetadata(submission.site.metadata),
+        logo: siteLogosFromMetadata(submission.site.metadata).logo,
         siteName: submission.site.name,
       },
     ];

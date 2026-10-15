@@ -1,6 +1,7 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { expect } from 'vitest';
 import jwt from 'jsonwebtoken';
+import { fileURLToPath } from 'node:url';
 import type { SiteRole } from '@curvenote/scms-db';
 import { JobStatus, SystemRole, getLowLevelPrismaClient } from '@curvenote/scms-db';
 import { createSessionToken } from '@curvenote/scms-server';
@@ -16,6 +17,14 @@ const prisma = await getLowLevelPrismaClient();
 console.log('Initializing Prisma with database URL:', process.env.DATABASE_URL);
 
 const PORT = 3032;
+
+/** Load the app config as the dev server does (vite.config.mts): the schema lives at the workspace root. */
+export function loadTestConfig(environmentOverride?: string) {
+  return loadValidatedConfig(
+    { environmentOverride },
+    { directory: fileURLToPath(new URL('../../../../', import.meta.url)) },
+  );
+}
 
 // Track test users for cleanup
 const testUserIds: string[] = [];
@@ -446,7 +455,7 @@ export async function createTestUserWithPlatformAdminRole(
 }
 
 export async function generateTestToken(user: UserDBO) {
-  const config = await loadValidatedConfig();
+  const config = await loadTestConfig();
   const fullConfig = config.fullConfig as any;
 
   return createSessionToken(

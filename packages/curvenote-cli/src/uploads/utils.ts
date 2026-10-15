@@ -32,11 +32,18 @@ export function listFolderContents(session: ISession, from: string, to = ''): Fr
 }
 
 export function makeFileInfo(from: string, to: string): FileInfo {
-  const content = fs.readFileSync(from).toString();
+  const content = fs.readFileSync(from);
   const stats = fs.statSync(from);
   const md5 = createHash('md5').update(content).digest('hex');
   const contentType = mime.lookup(path.extname(from));
-  return { from, to, md5, size: stats.size, contentType: contentType || '' };
+  // An empty content type fails the signed upload (403), so fall back to the generic binary type
+  return {
+    from,
+    to,
+    md5,
+    size: stats.size,
+    contentType: contentType || 'application/octet-stream',
+  };
 }
 
 export async function prepareUploadRequest(session: ISession) {

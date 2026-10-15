@@ -14,6 +14,8 @@ type WebVersionCreatedTimelineItemProps = {
   previewSignature?: string;
   /** True when version has cdn + cdn_key + contains MYST. */
   available: boolean;
+  /** Show web conversion jobs (queued/building/failed + Retry); otherwise only the ready row. */
+  showConversionJobs: boolean;
   linkedJobsByWorkVersionIdPromise: Promise<LinkedJobsByWorkVersionId>;
 };
 
@@ -33,6 +35,7 @@ type WebVersionRowProps = {
   basePath: string;
   previewSignature?: string;
   available: boolean;
+  showConversionJobs: boolean;
   linkedJobs: LinkedJobsByWorkVersionId[string];
 };
 
@@ -43,6 +46,7 @@ function WebVersionRow({
   basePath,
   previewSignature,
   available,
+  showConversionJobs,
   linkedJobs,
 }: WebVersionRowProps) {
   const { workVersionPreviewUrl } = useDeploymentConfig();
@@ -72,7 +76,7 @@ function WebVersionRow({
     }
   }, [retryFetcher.state, retryFetcher.data, revalidator]);
 
-  const latestJob = pickLatestWebConversionJob(linkedJobs);
+  const latestJob = showConversionJobs ? pickLatestWebConversionJob(linkedJobs) : undefined;
 
   useEffect(() => {
     if (!optimisticJobId) return;
@@ -199,6 +203,7 @@ function WebVersionRow({
 /**
  * Timeline row for web preview lifecycle (any converter job with target=web):
  * queued → building → failed (Retry) or available (View).
+ * Without `showConversionJobs` (preview-only users) the row appears only when available.
  */
 export function WebVersionCreatedTimelineItem({
   dateCreated,
@@ -207,6 +212,7 @@ export function WebVersionCreatedTimelineItem({
   basePath,
   previewSignature,
   available,
+  showConversionJobs,
   linkedJobsByWorkVersionIdPromise,
 }: WebVersionCreatedTimelineItemProps) {
   const rowProps = {
@@ -216,6 +222,7 @@ export function WebVersionCreatedTimelineItem({
     basePath,
     previewSignature,
     available,
+    showConversionJobs,
   };
 
   return (

@@ -85,3 +85,12 @@ export function signPrivateUrls(ctx: Context, host: HostSpec, thumbnail: string,
     config: `${cdnBaseUrl}config.json?${query}`,
   };
 }
+
+export function signCdnHost(ctx: Context, host: HostSpec): HostSpec {
+  const cdn = ensureTrailingSlash(host.cdn);
+  if (!ctx.privateCdnUrls().has(cdn)) {
+    return host;
+  }
+  const baseUrl = `${cdn}${host.key.replace(/\./g, '/')}/`;
+  return { ...host, query: getSignedCDNQuery(ctx, baseUrl) };
+}

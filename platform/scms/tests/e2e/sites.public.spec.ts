@@ -1,15 +1,19 @@
 import { describe, test, expect } from 'vitest';
 import { expectStatus, expectSuccess } from './helpers';
-import science from '../../prisma/data.test/science.json';
-import newscience from '../../prisma/data.test/newscience.json';
+import science from '../../../../prisma/data.test/science.json';
+import newscience from '../../../../prisma/data.test/newscience.json';
+
+const [crv, ec] = science.works;
 
 describe('sites.public', () => {
   describe('is public - no authorization needed', () => {
     test('get sites/science', async () => expectSuccess('sites/science'));
     test('get sites/science/kinds', async () => expectSuccess('sites/science/kinds'));
     test('get sites/science/works', async () => expectSuccess('sites/science/works'));
-    test('get sites/science/works/CRV0001/published', async () =>
-      expectSuccess('sites/science/works/CRV0001/published'));
+    test('get sites/science/works/:workId/published', async () =>
+      expectSuccess(`sites/science/works/${crv.id}/published`));
+    test('get sites/science/works/:slug/published', async () =>
+      expectSuccess(`sites/science/works/${crv.slug}/published`));
     test('get sites/science/collections', async () => expectSuccess('sites/science/collections'));
     test('get sites/science/collections/articles', async () =>
       expectSuccess('sites/science/collections/articles'));
@@ -137,23 +141,21 @@ describe('sites.public', () => {
   });
   describe('thumbs and social', () => {
     test('HEAD work thumbnails by id', async () => {
-      await expectSuccess(`sites/science/works/EC220001/thumbnail`);
+      await expectSuccess(`sites/science/works/${ec.id}/thumbnail`);
     });
     test('HEAD work social by id', async () => {
-      await expectSuccess(`sites/science/works/EC220001/social`);
+      await expectSuccess(`sites/science/works/${ec.id}/social`);
     });
     test('HEAD work version thumbnail', async () => {
       await expectSuccess(
-        `sites/science/works/CRV0001/versions/cdd87129-6ea8-4ed5-8c9f-14aa94a60a01/thumbnail`,
+        `sites/science/works/${crv.id}/versions/${crv.versions[0].id}/thumbnail`,
         {
           method: 'HEAD',
         },
       );
     });
     test('HEAD work version social', async () => {
-      await expectSuccess(
-        `sites/science/works/CRV0001/versions/cdd87129-6ea8-4ed5-8c9f-14aa94a60a01/social`,
-      );
+      await expectSuccess(`sites/science/works/${crv.id}/versions/${crv.versions[0].id}/social`);
     });
   });
 });

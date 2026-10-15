@@ -15,6 +15,12 @@ import type {
 } from './types.js';
 import type { TimelineCheckServiceRunRow } from '@curvenote/scms-core';
 
+/**
+ * The details page never shows DRAFT or INCOMPLETE versions, nor their activity, as in My Works.
+ * The CLI's `--draft` makes DRAFT versions, and some submissions have hundreds of them.
+ */
+const visibleVersionStatus = { notIn: ['DRAFT', 'INCOMPLETE'] };
+
 const submissionDetailVersionSelect = {
   id: true,
   status: true,
@@ -121,10 +127,17 @@ export async function dbLoadSubmissionDetail(
           orderBy: { tag: { label: 'asc' } },
         },
         versions: {
+          where: { status: visibleVersionStatus },
           select: submissionDetailVersionSelect,
           orderBy: { date_created: 'desc' },
         },
         activity: {
+          where: {
+            OR: [
+              { submission_version_id: null },
+              { submission_version: { status: visibleVersionStatus } },
+            ],
+          },
           select: {
             id: true,
             date_created: true,
@@ -157,7 +170,8 @@ export async function dbLoadSubmissionDetail(
     }),
   ]);
 
-  if (!submission) {
+  // A submission with no versions left to show is treated as not found.
+  if (!submission || submission.versions.length === 0) {
     return null;
   }
 

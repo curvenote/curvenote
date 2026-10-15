@@ -871,6 +871,10 @@ export async function action(args: Route.ActionArgs) {
             ...candidateSummary,
           });
           const { previews } = await handleFetchPreviewsIntent(workVersionId, baseCtx);
+          console.info('[work-upload] document previews generated', {
+            workVersionId,
+            previewCount: previews.length,
+          });
           await trackDocumentPreviewAnalytics(baseCtx, {
             workId,
             workVersionId,
@@ -880,6 +884,10 @@ export async function action(args: Route.ActionArgs) {
           });
           return data({ ok: true, previewsGenerated: previews.length });
         } catch (err) {
+          console.error('[work-upload] document preview generation failed', {
+            workVersionId,
+            err,
+          });
           const work = await findWorkByVersion(workVersionId);
           const files = (work?.metadata as Record<string, unknown> | undefined)?.files as
             Record<string, FileMetadataSectionItem> | undefined;
@@ -1047,6 +1055,9 @@ export async function action(args: Route.ActionArgs) {
           selectedPreview,
         });
         if (previews.length === 0) {
+          console.warn('[work-upload] metadata extraction skipped: no document previews', {
+            workVersionId,
+          });
           await trackMetadataExtractionAnalytics(baseCtx, {
             workId,
             workVersionId,
@@ -1118,6 +1129,10 @@ export async function action(args: Route.ActionArgs) {
               extracted,
             });
           } else {
+            console.warn('[work-upload] metadata extraction returned no result', {
+              workVersionId,
+              path: selectedPreview?.path,
+            });
             await trackMetadataExtractionAnalytics(baseCtx, {
               workId,
               workVersionId,
@@ -1131,6 +1146,7 @@ export async function action(args: Route.ActionArgs) {
           }
           return data({ ok: true });
         } catch (err) {
+          console.error('[work-upload] metadata extraction failed', { workVersionId, err });
           await trackMetadataExtractionAnalytics(baseCtx, {
             workId,
             workVersionId,

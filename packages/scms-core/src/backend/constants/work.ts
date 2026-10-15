@@ -19,4 +19,20 @@ export function isMystCdnContentSource(contains?: string[] | null): boolean {
   return contains.includes(WorkContents.MYST);
 }
 
+type WorkVersionCdnContents = {
+  cdn?: string | null;
+  cdn_key?: string | null;
+  contains?: string[] | null;
+};
+
+export function hasMystCdnPackage<T extends WorkVersionCdnContents>(
+  version: T,
+): version is T & { cdn: string; cdn_key: string } {
+  return (
+    Boolean(version.cdn?.trim()) &&
+    Boolean(version.cdn_key?.trim()) &&
+    isMystCdnContentSource(version.contains)
+  );
+}
+
 // export type WorkKind = (typeof WorkContents)[keyof typeof WorkContents];

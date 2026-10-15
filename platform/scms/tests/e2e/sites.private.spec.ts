@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeAll } from 'vitest';
 import { expectStatus, expectSuccess, getPrivateSiteToken } from './helpers';
-import privateSite from '../../prisma/data.test/private.json';
+import privateSite from '../../../../prisma/data.test/private.json';
 
 async function expectNotAuthorized(url: string) {
   await expectStatus(401, url);
@@ -18,7 +18,7 @@ describe('sites.private', () => {
   describe('not authorized without token', () => {
     test('get site works', async () => expectNotAuthorized('sites/private/works'));
     test('get site work published version', async () =>
-      expectNotAuthorized('sites/private/works/PRV00001/published'));
+      expectNotAuthorized(`sites/private/works/${privateSite.works[0].id}/published`));
     test('get site collections', async () => expectNotAuthorized('sites/private/collections'));
     test('get site collection by id', async () =>
       expectNotAuthorized('sites/private/collections/articles'));

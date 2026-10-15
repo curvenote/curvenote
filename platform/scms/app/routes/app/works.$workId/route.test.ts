@@ -121,6 +121,8 @@ vi.mock('@curvenote/scms-core', async () => {
     resolveExtensionTimelineDescriptors,
     WorkContents,
     buildWorkVersionNumberByIdMap,
+    compareWorkVersionsByDateCreatedDesc,
+    siteLogosFromMetadata,
   } = await vi.importActual<typeof ScmsCore>('@curvenote/scms-core');
   return {
     MainWrapper: vi.fn(),
@@ -172,6 +174,8 @@ vi.mock('@curvenote/scms-core', async () => {
     resolveDraftResumePath,
     WorkContents,
     buildWorkVersionNumberByIdMap,
+    compareWorkVersionsByDateCreatedDesc,
+    siteLogosFromMetadata,
   };
 });
 
@@ -459,13 +463,13 @@ describe('work submit-to-site route', () => {
         orderBy: [{ external: 'desc' }, { title: 'asc' }, { name: 'asc' }],
       }),
     );
-    expect(result.availableSites.map((site) => site.name)).toEqual([
+    expect(result.submitToVenue.sites.map((site) => site.name)).toEqual([
       'external-site',
       'public-site',
       'allowed-site',
     ]);
-    expect(result.availableSites[0]).not.toHaveProperty('private');
-    expect(result.availableSites[0]).not.toHaveProperty('restricted');
+    expect(result.submitToVenue.sites[0]).not.toHaveProperty('private');
+    expect(result.submitToVenue.sites[0]).not.toHaveProperty('restricted');
   });
 
   it('keeps sites with an existing work submission even when collections are closed', async () => {
@@ -502,7 +506,7 @@ describe('work submit-to-site route', () => {
       } as never),
     );
 
-    expect(result.availableSites.map((site) => site.name)).toEqual(['existing-site']);
+    expect(result.submitToVenue.sites.map((site) => site.name)).toEqual(['existing-site']);
   });
 
   it('returns the existing submission version when the selected version is already submitted', async () => {

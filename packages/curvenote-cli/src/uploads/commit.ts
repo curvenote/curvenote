@@ -10,7 +10,18 @@ export async function commitUploads(
   const resp = await postToJournals(session, `/uploads/commit`, data, { method: 'POST' });
 
   if (resp.ok) {
-    const { message } = (await resp.json()) as { message: string };
+    const { message, failed } = (await resp.json()) as {
+      message: string;
+      failed?: { path: string }[];
+    };
+    // The server answers 200 even when some copies fail; older servers only say so in the message
+    const failedCount =
+      failed?.length ?? Number(message.match(/(\d+) files failed to deploy/)?.[1]);
+    if (failedCount) {
+      session.log.error(`🚨 ${message}`);
+      for (const f of failed ?? []) session.log.error(`   ${f.path}`);
+      throw new Error(`🤕 Failed to commit uploads: ${failedCount} files failed to deploy`);
+    }
     session.log.info(`🚚 Transfer complete`);
     session.log.debug(chalk.bold(chalk.green(`\n${message}\n`)));
     return;

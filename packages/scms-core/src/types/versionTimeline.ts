@@ -24,6 +24,7 @@ export type WorkVersionTimelineSubmissionVersion = {
     name: string;
     title?: string;
     logo?: string;
+    logo_dark?: string;
   };
 };
 

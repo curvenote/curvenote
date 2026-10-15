@@ -1,26 +1,36 @@
 import type { Route } from './+types/route';
-import { getPrismaClient, withSecureWorkContext } from '@curvenote/scms-server';
+import { getPrimaryDomain, getPrismaClient, withSecureWorkContext } from '@curvenote/scms-server';
 import {
   PageFrame,
-  SectionWithHeading,
   work as workScopes,
   getBrandingFromMetaMatches,
   joinPageTitle,
   getWorkflow,
-  primitives,
   registerExtensionWorkflows,
   resolveSiteWorkDoi,
+  buildWorkVersionNumberByIdMap,
+  formatDate,
+  scopes,
 } from '@curvenote/scms-core';
-import { redirect } from 'react-router';
-import { GitBranch, Globe } from 'lucide-react';
+import { redirect, useRouteLoaderData } from 'react-router';
 import {
+  getSubmissionActivities,
   getSubmissionForWorkAndSite,
   getSubmissionVersion,
   getSubmissionVersionsForWorkAndSite,
 } from './db.server';
-import { VersionInfoFooter } from './VersionInfoFooter';
-import { UserSubmissionVersionTable } from './UserSubmissionVersionTable';
 import { extensions } from '../../../extensions/client';
+import type { loader as workLayoutLoader } from '../works.$workId/route';
+import { useClientCheckServices } from '../works.$workId/useClientCheckServices';
+import { getStatusChanges, getStatusTrackerStops } from './statusTrackerStops';
+import { getSubmissionStatusMessage } from './statusMessage';
+import { StatusTracker } from './StatusTracker';
+import { SubmissionVersionMenu } from './SubmissionVersionMenu';
+import { SubmittedWorkCard } from './SubmittedWorkCard';
+import { SubmissionCategory } from './SubmissionCategory';
+import { SubmissionChecksSummary } from './SubmissionChecksSummary';
+import { SubmissionStatusCard } from './SubmissionStatusCard';
+import { SubmissionTimeline } from './SubmissionTimeline';
 
 /**
  *
@@ -78,44 +88,23 @@ export const loader = async (args: Route.LoaderArgs) => {
     submission.collection.workflow,
   );
 
-  // Determine active/published version - use the first version if no active_version_id
-  const activeVersion = submissionVersions[0];
-
   // The same DOI the site's public pages show for each version: a DOI registered on the
   // submission wins over the one the work arrived with.
-  const workDoi = viewingVersion.work_version.work.doi;
-  const activeVersionDoi = resolveSiteWorkDoi({
-    submission: submission.doi,
-    workVersion: activeVersion.work_version.doi,
-    work: workDoi,
-  });
   const viewingVersionDoi = resolveSiteWorkDoi({
     submission: submission.doi,
     workVersion: viewingVersion.work_version.doi,
-    work: workDoi,
+    work: viewingVersion.work_version.work.doi,
   });
 
-  // Get work title for metadata
-  const workTitle = ctx.workDTO.title;
-
-  // Find the default domain for the site
   const prisma = await getPrismaClient();
-  const defaultDomain = await prisma.domain.findFirst({
-    where: {
-      site_id: submission.site.id,
-      default: true,
-    },
+  const domains = await prisma.domain.findMany({
+    where: { site_id: submission.site.id },
+    select: { hostname: true, default: true },
   });
-
-  // Determine overall publication status and find published version
-  const publishedVersion = submissionVersions.find((v) => v.status === 'PUBLISHED');
-  const overallStatus = publishedVersion ? 'published' : activeVersion.status;
-
-  // Get site logo from metadata if available
-  const siteMetadata = submission.site.metadata as any;
-  const siteLogo = siteMetadata?.logo || null;
+  const defaultDomain = getPrimaryDomain({ domains });
 
   // Construct published article URL using primary slug or work ID
+  const publishedVersion = submissionVersions.find((v) => v.status === 'PUBLISHED');
   const primarySlug = submission.slugs?.find((s) => s.primary)?.slug;
   const articleSlugOrId = primarySlug || workId;
   const publishedArticleUrl =
@@ -123,23 +112,20 @@ export const loader = async (args: Route.LoaderArgs) => {
       ? `https://${defaultDomain.hostname}/articles/${articleSlugOrId}`
       : null;
 
+  const activities = await getSubmissionActivities(submission.id);
+
   return {
-    work: ctx.workDTO,
     workId,
     siteName,
     submission,
     submissionVersions,
     viewingVersion,
-    activeVersion,
-    activeVersionDoi,
-    viewingVersionDoi,
     workflow,
-    workTitle,
-    defaultDomain: defaultDomain?.hostname || null,
-    overallStatus,
-    publishedVersion: publishedVersion || null,
-    siteLogo,
+    workTitle: ctx.workDTO.title,
+    defaultDomain: defaultDomain?.hostname ?? null,
+    viewingVersionDoi: viewingVersionDoi ?? null,
     publishedArticleUrl,
+    activities,
   };
 };
 
@@ -159,128 +145,121 @@ export const meta: Route.MetaFunction = ({ matches, loaderData }) => {
 
 export default function WorkSubmissionDetailRoute({ loaderData }: Route.ComponentProps) {
   const {
-    work,
     workId,
     siteName,
     submission,
     submissionVersions,
     viewingVersion,
-    activeVersion,
-    activeVersionDoi,
-    viewingVersionDoi,
     workflow,
     workTitle,
     defaultDomain,
-    overallStatus,
-    siteLogo,
+    viewingVersionDoi,
     publishedArticleUrl,
+    activities,
   } = loaderData;
+  const layout = useRouteLoaderData<typeof workLayoutLoader>('routes/app/works.$workId/route');
+  const checkServices = useClientCheckServices();
+  if (!layout) return null;
+
+  const workVersion = layout.versions.find(
+    (version) => version.id === viewingVersion.work_version_id,
+  );
+  const workVersionNumberById = buildWorkVersionNumberByIdMap(
+    layout.versions.filter((version) => !version.draft),
+  );
+  const submissionVersionNumberById = buildWorkVersionNumberByIdMap(submissionVersions);
+  const hasChecksFeature = layout.userScopes.includes(scopes.app.works.checks.feature);
+  const siteTitle = submission.site.title ?? siteName;
+  const workBasePath = `/app/works/${workId}`;
+  const statusChanges = getStatusChanges(activities, viewingVersion.id);
 
   const truncatedTitle = workTitle
     ? workTitle.length > 32
       ? workTitle.substring(0, 32) + '...'
       : workTitle
     : 'Untitled Work';
-
   const breadcrumbs = [
     { label: 'Works', href: '/app/works' },
-    { label: truncatedTitle, href: `/app/works/${workId}` },
-    { label: `${siteName} Submission`, isCurrentPage: true },
+    { label: truncatedTitle, href: workBasePath },
+    { label: siteTitle, isCurrentPage: true },
   ];
 
-  // Prepare version panel data
-  const activeVersionPanel = {
-    versionId: activeVersion.id,
-    date: activeVersion.date_created,
-    uploadedBy:
-      activeVersion.submission.submitted_by.display_name ||
-      activeVersion.submission.submitted_by.username ||
-      activeVersion.submission.submitted_by.email ||
-      activeVersion.submission.submitted_by.id ||
-      'Unknown',
-    status: activeVersion.status,
-    doi: activeVersionDoi ?? null,
-    workKey: work.key || null,
-    isActive: true,
-    isViewing: viewingVersion.id === activeVersion.id,
-  };
-
-  const viewingVersionPanel =
-    viewingVersion.id !== activeVersion.id
-      ? {
-          versionId: viewingVersion.id,
-          date: viewingVersion.date_created,
-          uploadedBy:
-            viewingVersion.submission.submitted_by.display_name ||
-            viewingVersion.submission.submitted_by.username ||
-            viewingVersion.submission.submitted_by.email ||
-            viewingVersion.submission.submitted_by.id ||
-            'Unknown',
-          status: viewingVersion.status,
-          doi: viewingVersionDoi ?? null,
-          workKey: work.key || null,
-          isActive: false,
-          isViewing: true,
-        }
-      : undefined;
-
   return (
-    <PageFrame title={`Submission Details`} breadcrumbs={breadcrumbs} className="max-w-none">
-      <div className="mt-4 space-y-6 md:space-y-12">
-        <SectionWithHeading heading="Submitted to" icon={Globe}>
-          <primitives.Card lift className="p-6">
-            <div className="flex gap-6">
-              {siteLogo && (
-                <div className="shrink-0">
-                  <img
-                    src={siteLogo}
-                    alt={`${submission.site.title} logo`}
-                    className="object-contain w-24 h-24 rounded"
-                  />
-                </div>
-              )}
-              <div className="flex-1 space-y-3">
-                <div>
-                  <h3 className="text-xl font-semibold text-gray-900">{submission.site.title}</h3>
-                  {defaultDomain && (
-                    <a
-                      href={`https://${defaultDomain}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm text-blue-600 hover:underline"
-                    >
-                      {defaultDomain}
-                    </a>
-                  )}
-                </div>
-                {submission.site.description && (
-                  <p className="text-sm text-gray-600">{submission.site.description}</p>
-                )}
-              </div>
-            </div>
-          </primitives.Card>
-        </SectionWithHeading>
-
-        <SectionWithHeading heading="Latest Information" icon={GitBranch}>
-          <VersionInfoFooter
-            activeVersionPanel={activeVersionPanel}
-            viewingVersionPanel={viewingVersionPanel}
-            overallStatus={overallStatus}
-            publishedVersionLink={publishedArticleUrl}
-          />
-        </SectionWithHeading>
-
-        <SectionWithHeading heading="All Versions" icon={GitBranch}>
-          <primitives.Card lift>
-            <UserSubmissionVersionTable
-              submissionVersions={submissionVersions}
+    <PageFrame breadcrumbs={breadcrumbs} className="pr-0 max-w-none">
+      <div className="mt-4 space-y-12">
+        <SubmissionStatusCard
+          versionMenu={
+            <SubmissionVersionMenu
+              versions={submissionVersions}
+              viewingId={viewingVersion.id}
+              versionNumberById={submissionVersionNumberById}
               workflow={workflow}
-              viewingSubmissionVersionId={viewingVersion.id}
-              workId={workId}
-              siteName={siteName}
+              basePath={`${workBasePath}/site/${siteName}/submission`}
             />
-          </primitives.Card>
-        </SectionWithHeading>
+          }
+          submittedAt={viewingVersion.date_created}
+          site={{
+            title: siteTitle,
+            description: submission.site.description,
+            metadata: submission.site.metadata,
+          }}
+          domain={defaultDomain}
+          workVersionLabel={`v${workVersionNumberById[viewingVersion.work_version_id]} · ${formatDate(
+            workVersion?.date_created ?? viewingVersion.date_created,
+          )}`}
+          tracker={
+            <StatusTracker
+              stops={getStatusTrackerStops({
+                workflow,
+                status: viewingVersion.status,
+                submittedAt: viewingVersion.date_created,
+                statusChanges,
+              })}
+            />
+          }
+          footer={getSubmissionStatusMessage({
+            workflow,
+            status: viewingVersion.status,
+            siteTitle,
+          })}
+        >
+          {workVersion && (
+            <SubmittedWorkCard
+              key={workVersion.id}
+              workVersion={workVersion}
+              versionNumber={submissionVersionNumberById[viewingVersion.id]}
+              doi={viewingVersionDoi}
+              publishedArticleUrl={
+                viewingVersion.status === 'PUBLISHED' ? publishedArticleUrl : null
+              }
+            />
+          )}
+          <SubmissionCategory collection={submission.collection} kind={submission.kind} />
+          {hasChecksFeature && workVersion && (
+            <section className="space-y-3">
+              <h3 className="text-xs font-medium tracking-wider uppercase text-muted-foreground">
+                Checks
+              </h3>
+              <SubmissionChecksSummary
+                workVersion={workVersion}
+                runs={layout.checkServiceRunsByWorkVersionId[workVersion.id] ?? []}
+                checkServices={checkServices}
+                versionNumberByVersionId={workVersionNumberById}
+              />
+            </section>
+          )}
+        </SubmissionStatusCard>
+        <SubmissionTimeline
+          submissionVersions={submissionVersions}
+          activities={activities}
+          checkRunsByWorkVersionId={hasChecksFeature ? layout.checkServiceRunsByWorkVersionId : {}}
+          checkServices={checkServices}
+          workflow={workflow}
+          siteTitle={siteTitle}
+          submissionVersionNumberById={submissionVersionNumberById}
+          workVersionNumberById={workVersionNumberById}
+          workBasePath={workBasePath}
+        />
       </div>
     </PageFrame>
   );

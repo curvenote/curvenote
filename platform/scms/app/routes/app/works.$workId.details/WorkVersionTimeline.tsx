@@ -194,6 +194,10 @@ type WorkVersionTimelineProps = {
   versions: WorkVersionForDetailsClient[];
   /** Preview JWTs keyed by workVersionId for MyST web Open links. */
   webVersionPreviewSignatures: Record<string, string>;
+  /** Show the Web Version row once the MyST site is ready (web-article-preview or generation). */
+  canPreviewWebVersion: boolean;
+  /** Show web conversion progress and Retry on the Web Version row (web-article-generation). */
+  canGenerateWebVersion: boolean;
   workflows: Record<string, Workflow>;
   /** Work owner display name; used for "Work version created by" */
   workOwnerName?: string | null;
@@ -231,6 +235,8 @@ function WorkVersionTimelineInner({
   workId,
   versions,
   webVersionPreviewSignatures,
+  canPreviewWebVersion,
+  canGenerateWebVersion,
   workOwnerName,
   basePath,
   userScopes,
@@ -247,7 +253,6 @@ function WorkVersionTimelineInner({
   const includeDrafts = searchParams.get('drafts') === 'true';
   const canExport = userScopes.includes(scopes.app.works.export);
   const hasChecksFeature = userScopes.includes(scopes.app.works.checks.feature);
-  const hasWebArticleGeneration = userScopes.includes(scopes.app.works.webArticleGeneration);
   const checkServiceById = Object.fromEntries(checkServices.map((s) => [s.id, s]));
 
   const versionNumberByVersionId = useMemo(
@@ -297,7 +302,7 @@ function WorkVersionTimelineInner({
           showActivities ? sortedEntries : sortedEntries.filter((e) => e.kind !== 'activity')
         )
           .filter((e) => hasChecksFeature || e.kind !== 'check-service-run')
-          .filter((e) => hasWebArticleGeneration || e.kind !== 'web-version');
+          .filter((e) => canPreviewWebVersion || e.kind !== 'web-version');
 
         if (visibleEntries.length === 0) return null;
 
@@ -331,6 +336,7 @@ function WorkVersionTimelineInner({
                     basePath={basePath}
                     previewSignature={webVersionPreviewSignatures[version.id]}
                     available={isWebVersionAvailable(version)}
+                    showConversionJobs={canGenerateWebVersion}
                     linkedJobsByWorkVersionIdPromise={linkedJobsByWorkVersionId}
                   />
                 );

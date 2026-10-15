@@ -56,7 +56,8 @@
   },
   "works": [
     {
-      "id": "CRV0001",
+      "id": "9235b6bf-ccea-4a3d-9bd0-ef27730eb20a",
+      "slug": "CRV0001",
       "title": "La Palma Seismicity 2021",
       "description": "In September 2021, a significant jump in seismic activity on the island of La Palma (Canary Islands, Spain) signaled the start of a volcanic crisis that still continues at the time of writing. This article is an example for the Notebooks Now submission guide.",
       "authors": ["Steve Purves", "Rowan Cockett"],
@@ -81,7 +82,8 @@
       ]
     },
     {
-      "id": "EC220001",
+      "id": "dddb3c01-598e-4c4c-b17b-6a023a361182",
+      "slug": "EC220001",
       "title": "Data Cleaning with Pandas and Jupyter Notebooks",
       "description": "This project demonstrates how the Extending Ocean Drilling Pursuits project uses Jupyter Notebooks to clean and standardize 50 years of sedimentary description and microfossil data.",
       "authors": ["Wai-Yin Kwan"],

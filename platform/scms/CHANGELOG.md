@@ -1,5 +1,23 @@
 # @curvenote/scms
 
+## 0.32.0
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Submitting a work to a site from its details page opens a "Submit to a venue" dialog with a search box and the list of venues. It always sends the latest completed version, so the dialog names that version and no longer lists its checks or files.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Title and author extraction works again for PDF uploads on Vercel. The PDF preview now loads `@napi-rs/canvas` in a way Vercel bundles, PDFs with little first-page text fall back to officeparser instead of failing, and each preview and extraction step, including the ones that skip or fail, is logged.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Uploads that do not complete now fail the submit, deploy or push instead of reporting success. The CLI raises an error when a file is still incomplete after its retries, and when the server reports that files failed to copy into place; the upload commit API now lists those files in `failed`.
+
+- Updated dependencies:
+  - @curvenote/scms-core@0.32.0
+  - @curvenote/scms-doc-preview@0.32.0
+  - @curvenote/scms-server@0.32.0
+  - @curvenote/scms-sites-ext@0.32.0
+  - @curvenote/scms-db@0.32.0
+  - @curvenote/check-ui@2.1.0
+
 ## 0.31.0
 
 ### Minor Changes

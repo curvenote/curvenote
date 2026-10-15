@@ -327,6 +327,19 @@ describe('site works listing — submission DOI', () => {
     expect(item).toBeTruthy();
     expect(item?.doi).toBe(registered);
   });
+
+  test('a registered DOI on the submission wins over the DOI the work arrived with', async () => {
+    const testData = await createTestData('ADMIN' as SiteRole);
+    const registered = `10.62329/cn-${uuidv7()}`;
+    const arrival = `10.1101/arrival-${uuidv7()}`;
+    const seed = await seedPublishedWorkWithSubmissionDoi(testData, registered, arrival);
+
+    const dto = await listPublishedWorks(testData.context, [], {}, { page: 0, limit: 10 });
+
+    const item = dto.items.find((i) => i.id === seed.workId);
+    expect(item?.doi).toBe(registered);
+    expect(item?.links.doi).toBe(`https://doi.org/${registered}`);
+  });
 });
 
 /**
@@ -1016,6 +1029,7 @@ interface SeedWorkWithSubmissionDoi {
 async function seedPublishedWorkWithSubmissionDoi(
   testData: TestData,
   submissionDoi: string,
+  workVersionDoi?: string,
 ): Promise<SeedWorkWithSubmissionDoi> {
   const prisma = await getPrismaClient();
   const now = new Date().toISOString();
@@ -1037,10 +1051,11 @@ async function seedPublishedWorkWithSubmissionDoi(
       date_created: now,
       date_modified: now,
       title: 'Work with a registered DOI',
-      description: 'Has no work-level DOI; only Submission.doi is set.',
+      description: 'Submission.doi is set; the work version may carry its own DOI.',
       authors: ['Author Registered'],
       canonical: true,
       tags: [],
+      doi: workVersionDoi,
       cdn: 'https://test-cdn.com',
       cdn_key: `cdn-key-${workId}`,
       work: { connect: { id: workId } },

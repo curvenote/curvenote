@@ -1,5 +1,18 @@
 # @curvenote/scms-core
 
+## 0.32.0
+
+### Minor Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The upload preview shows a PDF's first page as an image, rendered on the server when the file is unpacked. A subtle toggle above the preview switches between the page image, the extracted text sent for title and author extraction, and the raw AST. Other formats and older cached previews show the extracted text as before.
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - `SiteMark` shows a site's logo, or its initials when it has none, and `siteLogosFromMetadata` reads a site's light and dark logos from its metadata; both are exported for any screen that names a site. The site chip on the version timeline now uses them: a site without a logo shows its title's initials instead of the first letter of its name, and in dark mode the chip shows the site's dark logo. The timeline's submission site type gains an optional `logo_dark`.
+
+- Updated dependencies []:
+  - @curvenote/scms-db@0.32.0
+
 ## 0.31.0
 
 ### Patch Changes

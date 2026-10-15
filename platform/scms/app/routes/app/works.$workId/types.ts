@@ -21,6 +21,20 @@ export type WorkVersionContentCardData = {
   license: LicenseDisplay | null;
 };
 
+export type SubmitToVenueSite = {
+  name: string;
+  title: string;
+  description: string | null;
+  logo?: string;
+  logo_dark?: string;
+  alreadySubmitted: boolean;
+};
+
+export type SubmitToVenue = {
+  version: { id: string; number: number } | null;
+  sites: SubmitToVenueSite[];
+};
+
 export type SubmissionWithVersionsAndSite =
   WorkVersionWithSubmissionVersions['submissionVersions'][number]['submission'] & {
     versions: WorkVersionWithSubmissionVersions['submissionVersions'];

@@ -52,8 +52,10 @@ async function extractPageText(
  */
 export async function parsePdfFirstPagePreview(arrayBuffer: ArrayBuffer): Promise<PreviewAstData> {
   const pdfjs = await loadPdfJs();
+  // pdfjs transfers (detaches) the bytes it is given; copy so the caller's buffer
+  // stays usable for the officeparser fallback.
   const loadingTask = pdfjs.getDocument({
-    data: new Uint8Array(arrayBuffer),
+    data: new Uint8Array(arrayBuffer.slice(0)),
     verbosity: 0,
   });
   const pdfDocument = await loadingTask.promise;

@@ -81,6 +81,7 @@ import {
   submitWorkVersionToSite,
   workSiteSubmitLockKey,
 } from './submitToSite.server';
+import { buildSubmitToVenue } from './submitToVenue';
 import { z } from 'zod';
 import { zfd } from 'zod-form-data';
 
@@ -639,14 +640,17 @@ export const loader = async (args: LoaderFunctionArgs) => {
     },
   );
 
-  const hasWebArticleGeneration = userHasScope(
+  const canGenerateWebVersion = userHasScope(
     ctx.user,
     scopes.app.works.webArticleGeneration,
     undefined,
     { ignoreSystemAdmin: true },
   );
+  // Generation implies preview; system admins can preview without an explicit grant.
+  const canPreviewWebVersion =
+    canGenerateWebVersion || userHasScope(ctx.user, scopes.app.works.webArticlePreview);
   const webVersionPreviewSignatures: Record<string, string> = {};
-  if (hasWebArticleGeneration) {
+  if (canPreviewWebVersion) {
     for (const version of versionsForClient) {
       const hasMystWeb =
         Boolean(version.cdn?.trim()) &&
@@ -707,17 +711,9 @@ export const loader = async (args: LoaderFunctionArgs) => {
             },
           },
         })
-      )
-        .filter((site) => isSiteAvailableForWorkSubmit(ctx.user, site, workSubmittedSiteIds))
-        .map((site) => ({
-          id: site.id,
-          name: site.name,
-          title: site.title,
-          description: site.description,
-          metadata: site.metadata,
-          external: site.external,
-        }))
+      ).filter((site) => isSiteAvailableForWorkSubmit(ctx.user, site, workSubmittedSiteIds))
     : [];
+  const submitToVenue = buildSubmitToVenue(workVersionsWithMetadata, availableSites);
 
   return {
     userScopes: ctx.scopes,
@@ -727,6 +723,8 @@ export const loader = async (args: LoaderFunctionArgs) => {
     work,
     versions: versionsForClient,
     webVersionPreviewSignatures,
+    canPreviewWebVersion,
+    canGenerateWebVersion,
     extensionTimelineDescriptors,
     submissions: submissions ?? [],
     linkedJobsByWorkVersionId: dbGetLinkedJobsByWorkVersionIds(versionIds),
@@ -740,7 +738,7 @@ export const loader = async (args: LoaderFunctionArgs) => {
     latestNonDraftContentCard,
     users,
     canSubmitToSite,
-    availableSites,
+    submitToVenue,
     isOnUploadRoute,
     maintenanceByServiceId,
   };

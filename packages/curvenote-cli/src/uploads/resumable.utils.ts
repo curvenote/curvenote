@@ -151,8 +151,13 @@ async function performGcsResumableUpload(
     }
   }
 
+  if (retries === numberOfRetries) {
+    session.log.error(`Upload of ${upload.from} incomplete after ${numberOfRetries} attempts`);
+    throw new Error(`Failed to upload ${upload.from}`);
+  }
+
   session.log.debug(
-    toc(`Finished upload of ${upload.from} in %s.` + (retries > 0) ? ` (${retries} retries)` : ''),
+    toc(`Finished upload of ${upload.from} in %s.` + (retries > 0 ? ` (${retries} retries)` : '')),
   );
 }
 

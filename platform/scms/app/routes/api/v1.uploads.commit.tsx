@@ -107,5 +107,5 @@ export async function action(args: Route.ActionArgs) {
     message += `; ${failed.length} files failed to deploy.`;
   }
 
-  return Response.json({ message });
+  return Response.json({ message, failed });
 }

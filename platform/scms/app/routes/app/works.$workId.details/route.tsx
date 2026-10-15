@@ -2,10 +2,8 @@ import { useRouteLoaderData } from 'react-router';
 import {
   getBrandingFromMetaMatches,
   joinPageTitle,
-  getExtensionCheckServicesFromServerConfig,
   getExtensionTimelineItemsFromClientConfig,
   useDeploymentConfig,
-  scopes,
 } from '@curvenote/scms-core';
 import type { MetaFunction } from 'react-router';
 import type { WorkDTO } from '@curvenote/common';
@@ -14,29 +12,23 @@ import { WorkVersionTimeline } from './WorkVersionTimeline';
 import { WorkDetailsTopBar } from './WorkDetailsTopBar';
 import { WorkDetailsContentCard } from './WorkDetailsContentCard';
 import { SubmittedToBar } from './SubmittedToBar';
+import { SubmitToVenueDialog } from './SubmitToVenueDialog';
 import type {
   SubmissionWithVersionsAndSite,
+  SubmitToVenue,
   WorkVersionContentCardData,
   WorkVersionForDetailsClient,
 } from '../works.$workId/types';
 import type { WorkActivityRow, CheckServiceRunRow } from '../works.$workId/db.server';
 import type { LinkedJobsByWorkVersionId } from './types';
 import { extensions } from '../../../extensions/client';
+import { useClientCheckServices } from '../works.$workId/useClientCheckServices';
 
 type WorkUser = {
   id: string;
   display_name: string | null;
   email: string | null;
   work_roles: string[];
-};
-
-type SubmissionTargetSite = {
-  id: string;
-  name: string;
-  title: string;
-  description: string | null;
-  metadata: unknown;
-  external: boolean;
 };
 
 type LoaderData = {
@@ -46,6 +38,8 @@ type LoaderData = {
   work: WorkDTO;
   versions: WorkVersionForDetailsClient[];
   webVersionPreviewSignatures: Record<string, string>;
+  canPreviewWebVersion: boolean;
+  canGenerateWebVersion: boolean;
   extensionTimelineDescriptors: ExtensionTimelineItemDescriptor[];
   submissions: SubmissionWithVersionsAndSite[];
   linkedJobsByWorkVersionId: Promise<LinkedJobsByWorkVersionId>;
@@ -59,7 +53,7 @@ type LoaderData = {
   latestNonDraftContentCard: WorkVersionContentCardData | null;
   users: WorkUser[];
   canSubmitToSite: boolean;
-  availableSites: SubmissionTargetSite[];
+  submitToVenue: SubmitToVenue;
 };
 
 export const meta: MetaFunction<() => LoaderData> = ({ matches, data }) => {
@@ -75,6 +69,8 @@ export default function WorkDetailRoute() {
     work,
     versions,
     webVersionPreviewSignatures,
+    canPreviewWebVersion,
+    canGenerateWebVersion,
     submissions,
     linkedJobsByWorkVersionId,
     workOwnerName,
@@ -87,25 +83,12 @@ export default function WorkDetailRoute() {
     latestNonDraftContentCard,
     users,
     canSubmitToSite,
-    availableSites,
+    submitToVenue,
     extensionTimelineDescriptors,
   } = useRouteLoaderData('routes/app/works.$workId/route') as LoaderData;
 
   const deploymentConfig = useDeploymentConfig();
-  const extensionsConfig: Record<string, { checks?: boolean }> = {};
-  if (deploymentConfig.extensions) {
-    for (const [extId, extInfo] of Object.entries(deploymentConfig.extensions)) {
-      if (extInfo.capabilities?.includes('checks')) {
-        extensionsConfig[extId] = { checks: true };
-      }
-    }
-  }
-  const checkServices = getExtensionCheckServicesFromServerConfig(
-    { app: { extensions: extensionsConfig } } as unknown as Parameters<
-      typeof getExtensionCheckServicesFromServerConfig
-    >[0],
-    extensions,
-  );
+  const checkServices = useClientCheckServices();
   const registeredTimelineItems = getExtensionTimelineItemsFromClientConfig(
     deploymentConfig,
     extensions,
@@ -113,7 +96,6 @@ export default function WorkDetailRoute() {
 
   const workBasePath = `/app/works/${work.id}`;
   const basePath = `/app/works/${work.id}`;
-  const hasChecksFeature = userScopes.includes(scopes.app.works.checks.feature);
 
   return (
     <div
@@ -134,23 +116,21 @@ export default function WorkDetailRoute() {
         />
         <div className="space-y-1">
           <WorkDetailsContentCard version={latestNonDraftContentCard} />
-          <SubmittedToBar
-            submissions={submissions}
-            workflows={workflows}
-            basePath={basePath}
-            canSubmitToSite={canSubmitToSite}
-            availableSites={availableSites}
-            versions={versions}
-            checkServiceRunsByWorkVersionId={checkServiceRunsByWorkVersionId}
-            checkServices={checkServices}
-            hasChecksFeature={hasChecksFeature}
-          />
+          <SubmittedToBar submissions={submissions} workflows={workflows} basePath={basePath}>
+            <SubmitToVenueDialog
+              basePath={basePath}
+              canSubmitToSite={canSubmitToSite}
+              submitToVenue={submitToVenue}
+            />
+          </SubmittedToBar>
         </div>
         <div>
           <WorkVersionTimeline
             workId={work.id}
             versions={versions}
             webVersionPreviewSignatures={webVersionPreviewSignatures}
+            canPreviewWebVersion={canPreviewWebVersion}
+            canGenerateWebVersion={canGenerateWebVersion}
             workflows={workflows}
             workOwnerName={workOwnerName}
             basePath={basePath}

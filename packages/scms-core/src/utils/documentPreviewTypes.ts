@@ -8,6 +8,14 @@ export interface PreviewFigure {
   signedUrl?: string;
 }
 
+/** A rendered image of a document's first page, referenced by storage key (PDF only). */
+export interface PreviewPageImage {
+  key: string;
+  width: number;
+  height: number;
+  signedUrl?: string;
+}
+
 /**
  * Client-safe first-page AST shape.
  * Server code may use a richer `content` element type (e.g. officeparser nodes);
@@ -25,6 +33,8 @@ export interface DocumentPreviewItem {
   data: FileMetadataSectionItem;
   ast: PreviewAstData;
   figures: PreviewFigure[];
+  /** First page rendered as an image; absent for non-PDF files and older cached previews. */
+  pageImage?: PreviewPageImage;
   previewUnavailable?: boolean;
   figuresExtractionSkipped?: boolean;
   /** True when phase-B figure extraction is still pending for this preview. */

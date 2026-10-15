@@ -10,6 +10,7 @@ export * from './LoadingSpinner.js';
 export * from './MiniCard.js';
 export * from './RequestHelpDialog.js';
 export * from './SiteLogo.js';
+export * from './SiteMark.js';
 export * from './SlugLike.js';
 export * from './StatsSection.js';
 export * from './SubmissionActionsDropdown.js';

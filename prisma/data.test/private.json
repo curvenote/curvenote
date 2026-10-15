@@ -36,7 +36,8 @@
   },
   "works": [
     {
-      "id": "PRV00001",
+      "id": "2c88c48c-e3ce-4f53-92f3-5fd0d46ab395",
+      "slug": "PRV00001",
       "title": "Predicting Solar Flares with Machine Learning",
       "description": "We present a machine learning-based system (FlareML) for solar flare prediction. FlareML employs three existing machine learning algorithms, namely random forests, multilayer perceptrons, extreme learning machines, and an ensemble algorithm that combines the three machine learning algorithms.",
       "authors": ["Yasser Abduallah", "Jason T. L. Wang", "Haimin Wang"],

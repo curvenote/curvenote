@@ -3,8 +3,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { load } from 'js-yaml';
-import { loadValidatedConfig } from '@app-config/config';
-import { createTestUser, generateTestToken } from './helpers';
+import { createTestUser, generateTestToken, loadTestConfig } from './helpers';
 import type { UserDBO } from '@curvenote/scms-server';
 import { SystemRole, SiteRole, WorkRole } from '@curvenote/scms-db';
 
@@ -24,7 +23,7 @@ describe('🔧 App Config Validation', () => {
       console.log(`   NODE_ENV: ${process.env.NODE_ENV}`);
       console.log(`   APP_CONFIG_ENV: ${process.env.APP_CONFIG_ENV ?? 'not set'}`);
 
-      const config = await loadValidatedConfig({ environmentOverride });
+      const config = await loadTestConfig(environmentOverride);
 
       // Validate that config loaded successfully
       expect(config).toBeDefined();

@@ -26,7 +26,6 @@ import {
   TimelineSection,
   CheckServiceRunTimelineItem,
   DateWithPopover,
-  useDeploymentConfig,
   ui,
   ExtensionChecksAnalyticsEventKey,
   collectUniqueExtensionAnalyticsEventNames,
@@ -39,6 +38,7 @@ import {
   type ServiceRunEntry,
 } from '../works.$workId/checkServiceRunSummaries';
 import { extensions } from '../../../extensions/client';
+import { useClientCheckServices } from '../works.$workId/useClientCheckServices';
 import { extensions as serverExtensions } from '../../../extensions/server';
 import { RunCheckOnLatestVersionButton } from './RunCheckOnLatestVersionButton';
 import { handleChecksRouteAction } from './checksAction.server';
@@ -199,19 +199,7 @@ export default function CheckMyWorkPage({ loaderData }: Route.ComponentProps) {
   const dispatchingFromUpload = new URLSearchParams(location.search).get('dispatching') === '1';
   const [showDispatchingSkeletons, setShowDispatchingSkeletons] = useState(dispatchingFromUpload);
 
-  const deploymentConfig = useDeploymentConfig();
-  const extensionsConfig: Record<string, { checks?: boolean }> = {};
-  if (deploymentConfig.extensions) {
-    for (const [extId, extInfo] of Object.entries(deploymentConfig.extensions)) {
-      if (extInfo.capabilities?.includes('checks')) {
-        extensionsConfig[extId] = { checks: true };
-      }
-    }
-  }
-  const checkServices = getExtensionCheckServicesFromServerConfig(
-    { app: { extensions: extensionsConfig } } as unknown as AppConfig,
-    extensions,
-  );
+  const checkServices = useClientCheckServices();
   const sortedCheckServices = sortExtensionCheckServicesByExtensionName(checkServices, extensions);
 
   const basePath = `/app/works/${work.id}`;

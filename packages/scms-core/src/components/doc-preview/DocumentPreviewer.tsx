@@ -7,9 +7,14 @@ import type {
   ImageMetadata,
   TextFormatting,
 } from 'officeparser';
-import { CodeXml } from 'lucide-react';
+import { AlignLeft, CodeXml, Image as ImageIcon, type LucideIcon } from 'lucide-react';
 import * as ui from '../ui/index.js';
 import type { DocumentPreviewItem, PreviewFigure } from '../../utils/documentPreviewTypes.js';
+import {
+  effectivePreviewViewMode,
+  previewViewModes,
+  type PreviewViewMode,
+} from './previewViewMode.js';
 
 /** First-page AST from server (type, metadata, content; no base64 attachments) */
 type PreviewAst = DocumentPreviewItem['ast'];
@@ -252,54 +257,92 @@ function OfficeAstRenderer({ ast, figureUrlByName }: OfficeAstRendererProps): Re
   );
 }
 
-function SingleFileView({
-  item,
-  showAst,
-  onToggleAst,
+/** Muted icon toggle items, shared by the preview view toggle and the thumbnail gallery. */
+export const subtleToggleItemClassName =
+  'px-1 bg-transparent text-muted-foreground/35 hover:bg-transparent hover:text-muted-foreground/50 data-[state=on]:bg-transparent data-[state=on]:text-foreground/70';
+
+const PREVIEW_VIEW_MODE_OPTIONS: Record<PreviewViewMode, { label: string; Icon: LucideIcon }> = {
+  image: { label: 'Page image', Icon: ImageIcon },
+  text: { label: 'Extracted text', Icon: AlignLeft },
+  ast: { label: 'AST', Icon: CodeXml },
+};
+
+function PreviewViewToggle({
+  modes,
+  value,
+  onChange,
 }: {
-  item: DocumentPreviewItem;
-  showAst: boolean;
-  onToggleAst: () => void;
+  modes: PreviewViewMode[];
+  value: PreviewViewMode;
+  onChange: (mode: PreviewViewMode) => void;
 }) {
+  return (
+    <ui.ToggleGroup
+      type="single"
+      value={value}
+      variant="default"
+      size="sm"
+      aria-label="Preview view"
+      className="gap-0"
+      onValueChange={(next) => {
+        const mode = modes.find((m) => m === next);
+        if (mode) onChange(mode);
+      }}
+    >
+      {modes.map((mode) => {
+        const { label, Icon } = PREVIEW_VIEW_MODE_OPTIONS[mode];
+        return (
+          <ui.ToggleGroupItem
+            key={mode}
+            value={mode}
+            aria-label={label}
+            title={label}
+            className={subtleToggleItemClassName}
+          >
+            <Icon className="w-4 h-4" />
+          </ui.ToggleGroupItem>
+        );
+      })}
+    </ui.ToggleGroup>
+  );
+}
+
+function SingleFileView({ item, mode }: { item: DocumentPreviewItem; mode: PreviewViewMode }) {
   const figureUrlByName = useMemo(() => buildFigureUrlByName(item.figures), [item.figures]);
   return (
     <div className="relative w-full">
-      <ui.Button
-        type="button"
-        variant={showAst ? 'secondary' : 'outline'}
-        size="icon"
-        className="absolute top-0 right-0 z-10 w-8 h-8"
-        onClick={onToggleAst}
-        title={showAst ? 'Show preview' : 'Show AST'}
-      >
-        <CodeXml className="w-3 h-3 text-muted-foreground" strokeWidth={1.5} />
-      </ui.Button>
-      <div className="pt-8">
-        {showAst ? (
-          <pre className="text-xs overflow-auto max-h-[400px] bg-stone-50 dark:bg-stone-900 p-3 rounded border border-stone-200 dark:border-stone-700">
-            {JSON.stringify(item.ast, null, 2)}
-          </pre>
-        ) : item.previewUnavailable ? (
-          <div className="flex min-h-36 items-center justify-center rounded-md border border-dashed border-stone-300 px-6 py-8 text-center text-sm text-muted-foreground">
-            Preview unavailable for this file (it may be too large). You can still pick a thumbnail
-            from other files or upload one manually.
-          </div>
-        ) : (
-          <div className="overflow-hidden relative" style={{ whiteSpace: 'pre-wrap' }}>
-            <OfficeAstRenderer ast={item.ast} figureUrlByName={figureUrlByName} />
-            {item.ast.wasTruncated === true && (
-              <div
-                className="absolute bottom-0 left-0 right-0 h-[100px] pointer-events-none"
-                style={{
-                  background:
-                    'linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.7) 40%, rgba(255, 255, 255, 1) 70%)',
-                }}
-                aria-hidden
-              />
-            )}
-          </div>
-        )}
-      </div>
+      {mode === 'ast' ? (
+        <pre className="text-xs overflow-auto max-h-[400px] bg-stone-50 dark:bg-stone-900 p-3 rounded border border-stone-200 dark:border-stone-700">
+          {JSON.stringify(item.ast, null, 2)}
+        </pre>
+      ) : item.previewUnavailable ? (
+        <div className="flex min-h-36 items-center justify-center rounded-md border border-dashed border-stone-300 px-6 py-8 text-center text-sm text-muted-foreground">
+          Preview unavailable for this file (it may be too large). You can still pick a thumbnail
+          from other files or upload one manually.
+        </div>
+      ) : mode === 'image' && item.pageImage?.signedUrl ? (
+        <img
+          src={item.pageImage.signedUrl}
+          width={item.pageImage.width}
+          height={item.pageImage.height}
+          alt={`First page of ${item.data.name ?? item.path}`}
+          className="block mx-auto w-full h-auto rounded-sm border border-stone-200"
+        />
+      ) : (
+        <div className="overflow-hidden relative" style={{ whiteSpace: 'pre-wrap' }}>
+          <OfficeAstRenderer ast={item.ast} figureUrlByName={figureUrlByName} />
+          {item.ast.wasTruncated === true && (
+            <div
+              className="absolute bottom-0 left-0 right-0 h-[100px] pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.7) 40%, rgba(255, 255, 255, 1) 70%)',
+              }}
+              aria-hidden
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -349,29 +392,39 @@ export const DocumentPreviewer = ({
   activeTab,
   onActiveTabChange,
 }: DocumentPreviewerProps) => {
-  const [showAst, setShowAst] = useState(false);
+  const [viewMode, setViewMode] = useState<PreviewViewMode>('image');
   const [internalTab, setInternalTab] = useState('0');
   const fileTab = activeTab ?? internalTab;
   const setFileTab = onActiveTabChange ?? setInternalTab;
+  const activeItem = previews[Number(fileTab)];
 
   return (
     <ui.Tabs value={fileTab} onValueChange={setFileTab} className="w-full">
-      <ui.TabsList className="justify-start p-0 w-full h-auto bg-transparent rounded-none border-0 border-b-2 shadow-none">
-        {previews.map((item, index) => {
-          const fileName = item.data.name ?? item.path;
-          const tabTitle = shortenPreviewTabTitle(fileName);
-          return (
-            <ui.TabsTrigger
-              key={item.path}
-              value={String(index)}
-              title={tabTitle !== fileName ? fileName : undefined}
-              className="rounded-none border-b-2 border-stone-300 dark:border-stone-600 text-stone-500 dark:text-stone-400 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:bg-transparent data-[state=inactive]:bg-transparent shadow-none"
-            >
-              {tabTitle}
-            </ui.TabsTrigger>
-          );
-        })}
-      </ui.TabsList>
+      <div className="relative">
+        <div className="absolute right-0 top-1/2 z-10 -translate-y-1/2">
+          <PreviewViewToggle
+            modes={previewViewModes(activeItem)}
+            value={effectivePreviewViewMode(viewMode, activeItem)}
+            onChange={setViewMode}
+          />
+        </div>
+        <ui.TabsList className="justify-start p-0 pr-24 w-full h-auto bg-transparent rounded-none border-0 border-b-2 shadow-none">
+          {previews.map((item, index) => {
+            const fileName = item.data.name ?? item.path;
+            const tabTitle = shortenPreviewTabTitle(fileName);
+            return (
+              <ui.TabsTrigger
+                key={item.path}
+                value={String(index)}
+                title={tabTitle !== fileName ? fileName : undefined}
+                className="rounded-none border-b-2 border-stone-300 dark:border-stone-600 text-stone-500 dark:text-stone-400 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:bg-transparent data-[state=inactive]:bg-transparent shadow-none"
+              >
+                {tabTitle}
+              </ui.TabsTrigger>
+            );
+          })}
+        </ui.TabsList>
+      </div>
       {previews.map((item, index) => (
         <ui.TabsContent
           key={item.path}
@@ -379,11 +432,7 @@ export const DocumentPreviewer = ({
           className="mt-4 rounded-none border-0 bg-transparent p-0"
         >
           <div className={PREVIEW_CONTENT_SURFACE_CLASS}>
-            <SingleFileView
-              item={item}
-              showAst={showAst}
-              onToggleAst={() => setShowAst((v) => !v)}
-            />
+            <SingleFileView item={item} mode={effectivePreviewViewMode(viewMode, item)} />
           </div>
         </ui.TabsContent>
       ))}

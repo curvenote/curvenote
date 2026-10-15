@@ -27,6 +27,7 @@ import {
   allPreviewCacheObjectIdsForCleanup,
   type FileMetadataSectionItem,
   type PreviewFigure,
+  type PreviewPageImage,
   type DocumentPreviewItem as ClientDocumentPreviewItem,
 } from '@curvenote/scms-core';
 import type { Context } from '@curvenote/scms-server';
@@ -36,6 +37,7 @@ import type { OfficeAttachment } from 'officeparser';
 import pLimit from 'p-limit';
 import { downscaleToWebp, isRenderableFigureMime } from './imagePipeline.server.js';
 import {
+  astContentToPlainText,
   emptyPreviewAst,
   truncateAstToFirstPage,
   type PreviewAstData,
@@ -60,12 +62,21 @@ const FIGURE_EXTRACTION_CONCURRENCY = 4;
 /** Skip preview generation for source files larger than this (protects against OOM). */
 const MAX_PREVIEW_SOURCE_BYTES = 100 * 1024 * 1024;
 
-/** Storage key for a downscaled candidate figure, under the source file's thumbnails/ dir. */
-function thumbnailKeyForFigure(sourcePath: string, md5: string, index: number): string {
+/** Storage key for a preview image file, under the source file's thumbnails/ dir. */
+function thumbnailsDirKey(sourcePath: string, fileName: string): string {
   const slashIdx = sourcePath.lastIndexOf('/');
   const dir = slashIdx >= 0 ? sourcePath.slice(0, slashIdx) : '';
-  const fileName = `preview-${md5}-${index}.webp`;
   return dir ? `${dir}/thumbnails/${fileName}` : `thumbnails/${fileName}`;
+}
+
+/** Storage key for a downscaled candidate figure, under the source file's thumbnails/ dir. */
+function thumbnailKeyForFigure(sourcePath: string, md5: string, index: number): string {
+  return thumbnailsDirKey(sourcePath, `preview-${md5}-${index}.webp`);
+}
+
+/** Storage key for a PDF's rendered first page, beside its candidate figures. */
+function pageImageKeyForPreview(sourcePath: string, md5: string): string {
+  return thumbnailsDirKey(sourcePath, `preview-${md5}-page1.webp`);
 }
 
 export const METADATA_THUMBNAILS_KEY = 'thumbnails';
@@ -92,6 +103,7 @@ export interface FetchPreviewsResult {
 interface CachedPreview {
   ast: PreviewAstData;
   figures: PreviewFigure[];
+  pageImage?: PreviewPageImage;
   previewUnavailable?: boolean;
   figuresExtractionSkipped?: boolean;
   figuresPending?: boolean;
@@ -181,6 +193,7 @@ function cachedToDocumentPreviewItem(
     data: stripSignedUrl(file),
     ast: cached.ast,
     figures: cached.figures,
+    pageImage: cached.pageImage,
     previewUnavailable: cached.previewUnavailable,
     figuresExtractionSkipped: cached.figuresExtractionSkipped,
     figuresPending: cached.figuresPending,
@@ -204,7 +217,10 @@ function isDocxFile(path: string, file: FileMetadataSectionItem): boolean {
 
 async function downloadPreviewSource(signedUrl: string): Promise<ArrayBuffer | null> {
   const response = await fetch(signedUrl);
-  if (!response.ok) return null;
+  if (!response.ok) {
+    console.warn('downloadPreviewSource: HTTP', response.status, response.statusText);
+    return null;
+  }
   return response.arrayBuffer();
 }
 
@@ -232,6 +248,13 @@ async function generatePhaseATextAst(
     if (isPdfFastPathTextSufficient(fastAst)) {
       return fastAst;
     }
+    console.info(
+      'fetchDocumentPreviewText: pdf fast path found too little text, using officeparser',
+      path,
+      {
+        textLength: astContentToPlainText(fastAst.content).length,
+      },
+    );
     return parseOfficeTextOnly(arrayBuffer, path);
   }
   if (isDocxFile(path, file)) {
@@ -243,6 +266,39 @@ async function generatePhaseATextAst(
     newlineDelimiter: '\n',
   });
   return truncateAstToFirstPage(fullAst);
+}
+
+/**
+ * Render a PDF's first page and store it beside the figure thumbnails. Best effort: the
+ * text preview stands on its own, so a failure is logged and leaves no page image.
+ */
+async function renderAndStorePdfPageImage(
+  arrayBuffer: ArrayBuffer,
+  opts: { sourcePath: string; md5: string; backend: StorageBackend; bucket: KnownBuckets },
+): Promise<PreviewPageImage | undefined> {
+  const startedAt = Date.now();
+  try {
+    const { renderPdfFirstPageImage } = await import('./pdfPageImage.server.js');
+    const image = await renderPdfFirstPageImage(arrayBuffer);
+    const key = pageImageKeyForPreview(opts.sourcePath, opts.md5);
+    await new File(opts.backend, key, opts.bucket).writeArrayBuffer(
+      image.data.buffer.slice(
+        image.data.byteOffset,
+        image.data.byteOffset + image.data.byteLength,
+      ) as ArrayBuffer,
+      'image/webp',
+    );
+    console.info('fetchDocumentPreviewText: stored page image', opts.sourcePath, {
+      width: image.width,
+      height: image.height,
+      bytes: image.data.byteLength,
+      durationMs: Date.now() - startedAt,
+    });
+    return { key, width: image.width, height: image.height };
+  } catch (err) {
+    console.warn('fetchDocumentPreviewText: page image failed', opts.sourcePath, err);
+    return undefined;
+  }
 }
 
 async function extractAndStoreFigures(
@@ -421,7 +477,7 @@ export async function fetchDocumentPreviewText(
   const previewCtx = await loadPreviewWorkContext(workVersionId, ctx, options);
   if (!previewCtx) return { previews: [] };
 
-  const { rawMetadata, previewEntries, figureBucket, prisma } = previewCtx;
+  const { rawMetadata, previewEntries, backend, figureBucket, prisma } = previewCtx;
   const previews: DocumentPreviewItem[] = [];
 
   for (const [path, file] of previewEntries) {
@@ -449,16 +505,35 @@ export async function fetchDocumentPreviewText(
           continue;
         }
         try {
+          const startedAt = Date.now();
+          console.info('fetchDocumentPreviewText: parsing', path, { type: file.type, size });
           const arrayBuffer = await downloadPreviewSource(signedUrl);
           if (!arrayBuffer) {
             console.warn('fetchDocumentPreviewText: download failed', path);
             continue;
           }
+          // The page image renders alongside the text parse; it needs the same storage
+          // as the candidate figures.
+          const pageImagePromise =
+            figureBucket && cacheId && isPdfFile(path, file)
+              ? renderAndStorePdfPageImage(arrayBuffer, {
+                  sourcePath: path,
+                  md5: md5 as string,
+                  backend,
+                  bucket: figureBucket,
+                })
+              : Promise.resolve(undefined);
           const ast = await generatePhaseATextAst(path, file, arrayBuffer);
+          console.info('fetchDocumentPreviewText: parsed', path, {
+            textLength: astContentToPlainText(ast.content).length,
+            durationMs: Date.now() - startedAt,
+          });
+          const pageImage = await pageImagePromise;
           const canExtractFigures = Boolean(figureBucket && cacheId);
           cached = {
             ast,
             figures: [],
+            ...(pageImage ? { pageImage } : {}),
             previewUnavailable: false,
             figuresExtractionSkipped: !canExtractFigures,
             figuresPending: canExtractFigures,
@@ -475,6 +550,14 @@ export async function fetchDocumentPreviewText(
     }
 
     previews.push(cachedToDocumentPreviewItem(path, file, cached));
+  }
+
+  if (previews.length < previewEntries.length) {
+    const previewPaths = new Set(previews.map((preview) => preview.path));
+    console.warn('fetchDocumentPreviewText: preview candidates dropped', workVersionId, {
+      dropped: previewEntries.map(([path]) => path).filter((path) => !previewPaths.has(path)),
+      candidateCount: previewEntries.length,
+    });
   }
 
   const sortedPreviews = sortPreviewsByOrder(previews);
@@ -691,6 +774,7 @@ export async function readDocumentPreviewsFromObjectTable(
   return sortPreviewsByOrder(previews);
 }
 
+/** Attach signed URLs to each preview's candidate figures and first-page image. */
 export async function signPreviewFigures(
   previews: DocumentPreviewItem[],
   cdn: string,
@@ -699,9 +783,19 @@ export async function signPreviewFigures(
   if (!cdn) return previews;
   const backend = new StorageBackend(ctx, [KnownBuckets.prv, KnownBuckets.pub]);
   const bucket = resolveBucketForCdn(ctx, backend, cdn);
+  const signPageImage = async (pageImage?: PreviewPageImage) => {
+    if (!pageImage) return undefined;
+    try {
+      return { ...pageImage, signedUrl: await new File(backend, pageImage.key, bucket).url() };
+    } catch (err) {
+      console.warn('signPreviewFigures: failed to sign page image', pageImage.key, err);
+      return pageImage;
+    }
+  };
   return Promise.all(
     previews.map(async (item) => {
-      if (item.figures.length === 0) return item;
+      if (item.figures.length === 0 && !item.pageImage) return item;
+      const pageImage = await signPageImage(item.pageImage);
       const figures = await Promise.all(
         item.figures.map(async (fig) => {
           try {
@@ -713,7 +807,7 @@ export async function signPreviewFigures(
           }
         }),
       );
-      return { ...item, figures };
+      return { ...item, figures, ...(pageImage ? { pageImage } : {}) };
     }),
   );
 }

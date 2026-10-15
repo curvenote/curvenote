@@ -18,6 +18,7 @@ export * from './dialog.js';
 export * from './dialogs/index.js';
 export * from './dot.js';
 export * from './dropzone.js';
+export * from './expandable-text.js';
 export * from './error.js';
 export * from './ErrorMessage.js';
 export * from './FormLabel.js';

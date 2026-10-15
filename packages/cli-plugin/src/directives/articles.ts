@@ -27,7 +27,12 @@ export const articlesDirective: DirectiveSpec = {
     },
     layout: {
       type: String,
-      doc: 'The layout of the of articles (list | cards).',
+      doc: 'The layout of the articles (list | cards | masonry | magazine). cards, masonry and magazine are wide.',
+      required: false,
+    },
+    title: {
+      type: String,
+      doc: 'A heading shown above the cards, masonry and magazine layouts.',
       required: false,
     },
     wide: {
@@ -57,12 +62,12 @@ export const articlesDirective: DirectiveSpec = {
     },
     'show-date': {
       type: Boolean,
-      doc: 'If set to true, the listing will not show the publication date.',
+      doc: 'If set to true, the listing will show the publication date.',
       required: false,
     },
     'show-thumbnails': {
       type: Boolean,
-      doc: 'If set to true, the listing will not show thumbnails.',
+      doc: 'If set to true, the listing will show thumbnails.',
       required: false,
     },
     'show-count': {
@@ -86,7 +91,12 @@ export const articlesDirective: DirectiveSpec = {
       validateStringOptions(vfile, 'status', data.options?.status, ['published', 'in-review']);
     }
     if (data.options?.layout) {
-      validateStringOptions(vfile, 'layout', data.options?.layout, ['list', 'cards']);
+      validateStringOptions(vfile, 'layout', data.options?.layout, [
+        'list',
+        'cards',
+        'masonry',
+        'magazine',
+      ]);
     }
     if (data.options?.pagination) {
       validateStringOptions(vfile, 'pagination', data.options?.pagination, [

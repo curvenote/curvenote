@@ -1,0 +1,20 @@
+export function asRecord(value: unknown): Record<string, unknown> | null {
+  return value != null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+export function getVersionFiles(version: {
+  metadata?: { files?: unknown } | null;
+}): Record<string, unknown> {
+  return asRecord(version.metadata?.files) ?? {};
+}
+
+export function getFileLabel(key: string, value: unknown): string {
+  const file = asRecord(value);
+  return (
+    (typeof file?.filename === 'string' && file.filename) ||
+    (typeof file?.name === 'string' && file.name) ||
+    key
+  );
+}

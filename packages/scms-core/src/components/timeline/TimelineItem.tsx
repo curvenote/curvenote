@@ -44,9 +44,12 @@ export function TimelineItemPlain({
       >
         {icon}
       </div>
-      <div className="flex flex-1 gap-2 items-center min-w-0">
+      <div className="flex flex-col flex-1 gap-1 items-start min-w-0 sm:flex-row sm:gap-2 sm:items-center">
         <div
-          className={cn('flex flex-1 items-center min-w-0 text-sm leading-none', foregroundClass)}
+          className={cn(
+            'flex flex-1 items-center min-w-0 text-sm leading-snug sm:leading-none',
+            foregroundClass,
+          )}
         >
           {message}
         </div>
@@ -142,8 +145,8 @@ export function TimelineItemExpandable({
             {icon}
           </div>
         ) : null}
-        <div className="flex flex-1 gap-2 items-center min-w-0">
-          <div className="flex flex-1 items-center min-w-0 text-sm leading-none text-foreground">
+        <div className="flex flex-col flex-1 gap-1 items-start min-w-0 sm:flex-row sm:gap-2 sm:items-center">
+          <div className="flex flex-1 items-center min-w-0 text-sm leading-snug sm:leading-none text-foreground">
             {message}
           </div>
           {date != null ? (

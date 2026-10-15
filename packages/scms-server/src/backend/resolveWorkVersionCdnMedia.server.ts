@@ -1,8 +1,7 @@
-import { getCdnBaseUrl, getCdnLocation, getConfig } from '@curvenote/cdn';
+import { getConfig } from '@curvenote/cdn';
 import type { CurvenoteSiteManifest } from '@curvenote/cdn';
-import { ensureTrailingSlash } from '@curvenote/scms-core';
 import type { SiteContext } from './context.site.server.js';
-import { getSignedCDNQuery, signPrivateUrls } from './sign.private.server.js';
+import { signCdnHost, signPrivateUrls } from './sign.private.server.js';
 
 export type WorkVersionCdnSource = {
   id: string;
@@ -37,13 +36,7 @@ async function loadWorkVersionCdnConfig(
   cdnKey: string,
 ): Promise<CurvenoteSiteManifest | null> {
   try {
-    const location = await getCdnLocation({ cdn, key: cdnKey });
-    const baseUrl = await getCdnBaseUrl(location);
-    let query: string | undefined;
-    if (ctx.privateCdnUrls().has(ensureTrailingSlash(location.cdn))) {
-      query = getSignedCDNQuery(ctx, baseUrl);
-    }
-    return await getConfig({ ...location, query });
+    return await getConfig(signCdnHost(ctx, { cdn, key: cdnKey }));
   } catch (err) {
     console.warn('[cdn-media] failed to load work version CDN config', { cdn, cdnKey, err });
     return null;

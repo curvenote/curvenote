@@ -1,5 +1,5 @@
 import { uuidv7 as uuid } from 'uuidv7';
-import { getCdnLocation, getCdnBaseUrl, getPage, getConfig } from '@curvenote/cdn';
+import { getCdnLocation, getPage, getConfig } from '@curvenote/cdn';
 import { formatDate, normalizeExplicitTags } from '@curvenote/common';
 import type { HostSpec } from '@curvenote/common';
 import type { Context } from '../../context.server.js';
@@ -11,8 +11,8 @@ import type {
   WorkVersionDBO,
 } from '../../db.types.js';
 import { getPrismaClient } from '../../prisma.server.js';
-import { getSignedCDNQuery } from '../../sign.private.server.js';
-import { error401, ensureTrailingSlash, WorkContents, TrackEvent } from '@curvenote/scms-core';
+import { signCdnHost } from '../../sign.private.server.js';
+import { error401, WorkContents, TrackEvent } from '@curvenote/scms-core';
 import { formatWorkDTO } from './get.server.js';
 import type { Prisma } from '@curvenote/scms-db';
 import { WorkRole, ActivityType } from '@curvenote/scms-db';
@@ -34,19 +34,14 @@ export async function getCreateWorkVersionDataFromMyst(
   opts?: { canonical?: boolean },
 ) {
   try {
-    const location = await getCdnLocation(host);
-    const baseUrl = await getCdnBaseUrl(location);
-    let query;
-    if (ctx.privateCdnUrls().has(ensureTrailingSlash(location.cdn))) {
-      query = getSignedCDNQuery(ctx, baseUrl);
-    }
-    console.info(`query: ${query}`);
+    const location = signCdnHost(ctx, await getCdnLocation(host));
+    console.info(`query: ${location.query}`);
 
-    const config = await getConfig({ ...location, query });
+    const config = await getConfig(location);
     const project = config?.projects?.[0];
-    const page: PageLoader | null = await getPage({ ...location, query }, { loadIndexPage: true });
+    const page: PageLoader | null = await getPage(location, { loadIndexPage: true });
     if (!page) {
-      console.error('Could not create Work - no article', JSON.stringify({ ...location, query }));
+      console.error('Could not create Work - no article', JSON.stringify(location));
       throw new Response('Article was not found.', {
         status: 422,
         statusText: `Could not create Work - Article was not found.`,

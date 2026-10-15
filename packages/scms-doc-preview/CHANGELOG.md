@@ -1,5 +1,20 @@
 # @curvenote/scms-doc-preview
 
+## 0.32.0
+
+### Minor Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The upload preview shows a PDF's first page as an image, rendered on the server when the file is unpacked. A subtle toggle above the preview switches between the page image, the extracted text sent for title and author extraction, and the raw AST. Other formats and older cached previews show the extracted text as before.
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Title and author extraction works again for PDF uploads on Vercel. The PDF preview now loads `@napi-rs/canvas` in a way Vercel bundles, PDFs with little first-page text fall back to officeparser instead of failing, and each preview and extraction step, including the ones that skip or fail, is logged.
+
+- Updated dependencies:
+  - @curvenote/scms-core@0.32.0
+  - @curvenote/scms-server@0.32.0
+  - @curvenote/scms-db@0.32.0
+
 ## 0.31.0
 
 ### Patch Changes

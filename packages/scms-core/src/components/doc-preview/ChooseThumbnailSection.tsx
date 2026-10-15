@@ -12,7 +12,7 @@ import { LoadingSpinner } from '../LoadingSpinner.js';
 import { SectionWithHeading } from '../layout/SectionWithHeading.js';
 import { cn } from '../../utils/cn.js';
 import * as ui from '../ui/index.js';
-import { collectAllFigures } from './DocumentPreviewer.js';
+import { collectAllFigures, subtleToggleItemClassName } from './DocumentPreviewer.js';
 import {
   buildThumbnailCandidateLocators,
   encodeFigureLocator,
@@ -60,9 +60,6 @@ type ThumbnailGalleryLayout = 'row' | 'grid';
 /** Match grid column widths at each breakpoint so aspect-square tiles stay the same height. */
 const rowTileWidthClassName =
   'shrink-0 w-[calc((100%-1rem)/2)] sm:w-[calc((100%-2rem)/3)] md:w-[calc((100%-3rem)/4)] lg:w-[calc((100%-4rem)/5)]';
-
-const galleryLayoutToggleItemClassName =
-  'px-1 bg-transparent text-muted-foreground/35 hover:bg-transparent hover:text-muted-foreground/50 data-[state=on]:bg-transparent data-[state=on]:text-foreground/70';
 
 /** Visible tile columns in row layout at each breakpoint (matches rowTileWidthClassName). */
 function rowGalleryColumnCount(containerWidth: number): number {
@@ -133,7 +130,7 @@ function GalleryLayoutToggle({
         value="row"
         aria-label="Single row"
         title="Single row"
-        className={galleryLayoutToggleItemClassName}
+        className={subtleToggleItemClassName}
       >
         <Columns4 className="w-5 h-5" />
       </ui.ToggleGroupItem>
@@ -141,7 +138,7 @@ function GalleryLayoutToggle({
         value="grid"
         aria-label="Grid"
         title="Grid"
-        className={galleryLayoutToggleItemClassName}
+        className={subtleToggleItemClassName}
       >
         <LayoutGrid className="w-5 h-5" />
       </ui.ToggleGroupItem>

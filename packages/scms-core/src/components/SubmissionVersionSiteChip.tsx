@@ -4,23 +4,7 @@ import { formatDate, formatDatetime } from '../utils/formatDate.js';
 import { getStatusRingClasses } from '../utils/status.js';
 import { cn } from '../utils/cn.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js';
-
-function SiteMark({ site }: { site: WorkVersionTimelineSubmissionVersion['site'] }) {
-  if (site.logo) {
-    return (
-      <img src={site.logo} alt="" className="object-contain size-4 max-w-4 max-h-4" aria-hidden />
-    );
-  }
-
-  return (
-    <span
-      className="flex justify-center items-center size-4 text-[9px] font-semibold uppercase text-muted-foreground"
-      aria-hidden
-    >
-      {site.name.slice(0, 1)}
-    </span>
-  );
-}
+import { SiteMark } from './SiteMark.js';
 
 function chipDetailLabel(submissionVersion: WorkVersionTimelineSubmissionVersion): {
   label: string;
@@ -56,7 +40,12 @@ export function SubmissionVersionSiteChip({
         href && 'transition-opacity hover:opacity-80',
       )}
     >
-      <SiteMark site={submissionVersion.site} />
+      <SiteMark
+        title={submissionVersion.site.title ?? submissionVersion.site.name}
+        logo={submissionVersion.site.logo}
+        logo_dark={submissionVersion.site.logo_dark}
+        className="size-4 max-w-4 max-h-4 text-[9px] font-semibold rounded-none bg-transparent"
+      />
       <span className="w-px h-3 bg-border/80 shrink-0" aria-hidden />
       <span
         className={cn(
