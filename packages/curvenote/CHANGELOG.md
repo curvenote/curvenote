@@ -1,5 +1,12 @@
 # curvenote
 
+## 0.17.7
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @curvenote/cli@0.17.7
+
 ## 0.17.6
 
 ### Patch Changes

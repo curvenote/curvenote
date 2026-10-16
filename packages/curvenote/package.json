@@ -1,6 +1,6 @@
 {
   "name": "curvenote",
-  "version": "0.17.6",
+  "version": "0.17.7",
   "description": "Command line tools for using Curvenote",
   "author": "Curvenote Inc. <support@curvenote.com>",
   "license": "MIT",
@@ -23,7 +23,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/curvenote/curvenote.git"
+    "url": "git+https://github.com/curvenote/curvenote.git",
+    "directory": "packages/curvenote"
   },
   "bugs": {
     "url": "https://github.com/curvenote/curvenote/issues"
@@ -46,7 +47,7 @@
     "build": "bun run clean && bun run copy:version && bun run build:cli"
   },
   "dependencies": {
-    "@curvenote/cli": "^0.17.6",
+    "@curvenote/cli": "^0.17.7",
     "chalk": "^5.2.0",
     "commander": "^10.0.1",
     "core-js": "^3.31.1",

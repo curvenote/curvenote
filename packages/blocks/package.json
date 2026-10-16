@@ -16,7 +16,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/curvenote/curvenote.git"
+    "url": "git+https://github.com/curvenote/curvenote.git",
+    "directory": "packages/blocks"
   },
   "scripts": {
     "clean": "rimraf dist",

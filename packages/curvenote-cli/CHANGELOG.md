@@ -1,5 +1,18 @@
 # curvenote
 
+## 0.17.7
+
+### Patch Changes
+
+- Updated dependencies:
+  - @curvenote/ext-footer@0.9.0
+  - @curvenote/ext-template@0.9.0
+  - @curvenote/cli-plugin@0.17.7
+  - @curvenote/check-definitions@0.17.7
+  - @curvenote/check-implementations@0.17.7
+  - @curvenote/ext-blog@2.2.0
+  - @curvenote/ext-person@2.2.0
+
 ## 0.17.6
 
 ### Patch Changes

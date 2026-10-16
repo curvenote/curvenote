@@ -1,6 +1,6 @@
 {
   "name": "@curvenote/cli-plugin",
-  "version": "0.17.6",
+  "version": "0.17.7",
   "description": "MyST Plugins for Curvenote",
   "author": "Steve Purves <steve@curvenote.com>",
   "license": "MIT",
@@ -20,7 +20,8 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/curvenote/curvenote.git"
+    "url": "git+https://github.com/curvenote/curvenote.git",
+    "directory": "packages/cli-plugin"
   },
   "bugs": {
     "url": "https://github.com/curvenote/curvenote/issues"

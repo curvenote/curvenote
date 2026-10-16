@@ -18,7 +18,8 @@
   "sideEffects": false,
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/curvenote/curvenote.git"
+    "url": "git+https://github.com/curvenote/curvenote.git",
+    "directory": "packages/scms-tasks"
   },
   "scripts": {
     "gcp-build": "bun run build",

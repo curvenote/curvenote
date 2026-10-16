@@ -1,6 +1,6 @@
 {
   "name": "@curvenote/cli",
-  "version": "0.17.6",
+  "version": "0.17.7",
   "description": "CLI Client library for Curvenote",
   "author": "Rowan Cockett <rowan@curvenote.com>",
   "license": "MIT",
@@ -20,7 +20,8 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/curvenote/curvenote.git"
+    "url": "git+https://github.com/curvenote/curvenote.git",
+    "directory": "packages/curvenote-cli"
   },
   "bugs": {
     "url": "https://github.com/curvenote/curvenote/issues"
@@ -40,14 +41,14 @@
   },
   "dependencies": {
     "@curvenote/blocks": "^1.6.3",
-    "@curvenote/check-definitions": "^0.17.6",
-    "@curvenote/check-implementations": "^0.17.6",
-    "@curvenote/cli-plugin": "^0.17.6",
+    "@curvenote/check-definitions": "^0.17.7",
+    "@curvenote/check-implementations": "^0.17.7",
+    "@curvenote/cli-plugin": "^0.17.7",
     "@curvenote/common": "^0.11.0",
-    "@curvenote/ext-blog": "^2.0.2",
-    "@curvenote/ext-footer": "^0.8.0",
-    "@curvenote/ext-person": "^2.0.2",
-    "@curvenote/ext-template": "^0.8.0",
+    "@curvenote/ext-blog": "^2.2.0",
+    "@curvenote/ext-footer": "^0.9.0",
+    "@curvenote/ext-person": "^2.2.0",
+    "@curvenote/ext-template": "^0.9.0",
     "@curvenote/schema": "0.12.18",
     "@google-cloud/storage": "^5.18.2",
     "@jupyterlab/services": "7.6.1",

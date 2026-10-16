@@ -108,7 +108,12 @@ export default defineConfig(async ({ mode }) => {
             ? [SOURCE_CONDITION, ...defaultServerConditions]
             : [...defaultServerConditions],
       },
-      external: ['crypto', ...SERVER_WORKSPACE_PACKAGES, '@napi-rs/canvas'],
+      // pg: Vite bundles linked workspace packages, and with them any dependency it can't
+      // resolve from here, so an extension that uses pg directly would
+      // bring it in, and its require('crypto') then resolves to the npm `crypto` placeholder
+      // that @lumino/coreutils' peer dependency installs. pg is an SCMS dependency so that it
+      // resolves at runtime.
+      external: ['crypto', 'pg', ...SERVER_WORKSPACE_PACKAGES, '@napi-rs/canvas'],
       noExternal: [
         ...WORKSPACE_UI_PATTERNS,
         'lucide-react',
