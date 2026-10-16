@@ -1,5 +1,18 @@
 # @curvenote/scms
 
+## 0.32.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @curvenote/check-definitions@0.18.0
+  - @curvenote/scms-sites-ext@0.32.1
+  - @curvenote/scms-core@0.32.1
+  - @curvenote/scms-server@0.32.1
+  - @curvenote/check-ui@2.2.1
+  - @curvenote/scms-db@0.32.1
+  - @curvenote/scms-doc-preview@0.32.1
+
 ## 0.32.0
 
 ### Patch Changes

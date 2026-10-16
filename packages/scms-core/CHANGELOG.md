@@ -1,5 +1,13 @@
 # @curvenote/scms-core
 
+## 0.32.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @curvenote/check-definitions@0.18.0
+  - @curvenote/scms-db@0.32.1
+
 ## 0.32.0
 
 ### Minor Changes

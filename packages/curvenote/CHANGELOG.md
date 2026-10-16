@@ -1,5 +1,13 @@
 # curvenote
 
+## 0.18.0
+
+### Minor Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The `curvenote` package depends only on what its bundled CLI loads at runtime, `jsdom` and `esbuild`. Everything else is bundled in, so installing it no longer pulls in about a thousand packages it never uses, and a missing package in that tree can no longer break the install.
+
+  Its `jsdom` moves from 19 to 27, so the install has no deprecated packages left. jsdom 27 needs Node 20.19, 22.12 or 24, and the CLI now asks for the same: `^20.19.0 || ^22.12.0 || ^24.0.0`.
+
 ## 0.17.7
 
 ### Patch Changes

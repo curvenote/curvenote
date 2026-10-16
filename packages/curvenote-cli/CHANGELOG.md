@@ -1,5 +1,16 @@
 # curvenote
 
+## 0.18.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @curvenote/cli-plugin@0.18.0
+  - @curvenote/check-definitions@0.18.0
+  - @curvenote/check-implementations@0.18.0
+  - @curvenote/ext-blog@2.2.1
+  - @curvenote/ext-person@2.2.1
+
 ## 0.17.7
 
 ### Patch Changes
