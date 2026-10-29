@@ -36,6 +36,14 @@ describe('dbLoadSubmissionDetail', () => {
     });
   });
 
+  it("reads the site's DOI setup with the submission", async () => {
+    server.prisma.submission.findFirst.mockResolvedValue({ id: 'sub-1', versions: [{ id: 'v1' }] });
+    await dbLoadSubmissionDetail(ctx, 'sub-1');
+
+    const { select } = server.prisma.submission.findFirst.mock.calls[0][0];
+    expect(select.site).toEqual({ select: { doiConfig: { select: { status: true } } } });
+  });
+
   it('treats a submission with only DRAFT or INCOMPLETE versions as not found', async () => {
     server.prisma.submission.findFirst.mockResolvedValue({ id: 'sub-1', versions: [] });
     expect(await dbLoadSubmissionDetail(ctx, 'sub-1')).toBeNull();

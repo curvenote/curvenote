@@ -102,6 +102,6 @@ export async function renderPdfFirstPageImage(arrayBuffer: ArrayBuffer): Promise
     const data = await canvas.encode('webp', PDF_PAGE_IMAGE_WEBP_QUALITY);
     return { data, width, height };
   } finally {
-    await pdfDocument.destroy();
+    await loadingTask.destroy();
   }
 }

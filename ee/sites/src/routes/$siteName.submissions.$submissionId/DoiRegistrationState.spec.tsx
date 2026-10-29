@@ -10,7 +10,7 @@ vi.mock('react-router', async (importOriginal) => ({
 }));
 
 import { DoiRegistrationState } from './DoiRegistrationState.js';
-import type { RegisterDoiFetcher } from './DoiRow.js';
+import type { RegisterDoiFetcher } from './RegisterDoiFetcher.js';
 import type { DoiRegistrationView } from './types.js';
 
 type FormProps = { children?: ReactNode };

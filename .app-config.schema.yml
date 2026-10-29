@@ -529,6 +529,13 @@ properties:
             type: string
           iconDark:
             type: string
+          primaryNav:
+            type: string
+            enum: [light, dark]
+            default: light
+            description: >-
+              The main menu's look. light (the default) matches the menus beside it; dark is a
+              dark blue column that draws `icon` (or `logo`) on it, so a white icon shows up
           splash:
             type: string
           poweredBy:
@@ -878,6 +885,11 @@ $defs:
         type: boolean
         default: false
         description: Show a beta indicator overlay on the navigation item
+      extension:
+        type: string
+        description: >
+          Id of the extension this item opens. The item is hidden when that extension is not
+          configured or has enabled set to false.
   VenuesNavItem:
     type: object
     additionalProperties: false

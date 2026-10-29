@@ -8,7 +8,7 @@ The navigation configuration in your app config supports fine-grained access con
 
 When a user logs in, the system automatically computes their scopes using `getUserScopesSet()`:
 
-1. **System scopes**: Global permissions like `system:admin`, `platform:admin`
+1. **System scopes**: Global permissions like `system:admin`, `app:platform:admin`
 2. **Site-specific scopes**: Site roles get transformed into site-qualified scopes
    - User with `ADMIN` role on `abc` site gets scope: `site:admin:abc`
    - User with `SUBMITTER` role on `scipy` site gets scope: `site:submissions:create:scipy`
@@ -26,7 +26,7 @@ app:
       icon: platform
       path: platform
       scopes:
-        - "system:admin"        # Only system admins see this
+        - "app:platform:admin"  # Only platform admins (and system admins) see this
 
     - name: works
       label: My Works

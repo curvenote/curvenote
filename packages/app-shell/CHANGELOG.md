@@ -1,0 +1,27 @@
+# @curvenote/app-shell
+
+## 0.1.0
+
+### Minor Changes
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - Breadcrumbs fold their middle into "…" on a small screen or when they don't fit; click it to see them all, scrolling sideways and ending at the page you're on. Long labels stop at a width with an ellipsis. `Crumbs` moves to its own module and exports a `Crumb` type.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - A `GettingStarted` box for a side menu: tasks done, what's next, and a link to the list, folded to a small box with the count and a bar. A menu's children now sit at its bottom, above the footer items, and show when it's folded too; `useSideNav().folded` says whether it is.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - A side menu takes a `header` under its title, with two ready-made ones: `SiteHeader` (logo, name and address) and `WorkHeader` (thumbnail, title and authors). Items take `isBeta` for a "Beta" tag. Breadcrumbs stay on one line: long ones shrink to ellipses first and the page you're on stays readable.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - A new package: an app's frame. Side menus that fold to icons and nest (the main menu, then one for where you are), and the page beside them in a scroll area, under a sticky bar of breadcrumbs that the title joins as you scroll, over a thin footer.
+
+### Patch Changes
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - A more compact sticky bar, and an `icon` for a `PageFrame`, shown beside the title once it has joined the bar.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - A side menu's items scroll in a scroll area, and fade out at the top or bottom while there's more that way (still clickable through the fade).
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - The page's title no longer flickers in and out of the sticky bar: it hangs below the bar instead of making it taller, and it's watched once per page rather than on every render.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - A bar across the top: `TopBar`, passed as the `AppShell`'s new `topBar`, with an `OrgSwitcher` (your personal org, then your organizations, each with its plan and your role), a `ProfileMenu` at the right, and a `TopBarAction` for "Create new".
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - `WorkHeader` takes a `site` it was submitted to: the site's logo on the thumbnail's top left. Hovering it puts the site, its address and the submission's details in the thumbnail's place.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - `WorkHeader` takes a `version`: a "v1" badge on the thumbnail, explained on hover ("You’re viewing version 1 of this work").

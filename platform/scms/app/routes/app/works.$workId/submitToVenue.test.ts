@@ -20,7 +20,7 @@ const v2 = {
   id: 'wv-2',
   draft: false,
   date_created: '2026-02-01T00:00:00.000Z',
-  submissionVersions: [sentTo('neuro-letters', 'PENDING'), sentTo('pmc', 'DRAFT')],
+  submissionVersions: [sentTo('neuro-letters', 'PENDING'), sentTo('test-site', 'DRAFT')],
 };
 const v3Draft = {
   id: 'wv-3',
@@ -39,13 +39,17 @@ describe('buildSubmitToVenue', () => {
   it('marks only the venues the sent version reached, leaving out drafts', () => {
     const { sites } = buildSubmitToVenue(
       [v3Draft, v2, v1],
-      [site('agrogeo', 'AgroGeo'), site('neuro-letters', 'Neuro Letters'), site('pmc', 'PMC')],
+      [
+        site('agrogeo', 'AgroGeo'),
+        site('neuro-letters', 'Neuro Letters'),
+        site('test-site', 'Test Site'),
+      ],
     );
 
     expect(sites.map(({ name, alreadySubmitted }) => [name, alreadySubmitted])).toEqual([
       ['agrogeo', false],
       ['neuro-letters', true],
-      ['pmc', false],
+      ['test-site', false],
     ]);
   });
 
@@ -66,6 +70,6 @@ describe('buildSubmitToVenue', () => {
   });
 
   it('has no version to send while every version is a draft', () => {
-    expect(buildSubmitToVenue([v3Draft], [site('pmc', 'PMC')]).version).toBeNull();
+    expect(buildSubmitToVenue([v3Draft], [site('test-site', 'Test Site')]).version).toBeNull();
   });
 });

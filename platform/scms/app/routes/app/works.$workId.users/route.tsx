@@ -14,6 +14,7 @@ import { User } from 'lucide-react';
 import { data } from 'react-router';
 import type { GeneralError } from '@curvenote/scms-core';
 import { actionGrantUserRole, actionRevokeUserRole } from './actionHelpers.server';
+import { useWorkCrumbs } from '../works.$workId/useWorkCrumbs';
 
 export async function loader(args: Route.LoaderArgs) {
   const ctx = await withSecureWorkContext(args, [scopes.work.id.users.read]);
@@ -56,10 +57,16 @@ export async function action(args: Route.ActionArgs) {
 }
 
 export default function Users({ loaderData }: Route.ComponentProps) {
+  const breadcrumbs = useWorkCrumbs('Users');
   const { users, canUpdateUsers } = loaderData;
 
   return (
-    <PageFrame title="Users" subtitle="Who can access this work?" className="max-w-none">
+    <PageFrame
+      title="Users"
+      subtitle="Who can access this work?"
+      className="max-w-none"
+      breadcrumbs={breadcrumbs}
+    >
       <div className="flex flex-col space-y-5">
         {canUpdateUsers ? (
           <div>

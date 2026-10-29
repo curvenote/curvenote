@@ -27,6 +27,7 @@ import { DoiVersioningPolicyCard } from './DoiVersioningPolicyCard.js';
 import { DoiSetup } from './DoiSetup.js';
 import { DoiRoleAdminCard } from './DoiRoleAdminCard.js';
 import { DoiAdvancedActionsCard } from './DoiAdvancedActionsCard.js';
+import { useSiteCrumbs } from '../../sitesCrumb.js';
 
 export interface LoaderData {
   site: SiteDTO;
@@ -116,11 +117,16 @@ export default function DoiRegistration({ loaderData }: { loaderData: LoaderData
     journal,
     journalLocked,
   } = loaderData;
+  const breadcrumbs = useSiteCrumbs(site, 'DOI Registration');
   const journalKinds = kinds
     .filter((kind) => kind.doiContentType === DOI_CONTENT_TYPE.JOURNAL_ARTICLE)
     .map((kind) => kind.title);
   return (
-    <PageFrame title="DOI Registration" subtitle="Configure how this Site registers DOIs.">
+    <PageFrame
+      breadcrumbs={breadcrumbs}
+      title="DOI Registration"
+      subtitle="Configure how this Site registers DOIs."
+    >
       <div className="flex flex-col max-w-4xl space-y-5">
         {!crossref && (
           <ui.SimpleAlert

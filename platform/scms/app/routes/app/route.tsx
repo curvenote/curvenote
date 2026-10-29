@@ -1,17 +1,14 @@
 import type { Route } from './+types/route';
 import { redirect, Outlet } from 'react-router';
 import { withAppContext, resolveAccessibleDefaultRoute } from '@curvenote/scms-server';
+import { SideNavGroup } from '@curvenote/app-shell';
 import {
   GlobalErrorBoundary,
   LoadingBar,
   MainWrapper,
-  Mobile,
-  MobileControls,
   PageFrame,
   PrimaryNav,
-  cn,
   getBrandingFromMetaMatches,
-  useMobile,
 } from '@curvenote/scms-core';
 import { extensions as clientExtensions } from '../../extensions/client';
 
@@ -38,41 +35,21 @@ export const meta: Route.MetaFunction = ({ matches }) => {
 };
 
 export default function App({ loaderData }: Route.ComponentProps) {
+  // The main menu, then (from the route inside) a second menu and the page, side by side.
+  // The menus stick to the top while the window scrolls the page, and float over it together
+  // on a narrow screen: on a phone, opening one closes the other.
   return (
-    <div data-name="app-route" className="flex relative w-full min-h-screen">
-      <Mobile>
-        <AppShell noAccessibleRoute={loaderData?.noAccessibleRoute ?? false} />
-      </Mobile>
-    </div>
-  );
-}
-
-function AppShell({ noAccessibleRoute }: { noAccessibleRoute: boolean }) {
-  const { open, setMobileOpen } = useMobile();
-
-  return (
-    <>
-      <MobileControls />
-      <PrimaryNav extensions={clientExtensions} />
-      <div className="flex relative flex-col flex-1 w-full">
+    <SideNavGroup linkBelow="md">
+      <div data-name="app-route" className="flex relative w-full min-h-svh">
         <div className="fixed top-0 z-50 w-full">
           <LoadingBar />
         </div>
-        <div
-          data-name="app-layout"
-          onPointerDown={() => {
-            if (!open) return;
-            if (window.matchMedia('(min-width: 1280px)').matches) return;
-            setMobileOpen(false);
-          }}
-          className={cn(
-            'flex min-h-screen mx-auto w-[calc(100%-20px)] xl:ml-[110px] md:w-[calc(100%-40px)] lg:w-[calc(100%-110px)]',
-          )}
-        >
-          {noAccessibleRoute ? <NoAccessibleRoute /> : <Outlet />}
+        <PrimaryNav extensions={clientExtensions} />
+        <div data-name="app-layout" className="flex flex-1 min-w-0">
+          {loaderData?.noAccessibleRoute ? <NoAccessibleRoute /> : <Outlet />}
         </div>
       </div>
-    </>
+    </SideNavGroup>
   );
 }
 

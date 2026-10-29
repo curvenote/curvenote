@@ -6,6 +6,7 @@ import { scopes } from '@curvenote/scms-core';
 import { crossrefCredentialsFromConfig } from '../../backend/crossref/client.server.js';
 import { doiServiceFromConfig } from '../../backend/doiService/config.server.js';
 import { startRegistration } from '../../backend/registration/start.server.js';
+import { enableKindForRegistration } from '../../backend/registration/enableKind.server.js';
 import { actionRegisterDoi } from './doi.server.js';
 
 vi.mock('@curvenote/scms-server', () => ({
@@ -21,6 +22,9 @@ vi.mock('../../backend/doiService/config.server.js', () => ({
 }));
 vi.mock('../../backend/registration/start.server.js', () => ({
   startRegistration: vi.fn(),
+}));
+vi.mock('../../backend/registration/enableKind.server.js', () => ({
+  enableKindForRegistration: vi.fn(),
 }));
 
 const ctx = {
@@ -45,7 +49,7 @@ describe('actionRegisterDoi', () => {
 
   it('refuses without site.doi.register', async () => {
     vi.mocked(userHasSiteScope).mockReturnValue(false);
-    const result = (await actionRegisterDoi(ctx, 'sub-1')) as Rejection;
+    const result = (await actionRegisterDoi(ctx, 'sub-1', new FormData())) as Rejection;
     expect(vi.mocked(userHasSiteScope)).toHaveBeenCalledWith(
       ctx.user,
       'site:doi:register',
@@ -61,7 +65,7 @@ describe('actionRegisterDoi', () => {
 
   it('refuses without the DOI feature flag', async () => {
     vi.mocked(userHasScope).mockReturnValue(false);
-    const result = (await actionRegisterDoi(ctx, 'sub-1')) as Rejection;
+    const result = (await actionRegisterDoi(ctx, 'sub-1', new FormData())) as Rejection;
     expect(vi.mocked(userHasScope).mock.calls[0][1]).toBe('app:sites:doi:feature');
     expect(result.init?.status).toBe(403);
     expect(result.data).toEqual({
@@ -75,7 +79,7 @@ describe('actionRegisterDoi', () => {
     vi.mocked(crossrefCredentialsFromConfig).mockImplementation(() => {
       throw new Error('Crossref config is missing or invalid: api.crossref.password');
     });
-    const result = (await actionRegisterDoi(ctx, 'sub-1')) as Rejection;
+    const result = (await actionRegisterDoi(ctx, 'sub-1', new FormData())) as Rejection;
     expect(result.init?.status).toBe(500);
     expect(result.data).toEqual({
       error: 'DOI registration is not configured on this deployment.',
@@ -89,7 +93,7 @@ describe('actionRegisterDoi', () => {
         'DOI service config is missing or invalid: app.extensions.sites.doiService.url',
       );
     });
-    const result = (await actionRegisterDoi(ctx, 'sub-1')) as Rejection;
+    const result = (await actionRegisterDoi(ctx, 'sub-1', new FormData())) as Rejection;
     expect(result.init?.status).toBe(500);
     expect(result.data).toEqual({
       error: 'DOI registration is not configured on this deployment.',
@@ -99,12 +103,13 @@ describe('actionRegisterDoi', () => {
 
   it("starts the registration for the URL's submission on the current site", async () => {
     vi.mocked(startRegistration).mockResolvedValue({ ok: true, doi: '10.1/x' });
-    const result = (await actionRegisterDoi(ctx, 'sub-1')) as Success;
+    const result = (await actionRegisterDoi(ctx, 'sub-1', new FormData())) as Success;
     expect(vi.mocked(startRegistration).mock.calls[0]).toEqual([
       ctx,
       { prisma: { fake: 'prisma' }, creds: { prefix: '10.62329' } },
       { siteId: 'site-a', submissionId: 'sub-1', userId: 'user-1' },
     ]);
+    expect(vi.mocked(enableKindForRegistration)).not.toHaveBeenCalled();
     expect(result.data).toEqual({ info: 'DOI registration started for 10.1/x.' });
   });
 
@@ -119,7 +124,7 @@ describe('actionRegisterDoi', () => {
         { severity: 'blocking', code: 'missing_date', message: 'No date.' },
       ],
     });
-    const result = (await actionRegisterDoi(ctx, 'sub-1')) as Rejection;
+    const result = (await actionRegisterDoi(ctx, 'sub-1', new FormData())) as Rejection;
     expect(result.init?.status).toBe(400);
     expect(result.data).toEqual({
       error: 'The deposit is not ready. Title is missing. No date.',
@@ -132,8 +137,107 @@ describe('actionRegisterDoi', () => {
       status: 409,
       error: 'A registration is already in progress.',
     });
-    const result = (await actionRegisterDoi(ctx, 'sub-1')) as Rejection;
+    const result = (await actionRegisterDoi(ctx, 'sub-1', new FormData())) as Rejection;
     expect(result.init?.status).toBe(409);
     expect(result.data).toEqual({ error: 'A registration is already in progress.' });
+  });
+
+  describe('with a content type', () => {
+    const withType = (value: string) => {
+      const form = new FormData();
+      form.set('content_type', value);
+      return form;
+    };
+
+    it('refuses without site.doi.configure', async () => {
+      vi.mocked(userHasSiteScope).mockImplementation(
+        (_user, scope) => scope === scopes.site.doi.register,
+      );
+      const result = (await actionRegisterDoi(ctx, 'sub-1', withType('PREPRINT'))) as Rejection;
+      expect(vi.mocked(userHasSiteScope)).toHaveBeenCalledWith(
+        ctx.user,
+        scopes.site.doi.configure,
+        'site-a',
+      );
+      expect(result.init?.status).toBe(403);
+      expect(result.data).toEqual({
+        error: 'You do not have permission to turn on DOIs for this kind.',
+      });
+      expect(vi.mocked(enableKindForRegistration)).not.toHaveBeenCalled();
+      expect(vi.mocked(startRegistration)).not.toHaveBeenCalled();
+    });
+
+    it('refuses a value that is not a DOI content type', async () => {
+      const result = (await actionRegisterDoi(ctx, 'sub-1', withType('BOOK'))) as Rejection;
+      expect(result.init?.status).toBe(400);
+      expect(vi.mocked(enableKindForRegistration)).not.toHaveBeenCalled();
+      expect(vi.mocked(startRegistration)).not.toHaveBeenCalled();
+    });
+
+    it('returns the failure when the kind cannot be turned on', async () => {
+      vi.mocked(enableKindForRegistration).mockResolvedValue({
+        ok: false,
+        status: 400,
+        error: 'Set up the journal before mapping a Kind to Journal Article. Nothing was saved.',
+      });
+      const result = (await actionRegisterDoi(ctx, 'sub-1', withType('PREPRINT'))) as Rejection;
+      expect(result.init?.status).toBe(400);
+      expect(result.data).toEqual({
+        error: 'Set up the journal before mapping a Kind to Journal Article. Nothing was saved.',
+      });
+      expect(vi.mocked(startRegistration)).not.toHaveBeenCalled();
+    });
+
+    it('starts the registration once the kind is on', async () => {
+      vi.mocked(enableKindForRegistration).mockResolvedValue({ ok: true });
+      vi.mocked(startRegistration).mockResolvedValue({ ok: true, doi: '10.1/x' });
+      const result = (await actionRegisterDoi(ctx, 'sub-1', withType('PREPRINT'))) as Success;
+      expect(vi.mocked(enableKindForRegistration)).toHaveBeenCalledWith(
+        { prisma: { fake: 'prisma' }, creds: { prefix: '10.62329' } },
+        {
+          siteId: 'site-a',
+          submissionId: 'sub-1',
+          actor: { userId: 'user-1', isSystemAdmin: false },
+          contentType: 'PREPRINT',
+        },
+      );
+      expect(vi.mocked(startRegistration)).toHaveBeenCalledWith(ctx, expect.anything(), {
+        siteId: 'site-a',
+        submissionId: 'sub-1',
+        userId: 'user-1',
+        contentType: 'PREPRINT',
+      });
+      expect(result.data).toEqual({ info: 'DOI registration started for 10.1/x.' });
+    });
+  });
+
+  describe('with the content type the admin reviewed', () => {
+    const reviewed = (value: string) => {
+      const form = new FormData();
+      form.set('expected_content_type', value);
+      return form;
+    };
+
+    it('refuses a value that is not a DOI content type', async () => {
+      const result = (await actionRegisterDoi(ctx, 'sub-1', reviewed('BOOK'))) as Rejection;
+      expect(result.init?.status).toBe(400);
+      expect(vi.mocked(startRegistration)).not.toHaveBeenCalled();
+    });
+
+    it('registers as that type for a viewer who can only register', async () => {
+      vi.mocked(userHasSiteScope).mockImplementation(
+        (_user, scope) => scope === scopes.site.doi.register,
+      );
+      vi.mocked(startRegistration).mockResolvedValue({ ok: true, doi: '10.1/x' });
+      const result = (await actionRegisterDoi(ctx, 'sub-1', reviewed('PREPRINT'))) as Success;
+      expect(vi.mocked(enableKindForRegistration)).not.toHaveBeenCalled();
+      expect(vi.mocked(startRegistration)).toHaveBeenCalledWith(ctx, expect.anything(), {
+        siteId: 'site-a',
+        submissionId: 'sub-1',
+        userId: 'user-1',
+        contentType: 'PREPRINT',
+      });
+      expect(result.data).toEqual({ info: 'DOI registration started for 10.1/x.' });
+    });
   });
 });

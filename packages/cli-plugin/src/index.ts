@@ -4,7 +4,10 @@ import { collectionsDirective } from './directives/collections.js';
 import { anyWidget } from '@curvenote/any-widget';
 import { zarrViewer } from './directives/zarr.js';
 import { heroDirective } from './directives/hero.js';
+import { footerDirective } from './directives/footer.js';
 import { blueskyDirective } from './directives/bluesky.js';
+import { blogCardDirective } from './directives/blog.js';
+import { personDirective } from './directives/person.js';
 
 const plugin: MystPlugin = {
   name: 'Curvenote Plugin',
@@ -14,7 +17,10 @@ const plugin: MystPlugin = {
     anyWidget,
     zarrViewer,
     heroDirective,
+    footerDirective,
     blueskyDirective,
+    blogCardDirective,
+    personDirective,
   ],
   roles: [],
   transforms: [],

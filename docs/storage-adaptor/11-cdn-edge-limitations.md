@@ -56,11 +56,4 @@ Downstream APIs can expose a single **`cdn_query`** (e.g. published work DTOs in
 | **`cdn_query` on works** | `backend/loaders/sites/submissions/published/get.server.ts` — **`formatSiteWorkDTO`** |
 | DTO fields | `packages/common` — **`HostSpec`**, **`cdn_query`** |
 
-## Open product questions
-
-- Is **query-string-only** required, or are **signed cookies** acceptable for web?
-- Must **CLI/native** clients keep **`base + path + '?' + cdn_query`**?
-- Multi-mode deployments (migration) vs one signing mode per environment?
-- Failure mode when signing is required but keys are missing (fail closed vs telemetry)?
-
 This concern is **independent** of **`IStorageProvider`**: it is **CDN/edge** configuration and optional **API versioning** if clients must change.

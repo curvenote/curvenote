@@ -94,12 +94,12 @@ export function RoleListEditForm({
           onChange={(e) => onDataChange({ ...editData, scopes: e.target.value })}
           disabled={isUpdating}
           className="mt-1"
-          placeholder="app:compliance:read, app:platform:admin"
+          placeholder="app:works:export, app:platform:admin"
           rows={3}
           required
         />
         <p className="mt-1 text-sm text-muted-foreground">
-          Comma-separated list of scopes (e.g., app:compliance:read, platform:admin)
+          Comma-separated list of scopes (e.g., app:works:export, app:platform:admin)
         </p>
       </div>
     </div>

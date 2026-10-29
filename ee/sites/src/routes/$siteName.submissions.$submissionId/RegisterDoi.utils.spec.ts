@@ -1,7 +1,8 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, it } from 'vitest';
+import type { DoiReadiness, EnableKindOption } from '../../backend/deposit/readiness.server.js';
 import type { DepositIssue } from '../../backend/deposit/types.js';
-import { describeDoiBlockers } from './RegisterDoi.utils.js';
+import { describeDoiBlockers, registrableReadiness } from './RegisterDoi.utils.js';
 
 function issue(code: string, message = `${code} message`): DepositIssue {
   return { severity: 'blocking', code, message } as DepositIssue;
@@ -14,17 +15,18 @@ describe('describeDoiBlockers', () => {
     action: 'Set up DOIs',
   };
 
-  it('shows only the not-eligible sentence when the kind cannot receive DOIs', () => {
+  const askAdmin = {
+    kind: 'admin',
+    sentence: 'Ask a site admin to turn on DOIs for this kind.',
+  };
+
+  it('asks for a site admin, and nothing else, when the kind cannot receive DOIs', () => {
     expect(
       describeDoiBlockers([
         issue('missing_title'),
         issue('kind_not_eligible', 'Submissions of kind "Blog" can\'t receive DOIs.'),
       ]),
-    ).toEqual({
-      kind: 'setup',
-      sentence: 'Submissions of kind "Blog" can\'t receive DOIs.',
-      action: 'Open DOI Registration',
-    });
+    ).toEqual(askAdmin);
   });
 
   const openSetup = { kind: 'setup', action: 'Open DOI Registration' };
@@ -63,7 +65,7 @@ describe('describeDoiBlockers', () => {
         issue('journal_not_configured'),
         issue('kind_not_eligible', 'Not eligible.'),
       ]),
-    ).toMatchObject({ sentence: 'Not eligible.' });
+    ).toEqual(askAdmin);
   });
 
   it('asks for site setup before kind eligibility', () => {
@@ -113,5 +115,67 @@ describe('describeDoiBlockers', () => {
       kind: 'submission',
       sentences: ['Something is off.'],
     });
+  });
+});
+
+const ready: Extract<DoiReadiness, { kind: 'ready' }> = {
+  kind: 'ready',
+  prefix: '10.62329',
+  warnings: [],
+  summary: {
+    contentType: 'PREPRINT',
+    title: 'A paper',
+    date: '2026-10-01',
+    authors: [],
+    hasAbstract: false,
+    citationCount: 0,
+  },
+};
+
+const blockedJournalArticle: EnableKindOption = {
+  contentType: 'JOURNAL_ARTICLE',
+  readiness: {
+    kind: 'blocked',
+    issues: [{ severity: 'blocking', code: 'journal_doi_prefix_mismatch', message: '' }],
+  },
+};
+
+function enableKind(options: EnableKindOption[]): DoiReadiness {
+  return { kind: 'enable_kind', kindTitle: 'Post', options };
+}
+
+describe('registrableReadiness', () => {
+  it('returns a ready work', () => {
+    expect(registrableReadiness(ready, true)).toBe(ready);
+  });
+
+  it('returns a kind that can be turned on with a ready type', () => {
+    const readiness = enableKind([
+      { contentType: 'PREPRINT', readiness: ready },
+      blockedJournalArticle,
+    ]);
+    expect(registrableReadiness(readiness, true)).toBe(readiness);
+  });
+
+  it('returns nothing when no type for the kind is ready', () => {
+    expect(registrableReadiness(enableKind([blockedJournalArticle]), true)).toBeNull();
+  });
+
+  it('returns nothing to people who cannot register', () => {
+    expect(registrableReadiness(ready, false)).toBeNull();
+  });
+
+  it('returns nothing in every other state', () => {
+    const others: DoiReadiness[] = [
+      { kind: 'blocked', issues: [] },
+      { kind: 'not_published' },
+      { kind: 'rejected' },
+      { kind: 'unsupported_workflow' },
+      { kind: 'not_configured' },
+      { kind: 'unavailable' },
+    ];
+    for (const readiness of others) {
+      expect(registrableReadiness(readiness, true)).toBeNull();
+    }
   });
 });

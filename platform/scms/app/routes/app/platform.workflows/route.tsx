@@ -122,7 +122,7 @@ function WorkflowCard({ name, isExtension, extensionName, workflow }: WorkflowSt
                         </div>
                         <div className="flex flex-wrap gap-2 mb-1">
                           <span
-                            className={`font-mono text-xs px-2 py-0.5 rounded border ${state.visible ? 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-700' : 'bg-gray-100 text-gray-400 border-gray-200 dark:bg-gray-900/20 dark:text-gray-500 dark:border-gray-700'}`}
+                            className={`font-mono text-xs px-2 py-0.5 rounded border ${state.visible ? 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-primary/10 dark:text-blue-300 dark:border-primary/40' : 'bg-gray-100 text-gray-400 border-gray-200 dark:bg-gray-900/20 dark:text-gray-500 dark:border-gray-700'}`}
                           >
                             VISIBLE
                           </span>

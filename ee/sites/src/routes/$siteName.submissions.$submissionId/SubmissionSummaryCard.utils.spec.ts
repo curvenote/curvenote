@@ -1,24 +1,6 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, it } from 'vitest';
-import { authorInitials, getDoiHref, getNamedAuthors } from './SubmissionSummaryCard.utils.js';
-
-describe('authorInitials', () => {
-  it('uses first and last name initials for multi-word names', () => {
-    expect(authorInitials('Ada Lovelace')).toBe('AL');
-  });
-
-  it('uses the first two characters for single-word names', () => {
-    expect(authorInitials('Ada')).toBe('AD');
-  });
-
-  it('returns an empty string for whitespace-only names', () => {
-    expect(authorInitials('   ')).toBe('');
-  });
-
-  it('ignores extra whitespace between name parts', () => {
-    expect(authorInitials('  Grace   Hopper  ')).toBe('GH');
-  });
-});
+import { getDoiHref, getNamedAuthors } from './SubmissionSummaryCard.utils.js';
 
 describe('getNamedAuthors', () => {
   it('drops authors with empty or whitespace-only names', () => {

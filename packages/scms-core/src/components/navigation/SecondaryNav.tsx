@@ -1,110 +1,180 @@
-import { MenuItem } from './MenuItem.js';
+import type { ReactNode } from 'react';
+import {
+  SideNav,
+  SiteHeader,
+  useSideNav,
+  type NavIcon,
+  type SideNavItem,
+  type SideNavSection,
+} from '@curvenote/app-shell';
+import { LayoutList } from 'lucide-react';
+import { resolvePath, useResolvedPath } from 'react-router';
 import { cn } from '../../utils/cn.js';
 import { SiteLogo } from '../SiteLogo.js';
-import { useMobile } from './Mobile.js';
-import type { MenuContents, ServerSideMenuContents } from './types.js';
+import { menuIconComponent } from './MenuIcon.js';
+import { NAV_ACCENT, NAV_CLASS_NAME } from './PrimaryNav.js';
+import type { MenuContents, MenuSubItem, ServerSideMenuContents } from './types.js';
 import type { ClientExtension } from '../../modules/index.js';
-import { SimpleTooltip } from '../ui/tooltip.js';
 
+type Menu = (ServerSideMenuContents | MenuContents)[number]['menus'][number];
+
+/**
+ * The menu beside the main one, for the work, site, settings or section you're in: its title
+ * (or a site's logo and name, or a details card such as a work's) and its sections of items.
+ * It folds to a rail of icons, as the main menu does.
+ */
 export function SecondaryNav({
   contents,
+  header: headerProp,
   detailsCard,
   branding,
   title,
   subtitle,
+  icon,
   extensions,
 }: {
   contents: ServerSideMenuContents | MenuContents;
+  /**
+   * Under the title, folded or not: an app shell header such as `WorkHeader` or `SiteHeader`,
+   * which fit the rail of icons themselves. Takes the place of `branding` and `detailsCard`.
+   */
+  header?: React.ReactNode;
+  /** Under the title: what the menu is about. Shown only while the menu is open. */
   detailsCard?: React.ReactNode;
   branding?: { logo?: string; logo_dark?: string; url?: string; badge?: React.ReactNode };
   title?: string;
   subtitle?: string;
+  /** The menu's icon, by name (as items' are): `site`, `settings`, `platform`, …, or its own node. */
+  icon?: ReactNode;
   extensions?: ClientExtension[];
 }) {
-  const { open, setMobileOpen } = useMobile();
+  // Relative menu links (`submissions`) are under the route the menu is drawn in, as a
+  // `NavLink` there would take them, so the link and its highlight agree.
+  const base = useResolvedPath('.').pathname;
+  const sections: SideNavSection[] = contents.map(({ sectionName, menus }, index) => ({
+    id: sectionName ?? `section-${index}`,
+    label: sectionName,
+    items: menus.map((menu) => toItem(menu, base, extensions)),
+  }));
 
-  const displayUrl = branding?.url?.replace(/^https?:\/\//i, '') ?? '';
+  // Branding without a site to link to is the menu's own mark: its logo, or else its badge,
+  // takes the title's icon (a site's menu keeps the site icon, its logo in `SiteHeader`).
+  const mark = branding && !branding.url ? branding : undefined;
+  const TitleIcon: NavIcon = icon
+    ? iconFor(icon, undefined, extensions)
+    : mark?.logo
+      ? function BrandingLogo({ className }: { className?: string }) {
+          return (
+            <SiteLogo
+              className={cn(className, 'object-contain')}
+              alt=""
+              logo={mark.logo}
+              logo_dark={mark.logo_dark}
+            />
+          );
+        }
+      : mark?.badge
+        ? iconFor(mark.badge, undefined, extensions)
+        : branding
+          ? menuIconComponent('site')
+          : LayoutList;
+
+  let header: ReactNode = null;
+  if (headerProp) {
+    header = headerProp;
+  } else if (branding?.url) {
+    header = (
+      <>
+        <SiteHeader name={title ?? ''} url={branding.url} logo={branding.logo} />
+        {branding.badge && <OpenOnly className="px-3 py-2">{branding.badge}</OpenOnly>}
+      </>
+    );
+  } else if (mark?.logo && mark.badge) {
+    // The logo is the title's icon; the badge goes under the title.
+    header = <OpenOnly className="px-3 pb-3 border-b border-border">{mark.badge}</OpenOnly>;
+  } else if (detailsCard) {
+    header = <OpenOnly className="px-3 pb-3 border-b border-border">{detailsCard}</OpenOnly>;
+  } else if (subtitle) {
+    header = <OpenOnly className="px-4 pb-3 text-sm text-muted-foreground">{subtitle}</OpenOnly>;
+  }
 
   return (
-    <aside
-      onPointerDown={(event) => event.stopPropagation()}
-      className={cn(
-        'fixed z-20 flex-col space-y-2 h-full duration-500 left-[110px] xl:shadow-lg bg-stone-100 xl:dark:shadow-dark-visible dark:bg-stone-800',
-        'transition-transform duration-150 ease-in-out transform',
-        'flex pr-2 pl-4 w-[280px]',
-        { '-translate-x-[390px] xl:translate-x-0': !open, 'translate-x-0': open },
-      )}
-    >
-      {branding && (
-        <>
-          {branding.url ? (
-            <div className="pt-[60px]">
-              <SimpleTooltip title={`Visit site at : ${branding.url}`} delayDuration={1000}>
-                <a className="flex flex-col justify-center items-center" href={branding.url}>
-                  <SiteLogo
-                    className="object-cover mb-4 h-10"
-                    alt={title ?? ''}
-                    logo={branding.logo}
-                    logo_dark={branding.logo_dark}
-                  />
-                  <div className="my-[2px] text-2xl font-normal text-black dark:text-white">
-                    {title}
-                  </div>
-                  <div className="px-2 w-full min-w-0 text-xs text-center truncate text-muted-foreground">
-                    {displayUrl}
-                  </div>
-                </a>
-              </SimpleTooltip>
-            </div>
-          ) : (
-            <div className="flex flex-col justify-center items-center pt-[60px]">
-              {branding.logo && (
-                <SiteLogo
-                  className="object-cover mb-4 h-10"
-                  alt={title ?? ''}
-                  logo={branding.logo}
-                  logo_dark={branding.logo_dark}
-                />
-              )}
-              {branding.badge && <div className="mb-4">{branding.badge}</div>}
-              <div className="my-[2px] text-2xl font-normal text-black dark:text-white">
-                {title}
-              </div>
-            </div>
-          )}
-        </>
-      )}
-      {detailsCard && <div className="pt-12">{detailsCard}</div>}
-      {!branding && !detailsCard && (
-        <div className="flex flex-col items-left px-2 pt-[56px]">
-          <h1 className="font-normal test-2xl">{title}</h1>
-          {subtitle && <div className="py-1 font-normal txt-base">{subtitle}</div>}
-        </div>
-      )}
-      <div className="overflow-y-auto overflow-x-hidden h-full grow scrollbar scrollbar-thin scrollbar-track-stone-100 scrollbar-thumb-stone-500 dark:scrollbar-track-stone-800 dark:scrollbar-thumb-stone-400">
-        {contents.map(({ sectionName, menus }, index) => (
-          <ul
-            key={sectionName ?? (menus.map((m) => m.name ?? m.url).join('-') || `section-${index}`)}
-          >
-            <>
-              {sectionName && (
-                <li className="px-5">
-                  <div className="flex flex-row items-center h-8">
-                    <div className="text-xs font-light uppercase text-stone-800 dark:text-white">
-                      {sectionName}
-                    </div>
-                  </div>
-                </li>
-              )}
-              <MenuItem
-                menus={menus}
-                onMobileSidebarOpened={() => setMobileOpen(false)}
-                extensions={extensions}
-              />
-            </>
-          </ul>
-        ))}
-      </div>
-    </aside>
+    <SideNav
+      title={title ?? 'Menu'}
+      icon={TitleIcon}
+      header={header}
+      sections={sections}
+      storageKey="scms-submenu"
+      dockAt="lg"
+      level={1}
+      accent={NAV_ACCENT}
+      className={cn(NAV_CLASS_NAME, 'bg-background')}
+    />
   );
+}
+
+/** What's in it, only while the menu is open (not folded to icons). */
+function OpenOnly({ className, children }: { className?: string; children: ReactNode }) {
+  const { folded } = useSideNav();
+  if (folded) return null;
+  return <div className={className}>{children}</div>;
+}
+
+function toItem(menu: Menu, base: string, extensions?: ClientExtension[]): SideNavItem {
+  const { name, label, url, end } = menu;
+  const icon = 'icon' in menu ? menu.icon : undefined;
+  const subMenus = 'subMenus' in menu ? menu.subMenus : undefined;
+  return {
+    id: name ?? url,
+    label,
+    icon: iconFor(icon, name, extensions),
+    to: absolute(url, base),
+    end,
+    // Its sub-items (the sites a work went to, say) are always shown.
+    open: !!subMenus?.length,
+    children: subMenus?.map(toSubItem),
+  };
+}
+
+/** A menu's icon: its own node, or the one named by its `icon` or its `name`. */
+function iconFor(icon: ReactNode, name: string | undefined, extensions?: ClientExtension[]) {
+  if (icon && typeof icon !== 'string') {
+    return function NodeIcon({ className }: { className?: string }) {
+      return (
+        <span className={cn('inline-flex shrink-0 [&_img]:size-full [&_svg]:size-full', className)}>
+          {icon}
+        </span>
+      );
+    };
+  }
+  return menuIconComponent((icon as string | undefined) ?? name ?? '', extensions);
+}
+
+function toSubItem({ label, url, logo, siteName }: MenuSubItem): SideNavItem {
+  return {
+    id: url,
+    label,
+    to: url,
+    icon: function SiteMark({ className }: { className?: string }) {
+      if (logo) return <img src={logo} alt="" className={cn(className, 'object-contain')} />;
+      return (
+        <span
+          aria-hidden
+          className={cn(
+            className,
+            'flex justify-center items-center text-[10px] font-semibold uppercase',
+          )}
+        >
+          {(siteName ?? label).slice(0, 1)}
+        </span>
+      );
+    },
+  };
+}
+
+/** A menu link as an address from the root: a relative one resolved against `base`. */
+function absolute(url: string, base: string) {
+  if (url.startsWith('/') || /^[a-z]+:/i.test(url)) return url;
+  const { pathname, search, hash } = resolvePath(url, base);
+  return `${pathname}${search}${hash}`;
 }

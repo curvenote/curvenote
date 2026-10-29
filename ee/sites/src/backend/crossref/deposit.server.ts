@@ -1,7 +1,7 @@
 /**
  * Crossref deposit servlet. HTTP only, no business logic.
- * Behaviour: Linear "Crossref integration facts". 200 only means "received": validity arrives
- * later in the submissionDownload result. Never log response headers: a 200 carries tokens.
+ * 200 only means "received": validity arrives later in the submissionDownload result. Never log
+ * response headers: a 200 carries tokens.
  */
 import {
   CrossrefError,

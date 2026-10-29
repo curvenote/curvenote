@@ -1,12 +1,12 @@
 import type { Route } from './+types/route';
-import { withAppPlatformAdminContext } from '@curvenote/scms-server';
+import { withAppAdminContext } from '@curvenote/scms-server';
 import { PageFrame, getBrandingFromMetaMatches, joinPageTitle } from '@curvenote/scms-core';
 import { data, Link } from 'react-router';
 import { dbCountSystemUsers, dbGetSystemUsers, dbUpdateUserSystemRole } from './db.server';
 import { SystemUserList } from './SystemUserList';
 
 export async function loader(args: Route.LoaderArgs) {
-  const ctx = await withAppPlatformAdminContext(args, { redirectTo: '/app' });
+  const ctx = await withAppAdminContext(args, { redirectTo: '/app' });
   const [total, items] = await Promise.all([dbCountSystemUsers(), dbGetSystemUsers()]);
   return {
     scopes: ctx.scopes,
@@ -17,7 +17,8 @@ export async function loader(args: Route.LoaderArgs) {
 }
 
 export async function action(args: Route.ActionArgs) {
-  const ctx = await withAppPlatformAdminContext(args, { redirectTo: '/app' });
+  // System admin only, like the system layout: an action runs without its parent's loader
+  const ctx = await withAppAdminContext(args, { redirectTo: '/app' });
 
   const formData = await args.request.formData();
   const intent = formData.get('intent') as string;

@@ -25,8 +25,8 @@ import {
 import { CurvenoteLogo, CurvenoteText } from '@curvenote/icons';
 import type { JobStatus } from '@curvenote/scms-db';
 import { Checks } from '@curvenote/check-ui';
-import { Theme, ThemeProvider } from '@myst-theme/providers';
-import { DEFAULT_RENDERERS } from 'myst-to-react';
+import { Theme, ThemeProvider } from '@curvenote/render-base';
+import { CHECK_DOCS_RENDERERS } from '../components/check-docs-renderers';
 import {
   FileClock,
   Folder,
@@ -496,7 +496,7 @@ export default function BuildScreen({ loaderData }: Route.ComponentProps) {
                 Checks
               </div>
             </div>
-            <ThemeProvider theme={mystTheme} setTheme={() => ({})} renderers={DEFAULT_RENDERERS}>
+            <ThemeProvider theme={mystTheme} setTheme={() => ({})} renderers={CHECK_DOCS_RENDERERS}>
               <Checks
                 className="w-full"
                 date_created={job.date_created}

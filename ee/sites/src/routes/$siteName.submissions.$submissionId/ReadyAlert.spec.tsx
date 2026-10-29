@@ -13,10 +13,11 @@ function authorWarning(message: string, code: string): DepositIssue {
 }
 
 describe('ReadyAlert', () => {
-  it('says everything is available when there are no warnings', () => {
+  it('says everything is available in one line, without a callout, when there are no warnings', () => {
     const html = renderToStaticMarkup(<ReadyAlert warnings={[]} />);
-    expect(html).toContain('<strong>Ready to register</strong>');
     expect(html).toContain('All required information is available.');
+    expect(html).not.toContain('role="status"');
+    expect(html).not.toContain('Ready to register');
   });
 
   it('lists each warning as its own item under the recommended-metadata sentence', () => {

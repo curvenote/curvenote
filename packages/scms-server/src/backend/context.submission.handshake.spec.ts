@@ -46,10 +46,10 @@ import { site } from '@curvenote/scms-core';
 
 const siteRow = {
   id: 'site-1',
-  name: 'pmc',
+  name: 'test-site',
   private: true,
   restricted: true,
-  metadata: { title: 'PMC' },
+  metadata: { title: 'Test Site' },
 };
 
 const submissionRow = {
@@ -63,8 +63,8 @@ const workRow = { id: 'work-1', versions: [] };
 
 function makeArgs() {
   return {
-    params: { siteName: 'pmc', submissionId: 'sub-1' },
-    request: new Request('https://example.com/v1/sites/pmc/submissions/sub-1/status', {
+    params: { siteName: 'test-site', submissionId: 'sub-1' },
+    request: new Request('https://example.com/v1/sites/test-site/submissions/sub-1/status', {
       method: 'PUT',
     }),
   } as any;
@@ -109,7 +109,9 @@ function userWithSiteAdmin(siteId = 'site-1') {
   return {
     id: 'user-1',
     system_role: null,
-    site_roles: [{ site_id: siteId, site: { name: 'pmc', id: siteId }, role: SiteRole.ADMIN }],
+    site_roles: [
+      { site_id: siteId, site: { name: 'test-site', id: siteId }, role: SiteRole.ADMIN },
+    ],
     work_roles: [],
     roles: [],
     disabled: false,
@@ -135,7 +137,7 @@ describe('withAPISubmissionContext handshake', () => {
     });
 
     expect(ctx.submission.id).toBe('sub-1');
-    expect(ctx.site.name).toBe('pmc');
+    expect(ctx.site.name).toBe('test-site');
     expect(withContext).toHaveBeenCalledTimes(1);
   });
 

@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { RequestHelpDialog } from '../RequestHelpDialog.js';
-import { MenuIcon } from './MenuIcon.js';
-import { SimpleTooltip } from '../ui/tooltip.js';
-import { Menu, MenuContent, MenuItem, MenuTrigger } from '../../components/ui/menu.js';
+import { menuIconComponent } from './MenuIcon.js';
+import { NavRow, NavRowTip } from './NavRow.js';
 import { useMyUser } from '../../providers/MyUserProvider.js';
 import type { NavigationHelpItem } from '../../providers/DeploymentProvider.js';
 import type { ClientExtension } from '../../modules/extensions/types.js';
-import { Button } from '../ui/index.js';
 
 export function NavHelpItem({
   helpItem,
@@ -28,16 +26,13 @@ export function NavHelpItem({
 
   return (
     <>
-      <SimpleTooltip title={properties.label} delayDuration={1000}>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="[&_svg]:size-7"
+      <NavRowTip label={properties.label}>
+        <NavRow
+          icon={menuIconComponent(icon, extensions)}
+          label={properties.label}
           onClick={() => setOpen(true)}
-        >
-          <MenuIcon className="w-7 h-7 stroke-[1.5]" name={icon} extensions={extensions} />
-        </Button>
-      </SimpleTooltip>
+        />
+      </NavRowTip>
       <RequestHelpDialog
         orcid={orcid}
         open={open}

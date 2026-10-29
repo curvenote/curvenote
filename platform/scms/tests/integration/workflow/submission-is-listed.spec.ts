@@ -115,15 +115,61 @@ describe('Submission is_listed denormalisation', () => {
     expect(await readIsListed(testData.submissionId)).toBe(true);
   });
 
-  test('adding a second INCOMPLETE version pulls is_listed back to false', async () => {
+  test('a draft beside a pending version keeps the submission listed', async () => {
     await makeVersion(
       testData.submissionId,
       testData.workVersionId,
       testData.userId,
       'PENDING',
     );
+    await makeVersion(
+      testData.submissionId,
+      testData.workVersionId,
+      testData.userId,
+      'DRAFT',
+    );
     expect(await readIsListed(testData.submissionId)).toBe(true);
+  });
 
+  test('an INCOMPLETE version beside a pending version keeps the submission listed', async () => {
+    await makeVersion(
+      testData.submissionId,
+      testData.workVersionId,
+      testData.userId,
+      'PENDING',
+    );
+    await makeVersion(
+      testData.submissionId,
+      testData.workVersionId,
+      testData.userId,
+      'INCOMPLETE',
+    );
+    expect(await readIsListed(testData.submissionId)).toBe(true);
+  });
+
+  test('a draft beside a rejected version keeps the submission listed', async () => {
+    await makeVersion(
+      testData.submissionId,
+      testData.workVersionId,
+      testData.userId,
+      'REJECTED',
+    );
+    await makeVersion(
+      testData.submissionId,
+      testData.workVersionId,
+      testData.userId,
+      'DRAFT',
+    );
+    expect(await readIsListed(testData.submissionId)).toBe(true);
+  });
+
+  test('only DRAFT and INCOMPLETE versions leave the submission unlisted', async () => {
+    await makeVersion(
+      testData.submissionId,
+      testData.workVersionId,
+      testData.userId,
+      'DRAFT',
+    );
     await makeVersion(
       testData.submissionId,
       testData.workVersionId,
@@ -133,7 +179,7 @@ describe('Submission is_listed denormalisation', () => {
     expect(await readIsListed(testData.submissionId)).toBe(false);
   });
 
-  test('transitioning the INCOMPLETE version to PENDING restores is_listed to true', async () => {
+  test('transitioning a second version from INCOMPLETE to PENDING leaves is_listed true', async () => {
     const prisma = await getPrismaClient();
     await makeVersion(
       testData.submissionId,
@@ -147,13 +193,33 @@ describe('Submission is_listed denormalisation', () => {
       testData.userId,
       'INCOMPLETE',
     );
-    expect(await readIsListed(testData.submissionId)).toBe(false);
+    expect(await readIsListed(testData.submissionId)).toBe(true);
 
     await prisma.submissionVersion.update({
       where: { id: incomplete.id },
       data: { status: 'PENDING' },
     });
     expect(await readIsListed(testData.submissionId)).toBe(true);
+  });
+
+  test('deleting the only finished version beside a draft returns is_listed to false', async () => {
+    const prisma = await getPrismaClient();
+    const finished = await makeVersion(
+      testData.submissionId,
+      testData.workVersionId,
+      testData.userId,
+      'PENDING',
+    );
+    await makeVersion(
+      testData.submissionId,
+      testData.workVersionId,
+      testData.userId,
+      'DRAFT',
+    );
+    expect(await readIsListed(testData.submissionId)).toBe(true);
+
+    await prisma.submissionVersion.delete({ where: { id: finished.id } });
+    expect(await readIsListed(testData.submissionId)).toBe(false);
   });
 
   test('deleting the only listed version returns is_listed to false', async () => {

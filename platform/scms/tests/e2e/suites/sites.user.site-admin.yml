@@ -13,10 +13,10 @@ cases:
         url: /app/sites
         status: 200
 
-      - title: Site Details Endpoint (Redirects to Inbox)
+      - title: Site Details Endpoint (Redirects to Submissions)
         url: /app/sites/test-site
         status: 302
-        location: /app/sites/test-site/inbox
+        location: /app/sites/test-site/submissions
 
       - title: Site Collections Management Endpoint
         url: /app/sites/test-site/collections
@@ -40,10 +40,6 @@ cases:
 
       - title: Site Website Management Endpoint
         url: /app/sites/test-site/website
-        status: 200
-
-      - title: Site Inbox Management Endpoint
-        url: /app/sites/test-site/inbox
         status: 200
 
       - title: Site Kinds Management Endpoint

@@ -1,132 +1,116 @@
-import type { SimpleNavItemType } from '../../providers/DeploymentProvider.js';
+import { useMemo } from 'react';
+import { useLocation } from 'react-router';
+import { SideNav, type SideNavItem } from '@curvenote/app-shell';
 import { useDeploymentConfig } from '../../providers/DeploymentProvider.js';
 import { cn } from '../../utils/index.js';
-import { NavLink } from 'react-router';
-import { MenuIcon } from './MenuIcon.js';
-import { useMobile } from './Mobile.js';
+import { menuIconComponent } from './MenuIcon.js';
+import { activeItemPath } from './activeItem.js';
 import { UserMenu } from './UserMenu.js';
 import { NavHelpItem } from './NavHelpItem.js';
 import { useMyUser } from '../../providers/MyUserProvider.js';
 import type { ClientExtension } from '../../modules/extensions/types.js';
 
-function CurvenoteIconLogo({ className }: { className?: string }) {
-  return (
-    <img
-      className={cn(className, 'inline-block h-10')}
-      src="https://cdn.curvenote.com/static/site/curvenote/logo-icon-white.svg"
-      alt="Curvenote Publishing Platform"
-    />
-  );
-}
+const CURVENOTE_ICON = 'https://cdn.curvenote.com/static/site/curvenote/logo-icon-blue.svg';
+const CURVENOTE_ICON_DARK = 'https://cdn.curvenote.com/static/site/curvenote/logo-icon-white.svg';
 
-function IconLogoHolder({
-  className,
-  icon,
-  alt,
-}: {
-  className: string;
-  icon: string;
-  alt: string;
-}) {
-  return <img className={className} src={icon} alt={alt} />;
-}
+/** The color of the bar beside the active item, in every light menu: the theme's primary. */
+export const NAV_ACCENT = 'hsl(var(--primary))';
 
-function PrimaryNavItem({
-  item,
-  extensions,
-}: {
-  item: SimpleNavItemType;
-  extensions?: ClientExtension[];
-}) {
-  const { path, label, icon, end, beta } = item;
-  const iconIsImage = icon.match(/^http[s]:\/\//) != null;
-  const normalizedPath = path.replace(/^\/+|\/+$/g, '');
+/** Menus stay put while the window scrolls the page. */
+export const NAV_CLASS_NAME = 'sticky top-0 h-svh';
 
-  return (
-    <NavLink
-      to={`/app/${normalizedPath}`}
-      end={end}
-      className={({ isActive }) =>
-        cn(
-          'relative flex items-center justify-center w-full text-xs text-center rounded hover:bg-stone-50/10 focus:bg-stone-50/10 text-white',
-          {
-            "before:absolute before:inset-y-0 before:left-0 before:h-full before:w-1 before:rounded-r-full before:bg-white dark:before:bg-white before:content-['']":
-              isActive,
-          },
-        )
-      }
-    >
-      <div className="flex flex-col justify-center items-center p-2 w-full">
-        <div className="flex relative justify-center items-center w-full h-10">
-          {iconIsImage ? (
-            <img data-name="primary-nav-item-img" src={icon} alt={label} className="h-6" />
-          ) : (
-            <MenuIcon
-              className="w-6 h-6 filter brightness-0 invert"
-              name={icon}
-              extensions={extensions}
-            />
-          )}
-          {beta && (
-            <span className="absolute top-0 right-1 text-[8px] px-[2px] py-[1px] border border-white font-bold text-black bg-white rounded-sm uppercase">
-              beta
-            </span>
-          )}
-        </div>
-        <div>{label}</div>
-      </div>
-    </NavLink>
-  );
-}
+/**
+ * The main menu with `branding.primaryNav: dark`: the dark blue column SCMS used to have, in
+ * light mode and dark. `dark` gives what's inside it (the Beta tag, extensions' icons) their
+ * dark-mode look, and the theme's tokens turn to the preset's blues inside it, since the menu's
+ * rows, borders and text are drawn from them: rows `blue-800`, the edge `blue-950`, labels
+ * `blue-100` and white. In dark mode the column is the page's own neutral, like every other menu:
+ * the tokens go back to the page's.
+ */
+const DARK_PRIMARY_NAV_CLASS_NAME = cn(
+  'dark bg-blue-900 text-white',
+  '[--foreground:0_0%_100%] [--muted:205_65%_21%] [--muted-foreground:202_72%_90%] [--border:212_59%_6%]',
+  // Keyed to the page's theme, not `dark:`: the menu floating open sits in a wrapper with this class.
+  '[html.dark_&]:bg-background [html.dark_&]:text-foreground',
+  '[html.dark_&]:[--foreground:inherit] [html.dark_&]:[--muted:inherit] [html.dark_&]:[--muted-foreground:inherit] [html.dark_&]:[--border:inherit]',
+);
 
+/**
+ * The app's main menu: the deployment's logo and title, its navigation items, help and the
+ * signed-in user. It folds to a rail of icons, as the menus beside it do.
+ */
 export function PrimaryNav({ extensions }: { extensions?: ClientExtension[] }) {
   const { navigation, branding } = useDeploymentConfig();
-  const { open } = useMobile();
   const user = useMyUser();
 
-  let logo = <CurvenoteIconLogo className="my-[60px]" />;
-  const brandingIcon = branding?.icon ?? branding?.logo;
-  if (brandingIcon) {
-    logo = (
-      <IconLogoHolder
-        className="my-[60px] px-4"
-        icon={brandingIcon}
-        alt={branding?.title ?? 'Curvenote'}
-      />
-    );
-  }
+  const dark = branding?.primaryNav === 'dark';
+  const icon = branding?.icon ?? branding?.logo;
+  const iconDark = branding?.iconDark ?? branding?.logoDark ?? icon;
+  const Logo = useMemo(() => {
+    // On the dark column the icon is drawn as is: deployments that ask for it made theirs for it.
+    if (dark) {
+      const src = icon ?? CURVENOTE_ICON_DARK;
+      return function BrandLogo({ className }: { className?: string }) {
+        return <img src={src} alt="" className={cn(className, 'object-contain')} />;
+      };
+    }
+    const light = icon ?? CURVENOTE_ICON;
+    const darkSrc = icon ? (iconDark ?? icon) : CURVENOTE_ICON_DARK;
+    return function BrandLogo({ className }: { className?: string }) {
+      return (
+        <>
+          <img src={light} alt="" className={cn(className, 'object-contain dark:hidden')} />
+          <img src={darkSrc} alt="" className={cn(className, 'hidden object-contain dark:block')} />
+        </>
+      );
+    };
+  }, [dark, icon, iconDark]);
 
-  // Check if help item should be shown
-  // helpItem is enabled by default if it exists (enabled is optional, defaults to true)
-  // Only disable if explicitly set to false
+  const { pathname } = useLocation();
+  const items: SideNavItem[] = navigation.items.map((item) => {
+    const path = item.path.replace(/^\/+|\/+$/g, '');
+    const Icon = item.icon.match(/^https?:\/\//)
+      ? function ImageIcon({ className }: { className?: string }) {
+          return <img src={item.icon} alt="" className={cn(className, 'object-contain')} />;
+        }
+      : menuIconComponent(item.icon, extensions);
+    return {
+      id: item.name,
+      label: item.label,
+      icon: Icon,
+      to: `/app/${path}`,
+      end: item.end,
+      isBeta: item.beta,
+    };
+  });
+  // One item lit at a time: the one the page is most specifically under.
+  const activeTo = activeItemPath(
+    items.map(({ to, end }) => ({ to: to!, end })),
+    pathname,
+  );
+  for (const item of items) item.active = item.to === activeTo;
+
+  // The help item is on unless it says otherwise, for everyone or for the scopes it names.
+  const helpItem = navigation.helpItem;
   const showHelpItem =
-    navigation.helpItem &&
-    navigation.helpItem.enabled !== false &&
-    (!navigation.helpItem.scopes ||
-      (user?.scopes && navigation.helpItem.scopes.every((scope) => user.scopes?.includes(scope))));
+    helpItem &&
+    helpItem.enabled !== false &&
+    (!helpItem.scopes ||
+      (user?.scopes && helpItem.scopes.every((scope) => user.scopes?.includes(scope))));
 
   return (
-    <nav
-      onPointerDown={(event) => event.stopPropagation()}
-      className={cn(
-        'flex fixed z-20 flex-col items-center py-1 space-y-2 h-full text-white bg-blue-900 transition-transform duration-150 ease-in-out transform w-[110px]',
-        { '-translate-x-full xl:translate-x-0': !open },
-        { 'translate-x-0': open },
-      )}
+    <SideNav
+      title={branding?.title ?? 'Curvenote'}
+      icon={Logo}
+      to="/app"
+      storageKey="scms-menu"
+      dockAt="lg"
+      accent={dark ? 'white' : NAV_ACCENT}
+      className={cn(NAV_CLASS_NAME, dark && DARK_PRIMARY_NAV_CLASS_NAME)}
+      sections={[{ id: 'main', items }]}
     >
-      {logo}
-      <div className="flex overflow-y-auto flex-col items-center pb-4 w-full scrollbar scrollbar-thin scrollbar-track-slate-700 scrollbar-thumb-slate-400 grow">
-        {navigation.items.map((item) => (
-          <PrimaryNavItem key={item.name} item={item} extensions={extensions} />
-        ))}
-        <div className="grow min-h-8" />
-      </div>
-      <div className="flex flex-col items-center w-full">
-        {showHelpItem && navigation.helpItem && (
-          <NavHelpItem helpItem={navigation.helpItem} extensions={extensions} />
-        )}
-        <UserMenu />
-      </div>
-    </nav>
+      {showHelpItem && helpItem && <NavHelpItem helpItem={helpItem} extensions={extensions} />}
+      <UserMenu />
+    </SideNav>
   );
 }

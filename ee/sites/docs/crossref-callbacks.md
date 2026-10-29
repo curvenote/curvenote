@@ -26,7 +26,7 @@ next poll forward, so a role without callbacks still registers DOIs.
 
 ## Registering a role
 
-Callbacks are activated per role. Do this once for Curvenote's role (`curv`) on each Crossref host,
+Callbacks are activated per role. Do this once for the platform's own role on each Crossref host,
 and once for each CUSTOM_PREFIX site's role.
 
 1. Check that Crossref can reach the route without signing in. This should answer 200; a Vercel
@@ -42,8 +42,8 @@ and once for each CUSTOM_PREFIX site's role.
    of the shell history:
 
    ```bash
-   export CROSSREF_HOST=https://test.crossref.org CROSSREF_USER=doi@curvenote.com/curv
-   export CROSSREF_ENDPOINT=com.curvenote.scms.staging
+   export CROSSREF_HOST=https://test.crossref.org CROSSREF_USER=doi@example.org/myrole
+   export CROSSREF_ENDPOINT=org.example.scms
    read -rs CROSSREF_PASSWORD && export CROSSREF_PASSWORD
    ```
 
@@ -72,5 +72,5 @@ and once for each CUSTOM_PREFIX site's role.
    proof is `[crossref-callback] "test-<n>" unknown_id` in the SCMS logs a few minutes later.
 
 5. Email support@crossref.org asking to activate callbacks for metadata deposit results, with the
-   endpoint name, the username (`doi@curvenote.com/<role>`) and the prefix. Activation takes 7 to
+   endpoint name, the username (`<depositor email>/<role>`) and the prefix. Activation takes 7 to
    10 business days.

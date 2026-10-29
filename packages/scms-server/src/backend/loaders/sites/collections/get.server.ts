@@ -1,6 +1,6 @@
 import type { CollectionDTO } from '@curvenote/common';
 import type { SiteContext } from '../../../context.site.server.js';
-import { coerceToObject, error404 } from '@curvenote/scms-core';
+import { coerceToObject, error404, UNFINISHED_VERSION_STATUSES } from '@curvenote/scms-core';
 import { getPrismaClient } from '../../../prisma.server.js';
 import type { Prisma } from '@curvenote/scms-db';
 
@@ -24,7 +24,7 @@ async function dbGetCollection(ctx: SiteContext, where: Prisma.CollectionWhereIn
               versions: {
                 some: {
                   status: {
-                    notIn: ['DRAFT', 'INCOMPLETE'],
+                    notIn: UNFINISHED_VERSION_STATUSES,
                   },
                 },
               },

@@ -4,6 +4,7 @@ import {
   fetchSubmissionIdsBySubject,
   isAffiliationSearchEnabled,
   WORK_VERSION_AFFILIATIONS_SEARCH_TEXT_FN,
+  sites,
   type SiteContext,
 } from '@curvenote/scms-server';
 import {
@@ -49,15 +50,6 @@ function throwIfAborted(signal?: AbortSignal): void {
   if (!signal?.aborted) return;
   if (signal.reason instanceof Error) throw signal.reason;
   throw new DOMException('Request aborted', 'AbortError');
-}
-
-/**
- * Escape only the ILIKE escape character itself (`\`) so a user-supplied
- * backslash matches literally. `%` and `_` are intentionally passed through to
- * Postgres as wildcards, matching the submissions-index search contract.
- */
-function escapeIlikePattern(q: string): string {
-  return q.replace(/\\/g, '\\\\');
 }
 
 /** Narrow a listing to submissions present in every supplied id set. */
@@ -207,7 +199,7 @@ async function dbSearchSubmissionIds(
     return rows.map((r) => r.submission_id);
   }
 
-  const pattern = `%${escapeIlikePattern(q)}%`;
+  const pattern = `%${sites.submissions.escapeIlikePattern(q)}%`;
   const matchingWorkVersionBranches: Prisma.Sql[] = [
     Prisma.sql`SELECT wv.id FROM "WorkVersion" wv WHERE wv.title ILIKE ${pattern}`,
     Prisma.sql`SELECT wv.id FROM "WorkVersion" wv WHERE wv.doi ILIKE ${pattern}`,

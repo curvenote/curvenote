@@ -30,6 +30,7 @@ function createRow(activities: SubmissionDetailRow['activity']): SubmissionDetai
     date_published: undefined,
     doi: null,
     kind: { id: 'kind-1', name: 'article', content: null },
+    site: { doiConfig: null },
     collection: { id: 'coll-1', name: 'collection', workflow: 'default', content: null },
     submitted_by: { id: 'user-1', display_name: 'Submitter' },
     slugs: [{ primary: true, slug: 'test-slug' }],

@@ -1,6 +1,6 @@
 import type { Route } from './+types/route';
-import { withAppPlatformAdminContext, getRoles } from '@curvenote/scms-server';
-import { PageFrame, SectionWithHeading, ui } from '@curvenote/scms-core';
+import { withAppAdminContext, getRoles } from '@curvenote/scms-server';
+import { PageFrame, SectionWithHeading, ui, useMenuCrumb } from '@curvenote/scms-core';
 import { RolesList } from './RolesList';
 import { AddRoleForm } from './AddRoleForm';
 import { GraduationCap } from 'lucide-react';
@@ -23,7 +23,7 @@ export const meta: Route.MetaFunction = () => {
 };
 
 export async function loader(args: Route.LoaderArgs) {
-  await withAppPlatformAdminContext(args);
+  await withAppAdminContext(args);
   const { extensions: serverExtensions } = await import('../../../extensions/server');
   const [roles, systemRoleScopes] = await Promise.all([getRoles(), getAllSystemRoleScopes()]);
   const extensionScopes = serverExtensions.flatMap((extension) => {
@@ -35,7 +35,8 @@ export async function loader(args: Route.LoaderArgs) {
 }
 
 export async function action(args: Route.ActionArgs) {
-  const ctx = await withAppPlatformAdminContext(args);
+  // System admin only, like the system layout: an action runs without its parent's loader
+  const ctx = await withAppAdminContext(args);
 
   const formData = await args.request.formData();
   const intent = formData.get('intent');
@@ -82,10 +83,8 @@ export async function action(args: Route.ActionArgs) {
 export default function RolesPage({ loaderData }: Route.ComponentProps) {
   const { roles, systemRoleScopes, extensionScopes } = loaderData;
 
-  const breadcrumbs = [
-    { label: 'System Administration', href: '/app/system' },
-    { label: 'Roles', isCurrentPage: true },
-  ];
+  const systemCrumb = useMenuCrumb('system', { label: 'System', href: '/app/system' });
+  const breadcrumbs = [systemCrumb, { label: 'Roles', isCurrentPage: true }];
 
   return (
     <PageFrame

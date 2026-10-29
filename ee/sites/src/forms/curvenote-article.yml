@@ -1,0 +1,6 @@
+id: curvenote-article
+version: 1
+title: Curvenote article
+steps:
+  - type: kind-and-collection
+    title: Categorize

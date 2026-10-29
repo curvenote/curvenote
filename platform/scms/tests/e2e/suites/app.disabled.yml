@@ -268,11 +268,6 @@ cases:
         status: 302
         location: /
 
-      - title: Site Inbox Management Endpoint (Blocked)
-        url: /app/sites/science/inbox
-        status: 302
-        location: /
-
       - title: Site Kinds Management Endpoint (Blocked)
         url: /app/sites/science/kinds
         status: 302
@@ -362,7 +357,7 @@ cases:
         location: /
 
       - title: Non-existent work (Blocked)
-        url: /app/sites/does-not-exist/inbox
+        url: /app/sites/does-not-exist/submissions
         method: GET
         status: 302
         location: /

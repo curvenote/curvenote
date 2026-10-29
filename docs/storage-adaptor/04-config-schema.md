@@ -114,4 +114,4 @@ api:
     active: main
 ```
 
-The shipped code uses a **single** **`storage.provider`** + **`storage.<name>`** credential block. See [09-migration-extension.md](./09-migration-extension.md) for the conceptual design.
+The shipped code uses a **single** **`storage.provider`** + **`storage.<name>`** credential block.

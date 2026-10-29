@@ -20,6 +20,7 @@ import { $actionCollectionDelete } from './delete.server.js';
 import { $actionCollectionEdit } from './update.server.js';
 import { dbListCollections } from '../$siteName.collections/db.server.js';
 import type { SiteDTO } from '@curvenote/common';
+import { useSiteCrumbs } from '../../sitesCrumb.js';
 
 interface LoaderData {
   scopes: string[];
@@ -71,6 +72,7 @@ export const meta: MetaFunction<typeof loader> = ({ matches, loaderData }) => {
 
 export default function CollectionsClassic({ loaderData }: { loaderData: LoaderData }) {
   const { scopes, items, kinds, site } = loaderData;
+  const breadcrumbs = useSiteCrumbs(site, 'Collections');
   const [editing, setEditing] = useState<CollectionsDBO[0] | undefined>();
 
   const fetcher = useFetcher<typeof action>();
@@ -110,6 +112,7 @@ export default function CollectionsClassic({ loaderData }: { loaderData: LoaderD
 
   return (
     <PageFrame
+      breadcrumbs={breadcrumbs}
       title="Collections"
       subtitle={`Manage the collections of submissions and works for ${site.title}`}
     >

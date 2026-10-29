@@ -21,16 +21,16 @@ const foundryOption: WorkCreateOption = {
   formPathIncludes: '/foundry/',
 };
 
-const pmcOption: WorkCreateOption = {
-  id: 'pmc-deposit',
-  label: 'PMC Deposit',
-  metadataKey: 'pmc',
-  startPath: '/app/works/pmc',
-  extensionId: 'pmc',
-  formPathIncludes: ['/site/pmc/deposit', '/site/pmc/confirm'],
+const depositOption: WorkCreateOption = {
+  id: 'deposit-form',
+  label: 'Deposit',
+  metadataKey: 'deposit',
+  startPath: '/app/works/deposit',
+  extensionId: 'deposit-ext',
+  formPathIncludes: ['/site/deposit-site/deposit', '/site/deposit-site/confirm'],
 };
 
-const options = [article, foundryOption, pmcOption];
+const options = [article, foundryOption, depositOption];
 
 describe('interpolateResumePath', () => {
   it('replaces work and version tokens', () => {
@@ -59,25 +59,25 @@ describe('isOnCreateFormPath', () => {
     expect(isOnCreateFormPath('/app/works/work-1/foundry/wv-1/files', 'work-1', options)).toBe(
       true,
     );
-    expect(isOnCreateFormPath('/app/works/work-1/site/pmc/deposit/sv-1', 'work-1', options)).toBe(
-      true,
-    );
+    expect(
+      isOnCreateFormPath('/app/works/work-1/site/deposit-site/deposit/sv-1', 'work-1', options),
+    ).toBe(true);
     expect(isOnCreateFormPath('/app/works/work-1/details', 'work-1', options)).toBe(false);
   });
 
   it('matches every fragment of a multi-step form', () => {
-    expect(isOnCreateFormPath('/app/works/work-1/site/pmc/confirm/sv-1', 'work-1', options)).toBe(
-      true,
-    );
     expect(
-      isOnCreateFormPath('/app/works/work-1/site/pmc/submission/sv-1', 'work-1', options),
+      isOnCreateFormPath('/app/works/work-1/site/deposit-site/confirm/sv-1', 'work-1', options),
+    ).toBe(true);
+    expect(
+      isOnCreateFormPath('/app/works/work-1/site/deposit-site/submission/sv-1', 'work-1', options),
     ).toBe(false);
   });
 
   it('ignores fragments belonging to a different work', () => {
-    expect(isOnCreateFormPath('/app/works/work-2/site/pmc/deposit/sv-1', 'work-1', options)).toBe(
-      false,
-    );
+    expect(
+      isOnCreateFormPath('/app/works/work-2/site/deposit-site/deposit/sv-1', 'work-1', options),
+    ).toBe(false);
   });
 });
 
@@ -88,7 +88,7 @@ describe('isArticleReusableDraft', () => {
 
   it('rejects extension drafts even when they also have checks', () => {
     expect(isArticleReusableDraft({ foundry: {}, checks: { enabled: [] } }, options)).toBe(false);
-    expect(isArticleReusableDraft({ pmc: {}, checks: { enabled: [] } }, options)).toBe(false);
+    expect(isArticleReusableDraft({ deposit: {}, checks: { enabled: [] } }, options)).toBe(false);
   });
 
   it('rejects metadata without checks', () => {
@@ -122,34 +122,36 @@ describe('resolveDraftResumePath', () => {
   });
 
   it('prefers the matching extension hook over article fallback', async () => {
-    const resolveResumeDraftPath = vi.fn(async () => '/app/works/work-1/site/pmc/deposit/sv-1');
+    const resolveResumeDraftPath = vi.fn(
+      async () => '/app/works/work-1/site/deposit-site/deposit/sv-1',
+    );
     const serverExtensions = [
-      { id: 'pmc', resolveResumeDraftPath },
+      { id: 'deposit-ext', resolveResumeDraftPath },
     ] as unknown as ServerExtension[];
 
     await expect(
       resolveDraftResumePath({
         workId: 'work-1',
         workVersionId: 'wv-1',
-        metadata: { pmc: {} },
+        metadata: { deposit: {} },
         options,
         serverExtensions,
         ctx: {} as never,
       }),
-    ).resolves.toBe('/app/works/work-1/site/pmc/deposit/sv-1');
+    ).resolves.toBe('/app/works/work-1/site/deposit-site/deposit/sv-1');
     expect(resolveResumeDraftPath).toHaveBeenCalledOnce();
   });
 
   it('falls back to article when the extension hook returns null', async () => {
     const serverExtensions = [
-      { id: 'pmc', resolveResumeDraftPath: async () => null },
+      { id: 'deposit-ext', resolveResumeDraftPath: async () => null },
     ] as unknown as ServerExtension[];
 
     await expect(
       resolveDraftResumePath({
         workId: 'work-1',
         workVersionId: 'wv-1',
-        metadata: { pmc: {} },
+        metadata: { deposit: {} },
         options,
         serverExtensions,
         ctx: {} as never,

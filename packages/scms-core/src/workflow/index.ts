@@ -2,6 +2,7 @@ export * from './registry.js';
 export * from './types.js';
 export * from './utils.js';
 export * from './validation.js';
+export * from './versionStatus.js';
 export * from './workflows.js';
 export { loadExtensionWorkflows } from './extension-loader.js';
 export { CLOSED_REVIEW_WORKFLOW } from './closedReview.js';

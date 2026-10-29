@@ -8,7 +8,7 @@ describe('resolveSubmitRedirectTarget', () => {
       resolveSubmitRedirectTarget(
         {
           redirectPath: '/app/custom/destination',
-          siteName: 'pmc',
+          siteName: 'test-site',
           submissionVersionId: 'sv-1',
         },
         '/app',
@@ -18,13 +18,13 @@ describe('resolveSubmitRedirectTarget', () => {
 
   it('falls back to the constructed submission URL from siteName and submissionVersionId', () => {
     expect(
-      resolveSubmitRedirectTarget({ siteName: 'pmc', submissionVersionId: 'sv-1' }, '/app'),
-    ).toBe('/app/site/pmc/submission/sv-1');
+      resolveSubmitRedirectTarget({ siteName: 'test-site', submissionVersionId: 'sv-1' }, '/app'),
+    ).toBe('/app/site/test-site/submission/sv-1');
   });
 
   it('returns undefined when no destination is provided', () => {
     expect(resolveSubmitRedirectTarget({}, '/app')).toBeUndefined();
-    expect(resolveSubmitRedirectTarget({ siteName: 'pmc' }, '/app')).toBeUndefined();
+    expect(resolveSubmitRedirectTarget({ siteName: 'test-site' }, '/app')).toBeUndefined();
     expect(resolveSubmitRedirectTarget({ submissionVersionId: 'sv-1' }, '/app')).toBeUndefined();
   });
 });

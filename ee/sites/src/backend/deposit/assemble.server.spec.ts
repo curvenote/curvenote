@@ -1,5 +1,5 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { lapalmaSource } from './fixtures/source.lapalma.js';
 import { em000009Source } from './fixtures/source.em000009.js';
 import type * as SourceServer from './source.server.js';
@@ -13,7 +13,7 @@ vi.mock('./source.server.js', async (importOriginal) => {
   };
 });
 
-import { assembleDeposit } from './assemble.server.js';
+import { assembleDeposit, loadDepositAssembler } from './assemble.server.js';
 import { DepositSourceError } from './source.server.js';
 
 const opts = {
@@ -119,5 +119,68 @@ describe('assembleDeposit', () => {
   it('re-throws an error that is not a DepositSourceError', async () => {
     source.loadDepositSource.mockRejectedValue(new Error('boom'));
     await expect(assembleDeposit({} as any, 'sv-lapalma', opts)).rejects.toThrow('boom');
+  });
+  describe('loadDepositAssembler', () => {
+    beforeEach(() => {
+      vi.clearAllMocks();
+    });
+
+    it('loads the source once for every deposit it assembles', async () => {
+      source.loadDepositSource.mockResolvedValue(lapalmaSource());
+      const assemble = await loadDepositAssembler({} as any, 'sv-lapalma');
+      const first = assemble(opts);
+      const second = assemble({ ...opts, doi: '10.62329/efgh5678' });
+      expect(source.loadDepositSource).toHaveBeenCalledTimes(1);
+      expect(first.ready && second.ready).toBe(true);
+      expect(second.doi).toBe('10.62329/efgh5678');
+    });
+
+    it('reports a loader failure on every deposit it assembles', async () => {
+      source.loadDepositSource.mockRejectedValue(
+        new DepositSourceError('no_cdn', 'The work version has no CDN content.'),
+      );
+      const assemble = await loadDepositAssembler({} as any, 'sv-lapalma');
+      expect(assemble({ ...opts, contentType: 'PREPRINT' })).toEqual({
+        ready: false,
+        issues: [
+          { severity: 'blocking', code: 'no_cdn', message: 'The work version has no CDN content.' },
+        ],
+        doi: '10.62329/abcd1234',
+      });
+    });
+  });
+
+  describe('contentType override', () => {
+    const postSource = () => ({
+      ...lapalmaSource(),
+      kind: { title: 'Post', doiContentType: null },
+    });
+
+    it('blocks a kind without a DOI content type', async () => {
+      source.loadDepositSource.mockResolvedValue(postSource());
+      const result = await assembleDeposit({} as any, 'sv-lapalma', opts);
+      expect(result.ready).toBe(false);
+      expect(result.issues.map((i) => i.code)).toContain('kind_not_eligible');
+    });
+
+    it('assembles the deposit as the given content type', async () => {
+      source.loadDepositSource.mockResolvedValue(postSource());
+      const result = await assembleDeposit({} as any, 'sv-lapalma', {
+        ...opts,
+        contentType: 'PREPRINT',
+      });
+      expect(result.ready).toBe(true);
+      expect(result.summary?.contentType).toBe('PREPRINT');
+    });
+
+    it('blocks Journal Article when the site has no journal', async () => {
+      source.loadDepositSource.mockResolvedValue(postSource());
+      const result = await assembleDeposit({} as any, 'sv-lapalma', {
+        ...opts,
+        contentType: 'JOURNAL_ARTICLE',
+      });
+      expect(result.ready).toBe(false);
+      expect(result.issues.map((i) => i.code)).toContain('journal_not_configured');
+    });
   });
 });

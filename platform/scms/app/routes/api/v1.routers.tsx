@@ -78,8 +78,6 @@ export async function action(args: Route.ActionArgs) {
       }
     }
     // Need to deal with teams
-    // Probably want to have this on the work.
-    // currently, you can update a router for someone else's content - connecting to work perms would be better.
     const now = new Date().toISOString();
     const dnsRouter = await prisma.dnsRouter.create({
       data: {

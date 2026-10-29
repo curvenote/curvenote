@@ -17,6 +17,7 @@ import {
   dbGetSubmissionCheckServiceRunsByWorkVersionIds,
   dbGetSiteAppData,
   dbListMagicLinksForSubmission,
+  dbListSiteKinds,
   dbListSubmissionSlugRows,
   dbLoadSubmissionDetail,
   dbShouldPollSubmissionVersions,
@@ -25,10 +26,12 @@ import {
   formatSubmissionDetailSiteContext,
   formatSubmissionDetailSubmission,
   formatSubmissionEditorCollections,
+  formatSubmissionEditorKinds,
 } from './detail.format.server.js';
 import {
   doiRegistrationAccess,
   doiRowState,
+  kindWithoutDois,
   liveDoiLock,
   loadDoiRegistrationView,
 } from './doiRegistration.server.js';
@@ -41,6 +44,7 @@ import type {
   SubmissionDetailSubmission,
   SubmissionDetailVersion,
   SubmissionEditorCollection,
+  SubmissionEditorKind,
 } from './types.js';
 
 export type SubmissionDetailPageData = {
@@ -53,6 +57,7 @@ export type SubmissionDetailPageData = {
   signature: string;
   slugs: SubmissionDetailSlugRow[];
   collections: SubmissionEditorCollection[];
+  siteKinds: SubmissionEditorKind[];
   workflow: Workflow;
   poll: boolean;
   activeVersion: SubmissionDetailVersion;
@@ -71,6 +76,8 @@ export type SubmissionDetailPageData = {
   doiRow: DoiRowState;
   /** Whether the viewer may register or retry a DOI: site.doi.register plus the feature flag, on a public Site. */
   canRegisterDoi: boolean;
+  /** The DOI row offers Register, but the submission's kind doesn't get DOIs. */
+  kindWithoutDois: boolean;
   unpublishLocked: boolean;
   liveDoi: string | null;
 };
@@ -108,6 +115,9 @@ export async function loadSubmissionDetailPage(
     sitePrivate: ctx.site.private,
   });
 
+  const canEnableKind =
+    doiAccess.canRegister && userHasSiteScope(ctx.user, scopes.site.doi.configure, ctx.site.id);
+
   const [
     siteWithAppData,
     slugs,
@@ -116,6 +126,7 @@ export async function loadSubmissionDetailPage(
     checkServiceRunsByWorkVersionId,
     siteTags,
     doiRegistration,
+    siteKindRows,
   ] = await Promise.all([
     dbGetSiteAppData(siteName),
     dbListSubmissionSlugRows(submissionId),
@@ -129,6 +140,7 @@ export async function loadSubmissionDetailPage(
     ),
     sites.tags.dbListSiteTags(ctx.site.id),
     canSeeDoi ? loadDoiRegistrationView(ctx.site.id, submissionId) : null,
+    dbListSiteKinds(ctx.site.id),
   ]);
 
   if (!siteWithAppData) {
@@ -156,6 +168,14 @@ export async function loadSubmissionDetailPage(
     return null;
   }
 
+  const doiRow = doiRowState({
+    doi: activeVersion.site_work.doi,
+    registration: doiRegistration,
+    startReadiness: doiAccess.offered
+      ? () => loadDoiReadiness(ctx, submissionId, workflow, { canEnableKind })
+      : null,
+  });
+
   return {
     user: ctx.user,
     userScopes: ctx.scopes,
@@ -166,6 +186,7 @@ export async function loadSubmissionDetailPage(
     signature,
     slugs,
     collections,
+    siteKinds: formatSubmissionEditorKinds(siteKindRows),
     workflow,
     poll,
     activeVersion,
@@ -175,14 +196,13 @@ export async function loadSubmissionDetailPage(
     mediaThumbnailUrl,
     activeVersionCdnConfig,
     siteTags,
-    doiRow: doiRowState({
-      doi: activeVersion.site_work.doi,
-      registration: doiRegistration,
-      startReadiness: doiAccess.offered
-        ? () => loadDoiReadiness(ctx, submissionId, workflow)
-        : null,
-    }),
+    doiRow,
     canRegisterDoi: doiAccess.canRegister,
+    kindWithoutDois: kindWithoutDois({
+      row: doiRow,
+      doiSetupStatus: loaded.submission.site.doiConfig?.status ?? null,
+      kindDoiContentType: loaded.submission.kind.doi_content_type,
+    }),
     ...liveDoiLock({
       liveDoi,
       canSeeDoi,

@@ -70,6 +70,15 @@ type RequestHelpDialogProps = {
    * Defaults to false (message is required)
    */
   messageOptional?: boolean;
+  /**
+   * Message the form starts with, and goes back to after it is sent or closed
+   */
+  defaultMessage?: string;
+  /**
+   * Fetcher key for this dialog. Give one when another help dialog on the same page would
+   * otherwise share its key, so the two don't share the sent state.
+   */
+  fetcherKey?: string;
 };
 
 const MAX_MESSAGE_LENGTH = 2000;
@@ -99,15 +108,19 @@ export function RequestHelpDialog({
   intent,
   context,
   messageOptional = false,
+  defaultMessage = '',
+  fetcherKey: fetcherKeyProp,
 }: RequestHelpDialogProps) {
   // Use a unique fetcher key to isolate this fetcher and prevent route revalidation issues
-  const fetcherKey = `help-request-${publication?.id || 'general'}-${orcid || context?.orcid || 'unknown'}`;
+  const fetcherKey =
+    fetcherKeyProp ??
+    `help-request-${publication?.id || 'general'}-${orcid || context?.orcid || 'unknown'}`;
   const fetcher = useFetcher<{
     success?: boolean;
     error?: GeneralError | string;
   }>({ key: fetcherKey });
   const location = useLocation();
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState(defaultMessage);
   const [showSuccess, setShowSuccess] = useState(false);
   // Use ref to track if we've already handled this success/error to prevent duplicate toasts
   const handledResponseRef = useRef<string | null>(null);
@@ -147,7 +160,7 @@ export function RequestHelpDialog({
         handledResponseRef.current = responseKey;
       } else if (fetcher.data.success) {
         setShowSuccess(true);
-        setMessage('');
+        setMessage(defaultMessage);
         handledResponseRef.current = responseKey;
 
         // Call onSuccess callback if provided
@@ -156,16 +169,16 @@ export function RequestHelpDialog({
         }
       }
     }
-  }, [fetcher.state, fetcher.data]);
+  }, [fetcher.state, fetcher.data, defaultMessage]);
 
   // Reset success state and handled response ref when dialog closes
   useEffect(() => {
     if (!open) {
       setShowSuccess(false);
-      setMessage('');
+      setMessage(defaultMessage);
       handledResponseRef.current = null;
     }
-  }, [open]);
+  }, [open, defaultMessage]);
 
   const handleSubmit = () => {
     // Don't allow submission if limit is exceeded
@@ -199,7 +212,7 @@ export function RequestHelpDialog({
     if (fetcher.state !== 'submitting') {
       onOpenChange(false);
       setShowSuccess(false);
-      setMessage('');
+      setMessage(defaultMessage);
     }
   };
 
@@ -207,7 +220,7 @@ export function RequestHelpDialog({
     onOpenChange(false);
     setTimeout(() => {
       setShowSuccess(false);
-      setMessage('');
+      setMessage(defaultMessage);
     }, 100);
   };
 

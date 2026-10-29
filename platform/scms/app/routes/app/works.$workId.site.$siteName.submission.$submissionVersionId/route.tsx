@@ -11,6 +11,7 @@ import {
   buildWorkVersionNumberByIdMap,
   formatDate,
   scopes,
+  useMenuCrumb,
 } from '@curvenote/scms-core';
 import { redirect, useRouteLoaderData } from 'react-router';
 import {
@@ -31,6 +32,8 @@ import { SubmissionCategory } from './SubmissionCategory';
 import { SubmissionChecksSummary } from './SubmissionChecksSummary';
 import { SubmissionStatusCard } from './SubmissionStatusCard';
 import { SubmissionTimeline } from './SubmissionTimeline';
+import { draftAction, loadDraft } from './draft.server';
+import { DraftSubmission } from './DraftSubmission';
 
 /**
  *
@@ -46,6 +49,11 @@ export const loader = async (args: Route.LoaderArgs) => {
     submissionVersionId: string;
     siteName: string;
   };
+
+  const draft = await loadDraft(ctx, { workId, siteName, submissionVersionId });
+  if (draft) {
+    return { ...draft, workTitle: ctx.workDTO.title };
+  }
 
   // Get the submission for this work and site
   const submission = await getSubmissionForWorkAndSite(workId, siteName);
@@ -115,6 +123,7 @@ export const loader = async (args: Route.LoaderArgs) => {
   const activities = await getSubmissionActivities(submission.id);
 
   return {
+    mode: 'submission' as const,
     workId,
     siteName,
     submission,
@@ -127,6 +136,16 @@ export const loader = async (args: Route.LoaderArgs) => {
     publishedArticleUrl,
     activities,
   };
+};
+
+export const action = async (args: Route.ActionArgs) => {
+  const ctx = await withSecureWorkContext(args, [workScopes.id.submissions.read]);
+  const { workId, siteName, submissionVersionId } = args.params as {
+    workId: string;
+    submissionVersionId: string;
+    siteName: string;
+  };
+  return draftAction(ctx, { workId, siteName, submissionVersionId }, await args.request.formData());
 };
 
 export const meta: Route.MetaFunction = ({ matches, loaderData }) => {
@@ -144,6 +163,19 @@ export const meta: Route.MetaFunction = ({ matches, loaderData }) => {
 };
 
 export default function WorkSubmissionDetailRoute({ loaderData }: Route.ComponentProps) {
+  if (loaderData.mode === 'draft') {
+    return (
+      <DraftSubmission data={loaderData} workTitle={loaderData.workTitle ?? 'Untitled Work'} />
+    );
+  }
+  return <SubmissionDetail loaderData={loaderData} />;
+}
+
+type SubmissionDetailProps = {
+  loaderData: Extract<Route.ComponentProps['loaderData'], { mode: 'submission' }>;
+};
+
+function SubmissionDetail({ loaderData }: SubmissionDetailProps) {
   const {
     workId,
     siteName,
@@ -159,6 +191,7 @@ export default function WorkSubmissionDetailRoute({ loaderData }: Route.Componen
   } = loaderData;
   const layout = useRouteLoaderData<typeof workLayoutLoader>('routes/app/works.$workId/route');
   const checkServices = useClientCheckServices();
+  const worksCrumb = useMenuCrumb('works', { label: 'Works', href: '/app/works' });
   if (!layout) return null;
 
   const workVersion = layout.versions.find(
@@ -179,7 +212,7 @@ export default function WorkSubmissionDetailRoute({ loaderData }: Route.Componen
       : workTitle
     : 'Untitled Work';
   const breadcrumbs = [
-    { label: 'Works', href: '/app/works' },
+    worksCrumb,
     { label: truncatedTitle, href: workBasePath },
     { label: siteTitle, isCurrentPage: true },
   ];

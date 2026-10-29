@@ -3,6 +3,7 @@ import { formatDate } from '@curvenote/common';
 import { getPrismaClient } from '@curvenote/scms-server';
 import { ActivityType } from '@curvenote/scms-db';
 import { coerceToObject, httpError, delay } from '@curvenote/scms-core';
+import { dbAddKindToCollection } from '../../backend/collectionKinds.db.server.js';
 
 /**
  * This is a server action that updates the content field of
@@ -209,46 +210,7 @@ export async function dbUpdateCollectionDefault(
 
 export async function dbCreateCollectionKind(kindId: string, collectionId: string, userId: string) {
   const prisma = await getPrismaClient();
-  const timestamp = formatDate();
-  return prisma.$transaction(async (tx) => {
-    // Add kind to collection
-    const kindInCollection = await tx.kindsInCollections.create({
-      data: {
-        id: uuid(),
-        date_created: timestamp,
-        date_modified: timestamp,
-        kind_id: kindId,
-        collection_id: collectionId,
-      },
-    });
-
-    await tx.activity.create({
-      data: {
-        id: uuid(),
-        date_created: timestamp,
-        date_modified: timestamp,
-        activity_by: {
-          connect: {
-            id: userId,
-          },
-        },
-        activity_type: ActivityType.COLLECTION_UPDATED,
-        collection: {
-          connect: {
-            id: collectionId,
-          },
-        },
-        kind: {
-          connect: {
-            id: kindId,
-          },
-        },
-      },
-      select: { id: true },
-    });
-
-    return kindInCollection;
-  });
+  return prisma.$transaction((tx) => dbAddKindToCollection(tx, { kindId, collectionId, userId }));
 }
 
 export async function dbDeleteCollectionKind(kindId: string, collectionId: string, userId: string) {

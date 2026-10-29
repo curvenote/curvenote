@@ -1,6 +1,7 @@
+import type { ReactNode } from 'react';
 import { ExternalLink } from 'lucide-react';
-import { primitives, ui } from '@curvenote/scms-core';
-import { authorInitials, getDoiHref, getNamedAuthors } from './SubmissionSummaryCard.utils.js';
+import { personInitials, primitives, ui } from '@curvenote/scms-core';
+import { getDoiHref, getNamedAuthors } from './SubmissionSummaryCard.utils.js';
 
 export type SubmissionSummaryCardProps = {
   title: string;
@@ -8,6 +9,7 @@ export type SubmissionSummaryCardProps = {
   authors: { name: string }[];
   publishedOn: string | undefined;
   doi: string | undefined;
+  actions?: ReactNode;
 };
 
 export function SubmissionSummaryCard({
@@ -16,6 +18,7 @@ export function SubmissionSummaryCard({
   authors,
   publishedOn,
   doi,
+  actions,
 }: SubmissionSummaryCardProps) {
   const namedAuthors = getNamedAuthors(authors);
   const doiHref = getDoiHref(doi);
@@ -23,14 +26,20 @@ export function SubmissionSummaryCard({
   return (
     <primitives.Card lift className="p-8 rounded-md">
       <div className="space-y-5">
-        <h3 title="submission title" className="text-2xl font-bold tracking-tight text-foreground">
-          {title}
-        </h3>
+        <div className="flex gap-4 justify-between items-start">
+          <h3
+            title="submission title"
+            className="text-2xl font-bold tracking-tight text-foreground"
+          >
+            {title}
+          </h3>
+          {actions && <div className="shrink-0">{actions}</div>}
+        </div>
 
         {namedAuthors.length > 0 ? (
           <ul className="flex flex-wrap gap-x-4 gap-y-2">
             {namedAuthors.map((author, index) => {
-              const initials = authorInitials(author.name);
+              const initials = personInitials(author.name);
               return (
                 <li key={`${author.name}-${index}`} className="flex gap-2 items-center min-w-0">
                   {initials ? (

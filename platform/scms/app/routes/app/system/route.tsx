@@ -22,6 +22,7 @@ export default function Guard({ loaderData }: Route.ComponentProps) {
     <>
       <SecondaryNav
         contents={menu}
+        icon="admin.services"
         title="System Settings"
         subtitle="Systems administrators only"
         extensions={extensions}

@@ -37,6 +37,27 @@ export async function dbGetWorkflowForSubmission(
 
   // Get the workflow type from the collection, or fall back to the site's default workflow
   const workflowType = submission.collection?.workflow || submission.site.default_workflow;
+  return workflowOrSimple(ctx, workflowType, extensions);
+}
+
+export async function dbGetWorkflowForCollection(
+  ctx: SiteContext,
+  collectionId: string,
+  extensions: ClientExtension[],
+): Promise<Workflow> {
+  const prisma = await getPrismaClient();
+  const collection = await prisma.collection.findUniqueOrThrow({
+    where: { id: collectionId },
+    select: { workflow: true, site: { select: { default_workflow: true } } },
+  });
+  return workflowOrSimple(ctx, collection.workflow || collection.site.default_workflow, extensions);
+}
+
+function workflowOrSimple(
+  ctx: SiteContext,
+  workflowType: string,
+  extensions: ClientExtension[],
+): Workflow {
   const workflows = getWorkflows(ctx.$config, registerExtensionWorkflows(extensions));
   return workflows[workflowType] ?? workflows.SIMPLE;
 }

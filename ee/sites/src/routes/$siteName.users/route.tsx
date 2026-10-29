@@ -59,6 +59,7 @@ import type {
   ServiceAccountTokenDTO,
 } from './ServiceAccountForm.js';
 import { ServiceAccountForm } from './ServiceAccountForm.js';
+import { useSiteCrumbs } from '../../sitesCrumb.js';
 
 interface LoaderData {
   users: Array<
@@ -458,6 +459,7 @@ export default function Users({ loaderData }: { loaderData: LoaderData }) {
     serviceAccountPermissions,
     defaultServiceAccountName,
   } = loaderData;
+  const breadcrumbs = useSiteCrumbs(site, 'Users & Access');
   const [serviceTokenDone, setServiceTokenDone] = useState(false);
 
   const usersTab = (
@@ -498,6 +500,7 @@ export default function Users({ loaderData }: { loaderData: LoaderData }) {
 
   return (
     <PageFrame
+      breadcrumbs={breadcrumbs}
       title="Users & Access"
       subtitle={`Manage users, access and service accounts for ${site?.title}`}
     >

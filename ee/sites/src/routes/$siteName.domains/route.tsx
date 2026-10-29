@@ -32,6 +32,7 @@ import {
   ERROR_TOOLTIP_CLASS,
   UnsavedChangesGuard,
 } from '../$siteName.website/UnsavedChangesGuard.js';
+import { useSiteCrumbs } from '../../sitesCrumb.js';
 
 interface LoaderData {
   site: SiteDTO;
@@ -242,6 +243,7 @@ function RedirectsSection({
 
 export default function Domains({ loaderData }: { loaderData: LoaderData }) {
   const { site, domains, scopes, redirects } = loaderData;
+  const breadcrumbs = useSiteCrumbs(site, 'Domains & Redirects');
   const canEditRedirects = clientCheckSiteScopes(scopes, [siteScopes.update], site.name);
 
   // Sort domains by date_created, most recent first
@@ -254,6 +256,7 @@ export default function Domains({ loaderData }: { loaderData: LoaderData }) {
 
   return (
     <PageFrame
+      breadcrumbs={breadcrumbs}
       title="Domains & Redirects"
       subtitle={`Manage the domains that are accepted by ${site.title}, and where its URLs go`}
     >

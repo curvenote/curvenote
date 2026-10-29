@@ -1,52 +1,100 @@
-import type { ReactNode } from 'react';
-import { ExternalLink, Link2 } from 'lucide-react';
+import { useState } from 'react';
+import { Link2 } from 'lucide-react';
 import { ui } from '@curvenote/scms-core';
-import type { DepositIssue, DepositSummary } from '../../backend/deposit/types.js';
-import type { RegisterDoiFetcher } from './DoiRow.js';
-import { ReadyAlert } from './ReadyAlert.js';
-import { RegistrationDetails } from './RegistrationDetails.js';
+import type { DoiContentType } from '@curvenote/scms-core';
+import { canConfirmRegistration, chosenType, EnableKindFields } from './EnableKindFields.js';
+import { useRegisterDoiFetcher } from './RegisterDoiFetcher.js';
+import type { RegistrableDoiReadiness } from './RegisterDoi.utils.js';
+import { RegistrationReview } from './RegistrationReview.js';
 import { SUBMISSION_DETAIL_FORM_ACTIONS } from './SubmissionDetails.utils.js';
+import type { RegisterDoiDialogDetails } from './SubmissionDetails.utils.js';
 
-type SectionProps = {
-  title: string;
-  children: ReactNode;
+type RegisterDoiFormProps = RegisterDoiDialogDetails & {
+  readiness: RegistrableDoiReadiness;
 };
 
-function Section({ title, children }: SectionProps) {
+/** Lives inside the dialog content, so the chosen type resets whenever the dialog closes. */
+export function RegisterDoiForm({
+  readiness,
+  siteTitle,
+  resolvesTo,
+  setupUrl,
+}: RegisterDoiFormProps) {
+  const fetcher = useRegisterDoiFetcher();
+  const [picked, setPicked] = useState<DoiContentType | null>(null);
+  const chosen = readiness.kind === 'enable_kind' ? chosenType(readiness.options, picked) : null;
+  const submitting = fetcher.state !== 'idle';
+  const canConfirm =
+    readiness.kind === 'ready' || canConfirmRegistration(readiness.options, chosen);
   return (
-    <section className="space-y-2">
-      <h3 className="text-xs font-medium tracking-wider uppercase text-muted-foreground">
-        {title}
-      </h3>
-      {children}
-    </section>
+    <>
+      {readiness.kind === 'ready' ? (
+        <RegistrationReview
+          prefix={readiness.prefix}
+          summary={readiness.summary}
+          warnings={readiness.warnings}
+          resolvesTo={resolvesTo}
+        />
+      ) : (
+        <EnableKindFields
+          kindTitle={readiness.kindTitle}
+          siteTitle={siteTitle}
+          options={readiness.options}
+          chosen={chosen}
+          onChoose={setPicked}
+          resolvesTo={resolvesTo}
+          setupUrl={setupUrl}
+        />
+      )}
+      <ui.DialogFooter>
+        <ui.DialogClose asChild>
+          <ui.Button variant="outline" disabled={submitting}>
+            Cancel
+          </ui.Button>
+        </ui.DialogClose>
+        <fetcher.Form method="post">
+          <input
+            type="hidden"
+            name="formAction"
+            value={SUBMISSION_DETAIL_FORM_ACTIONS.registerDoi}
+          />
+          {readiness.kind === 'ready' && (
+            <input
+              type="hidden"
+              name="expected_content_type"
+              value={readiness.summary.contentType}
+            />
+          )}
+          {readiness.kind === 'enable_kind' && chosen && (
+            <input type="hidden" name="content_type" value={chosen} />
+          )}
+          <ui.Button type="submit" disabled={submitting || !canConfirm}>
+            {submitting ? 'Registering…' : 'Register DOI'}
+          </ui.Button>
+        </fetcher.Form>
+      </ui.DialogFooter>
+    </>
   );
 }
 
-type RegisterDoiDialogProps = {
-  prefix: string;
-  summary: DepositSummary;
-  warnings: DepositIssue[];
-  resolvesTo: string;
-  fetcher: RegisterDoiFetcher;
+const TRIGGER_BUTTON = {
+  row: { variant: 'outline', size: 'sm' },
+  header: {},
+} as const;
+
+type RegisterDoiDialogProps = RegisterDoiFormProps & {
+  placement: keyof typeof TRIGGER_BUTTON;
 };
 
 /**
- * What Crossref will receive, and the Register action. Closes by unmounting once the row shows
- * the registration.
+ * What Crossref will receive, and the Register action. The DOI row and the page header each render
+ * their own; it closes by unmounting once the row shows the registration.
  */
-export function RegisterDoiDialog({
-  prefix,
-  summary,
-  warnings,
-  resolvesTo,
-  fetcher,
-}: RegisterDoiDialogProps) {
-  const submitting = fetcher.state !== 'idle';
+export function RegisterDoiDialog({ placement, ...form }: RegisterDoiDialogProps) {
   return (
     <ui.Dialog>
       <ui.DialogTrigger asChild>
-        <ui.Button variant="secondary" size="sm">
+        <ui.Button {...TRIGGER_BUTTON[placement]}>
           <Link2 aria-hidden />
           Register DOI
         </ui.Button>
@@ -58,57 +106,7 @@ export function RegisterDoiDialog({
             Review the registration details before registering a DOI for this Work.
           </ui.DialogDescription>
         </ui.DialogHeader>
-        <ReadyAlert warnings={warnings} />
-        <Section title="Registration details">
-          <RegistrationDetails prefix={prefix} summary={summary} />
-          <div className="text-sm">
-            <p className="text-muted-foreground">DOI resolves to</p>
-            <a
-              href={resolvesTo}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex gap-1 items-start break-all text-primary hover:underline"
-            >
-              {resolvesTo}
-              <ExternalLink className="mt-0.5 w-4 h-4 shrink-0" aria-hidden />
-            </a>
-          </div>
-        </Section>
-        <Section title="Versioning policy">
-          <div className="text-sm">
-            <p className="font-medium">DOI links to latest</p>
-            <p className="mt-1 text-muted-foreground">
-              The DOI links to the latest published version of the Work.
-            </p>
-          </div>
-        </Section>
-        <ui.SimpleAlert
-          type="info"
-          size="compact"
-          message={
-            <>
-              Once registered, the DOI will <strong>permanently identify</strong> this Work.
-              Registration metadata can be updated later.
-            </>
-          }
-        />
-        <ui.DialogFooter>
-          <ui.DialogClose asChild>
-            <ui.Button variant="outline" disabled={submitting}>
-              Cancel
-            </ui.Button>
-          </ui.DialogClose>
-          <fetcher.Form method="post">
-            <input
-              type="hidden"
-              name="formAction"
-              value={SUBMISSION_DETAIL_FORM_ACTIONS.registerDoi}
-            />
-            <ui.Button type="submit" disabled={submitting}>
-              {submitting ? 'Registering…' : 'Register DOI'}
-            </ui.Button>
-          </fetcher.Form>
-        </ui.DialogFooter>
+        <RegisterDoiForm {...form} />
       </ui.DialogContent>
     </ui.Dialog>
   );

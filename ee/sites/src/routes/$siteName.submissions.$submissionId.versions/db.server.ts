@@ -1,11 +1,11 @@
 import { getConfiguredWorkflow, getPrismaClient, type SiteContext } from '@curvenote/scms-server';
 import { firstVersionTag } from '../$siteName.submissions._index/index.versions.server.js';
 
-import type { VersionTimelineEntry } from '@curvenote/scms-core';
+import { UNFINISHED_VERSION_STATUSES, type VersionTimelineEntry } from '@curvenote/scms-core';
 
 /**
- * Non-draft submission versions for the version-timeline hover card (newest first).
- * Draft versions are excluded so listing badges and hover popovers stay consistent
+ * Finished submission versions for the version-timeline hover card (newest first).
+ * Unfinished versions are excluded so listing badges and hover popovers stay consistent
  * with the My Works rule of not surfacing draft submission state.
  *
  * Single Prisma call:
@@ -30,7 +30,7 @@ export async function dbLoadSubmissionVersionsTimeline(
     select: {
       collection: { select: { workflow: true } },
       versions: {
-        where: { status: { not: 'DRAFT' } },
+        where: { status: { notIn: UNFINISHED_VERSION_STATUSES } },
         orderBy: { date_created: 'desc' },
         select: {
           id: true,

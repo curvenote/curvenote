@@ -192,10 +192,9 @@ export default defineConfig(async ({ mode }) => {
         'posthog-js',
         '@posthog/react',
         // @curvenote/check-ui is a workspace package shared with the React 19 themes, so its own
-        // myst-to-react and @myst-theme/providers are the React 19 copies. Resolve SCMS's (React 18)
-        // so <MyST> in check-ui reads the ThemeProvider the build route renders.
-        '@myst-theme/providers',
-        'myst-to-react',
+        // @curvenote/render-base is the React 19 copy. Resolve SCMS's (React 18) so <MyST> in
+        // check-ui reads the ThemeProvider the build route renders.
+        '@curvenote/render-base',
       ],
     },
   };

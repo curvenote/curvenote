@@ -1,15 +1,12 @@
-import { useSearchParams } from 'react-router';
-import { cn } from '@curvenote/scms-core';
-import { clearListingFilters, hasActiveListingFilters } from './listingParams.js';
-import type { ListingMultiSelectOption } from './ListingMultiSelectChip.js';
+import { cn, ui } from '@curvenote/scms-core';
+import { publicationDateCalendarBounds } from '../../publicationDateCalendar.js';
+import { SUBMISSION_LISTING_FILTERS } from './listingParams.js';
 import type { ToolbarCollectionOption, ToolbarKindOption } from './route.js';
-import { SubmissionsSearchInput } from './SubmissionsSearchInput.js';
 import { SubmissionsSearchHelp } from './SubmissionsSearchHelp.js';
 import { SubmissionsSortButton } from './SubmissionsSortButton.js';
 import { SubmissionsKindFilter } from './SubmissionsKindFilter.js';
 import { SubmissionsCollectionFilter } from './SubmissionsCollectionFilter.js';
 import { SubmissionsTagFilter } from './SubmissionsTagFilter.js';
-import { SubmissionsDateFilter } from './SubmissionsDateFilter.js';
 import { SubmissionsStatusFilter } from './SubmissionsStatusFilter.js';
 
 interface SubmissionsListingToolbarProps {
@@ -18,11 +15,23 @@ interface SubmissionsListingToolbarProps {
   /** Collections the user can filter by. Empty -> collection chip hidden. */
   availableCollections: ToolbarCollectionOption[];
   /** Editorial tags the user can filter by. Always shown, even when empty. */
-  availableTags: ListingMultiSelectOption[];
+  availableTags: ui.MultiSelectChipOption[];
   /** Loader-provided total after applying current filters/search. */
   totalResults: number;
   className?: string;
 }
+
+const NO_PUBLISHED_DATE_OPTION = {
+  label: 'No Published Date',
+  triggerLabel: 'None set',
+  paramKey: 'unpublishedOnly',
+  description: (
+    <>
+      Showing submissions that have no <span className="mx-1 font-medium">date_published</span> set.
+      Switch back to a range preset or pick on the calendar to filter by a window.
+    </>
+  ),
+};
 
 /**
  * Layout frame for the submissions index listing controls.
@@ -33,13 +42,14 @@ interface SubmissionsListingToolbarProps {
  *   └────────────────────────────────────────────────────────────┘
  *   "12 results matching 'photo'  ·  Clear filters"
  *
- * Each control reads/writes its own URL param via `listingParams.ts` helpers;
+ * Each control reads/writes its own URL param through the listing URL helpers;
  * the toolbar itself only composes them and renders the result summary.
  *
  * The (i) help icon next to the search field documents the ILIKE-backed
  * matching behaviour (including the `%` and `_` wildcards). Search commits on
- * Enter or blur — see `SubmissionsSearchInput`. Sort lives at the right end of the filter row so it sits beside the chips it conceptually
- * belongs to, rather than competing with the search input for top-row space.
+ * Enter or blur — see `ui.ListingSearchInput`. Sort lives at the right end of
+ * the filter row so it sits beside the chips it conceptually belongs to, rather
+ * than competing with the search input for top-row space.
  */
 export function SubmissionsListingToolbar({
   availableKinds,
@@ -48,17 +58,6 @@ export function SubmissionsListingToolbar({
   totalResults,
   className,
 }: SubmissionsListingToolbarProps) {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const hasActiveFilters = hasActiveListingFilters(searchParams);
-  const searchTerm = searchParams.get('q') ?? '';
-
-  const handleClearAll = () => {
-    setSearchParams((prev) => clearListingFilters(prev), {
-      replace: false,
-      preventScrollReset: true,
-    });
-  };
-
   return (
     <div
       className={cn(
@@ -67,7 +66,7 @@ export function SubmissionsListingToolbar({
       )}
     >
       <div className="flex items-center gap-2 border-b border-gray-200 px-3 py-2 dark:border-gray-700">
-        <SubmissionsSearchInput className="flex-1" />
+        <ui.ListingSearchInput className="flex-1" />
         <SubmissionsSearchHelp />
       </div>
 
@@ -76,30 +75,15 @@ export function SubmissionsListingToolbar({
         <SubmissionsCollectionFilter collections={availableCollections} />
         <SubmissionsTagFilter tags={availableTags} />
         <SubmissionsStatusFilter />
-        <SubmissionsDateFilter />
+        <ui.ListingDateFilter
+          label="Published"
+          calendarBounds={publicationDateCalendarBounds()}
+          noDateOption={NO_PUBLISHED_DATE_OPTION}
+        />
         <SubmissionsSortButton className="ml-auto" />
       </div>
 
-      {hasActiveFilters ? (
-        <div className="flex items-center justify-between gap-2 border-t border-gray-200 px-3 py-1.5 text-xs text-muted-foreground dark:border-gray-700">
-          <p>{formatResultsSummary(totalResults, searchTerm)}</p>
-          <button
-            type="button"
-            onClick={handleClearAll}
-            className="font-medium text-primary hover:underline"
-          >
-            Clear filters
-          </button>
-        </div>
-      ) : null}
+      <ui.ListingResultsSummary total={totalResults} filters={SUBMISSION_LISTING_FILTERS} />
     </div>
   );
-}
-
-function formatResultsSummary(total: number, searchTerm: string): string {
-  const noun = total === 1 ? 'result' : 'results';
-  if (searchTerm) {
-    return `${total.toLocaleString()} ${noun} matching “${searchTerm}”`;
-  }
-  return `${total.toLocaleString()} ${noun} matching current filters`;
 }

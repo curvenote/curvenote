@@ -1,5 +1,7 @@
 # @curvenote/check-definitions
 
+## 0.18.1
+
 ## 0.18.0
 
 ## 0.17.7

@@ -1,0 +1,52 @@
+{
+  "name": "@curvenote/app-shell",
+  "version": "0.1.0",
+  "description": "An app's frame: nested side menus that fold to icons (like the Google Cloud console), and the page beside them in a scroll area, under a sticky bar of breadcrumbs and title, over a thin footer.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/curvenote/curvenote.git",
+    "directory": "packages/app-shell"
+  },
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "bunx eslint -c .eslintrc.cjs \"src/**/*.{ts,tsx}\"",
+    "lint:format": "bunx prettier --check \"src/**/*.{ts,tsx}\"",
+    "lint:format:fix": "bunx prettier --write \"src/**/*.{ts,tsx}\"",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@radix-ui/react-dropdown-menu": "^2.1.6",
+    "@radix-ui/react-scroll-area": "^1.2.2",
+    "@radix-ui/react-slot": "^1.2.3",
+    "@radix-ui/react-tooltip": "^1.2.7",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.48.0",
+    "tailwind-merge": "^3.3.1"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-dom": ">=18",
+    "react-router": ">=7"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.31",
+    "@types/react-dom": "18.3.7",
+    "react-router": "^7.1.0"
+  }
+}

@@ -208,8 +208,7 @@ Launchers share a pattern: brief loading state → POST `get-drafts` → resume 
 | Response | JSON `{ intent: 'create-deposit', workId, submissionVersionId }` |
 | Navigate | `/app/works/:workId/site/pmc/deposit/:submissionVersionId` |
 
-**Route:** `extensions/demo-ext/packages/pmc/src/routes/pmc.tsx`  
-**UI:** `PMCDepositLauncher.tsx`
+The PMC extension provides both the route and the launcher UI (`PMCDepositLauncher`).
 
 ```mermaid
 sequenceDiagram
@@ -297,7 +296,7 @@ The same resolver is used for **resume** (`resolveDraftResumePath`). Options may
 
 Draft-only works are redirected into the resolved create-flow form instead of details pages.
 
-The work layout loader (`works.$workId/route.tsx`) treats a path as already on a create form when it matches any registered option’s `formPathIncludes` (Article `/upload/`, Foundry `/foundry/`, PMC `/site/pmc/deposit` + `/site/pmc/confirm`, …). `formPathIncludes` takes a single fragment or a list; multi-step forms **must** list every step, or the guard bounces the later steps back to the resume target and the flow cannot be completed. Bounce target is `resolveDraftResumePath()` — extension `resolveResumeDraftPath` hook, else `resumePath` template, else Article upload.
+The work layout loader (`works.$workId/route.tsx`) treats a path as already on a create form when it matches any registered option’s `formPathIncludes` (Article `/upload/`, PMC `/site/pmc/deposit` + `/site/pmc/confirm`, …). `formPathIncludes` takes a single fragment or a list; multi-step forms **must** list every step, or the guard bounces the later steps back to the resume target and the flow cannot be completed. Bounce target is `resolveDraftResumePath()` — extension `resolveResumeDraftPath` hook, else `resumePath` template, else Article upload.
 
 The same flag drives `showSecondaryNav` (`!isDrafting && !isOnUploadRoute`), so a path listed here also hides the work secondary nav.
 
@@ -353,14 +352,14 @@ Paths relative to repository root.
 
 ### PMC extension
 
-| Purpose | Location |
-|---------|----------|
-| PMC task card | `extensions/demo-ext/packages/pmc/src/DepositTaskCard.tsx` |
-| PMC launcher UI | `extensions/demo-ext/packages/pmc/src/PMCDepositLauncher.tsx` |
-| PMC launcher action | `extensions/demo-ext/packages/pmc/src/routes/pmc.tsx` |
-| Create option registration | `extensions/demo-ext/packages/pmc/src/client.ts` |
-| Create-new-version handler | `extensions/demo-ext/packages/pmc/src/createWorkVersion.server.ts` |
-| Resume-draft path hook | `extensions/demo-ext/packages/pmc/src/resolveResumeDraftPath.server.ts` |
+The PMC extension provides its own:
+
+- PMC task card
+- PMC launcher UI
+- PMC launcher action
+- Create option registration
+- Create-new-version handler
+- Resume-draft path hook
 
 ### Action intents (create flows)
 

@@ -382,7 +382,7 @@ export function WorkFileCard({
           // Default styling when no error:
           'bg-stone-50 dark:bg-stone-700 dark:border-stone-600': upload.status !== 'error',
           // Add custom pulse animation for highlighting:
-          'animate-pulse border-blue-500 bg-blue-50 dark:bg-blue-950': isHighlighted,
+          'animate-pulse border-blue-500 bg-blue-50 dark:bg-primary/15': isHighlighted,
         },
       )}
     >

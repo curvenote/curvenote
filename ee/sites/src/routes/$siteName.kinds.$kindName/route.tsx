@@ -28,6 +28,7 @@ import {
 import { CollectionToggleItem } from '../$siteName.collections.$collectionName/CollectionToggleItem.js';
 import { isCheckArray } from '../$siteName.kinds/utils.server.js';
 import type { SubmissionKind } from '@curvenote/scms-db';
+import { useSitesCrumb } from '../../sitesCrumb.js';
 
 type LoaderData = SubmissionKind & {
   enabledChecks: Check[];
@@ -132,6 +133,7 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 export default function KindDetails({ loaderData }: { loaderData: LoaderData }) {
+  const sitesCrumb = useSitesCrumb();
   const { enabledChecks, disabledChecks, siteTitle, siteName, defaultKindTitle, ...kind } =
     loaderData;
 
@@ -144,10 +146,10 @@ export default function KindDetails({ loaderData }: { loaderData: LoaderData }) 
   const description = (kind.content as any)?.description;
 
   const breadcrumbs = [
-    { label: 'Sites', href: '/app/sites' },
-    { label: siteTitle || siteName, href: `/app/sites/${siteName}/inbox` },
+    sitesCrumb,
+    { label: siteTitle || siteName, href: `/app/sites/${siteName}` },
     { label: 'Kinds', href: `/app/sites/${siteName}/kinds` },
-    { label: title ?? kind.name, isCurrentPage: true },
+    { label: `Edit Kind: ${title ?? kind.name}`, isCurrentPage: true },
   ];
 
   const [nameError, setNameError] = useState<string | null>(null);

@@ -8,6 +8,7 @@ export * from './providers/index.js';
 export * from './services/index.js';
 export * from './utils/index.js';
 export * from './workflow/index.js';
+export * from './forms/index.js';
 
 export type {
   VersionTimelineEntry,

@@ -1,19 +1,10 @@
 import { isDoiContentType } from '@curvenote/scms-core';
 import type { DoiContentType } from '@curvenote/scms-core';
+import { dbGetSiteKinds } from '../kinds.db.server.js';
 import { kindTitle } from '../kinds.utils.js';
 import type { DoiDeps, DoiTx, EligibleKindDTO } from './types.js';
 
 type Reader = Pick<DoiDeps['prisma'], 'submissionKind'> | DoiTx;
-
-const KIND_SELECT = { id: true, name: true, content: true, doi_content_type: true } as const;
-
-export function dbGetSiteKinds(client: Reader, siteId: string) {
-  return client.submissionKind.findMany({
-    where: { site_id: siteId },
-    select: KIND_SELECT,
-    orderBy: { name: 'asc' },
-  });
-}
 
 type SetKindContentTypeInput = { siteId: string; kindId: string; value: DoiContentType | null };
 

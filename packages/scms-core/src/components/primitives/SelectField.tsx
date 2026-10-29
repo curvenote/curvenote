@@ -44,7 +44,7 @@ export const SelectField = React.forwardRef<HTMLSelectElement, SelectFieldProps>
         name={name}
         required={required}
         className={cn(
-          'h-12 w-full rounded-lg border border-blue-100 px-3 py-2 text-sm text-stone-600 transition-colors duration-200 placeholder:font-light focus:border-theme-blue-900 focus:ring-theme-blue-900 dark:border-gray-50/10 dark:bg-transparent dark:text-white dark:focus:ring-theme-blue-900', // "text-teal-800 focus:border-theme-blue-4000 focus:ring-theme-blue-4000 dark:border-teal-3000/20 dark:bg-teal-3000/10 block w-full rounded-md border border-gray-200 bg-transparent px-3 py-2 placeholder-gray-400 focus:bg-white focus:outline-hidden dark:text-stone-300 sm:text-sm",
+          'h-12 w-full rounded-lg border border-blue-100 px-3 py-2 text-sm text-stone-600 transition-colors duration-200 placeholder:font-light focus:border-theme-blue-900 focus:ring-theme-blue-900 dark:border-gray-50/10 dark:bg-transparent dark:text-white dark:focus:ring-primary', // "text-teal-800 focus:border-theme-blue-4000 focus:ring-theme-blue-4000 dark:border-teal-3000/20 dark:bg-teal-3000/10 block w-full rounded-md border border-gray-200 bg-transparent px-3 py-2 placeholder-gray-400 focus:bg-white focus:outline-hidden dark:text-stone-300 sm:text-sm",
           className,
         )}
         {...rest}

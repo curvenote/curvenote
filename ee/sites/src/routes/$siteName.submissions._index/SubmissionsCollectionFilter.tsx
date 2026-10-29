@@ -1,4 +1,4 @@
-import { ListingMultiSelectChip } from './ListingMultiSelectChip.js';
+import { ui } from '@curvenote/scms-core';
 import type { ToolbarCollectionOption } from './route.js';
 
 interface SubmissionsCollectionFilterProps {
@@ -12,7 +12,7 @@ export function SubmissionsCollectionFilter({
 }: SubmissionsCollectionFilterProps) {
   if (collections.length === 0) return null;
   return (
-    <ListingMultiSelectChip
+    <ui.ListingMultiSelectChip
       paramKey="collectionIds"
       label="Collection"
       searchPlaceholder="Search collections..."

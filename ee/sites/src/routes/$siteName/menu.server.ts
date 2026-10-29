@@ -102,12 +102,6 @@ export async function buildMenu(ctx: SiteContextWithUser): Promise<MenuContents>
       sectionName: 'Articles',
       menus: [
         {
-          name: 'inbox',
-          label: 'Inbox',
-          url: `${baseUrl}/inbox`,
-          scope: scopes.site.submissions.list,
-        },
-        {
           name: 'submissions',
           label: 'All Submissions',
           url: 'submissions',

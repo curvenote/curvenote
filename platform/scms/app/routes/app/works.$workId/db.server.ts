@@ -1,4 +1,10 @@
-import { getPrismaClient, StorageBackend, KnownBuckets, Folder } from '@curvenote/scms-server';
+import {
+  getPrismaClient,
+  StorageBackend,
+  KnownBuckets,
+  Folder,
+  sites,
+} from '@curvenote/scms-server';
 import type { SecureContext } from '@curvenote/scms-server';
 import type { Prisma, WorkVersion } from '@curvenote/scms-db';
 import type { CheckServiceRunRow } from './checkServiceRun.shared';
@@ -175,6 +181,32 @@ export async function dbGetWorkOwnerName(workId: string): Promise<string | null>
     select: { created_by: { select: { display_name: true } } },
   });
   return work?.created_by?.display_name ?? null;
+}
+
+export async function dbGetSubmitToSites() {
+  const prisma = await getPrismaClient();
+  return prisma.site.findMany({
+    orderBy: [{ external: 'desc' }, { title: 'asc' }, { name: 'asc' }],
+    select: {
+      id: true,
+      name: true,
+      title: true,
+      description: true,
+      metadata: true,
+      external: true,
+      private: true,
+      restricted: true,
+      submissionKinds: { select: { id: true } },
+      collections: {
+        orderBy: sites.submissions.drafts.categorizeCollectionOrder,
+        select: {
+          id: true,
+          open: true,
+          kindsInCollection: { select: { kind: { select: { id: true } } } },
+        },
+      },
+    },
+  });
 }
 
 /** Batch-fetch metadata JSON for work versions (separate from the submission graph query). */

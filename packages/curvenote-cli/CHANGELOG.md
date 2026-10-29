@@ -1,5 +1,20 @@
 # curvenote
 
+## 0.18.1
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The `card:blog` and `person` directives come from `@curvenote/cli-plugin`, next to `hero` and `footer`, and `@curvenote/cli` no longer depends on `@curvenote/ext-blog` or `@curvenote/ext-person`.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - `curvenote check` keeps a check optional when the site's kind sets it to warn. A failing result can still make a required check optional (an `error_rules` ignore), but can no longer make an optional one required, so a dead link under a kind that warns on Links Resolve no longer fails the check.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The `footer` directive comes from `@curvenote/cli-plugin`, next to `hero`, and `@curvenote/cli` no longer depends on `@curvenote/ext-footer`.
+
+- Updated dependencies:
+  - @curvenote/cli-plugin@0.18.1
+  - @curvenote/check-implementations@0.18.1
+  - @curvenote/check-definitions@0.18.1
+
 ## 0.18.0
 
 ### Patch Changes

@@ -1,0 +1,36 @@
+{
+  "name": "@curvenote/render-base",
+  "version": "2.2.1",
+  "private": true,
+  "description": "The MyST renderer and theme providers the SCMS uses, from myst-to-react and @myst-theme/providers.",
+  "license": "MIT",
+  "type": "module",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@myst-theme/providers": "1.4.1",
+    "myst-to-react": "1.4.1"
+  },
+  "peerDependencies": {
+    "react": "^18.0 || ^19.0",
+    "react-dom": "^18.0 || ^19.0"
+  },
+  "devDependencies": {
+    "@curvenote/tsconfig": "workspace:*"
+  }
+}

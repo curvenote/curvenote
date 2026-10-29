@@ -27,6 +27,7 @@ import {
 } from './actionHelpers.server.js';
 import { useState, useRef } from 'react';
 import { plural } from 'myst-common';
+import { useSitesCrumb } from '../../sitesCrumb.js';
 
 type LoaderData = Awaited<ReturnType<typeof dbListCollections>>[0] & {
   siteName: string;
@@ -134,6 +135,7 @@ export const meta: MetaFunction<typeof loader> = ({ matches, loaderData }) => {
 };
 
 export default function CollectionDetails({ loaderData }: { loaderData: LoaderData }) {
+  const sitesCrumb = useSitesCrumb();
   const { kinds, defaultCollectionTitle, siteName, siteTitle, allCollections, ...collection } =
     loaderData;
   const fetcher = useFetcher();
@@ -143,10 +145,10 @@ export default function CollectionDetails({ loaderData }: { loaderData: LoaderDa
   const description = (collection.content as any)?.description;
 
   const breadcrumbs = [
-    { label: 'Sites', href: '/app/sites' },
+    sitesCrumb,
     { label: siteTitle, href: `/app/sites/${siteName}` },
     { label: 'Collections', href: `/app/sites/${siteName}/collections` },
-    { label: title ?? collection.name, isCurrentPage: true },
+    { label: `Edit Collection: ${title ?? collection.name}`, isCurrentPage: true },
   ];
 
   const [nameError, setNameError] = useState<string | null>(null);

@@ -1,6 +1,6 @@
 import { useFetcher } from 'react-router';
-import { ui } from '@curvenote/scms-core';
-import { useRef, useState, useCallback, useEffect } from 'react';
+import { searchUserOptions, ui } from '@curvenote/scms-core';
+import { useRef, useState, useEffect } from 'react';
 import type { GeneralError } from '@curvenote/scms-core';
 
 export function WorkRolesForm({
@@ -47,55 +47,6 @@ export function WorkRolesForm({
     }
   }, [fetcher.state, fetcher.data, onSuccess]);
 
-  // Search function for AsyncComboBox using plain fetch
-  const searchUsers = useCallback(async (query: string): Promise<ui.ComboBoxOption[]> => {
-    if (query.length < 3) {
-      return [];
-    }
-
-    try {
-      const formData = new FormData();
-      formData.append('query', query);
-
-      const response = await fetch('/app/search/users', {
-        method: 'POST',
-        body: formData,
-        headers: {
-          Accept: 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        console.error('Search request failed:', response.status, response.statusText);
-        return [];
-      }
-
-      const data = await response.json();
-
-      if (data.error) {
-        console.error('User search failed:', data.error.message);
-        return [];
-      }
-
-      if (data.searchResults && Array.isArray(data.searchResults)) {
-        return data.searchResults.map((user: any) => ({
-          value: user.id,
-          label: user.display_name || 'Unknown User',
-          description: user.email,
-          metadata: {
-            email: user.email,
-            date_created: user.date_created,
-          },
-        }));
-      }
-
-      return [];
-    } catch (error) {
-      console.error('User search failed:', error);
-      return [];
-    }
-  }, []);
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser) {
@@ -127,7 +78,7 @@ export function WorkRolesForm({
             boxed
             value={selectedUser}
             onValueChange={setSelectedUser}
-            onSearch={searchUsers}
+            onSearch={searchUserOptions}
             placeholder="Select a user..."
             searchPlaceholder="Search users by name or email..."
             emptyMessage="No users found. Try searching with at least 3 characters."

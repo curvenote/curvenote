@@ -4,9 +4,9 @@ export interface MultiSelectChipOption {
 }
 
 /**
- * A named set of option ids. When the current selection is exactly this set
- * (order-insensitive) the chip shows the preset's `label` instead of a generic
- * summary, e.g. `{ label: 'Active', ids: ['PENDING', 'PUBLISHED'] }`.
+ * A named set of option ids, a shortcut for selecting them all at once, e.g.
+ * `{ label: 'Active', ids: ['PENDING', 'PUBLISHED'] }`. The popover marks it when the
+ * selection is exactly this set (order-insensitive).
  */
 export interface MultiSelectChipPreset {
   label: string;
@@ -14,23 +14,14 @@ export interface MultiSelectChipPreset {
 }
 
 export type MultiSelectChipSummary =
-  | { kind: 'label-only'; text: string }
-  | { kind: 'label-value'; prefix: string; value: string }
-  | { kind: 'counted'; text: string };
+  { kind: 'label-only'; text: string } | { kind: 'label-value'; prefix: string; value: string };
 
 export type MultiSelectChipSummaryInput = {
   label: string;
   options: readonly MultiSelectChipOption[];
   selectedIds: readonly string[];
-  presets?: readonly MultiSelectChipPreset[];
   /** Value shown when nothing is selected (e.g. `"All"`). */
   allLabel?: string;
-  /**
-   * Count-first summaries: `(1) Pending`, `(3) Selected`, or a matching preset's
-   * label on its own (`Active`). Off by default, which keeps the `Kind: Foo` /
-   * `Kind: 3` form.
-   */
-  showCount?: boolean;
 };
 
 export type MultiSelectChipEmptyCopyInput = {
@@ -79,16 +70,13 @@ export function selectionAfterPresetClick(
  * Top-level label for the chip trigger.
  *
  * Nothing selected → `Label: All` (or just `Label` without `allLabel`).
- * A selection equal to a preset → that preset's label.
- * Otherwise one option → its name, several → the count.
+ * One option → its name, several → `First +N`, also when they equal a preset.
  */
 export function formatMultiSelectChipSummary({
   label,
   options,
   selectedIds,
-  presets,
   allLabel,
-  showCount = false,
 }: MultiSelectChipSummaryInput): MultiSelectChipSummary {
   const count = selectedIds.length;
   if (count === 0) {
@@ -97,21 +85,9 @@ export function formatMultiSelectChipSummary({
       : { kind: 'label-only', text: label };
   }
 
-  const preset = findMatchingPreset(selectedIds, presets);
-  if (preset) {
-    return showCount
-      ? { kind: 'counted', text: preset.label }
-      : { kind: 'label-value', prefix: label, value: preset.label };
-  }
-
-  if (count === 1) {
-    const match = options.find((option) => option.id === selectedIds[0]);
-    return showCount
-      ? { kind: 'counted', text: `(1) ${match ? match.name : 'Selected'}` }
-      : { kind: 'label-value', prefix: label, value: match ? match.name : '1' };
-  }
-
-  return showCount
-    ? { kind: 'counted', text: `(${count}) Selected` }
-    : { kind: 'label-value', prefix: label, value: String(count) };
+  const first = selectedIds
+    .map((id) => options.find((option) => option.id === id))
+    .find((option) => option !== undefined);
+  const value = first ? (count === 1 ? first.name : `${first.name} +${count - 1}`) : undefined;
+  return { kind: 'label-value', prefix: label, value: value ?? String(count) };
 }

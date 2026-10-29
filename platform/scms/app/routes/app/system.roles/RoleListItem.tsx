@@ -64,7 +64,7 @@ export function RoleListItem({
               {role.scopes.map((scope, index) => (
                 <span
                   key={index}
-                  className="px-2 py-1 text-xs text-blue-800 bg-blue-100 rounded dark:bg-blue-900 dark:text-blue-200"
+                  className="px-2 py-1 text-xs text-blue-800 bg-blue-100 rounded dark:bg-primary/20 dark:text-blue-200"
                 >
                   {scope}
                 </span>

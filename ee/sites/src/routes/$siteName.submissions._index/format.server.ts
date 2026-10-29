@@ -7,12 +7,12 @@ import type { SubmissionsIndexItem } from './types.js';
 
 /**
  * The listing card uses the card version's title, authors, status, DOI and version tag:
- * the newest version in `LISTING_CARD_STATUSES`, else the newest version. That is the
+ * the newest version in `LISTING_CARD_STATUSES`, else the newest finished version. That is the
  * version the details page shows, so a newer UNPUBLISHED / REJECTED / RETRACTED version
  * does not hide the latest PUBLISHED one.
  *
- * `is_listed = true` guarantees that no version is DRAFT/INCOMPLETE, so the card never
- * surfaces unfinished content.
+ * `is_listed = true` guarantees a finished version, and the card never picks a
+ * DRAFT/INCOMPLETE one, so it never surfaces unfinished content.
  */
 
 /** Editorial tags on a listing row. */

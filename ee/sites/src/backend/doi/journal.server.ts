@@ -11,7 +11,7 @@ import {
   journalRemoveKindsMapped,
   journalTitleMismatch,
 } from './errors.js';
-import { dbGetSiteKinds } from './kinds.db.server.js';
+import { dbGetSiteKinds } from '../kinds.db.server.js';
 import {
   dbDeleteJournal,
   dbGetJournal,

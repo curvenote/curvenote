@@ -17,6 +17,7 @@ import { EditTagDialog } from './EditTagDialog.js';
 import { TagRow } from './TagRow.js';
 import { TagsTable } from './TagsTable.js';
 import type { TagCatalogRow } from './types.js';
+import { useSitesCrumb } from '../../sitesCrumb.js';
 
 interface LoaderData {
   siteName: string;
@@ -66,12 +67,13 @@ export const meta: MetaFunction<typeof loader> = ({ matches, loaderData }) => {
 };
 
 export default function TagsPage({ loaderData }: { loaderData: LoaderData }) {
+  const sitesCrumb = useSitesCrumb();
   const { siteName, siteTitle, tags } = loaderData;
   const [dialog, setDialog] = useState<TagsDialog>({ kind: 'none' });
 
   const breadcrumbs = [
-    { label: 'Sites', href: '/app/sites' },
-    { label: siteTitle || siteName, href: `/app/sites/${siteName}/inbox` },
+    sitesCrumb,
+    { label: siteTitle || siteName, href: `/app/sites/${siteName}` },
     { label: 'Tags', isCurrentPage: true },
   ];
 

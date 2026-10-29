@@ -107,30 +107,33 @@ layer(base);
     --chart-5: 27 87% 67%;
   }
 
-  /* Warm stone neutrals — matches `dark:bg-stone-800` on `body` (root.tsx); avoids slate-hued shadcn defaults. */
+  /*
+   * Dark mode: near-black zinc surfaces, cards a step lighter than the page, quiet borders.
+   * SCMS keeps its own blue primary.
+   */
   .dark {
-    --background: 12 6.5% 15.1%;
-    --foreground: 60 9.1% 97.8%;
-    --card: 12 6.5% 15.1%;
-    --card-foreground: 60 9.1% 97.8%;
-    --popover: 24 9.8% 10%;
-    --popover-foreground: 60 9.1% 97.8%;
+    --background: 240 10% 6%;
+    --foreground: 0 0% 98%;
+    --card: 240 8% 9%;
+    --card-foreground: 0 0% 98%;
+    --popover: 240 8% 10%;
+    --popover-foreground: 0 0% 98%;
     --primary: 201 69% 51%;
-    --primary-foreground: 222.2 47.4% 5%;
-    --secondary: 12 5% 18%;
-    --secondary-foreground: 60 9.1% 97.8%;
-    --muted: 12 5% 18%;
-    --muted-foreground: 25 5.3% 64.9%;
-    --accent: 12 5% 18%;
-    --accent-foreground: 60 9.1% 97.8%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
+    --primary-foreground: 240 10% 6%;
+    --secondary: 240 5% 16%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 240 5% 14%;
+    --muted-foreground: 240 6% 72%;
+    --accent: 240 5% 18%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 72% 58%;
+    --destructive-foreground: 0 0% 98%;
     --warning: 36 100% 50%;
-    --warning-foreground: 210 40% 98%;
+    --warning-foreground: 0 0% 98%;
     --success: 141 71% 48%;
-    --success-foreground: 210 40% 98%;
-    --border: 25 5.3% 25.5%;
-    --input: 25 5.3% 25.5%;
+    --success-foreground: 0 0% 98%;
+    --border: 240 5% 18%;
+    --input: 240 5% 20%;
     --ring: 201 69% 51%;
     --chart-1: 220 70% 50%;
     --chart-2: 160 60% 45%;
@@ -138,6 +141,62 @@ layer(base);
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
   }
+}
+
+/*
+ * One neutral in dark mode. Screens and extensions (some in their own repositories) color dark
+ * mode with `dark:*-stone-*`, `dark:*-gray-*` and `dark:*-slate-*`: warm brown and two blue-tinted
+ * grays. Inside `.dark` all three scales draw Tailwind's zinc, the neutral of the tokens above,
+ * so every screen matches without rewriting each class. Light mode keeps its scales.
+ *
+ * Outside any layer: the fonts import above opens `base` before Tailwind's `theme`, so a `base`
+ * rule loses to the scales Tailwind sets on `:root`.
+ */
+.dark {
+  --dark-neutral-50: oklch(98.5% 0 0);
+  --dark-neutral-100: oklch(96.7% 0.001 286.375);
+  --dark-neutral-200: oklch(92% 0.004 286.32);
+  --dark-neutral-300: oklch(87.1% 0.006 286.286);
+  --dark-neutral-400: oklch(70.5% 0.015 286.067);
+  --dark-neutral-500: oklch(55.2% 0.016 285.938);
+  --dark-neutral-600: oklch(44.2% 0.017 285.786);
+  --dark-neutral-700: oklch(37% 0.013 285.805);
+  --dark-neutral-800: oklch(27.4% 0.006 286.033);
+  --dark-neutral-900: oklch(21% 0.006 285.885);
+  --dark-neutral-950: oklch(14.1% 0.005 285.823);
+  --color-stone-50: var(--dark-neutral-50);
+  --color-stone-100: var(--dark-neutral-100);
+  --color-stone-200: var(--dark-neutral-200);
+  --color-stone-300: var(--dark-neutral-300);
+  --color-stone-400: var(--dark-neutral-400);
+  --color-stone-500: var(--dark-neutral-500);
+  --color-stone-600: var(--dark-neutral-600);
+  --color-stone-700: var(--dark-neutral-700);
+  --color-stone-800: var(--dark-neutral-800);
+  --color-stone-900: var(--dark-neutral-900);
+  --color-stone-950: var(--dark-neutral-950);
+  --color-gray-50: var(--dark-neutral-50);
+  --color-gray-100: var(--dark-neutral-100);
+  --color-gray-200: var(--dark-neutral-200);
+  --color-gray-300: var(--dark-neutral-300);
+  --color-gray-400: var(--dark-neutral-400);
+  --color-gray-500: var(--dark-neutral-500);
+  --color-gray-600: var(--dark-neutral-600);
+  --color-gray-700: var(--dark-neutral-700);
+  --color-gray-800: var(--dark-neutral-800);
+  --color-gray-900: var(--dark-neutral-900);
+  --color-gray-950: var(--dark-neutral-950);
+  --color-slate-50: var(--dark-neutral-50);
+  --color-slate-100: var(--dark-neutral-100);
+  --color-slate-200: var(--dark-neutral-200);
+  --color-slate-300: var(--dark-neutral-300);
+  --color-slate-400: var(--dark-neutral-400);
+  --color-slate-500: var(--dark-neutral-500);
+  --color-slate-600: var(--dark-neutral-600);
+  --color-slate-700: var(--dark-neutral-700);
+  --color-slate-800: var(--dark-neutral-800);
+  --color-slate-900: var(--dark-neutral-900);
+  --color-slate-950: var(--dark-neutral-950);
 }
 
 @layer utilities {

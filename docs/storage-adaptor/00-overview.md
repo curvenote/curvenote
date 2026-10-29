@@ -21,7 +21,6 @@ SCMS uses a single abstraction, **`IStorageProvider`**, with three implementatio
 | **Admin / ops** | `summarise().providerType`, **`consoleUrl()`** per provider |
 | **Uploads** | Server returns **`SignedUploadResult`** (`protocol`: `gcs-resumable` \| `put`); clients branch (see [03-upload-protocol.md](./03-upload-protocol.md)) |
 | **Config** | `api.storage` with provider-specific blocks; legacy **`storageSASecretKeyfile`** still resolves to GCS ([04-config-schema.md](./04-config-schema.md)) |
-| **Cross-cloud migration** | Optional multi-provider / read-fallback design only — [09-migration-extension.md](./09-migration-extension.md) |
 | **Private CDN signing** | Google Cloud CDN URL-prefix signing in production for some deployments; Azure/AWS edge parity is a **known limitation** — [11-cdn-edge-limitations.md](./11-cdn-edge-limitations.md) |
 
 ## Document index
@@ -36,6 +35,5 @@ SCMS uses a single abstraction, **`IStorageProvider`**, with three implementatio
 | [06-s3-provider.md](./06-s3-provider.md) | Presigned URLs, CloudFront vs origin, CORS |
 | [07-cdn-signing.md](./07-cdn-signing.md) | **`getSignedCDNQuery`**, GCS CDN format, other clouds |
 | [08-admin-route.md](./08-admin-route.md) | System storage admin route behavior |
-| [09-migration-extension.md](./09-migration-extension.md) | Optional cross-provider migration (not implemented) |
 | [10-module-reference.md](./10-module-reference.md) | Source file map and responsibilities |
 | [11-cdn-edge-limitations.md](./11-cdn-edge-limitations.md) | **`cdn_query`** / prefix signing parity vs blob signing |

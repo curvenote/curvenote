@@ -27,3 +27,19 @@ export function hyphenatedToDate(date: string): Date {
   const day = Number(date.split('-')[2]);
   return new Date(year, month, day);
 }
+
+/**
+ * Inclusive upper bound expressed as the start of the next day, so
+ * `date < toExclusiveDateUpperBound(to)` matches all timestamps within `to`.
+ * Built from UTC components so it never depends on the server timezone —
+ * the comparison happens against ISO-string columns that always sort
+ * chronologically by lexicographic order.
+ */
+export function toExclusiveDateUpperBound(toIsoDate: string): string {
+  const next = new Date(`${toIsoDate}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  const y = next.getUTCFullYear();
+  const m = String(next.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(next.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}

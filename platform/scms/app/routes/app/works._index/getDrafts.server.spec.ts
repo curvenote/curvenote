@@ -14,11 +14,11 @@ const options: WorkCreateOption[] = [
     extensionId: 'foundry',
   },
   {
-    id: 'pmc-deposit',
-    label: 'PMC Deposit',
-    metadataKey: 'pmc',
-    startPath: '/app/works/pmc',
-    extensionId: 'pmc',
+    id: 'deposit-form',
+    label: 'Deposit',
+    metadataKey: 'deposit',
+    startPath: '/app/works/deposit',
+    extensionId: 'deposit-ext',
   },
 ];
 
@@ -46,7 +46,7 @@ describe('isValidDraftForReuse', () => {
     expect(
       isValidDraftForReuse(
         {
-          versions: [{ metadata: { pmc: {}, checks: { enabled: [] } } }],
+          versions: [{ metadata: { deposit: {}, checks: { enabled: [] } } }],
         },
         options,
       ),

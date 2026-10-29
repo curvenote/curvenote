@@ -22,6 +22,7 @@ import {
   validateWorkflows,
   registerExtensionWorkflows,
   registerExtensionsForNavigation,
+  getEnabledExtensionConfigs,
   ClientOnly,
 } from '@curvenote/scms-core';
 import { useEffect } from 'react';
@@ -241,39 +242,35 @@ export const loader = async (args: Route.LoaderArgs) => {
   // Create safe extension data that only includes capability flags and names
   const safeExtensionsData: Record<string, { name: string; capabilities: string[] }> = {};
 
-  if (ctx.$config.app?.extensions) {
-    Object.entries(ctx.$config.app.extensions).forEach(([name, config]) => {
-      if (config && typeof config === 'object') {
-        // Extract only the top-level boolean capability flags
-        const capabilities: string[] = [];
-        const knownCapabilities = [
-          'dataModels',
-          'inboundEmail',
-          'navigation',
-          'routes',
-          'task',
-          'workflows',
-          'checks',
-        ];
+  Object.entries(getEnabledExtensionConfigs(ctx.$config)).forEach(([name, config]) => {
+    // Extract only the top-level boolean capability flags
+    const capabilities: string[] = [];
+    const knownCapabilities = [
+      'dataModels',
+      'inboundEmail',
+      'navigation',
+      'routes',
+      'task',
+      'workflows',
+      'checks',
+    ];
 
-        knownCapabilities.forEach((capability) => {
-          if ((config as any)[capability] === true) {
-            capabilities.push(capability);
-          }
-        });
-
-        // Special handling for inboundEmail which is an object
-        if ((config as any).inboundEmail && typeof (config as any).inboundEmail === 'object') {
-          capabilities.push('inboundEmail');
-        }
-
-        safeExtensionsData[name] = {
-          name,
-          capabilities,
-        };
+    knownCapabilities.forEach((capability) => {
+      if ((config as any)[capability] === true) {
+        capabilities.push(capability);
       }
     });
-  }
+
+    // Special handling for inboundEmail which is an object
+    if ((config as any).inboundEmail && typeof (config as any).inboundEmail === 'object') {
+      capabilities.push('inboundEmail');
+    }
+
+    safeExtensionsData[name] = {
+      name,
+      capabilities,
+    };
+  });
 
   /*
    * WARNING - extending adding new config data to this object will expose it to the client
@@ -323,6 +320,7 @@ export const loader = async (args: Route.LoaderArgs) => {
       logoDark: ctx.$config.app?.branding?.logoDark,
       icon: ctx.$config.app?.branding?.icon,
       iconDark: ctx.$config.app?.branding?.iconDark,
+      primaryNav: ctx.$config.app?.branding?.primaryNav,
       splash: ctx.$config.app?.branding?.splash,
       showLoginLink: ctx.$config.app?.branding?.showLoginLink,
       poweredBy: ctx.$config.app?.branding?.poweredBy,
@@ -411,6 +409,7 @@ export const loader = async (args: Route.LoaderArgs) => {
     'branding.logoDark',
     'branding.icon',
     'branding.iconDark',
+    'branding.primaryNav',
     'branding.favicon',
     'branding.splash',
     'branding.showLoginLink',
@@ -527,7 +526,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
         <Meta />
         <Links />
       </head>
-      <body className="h-full bg-stone-50 text-stone-800 dark:text-stone-50 dark:bg-stone-800 min-w-[330px]">
+      <body className="h-full bg-stone-50 text-stone-800 dark:text-stone-50 dark:bg-background min-w-[330px]">
         <DeploymentProvider config={clientSideConfig}>
           <ThemeProvider specifiedTheme={theme}>
             <MyUserProvider user={user} scopes={scopes}>

@@ -186,14 +186,14 @@ function SystemRoleRow({ role, availableScopes, extensionScopes }: EditorRowProp
                   className={
                     isSelected
                       ? isFallbackScope
-                        ? 'px-2 py-1 text-xs text-blue-900 bg-blue-100 rounded border border-blue-500 cursor-pointer hover:bg-blue-200 dark:border-blue-500 dark:bg-blue-900/40 dark:text-blue-100'
+                        ? 'px-2 py-1 text-xs text-blue-900 bg-blue-100 rounded border border-blue-500 cursor-pointer hover:bg-blue-200 dark:border-blue-500 dark:bg-primary/20 dark:text-blue-100'
                         : isPrivilegedScope
                           ? 'px-2 py-1 text-xs text-red-900 bg-red-100 rounded border border-red-500 cursor-pointer hover:bg-red-200 dark:border-red-500 dark:bg-red-900/40 dark:text-red-100'
                           : isExtensionScope
                             ? 'px-2 py-1 text-xs text-amber-900 bg-amber-100 rounded border border-amber-500 cursor-pointer hover:bg-amber-200 dark:border-amber-500 dark:bg-amber-900/40 dark:text-amber-100'
                             : 'px-2 py-1 text-xs text-gray-900 bg-gray-200 rounded border border-gray-500 cursor-pointer hover:bg-gray-300 dark:border-gray-500 dark:bg-gray-800 dark:text-gray-100'
                       : isFallbackScope
-                        ? 'px-2 py-1 text-xs text-blue-900 bg-blue-100 rounded border border-blue-500 cursor-pointer hover:bg-blue-200 dark:border-blue-500 dark:bg-blue-900/40 dark:text-blue-100'
+                        ? 'px-2 py-1 text-xs text-blue-900 bg-blue-100 rounded border border-blue-500 cursor-pointer hover:bg-blue-200 dark:border-blue-500 dark:bg-primary/20 dark:text-blue-100'
                         : isPrivilegedScope
                           ? 'px-2 py-1 text-xs text-red-900 bg-red-100 rounded border border-red-400 cursor-pointer hover:bg-red-200 dark:border-red-500 dark:bg-red-900/30 dark:text-red-100'
                           : isExtensionScope

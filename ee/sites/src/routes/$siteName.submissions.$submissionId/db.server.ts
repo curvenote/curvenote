@@ -5,8 +5,9 @@ import {
   getPrismaClient,
   siteWorkWorkVersionWithWorkSelect,
 } from '@curvenote/scms-server';
+import { dbGetSiteKinds } from '../../backend/kinds.db.server.js';
 import { JobStatus, type Prisma } from '@curvenote/scms-db';
-import { KnownJobTypes } from '@curvenote/scms-core';
+import { KnownJobTypes, UNFINISHED_VERSION_STATUSES } from '@curvenote/scms-core';
 import type {
   MagicLinkWithAccessCount,
   SiteAppData,
@@ -19,7 +20,7 @@ import type { TimelineCheckServiceRunRow } from '@curvenote/scms-core';
  * The details page never shows DRAFT or INCOMPLETE versions, nor their activity, as in My Works.
  * The CLI's `--draft` makes DRAFT versions, and some submissions have hundreds of them.
  */
-const visibleVersionStatus = { notIn: ['DRAFT', 'INCOMPLETE'] };
+const visibleVersionStatus = { notIn: UNFINISHED_VERSION_STATUSES };
 
 const submissionDetailVersionSelect = {
   id: true,
@@ -39,7 +40,8 @@ export type SubmissionDetailRow = {
   date_published: string | null;
   doi: string | null;
   submitted_by: { id: string; display_name: string | null };
-  kind: { id: string; name: string; content: Prisma.JsonValue };
+  kind: { id: string; name: string; content: Prisma.JsonValue; doi_content_type: string | null };
+  site: { doiConfig: { status: string } | null };
   collection: {
     id: string;
     name: string;
@@ -99,6 +101,11 @@ export type SubmissionEditorCollectionRow = {
   }[];
 };
 
+export async function dbListSiteKinds(siteId: string) {
+  const prisma = await getPrismaClient();
+  return dbGetSiteKinds(prisma, siteId);
+}
+
 export async function dbLoadSubmissionDetail(
   ctx: SiteContext,
   submissionId: string,
@@ -116,7 +123,8 @@ export async function dbLoadSubmissionDetail(
         date_published: true,
         doi: true,
         submitted_by: { select: { id: true, display_name: true } },
-        kind: { select: { id: true, name: true, content: true } },
+        kind: { select: { id: true, name: true, content: true, doi_content_type: true } },
+        site: { select: { doiConfig: { select: { status: true } } } },
         collection: {
           select: { id: true, name: true, content: true, workflow: true },
         },

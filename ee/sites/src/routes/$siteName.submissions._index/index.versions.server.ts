@@ -1,6 +1,5 @@
-import { getPrismaClient } from '@curvenote/scms-server';
+import { getPrismaClient, sites } from '@curvenote/scms-server';
 import type { Prisma } from '@curvenote/scms-db';
-import { LISTING_CARD_STATUSES } from './listing.utils.server.js';
 
 type VersionDateRow = {
   submission_id: string;
@@ -104,7 +103,7 @@ export async function dbLoadListingCardVersions(
   const rows = await prisma.submissionVersion.findMany({
     where: {
       submission_id: { in: submissionIds },
-      status: { in: LISTING_CARD_STATUSES },
+      status: { in: sites.submissions.LISTING_CARD_STATUSES },
     },
     distinct: ['submission_id'],
     orderBy: distinctVersionOrderBy,

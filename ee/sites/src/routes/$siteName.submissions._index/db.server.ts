@@ -1,14 +1,14 @@
 import type { SiteContext } from '@curvenote/scms-server';
-import { getPrismaClient } from '@curvenote/scms-server';
+import { getPrismaClient, sites } from '@curvenote/scms-server';
 import { Prisma } from '@curvenote/scms-db';
+import { toExclusiveDateUpperBound, UNFINISHED_VERSION_STATUSES } from '@curvenote/scms-core';
 import {
   dbLoadIndexVersionDates,
   dbLoadListingCardVersions,
   firstVersionTag,
   type ListingCardVersion,
 } from './index.versions.server.js';
-import { LISTING_CARD_STATUSES } from './listing.utils.server.js';
-import { toExclusiveDateUpperBound, type ListingQuery } from './listingParams.js';
+import type { ListingQuery } from './listingParams.js';
 
 /**
  * Route-local data access for the new submissions index listing.
@@ -16,9 +16,9 @@ import { toExclusiveDateUpperBound, type ListingQuery } from './listingParams.js
  * Everything here relies on the denormalised `Submission.is_listed` flag,
  * maintained by the Postgres trigger function `submission_recompute_listing_fields`
  * (see migration `20260526120000_add_submission_is_listed`). The flag is true
- * iff the submission has at least one version and no version is in DRAFT
- * or INCOMPLETE status — i.e. it is the legacy "signed" predicate, expressed
- * as a single indexable column.
+ * iff the submission has at least one version that is neither DRAFT nor
+ * INCOMPLETE, expressed as a single indexable column. A listed submission can
+ * still hold a draft (a revision in progress); the card never shows it.
  *
  * Two execution paths, sharing the same WHERE / ORDER BY composition:
  *
@@ -144,9 +144,10 @@ const INDEX_LISTING_SELECT = {
     select: { tag: { select: { id: true, name: true, label: true } } },
     orderBy: { tag: { label: 'asc' } },
   },
-  /** Newest version: the card shows it when no version is in `LISTING_CARD_STATUSES`. */
+  /** Newest finished version: the card shows it when no version is in `LISTING_CARD_STATUSES`. */
   versions: {
     take: 1,
+    where: { status: { notIn: UNFINISHED_VERSION_STATUSES } },
     orderBy: { date_created: 'desc' },
     select: {
       status: true,
@@ -258,73 +259,25 @@ function buildListingRawSqlWhere(siteId: string, query: ListingQuery): Prisma.Sq
   if (query.unpublishedOnly) {
     conds.push(Prisma.sql`s.date_published IS NULL`);
   } else {
-    const fromIso = query.from;
-    const toExclusive = query.to ? toExclusiveDateUpperBound(query.to) : undefined;
     // Postgres three-valued logic already excludes NULL `date_published`
     // from these comparisons, so no explicit `IS NOT NULL` guard is needed.
-    if (fromIso && toExclusive) {
-      conds.push(Prisma.sql`s.date_published >= ${fromIso} AND s.date_published < ${toExclusive}`);
-    } else if (fromIso) {
-      conds.push(Prisma.sql`s.date_published >= ${fromIso}`);
-    } else if (toExclusive) {
-      conds.push(Prisma.sql`s.date_published < ${toExclusive}`);
-    }
+    conds.push(...sites.submissions.dateRangeSql('s.date_published', query));
   }
   if (query.statuses.length) {
-    // Correlated subqueries for the card version's status: the newest version
-    // in LISTING_CARD_STATUSES, else the newest version. Matches the card
-    // (`cardVersion` in `dbListSubmissionsForIndex`), and returns NULL — i.e.
-    // fails the IN check — for submissions with no versions. The
+    // Correlated subquery for the card version's status, so it matches the
+    // card (`cardVersion` in `dbListSubmissionsForIndex`). It returns NULL —
+    // i.e. fails the IN check — for submissions with no versions. The
     // `is_listed = TRUE` predicate above guarantees there is at least one
-    // version, but we keep the subquery safe regardless.
-    conds.push(Prisma.sql`COALESCE(
-      (
-        SELECT sv.status FROM "SubmissionVersion" sv
-        WHERE sv.submission_id = s.id
-          AND sv.status IN (${Prisma.join(LISTING_CARD_STATUSES)})
-        ORDER BY sv.date_created DESC
-        LIMIT 1
-      ),
-      (
-        SELECT sv.status FROM "SubmissionVersion" sv
-        WHERE sv.submission_id = s.id
-        ORDER BY sv.date_created DESC
-        LIMIT 1
-      )
+    // finished version, which `cardVersionOrderSql` ranks ahead of any draft.
+    conds.push(Prisma.sql`(
+      SELECT sv.status FROM "SubmissionVersion" sv
+      WHERE sv.submission_id = s.id
+      ORDER BY ${sites.submissions.cardVersionOrderSql('sv')}
+      LIMIT 1
     ) IN (${Prisma.join(query.statuses)})`);
   }
   if (query.q) {
-    // Substring match across the newest version's title / authors / DOI and
-    // the underlying work's DOI. Searches all versions of the submission, not
-    // just the newest one — a hit on any version surfaces the submission.
-    // A DOI registered on the submission itself (Submission.doi) matches too.
-    //
-    // `immutable_array_to_string(authors, ' ')` MUST exactly match the
-    // expression index in the trigram migration for the planner to use it.
-    // The wrapper exists because the built-in `array_to_string` is STABLE
-    // (so it can't be used in a functional index); see the migration header
-    // for the full rationale.
-    //
-    // `%` and `_` typed by the user are passed through to ILIKE on purpose,
-    // exposed in the search box help popover. Only the escape character `\`
-    // itself is escaped so a user-supplied backslash matches literally.
-    const pattern = `%${escapeIlikePattern(query.q)}%`;
-    conds.push(Prisma.sql`(
-      s.doi ILIKE ${pattern}
-      OR EXISTS (
-        SELECT 1
-        FROM "SubmissionVersion" sv
-        JOIN "WorkVersion" wv ON wv.id = sv.work_version_id
-        LEFT JOIN "Work" w ON w.id = wv.work_id
-        WHERE sv.submission_id = s.id
-          AND (
-            wv.title ILIKE ${pattern}
-            OR wv.doi ILIKE ${pattern}
-            OR w.doi ILIKE ${pattern}
-            OR immutable_array_to_string(wv.authors, ' ') ILIKE ${pattern}
-          )
-      )
-    )`);
+    conds.push(sites.submissions.submissionSearchSql('s', query.q));
   }
   return Prisma.join(conds, ' AND ');
 }
@@ -341,16 +294,6 @@ function buildListingRawSqlOrderBy(query: ListingQuery): Prisma.Sql {
         `buildListingRawSqlOrderBy: sort '${query.sort}' awaits denormalisation slice`,
       );
   }
-}
-
-/**
- * Escape only the ILIKE escape character itself (`\`) so a user-supplied
- * backslash matches literally. `%` and `_` are intentionally passed through
- * to Postgres — the help popover next to the search box documents that they
- * act as ILIKE wildcards (any sequence / any single character respectively).
- */
-function escapeIlikePattern(q: string): string {
-  return q.replace(/\\/g, '\\\\');
 }
 
 /* -----------------------------------------------------------------------------

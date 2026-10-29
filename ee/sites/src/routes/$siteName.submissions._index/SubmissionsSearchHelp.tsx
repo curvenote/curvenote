@@ -1,6 +1,5 @@
 import { Info } from 'lucide-react';
-import { cn, primitives } from '@curvenote/scms-core';
-import { LISTING_SEARCH_MIN_LENGTH } from './listingParams.js';
+import { cn, primitives, ui } from '@curvenote/scms-core';
 
 interface SubmissionsSearchHelpProps {
   className?: string;
@@ -43,7 +42,7 @@ export function SubmissionsSearchHelp({ className }: SubmissionsSearchHelpProps)
             <li className="flex gap-2 items-start">
               <span aria-hidden className="mt-1 size-1.5 shrink-0 rounded-full bg-gray-400" />
               <span>
-                Type at least <span className="font-medium">{LISTING_SEARCH_MIN_LENGTH}</span>{' '}
+                Type at least <span className="font-medium">{ui.LISTING_SEARCH_MIN_LENGTH}</span>{' '}
                 characters.
               </span>
             </li>

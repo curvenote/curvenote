@@ -20,50 +20,54 @@ import {
 } from './workCreateOptions.js';
 import { resolveWorkCreateOptionFromMetadata } from './resolveWorkCreateOption.js';
 
-const pmcOption: WorkCreateOption = {
-  id: 'pmc-deposit',
-  label: 'PMC Deposit',
-  metadataKey: 'pmc',
-  startPath: '/app/works/pmc',
+const depositOption: WorkCreateOption = {
+  id: 'deposit-form',
+  label: 'Deposit',
+  metadataKey: 'deposit',
+  startPath: '/app/works/deposit',
   mode: 'standalone',
-  extensionId: 'pmc',
+  extensionId: 'deposit-ext',
 };
 
-const MockPmcIcon = () => null;
+const MockDepositIcon = () => null;
 
 const mockExtensions: ClientExtension[] = [
   {
-    id: 'pmc',
-    name: 'PMC',
-    description: 'PMC',
+    id: 'deposit-ext',
+    name: 'Deposit',
+    description: 'Deposit',
     registerNavigation: () => [],
     getWorkCreateOptions: () => [
       {
-        id: 'pmc-deposit',
-        label: 'PMC Deposit',
-        metadataKey: 'pmc',
-        startPath: '/app/works/pmc',
-        icon: MockPmcIcon,
+        id: 'deposit-form',
+        label: 'Deposit',
+        metadataKey: 'deposit',
+        startPath: '/app/works/deposit',
+        icon: MockDepositIcon,
       },
     ],
-    getIcons: () => [{ id: 'pmc', component: MockPmcIcon, tags: ['default'] }],
+    getIcons: () => [{ id: 'deposit-ext', component: MockDepositIcon, tags: ['default'] }],
   },
 ];
 
 describe('getExtensionWorkCreateOptions', () => {
   it('includes extension options when routes are enabled', () => {
-    const options = getExtensionWorkCreateOptions({ pmc: { routes: true } }, mockExtensions, [
-      'app:works:upload',
-    ]);
+    const options = getExtensionWorkCreateOptions(
+      { 'deposit-ext': { routes: true } },
+      mockExtensions,
+      ['app:works:upload'],
+    );
     expect(options).toHaveLength(1);
-    expect(options[0]?.id).toBe('pmc-deposit');
-    expect(options[0]?.extensionId).toBe('pmc');
+    expect(options[0]?.id).toBe('deposit-form');
+    expect(options[0]?.extensionId).toBe('deposit-ext');
   });
 
   it('excludes extension options when routes are disabled', () => {
-    const options = getExtensionWorkCreateOptions({ pmc: { routes: false } }, mockExtensions, [
-      'app:works:upload',
-    ]);
+    const options = getExtensionWorkCreateOptions(
+      { 'deposit-ext': { routes: false } },
+      mockExtensions,
+      ['app:works:upload'],
+    );
     expect(options).toHaveLength(0);
   });
 });
@@ -75,8 +79,12 @@ describe('getAvailableWorkCreateOptions', () => {
   });
 
   it('merges Article with enabled extension options', () => {
-    const options = getAvailableWorkCreateOptions({ pmc: { routes: true } }, mockExtensions, []);
-    expect(options.map((o) => o.id)).toEqual(['pmc-deposit', 'article']);
+    const options = getAvailableWorkCreateOptions(
+      { 'deposit-ext': { routes: true } },
+      mockExtensions,
+      [],
+    );
+    expect(options.map((o) => o.id)).toEqual(['deposit-form', 'article']);
   });
 
   it('includes Check My Work when checks feature scope is present', () => {
@@ -90,10 +98,12 @@ describe('getAvailableWorkCreateOptions', () => {
   });
 
   it('sorts sortLast options after extension and other built-in options', () => {
-    const options = getAvailableWorkCreateOptions({ pmc: { routes: true } }, mockExtensions, [
-      'app:works:checks:feature',
-    ]);
-    expect(options.map((o) => o.id)).toEqual(['check', 'pmc-deposit', 'article']);
+    const options = getAvailableWorkCreateOptions(
+      { 'deposit-ext': { routes: true } },
+      mockExtensions,
+      ['app:works:checks:feature'],
+    );
+    expect(options.map((o) => o.id)).toEqual(['check', 'deposit-form', 'article']);
   });
 });
 
@@ -102,57 +112,57 @@ describe('resolveWorkCreateOptionFromMetadata', () => {
     const resolved = resolveWorkCreateOptionFromMetadata({ checks: { enabled: [] } }, [
       BUILTIN_ARTICLE_WORK_CREATE_OPTION,
       BUILTIN_CHECK_WORK_CREATE_OPTION,
-      pmcOption,
+      depositOption,
     ]);
     expect(resolved.id).toBe(BUILTIN_ARTICLE_WORK_CREATE_OPTION_ID);
   });
 
-  it('selects PMC when metadata.pmc is present', () => {
-    const resolved = resolveWorkCreateOptionFromMetadata({ pmc: { title: 'Example' } }, [
+  it('selects the deposit form when metadata.deposit is present', () => {
+    const resolved = resolveWorkCreateOptionFromMetadata({ deposit: { title: 'Example' } }, [
       BUILTIN_ARTICLE_WORK_CREATE_OPTION,
-      pmcOption,
+      depositOption,
     ]);
-    expect(resolved.id).toBe('pmc-deposit');
+    expect(resolved.id).toBe('deposit-form');
   });
 
   it('prefers extension metadata over Article frontmatter key', () => {
     const resolved = resolveWorkCreateOptionFromMetadata(
-      { pmc: {}, 'frontmatter.myst': { title: 'Article' } },
-      [BUILTIN_ARTICLE_WORK_CREATE_OPTION, pmcOption],
+      { deposit: {}, 'frontmatter.myst': { title: 'Article' } },
+      [BUILTIN_ARTICLE_WORK_CREATE_OPTION, depositOption],
     );
-    expect(resolved.id).toBe('pmc-deposit');
+    expect(resolved.id).toBe('deposit-form');
   });
 });
 
 describe('getAllRegisteredWorkCreateOptions', () => {
   it('returns extension options regardless of routes config', () => {
     const options = getAllRegisteredWorkCreateOptions(mockExtensions);
-    expect(options.map((o) => o.id)).toEqual(['pmc-deposit']);
-    expect(options[0]?.extensionId).toBe('pmc');
+    expect(options.map((o) => o.id)).toEqual(['deposit-form']);
+    expect(options[0]?.extensionId).toBe('deposit-ext');
   });
 });
 
 describe('resolveCreateNewVersionOption', () => {
-  it('returns the available extension option for PMC metadata', () => {
+  it('returns the available extension option for deposit metadata', () => {
     const result = resolveCreateNewVersionOption(
-      { pmc: { title: 'Example' } },
-      { pmc: { routes: true } },
+      { deposit: { title: 'Example' } },
+      { 'deposit-ext': { routes: true } },
       mockExtensions,
       ['app:works:upload'],
     );
-    expect(result).toEqual({ ok: true, option: expect.objectContaining({ id: 'pmc-deposit' }) });
+    expect(result).toEqual({ ok: true, option: expect.objectContaining({ id: 'deposit-form' }) });
   });
 
-  it('returns 403 when PMC metadata implies PMC but routes are disabled', () => {
+  it('returns 403 when deposit metadata implies the deposit form but routes are disabled', () => {
     const result = resolveCreateNewVersionOption(
-      { pmc: { title: 'Example' } },
-      { pmc: { routes: false } },
+      { deposit: { title: 'Example' } },
+      { 'deposit-ext': { routes: false } },
       mockExtensions,
       ['app:works:upload'],
     );
     expect(result).toEqual({
       ok: false,
-      error: 'The "PMC Deposit" create flow is not available.',
+      error: 'The "Deposit" create flow is not available.',
       status: 403,
     });
   });
@@ -160,7 +170,7 @@ describe('resolveCreateNewVersionOption', () => {
   it('falls back to Article for non-extension metadata', () => {
     const result = resolveCreateNewVersionOption(
       { checks: { enabled: [] } },
-      { pmc: { routes: true } },
+      { 'deposit-ext': { routes: true } },
       mockExtensions,
       [],
     );
@@ -181,19 +191,21 @@ describe('invokeExtensionCreateWorkVersion', () => {
   });
 
   it('returns null when no matching extension is registered', async () => {
-    await expect(invokeExtensionCreateWorkVersion([], 'pmc', args)).resolves.toBeNull();
+    await expect(invokeExtensionCreateWorkVersion([], 'deposit-ext', args)).resolves.toBeNull();
   });
 
   it('returns null when the extension has no createWorkVersion handler', async () => {
     const extensions: ServerExtension[] = [
       {
-        id: 'pmc',
-        name: 'PMC',
-        description: 'PMC',
+        id: 'deposit-ext',
+        name: 'Deposit',
+        description: 'Deposit',
         registerNavigation: () => [],
       },
     ];
-    await expect(invokeExtensionCreateWorkVersion(extensions, 'pmc', args)).resolves.toBeNull();
+    await expect(
+      invokeExtensionCreateWorkVersion(extensions, 'deposit-ext', args),
+    ).resolves.toBeNull();
   });
 
   it('dispatches to the matching extension handler', async () => {
@@ -204,15 +216,17 @@ describe('invokeExtensionCreateWorkVersion', () => {
     }));
     const extensions: ServerExtension[] = [
       {
-        id: 'pmc',
-        name: 'PMC',
-        description: 'PMC',
+        id: 'deposit-ext',
+        name: 'Deposit',
+        description: 'Deposit',
         registerNavigation: () => [],
         createWorkVersion,
       },
     ];
 
-    await expect(invokeExtensionCreateWorkVersion(extensions, 'pmc', args)).resolves.toEqual({
+    await expect(
+      invokeExtensionCreateWorkVersion(extensions, 'deposit-ext', args),
+    ).resolves.toEqual({
       success: true,
       workVersionId: 'work-version-1',
       redirectPath: '/deposit',
@@ -223,7 +237,11 @@ describe('invokeExtensionCreateWorkVersion', () => {
 
 describe('toSerializableWorkCreateOptions / hydrateWorkCreateOptions', () => {
   it('strips icon from loader payload and re-attaches from client extension registry', () => {
-    const full = getAvailableWorkCreateOptions({ pmc: { routes: true } }, mockExtensions, []);
+    const full = getAvailableWorkCreateOptions(
+      { 'deposit-ext': { routes: true } },
+      mockExtensions,
+      [],
+    );
     const serialized = toSerializableWorkCreateOptions(full);
 
     expect(serialized.every((option) => !('icon' in option))).toBe(true);
@@ -232,7 +250,7 @@ describe('toSerializableWorkCreateOptions / hydrateWorkCreateOptions', () => {
     expect(hydrated.find((o) => o.id === 'article')?.icon).toBe(
       BUILTIN_ARTICLE_WORK_CREATE_OPTION.icon,
     );
-    expect(hydrated.find((o) => o.id === 'pmc-deposit')?.icon).toBe(MockPmcIcon);
+    expect(hydrated.find((o) => o.id === 'deposit-form')?.icon).toBe(MockDepositIcon);
   });
 
   it('falls back to extension default icon when option omits icon in getWorkCreateOptions', () => {
@@ -241,24 +259,24 @@ describe('toSerializableWorkCreateOptions / hydrateWorkCreateOptions', () => {
         ...mockExtensions[0]!,
         getWorkCreateOptions: () => [
           {
-            id: 'pmc-deposit',
-            label: 'PMC Deposit',
-            metadataKey: 'pmc',
-            startPath: '/app/works/pmc',
+            id: 'deposit-form',
+            label: 'Deposit',
+            metadataKey: 'deposit',
+            startPath: '/app/works/deposit',
           },
         ],
       },
     ];
     const serialized = toSerializableWorkCreateOptions([
       {
-        id: 'pmc-deposit',
-        label: 'PMC Deposit',
-        metadataKey: 'pmc',
-        startPath: '/app/works/pmc',
-        extensionId: 'pmc',
+        id: 'deposit-form',
+        label: 'Deposit',
+        metadataKey: 'deposit',
+        startPath: '/app/works/deposit',
+        extensionId: 'deposit-ext',
       },
     ]);
     const hydrated = hydrateWorkCreateOptions(serialized, extensionsWithoutOptionIcon);
-    expect(hydrated[0]?.icon).toBe(MockPmcIcon);
+    expect(hydrated[0]?.icon).toBe(MockDepositIcon);
   });
 });

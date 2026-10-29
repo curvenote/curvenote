@@ -1,3 +1,4 @@
+import { CircleCheck } from 'lucide-react';
 import { ui } from '@curvenote/scms-core';
 import type { DepositIssue } from '../../backend/deposit/types.js';
 
@@ -26,21 +27,14 @@ type ReadyAlertProps = {
   warnings: DepositIssue[];
 };
 
-/** The design has no slot for warnings, so they ride on the ready callout. */
+/** One line when nothing is missing; warnings get a callout of their own. */
 export function ReadyAlert({ warnings }: ReadyAlertProps) {
   if (warnings.length === 0) {
     return (
-      <ui.SimpleAlert
-        type="success"
-        size="compact"
-        message={
-          <>
-            <strong>Ready to register</strong>
-            <br />
-            All required information is available.
-          </>
-        }
-      />
+      <p className="flex gap-2 items-center text-sm text-success">
+        <CircleCheck className="w-4 h-4 shrink-0" aria-hidden />
+        All required information is available.
+      </p>
     );
   }
   const aboutAnAuthor = (issue: DepositIssue) => issue.path?.startsWith('authors[') ?? false;

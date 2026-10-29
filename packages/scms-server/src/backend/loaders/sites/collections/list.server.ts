@@ -3,6 +3,7 @@ import type { SiteContext } from '../../../context.site.server.js';
 import type { ModifyUrl } from '../../types.js';
 import { getPrismaClient } from '../../../prisma.server.js';
 import type { Prisma } from '@curvenote/scms-db';
+import { UNFINISHED_VERSION_STATUSES } from '@curvenote/scms-core';
 import { formatCollectionDTO } from './get.server.js';
 
 async function dbListCollections(ctx: SiteContext, where: Prisma.CollectionWhereInput) {
@@ -30,7 +31,7 @@ async function dbListCollections(ctx: SiteContext, where: Prisma.CollectionWhere
               versions: {
                 some: {
                   status: {
-                    notIn: ['DRAFT', 'INCOMPLETE'],
+                    notIn: UNFINISHED_VERSION_STATUSES,
                   },
                 },
               },

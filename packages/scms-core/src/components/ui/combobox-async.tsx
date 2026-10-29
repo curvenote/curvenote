@@ -15,25 +15,15 @@ import {
 } from './command.js';
 import { Popover, PopoverContent, PopoverTrigger } from './popover.js';
 import type { ComboBoxOption } from './combobox.js';
-
-// Debounce utility function
-function debounce<T extends (...args: any[]) => any>(
-  func: T,
-  wait: number,
-): (...args: Parameters<T>) => void {
-  let timeout: NodeJS.Timeout;
-  return (...args: Parameters<T>) => {
-    clearTimeout(timeout);
-    timeout = setTimeout(() => func(...args), wait);
-  };
-}
+import { createDebouncedSearch, type AsyncSearchState } from './combobox-async.utils.js';
 
 /** 'button' = click button to open popover, then type inside (default). 'inline' = type directly in the box; dropdown appears below with arrow-key select. */
 export type AsyncComboBoxTriggerMode = 'button' | 'inline';
 
 export interface AsyncComboBoxProps {
   value?: string;
-  onValueChange: (value: string) => void;
+  /** `option` is the picked option; it is absent when the selection is cleared. */
+  onValueChange: (value: string, option?: ComboBoxOption) => void;
   onSearch: (query: string) => Promise<ComboBoxOption[]>;
   placeholder?: string;
   searchPlaceholder?: string;
@@ -106,11 +96,22 @@ export function AsyncComboBox({
     },
     [controlledSearchValue, internalSearchValue, onSearchChange],
   );
-  const [options, setOptions] = React.useState<ComboBoxOption[]>(initialOptions);
-  const [isLoading, setIsLoading] = React.useState(false);
-  const displayOptions = externalOptions !== undefined ? externalOptions : options;
-  const displayLoading = externalLoading !== undefined ? externalLoading : isLoading;
-  const [searchError, setSearchError] = React.useState<string | null>(null);
+  const [search, setSearch] = React.useState<AsyncSearchState>({
+    loading: false,
+    options: initialOptions,
+    error: null,
+    query: '',
+  });
+  const patchSearch = React.useCallback(
+    (patch: Partial<AsyncSearchState>) => setSearch((prev) => ({ ...prev, ...patch })),
+    [],
+  );
+  const displayOptions = externalOptions !== undefined ? externalOptions : search.options;
+  const displayLoading =
+    externalLoading !== undefined
+      ? externalLoading
+      : search.loading || search.query !== searchValue;
+  const searchError = search.error;
   const [selectedOption, setSelectedOption] = React.useState<ComboBoxOption | null>(() => {
     // Initialize selectedOption if we have a value and initial options
     if (value && initialOptions.length > 0) {
@@ -122,30 +123,9 @@ export function AsyncComboBox({
   const inputRef = React.useRef<HTMLInputElement>(null);
   const closeTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Debounced search function
-  const debouncedSearch = React.useCallback(
-    debounce(async (query: string) => {
-      if (query.length < minSearchLength) {
-        setOptions([]);
-        setSearchError(null);
-        return;
-      }
-
-      setIsLoading(true);
-      setSearchError(null);
-
-      try {
-        const results = await onSearch(query);
-        setOptions(Array.isArray(results) ? results : []);
-      } catch (err) {
-        console.error('Search failed:', err);
-        setOptions([]);
-        setSearchError(err instanceof Error ? err.message : 'Search failed. Please try again.');
-      } finally {
-        setIsLoading(false);
-      }
-    }, 300),
-    [onSearch, minSearchLength],
+  const debouncedSearch = React.useMemo(
+    () => createDebouncedSearch(onSearch, { minSearchLength, wait: 300, onChange: patchSearch }),
+    [onSearch, minSearchLength, patchSearch],
   );
 
   // Trigger search when search value changes (skip when parent provides externalOptions)
@@ -173,7 +153,7 @@ export function AsyncComboBox({
     if (hadValue && hasNoValue) {
       setSearchValue('');
       setSelectedOption(null);
-      setSearchError(null);
+      patchSearch({ error: null });
     }
     prevValueRef.current = value;
   }, [value]);
@@ -187,7 +167,7 @@ export function AsyncComboBox({
   const handleOpen = () => {
     const newOpen = !open;
     setOpen(newOpen);
-    setSearchError(null);
+    patchSearch({ error: null });
 
     // When opening, focus the input but don't set search value
     if (newOpen) {
@@ -210,7 +190,7 @@ export function AsyncComboBox({
   const handleInputChange = (newValue: string) => {
     setSearchValue(newValue);
     setSelectedOption(null);
-    setSearchError(null);
+    patchSearch({ error: null });
     onSearchChange?.(newValue);
   };
 
@@ -229,14 +209,14 @@ export function AsyncComboBox({
     }
     const option = displayOptions.find((opt) => opt.value === optionValue);
     if (option) {
-      onValueChange(optionValue);
+      onValueChange(optionValue, option);
       // Clear any validation errors when a new option is selected
-      setSearchError(null);
+      patchSearch({ error: null });
       onErrorClear?.();
     }
     setOpen(false);
     setSearchValue('');
-    setSearchError(null);
+    patchSearch({ error: null });
     // When value is empty (e.g. "add another" pattern), keep selection cleared so input shows empty and is ready to type
     const isEmptyValue = value === '' || value === undefined;
     if (isEmptyValue) {
@@ -259,7 +239,7 @@ export function AsyncComboBox({
     }
     onValueChange('');
     setSelectedOption(null);
-    setSearchError(null);
+    patchSearch({ error: null });
     onErrorClear?.();
     setOpen(false);
     setSearchValue('');
@@ -288,7 +268,7 @@ export function AsyncComboBox({
       closeTimeoutRef.current = null;
     }
     setOpen(true);
-    setSearchError(null);
+    patchSearch({ error: null });
     // In uncontrolled mode, mirror text-input behavior:
     // if there is a selected value, show it in the input while focused.
     if (controlledSearchValue === undefined) {
@@ -337,7 +317,7 @@ export function AsyncComboBox({
             onValueChange={(v) => {
               setSearchValue(v);
               setSelectedOption(null);
-              setSearchError(null);
+              patchSearch({ error: null });
               onSearchChange?.(v);
             }}
             onFocus={handleInlineFocus}

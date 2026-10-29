@@ -1,5 +1,6 @@
 import type { Prisma } from '@curvenote/scms-db';
 import { getPrismaClient } from '@curvenote/scms-server';
+import { UNFINISHED_VERSION_STATUSES } from '@curvenote/scms-core';
 import { uuidv7 } from 'uuidv7';
 
 export async function dbCollectionExists(siteName: string, where: Prisma.CollectionWhereInput) {
@@ -51,7 +52,7 @@ export async function dbListCollections(siteId: string, tx?: Prisma.TransactionC
               versions: {
                 some: {
                   status: {
-                    notIn: ['DRAFT', 'INCOMPLETE'],
+                    notIn: UNFINISHED_VERSION_STATUSES,
                   },
                 },
               },

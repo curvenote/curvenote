@@ -1,7 +1,7 @@
-import { ListingMultiSelectChip, type ListingMultiSelectOption } from './ListingMultiSelectChip.js';
+import { ui } from '@curvenote/scms-core';
 
 interface SubmissionsTagFilterProps {
-  tags: ListingMultiSelectOption[];
+  tags: ui.MultiSelectChipOption[];
   className?: string;
 }
 
@@ -15,7 +15,7 @@ interface SubmissionsTagFilterProps {
  */
 export function SubmissionsTagFilter({ tags, className }: SubmissionsTagFilterProps) {
   return (
-    <ListingMultiSelectChip
+    <ui.ListingMultiSelectChip
       paramKey="tagIds"
       label="Tags"
       searchPlaceholder="Search tags..."

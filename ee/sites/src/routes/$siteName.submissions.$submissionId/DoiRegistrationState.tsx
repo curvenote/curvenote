@@ -7,7 +7,7 @@ import type {
 } from '../../backend/registration/failure.js';
 import { CurvenoteSupportLink } from '../../components/ContactCurvenote.js';
 import { DoiLink } from './DoiLink.js';
-import type { RegisterDoiFetcher } from './DoiRow.js';
+import type { RegisterDoiFetcher } from './RegisterDoiFetcher.js';
 import type { DoiRegistrationView } from './types.js';
 import { SUBMISSION_DETAIL_FORM_ACTIONS } from './SubmissionDetails.utils.js';
 

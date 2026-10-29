@@ -64,7 +64,7 @@ export type CheckResult = {
   file?: string;
   /** Node position with line/column information if available */
   position?: Position;
-  /** Setting `optional` will override the journals choices when the checks are combined */
+  /** Setting `optional: true` makes a failure optional even if the journal requires the check; a result cannot make an optional check required */
   optional?: boolean;
   /** If the cause of an error or failure has a known ID, list it here */
   cause?: string;

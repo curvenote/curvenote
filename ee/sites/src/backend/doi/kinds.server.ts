@@ -2,7 +2,8 @@ import { DOI_CONTENT_TYPE } from '@curvenote/scms-core';
 import type { DoiContentType } from '@curvenote/scms-core';
 import { commitDoiWrite, dbGetDoiConfig, toDTO } from './db.server.js';
 import { DOI_ERRORS, STALE } from './errors.js';
-import { dbGetSiteKinds, dbSetKindContentType } from './kinds.db.server.js';
+import { dbGetSiteKinds } from '../kinds.db.server.js';
+import { dbSetKindContentType } from './kinds.db.server.js';
 import { dbGetJournal } from './journal.db.server.js';
 import type { DoiActor, DoiDeps, DoiFailure, DoiResult } from './types.js';
 

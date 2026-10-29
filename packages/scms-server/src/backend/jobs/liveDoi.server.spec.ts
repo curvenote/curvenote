@@ -26,7 +26,11 @@ const siteAdmin = {
   system_scopes: [],
   site_roles: [],
 } as unknown as UserWithRolesDBO;
-const systemAdmin = { ...siteAdmin, system_scopes: [scopes.system.admin] } as UserWithRolesDBO;
+const systemAdmin = {
+  ...siteAdmin,
+  system_role: 'ADMIN',
+  system_scopes: [scopes.system.admin],
+} as UserWithRolesDBO;
 
 async function rejection(promise: Promise<unknown>) {
   return promise.then(

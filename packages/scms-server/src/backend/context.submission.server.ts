@@ -109,6 +109,9 @@ export async function withScopedSubmissionContext<
   const site = await dbGetSite(siteName);
   const submission = await dbGetSubmission({ id: submissionId });
   if (!site || !site.metadata || !submission) throw error404();
+  // URL site must own the submission — checked before scopes so a cross-site request
+  // cannot learn whether the submission exists
+  if (submission.site_id !== site.id) throw error404();
 
   // TODO: add work to submission and validate
   const workId = submission.work_id ?? submission.versions[0]?.work_version?.work_id;
@@ -140,7 +143,7 @@ export async function withScopedSubmissionContext<
   }
   const work = await dbGetWork(workId);
   // Work does not exist
-  if (!work) throw error404;
+  if (!work) throw error404();
 
   return new SubmissionContext(ctx, site, work, submission);
 }
@@ -176,6 +179,8 @@ export async function withAppSubmissionContext<T extends LoaderFunctionArgs | Ac
   const site = await dbGetSite(siteName);
   const submission = await dbGetSubmission({ id: submissionId });
   if (!site || !site.metadata || !submission) throw throwRedirectOr404(opts);
+  // URL site must own the submission
+  if (submission.site_id !== site.id) throw throwRedirectOr404(opts);
   const workId = submission.work_id ?? submission.versions[0]?.work_version?.work_id;
   let userAccess = false;
   // Determine if user has access to the submission from the work.

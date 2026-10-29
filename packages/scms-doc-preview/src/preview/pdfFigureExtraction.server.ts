@@ -240,7 +240,7 @@ export async function extractPdfFigureAttachments(
       }
     }
   } finally {
-    await pdfDocument.destroy();
+    await loadingTask.destroy();
   }
 
   return attachments;

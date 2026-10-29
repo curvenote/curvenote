@@ -31,7 +31,11 @@ import {
 } from './actionHelpers.server.js';
 import { actionAssignTag, actionRemoveTag } from './tags.server.js';
 import { actionRegisterDoi } from './doi.server.js';
-import { SUBMISSION_DETAIL_FORM_ACTIONS } from './SubmissionDetails.utils.js';
+import {
+  registerDoiDialogDetails,
+  revalidatesAfterFailure,
+  SUBMISSION_DETAIL_FORM_ACTIONS,
+} from './SubmissionDetails.utils.js';
 import {
   actionCreateMagicLink,
   actionRevokeMagicLink,
@@ -42,8 +46,11 @@ import { useEffect, useState } from 'react';
 import { SubmissionDetails } from './SubmissionDetails.js';
 import { MagicLinks } from './MagicLinks.js';
 import { SubmissionSummaryCard } from './SubmissionSummaryCard.js';
+import { HeaderRegisterDoi } from './HeaderRegisterDoi.js';
+import { RegisterDoiToast } from './RegisterDoiFetcher.js';
 import { SubmissionMediaSection } from './SubmissionMediaSection.js';
 import { SubmissionVersionTimeline } from './SubmissionVersionTimeline.js';
+import { useSitesCrumb } from '../../sitesCrumb.js';
 
 export const loader = async (args: LoaderFunctionArgs): Promise<SubmissionDetailPageData> => {
   const ctx = await withAppSiteContext(args, [scopes.site.submissions.read], {
@@ -91,6 +98,10 @@ export async function action(args: ActionFunctionArgs) {
       { status: 401 },
     );
   }
+  const { submissionId } = args.params;
+  if (!submissionId) {
+    return data({ error: 'Missing submissionId' }, { status: 400 });
+  }
   const formData = await args.request.formData();
   const formAction = formData.get('formAction') as string | null;
   if (typeof formAction !== 'string' || formAction.length === 0) {
@@ -104,7 +115,7 @@ export async function action(args: ActionFunctionArgs) {
   } else if (formAction === 'slug-set-primary') {
     return actionSetPrimarySlug(ctx, args, formData);
   } else if (formAction === 'set-kind') {
-    return actionSetKind(ctx, args, formData);
+    return actionSetKind(ctx, submissionId, formData);
   } else if (formAction === 'set-collection') {
     return actionSetCollection(ctx, args, formData);
   } else if (formAction === 'set-date-published') {
@@ -122,27 +133,23 @@ export async function action(args: ActionFunctionArgs) {
   } else if (formAction === 'magic-link-delete') {
     return actionDeleteMagicLink(ctx, args, formData);
   } else if (formAction === SUBMISSION_DETAIL_FORM_ACTIONS.registerDoi) {
-    return actionRegisterDoi(ctx, args.params.submissionId!);
+    return actionRegisterDoi(ctx, submissionId, formData);
   }
 
   return null;
 }
 
 /**
- * A failed tag change still reloads the page data. By default React Router skips
- * revalidation after a 4xx/5xx action, which leaves the optimistic tag UI on stale
- * data: a tag deleted from the catalog in another tab stays on screen and every
- * retry fails the same way.
+ * A failed tag change or Register DOI still reloads the page data. By default React Router skips
+ * revalidation after a 4xx/5xx action, which leaves the page on stale data: a tag deleted from the
+ * catalog in another tab stays on screen, and a refused Register DOI that turned DOIs on for the
+ * kind keeps offering the old type. Every retry then fails the same way.
  */
 export function shouldRevalidate({
   formData,
   defaultShouldRevalidate,
 }: ShouldRevalidateFunctionArgs) {
-  const formAction = formData?.get('formAction');
-  if (
-    formAction === SUBMISSION_DETAIL_FORM_ACTIONS.tagAssign ||
-    formAction === SUBMISSION_DETAIL_FORM_ACTIONS.tagRemove
-  ) {
+  if (revalidatesAfterFailure(formData?.get('formAction'))) {
     return true;
   }
   return defaultShouldRevalidate;
@@ -167,6 +174,7 @@ export default function SubmissionDetailRoute({
 }: {
   loaderData: SubmissionDetailPageData;
 }) {
+  const sitesCrumb = useSitesCrumb();
   const config = useDeploymentConfig();
   const {
     userScopes,
@@ -181,6 +189,8 @@ export default function SubmissionDetailRoute({
     mediaThumbnailUrl,
     unpublishLocked,
     liveDoi,
+    canRegisterDoi,
+    doiRow,
   } = loaderData;
 
   const { date_published } = submission;
@@ -199,11 +209,13 @@ export default function SubmissionDetailRoute({
   );
 
   const breadcrumbs = [
-    { label: 'Sites', href: '/app/sites' },
-    { label: site.title || site.name, href: `/app/sites/${site.name}/inbox` },
+    sitesCrumb,
+    { label: site.title || site.name, href: `/app/sites/${site.name}` },
     { label: 'Submissions', href: `/app/sites/${site.name}/submissions` },
     { label: title || submission.id, isCurrentPage: true },
   ];
+
+  const baseUrl = config.renderServiceUrl ?? site.links.html;
 
   const publishedOn = date_published
     ? `Published on ${formatPublicationDate(date_published)}`
@@ -212,15 +224,23 @@ export default function SubmissionDetailRoute({
   return (
     <PageFrame breadcrumbs={breadcrumbs}>
       <div className="mt-4 space-y-6 md:space-y-10">
+        <RegisterDoiToast />
         <SubmissionSummaryCard
           title={title}
           description={description}
           authors={authors}
           publishedOn={publishedOn}
           doi={doi}
+          actions={
+            <HeaderRegisterDoi
+              doiRow={doiRow}
+              canRegister={canRegisterDoi}
+              details={registerDoiDialogDetails({ ...loaderData, baseUrl })}
+            />
+          }
         />
         <SubmissionMediaSection thumbnailUrl={mediaThumbnailUrl} title={title} />
-        <SubmissionDetails baseUrl={config.renderServiceUrl ?? site.links.html} />
+        <SubmissionDetails baseUrl={baseUrl} />
         <MagicLinks />
         <SubmissionVersionTimeline
           workflow={workflow}

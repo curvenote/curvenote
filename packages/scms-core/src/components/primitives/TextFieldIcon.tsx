@@ -30,7 +30,7 @@ export const TextFieldIcon = React.forwardRef<HTMLInputElement, TextFieldProps>(
         placeholder={placeholder}
         onChange={onChange}
         className={cn(
-          'block px-3 py-2 pl-7 w-full h-12 text-sm rounded-lg border border-blue-100 transition-colors duration-200 text-stone-600 placeholder:font-light focus:border-theme-blue-900 focus:ring-theme-blue-900 dark:border-blue-100/20 dark:bg-transparent dark:text-white dark:focus:border-theme-blue-900 dark:focus:ring-theme-blue-900',
+          'block px-3 py-2 pl-7 w-full h-12 text-sm rounded-lg border border-blue-100 transition-colors duration-200 text-stone-600 placeholder:font-light focus:border-theme-blue-900 focus:ring-theme-blue-900 dark:border-input dark:bg-transparent dark:text-white dark:focus:border-primary dark:focus:ring-primary',
           className,
         )}
         {...rest}

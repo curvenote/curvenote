@@ -1,6 +1,11 @@
+import type { SubmissionEditorCollection, SubmissionEditorKind } from './types.js';
+
 export type AttributeChangeOption = {
   id: string;
   label: string;
+  badge?: string;
+  notice?: string;
+  confirmLabel?: string;
 };
 
 export type AttributeChangeFetcherOutcome = 'pending' | 'success' | 'error';
@@ -18,6 +23,40 @@ export function buildAttributeChangeOptions(items: AttributeChangeItem[]): Attri
       label: item.content?.title ?? item.name,
     }))
     .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+}
+
+export function getCollectionTitle(collection: SubmissionEditorCollection): string {
+  return collection.content?.title ?? collection.name;
+}
+
+export function isKindInCollection(collection: SubmissionEditorCollection, kindId: string) {
+  return collection.kinds.some((kind) => kind.id === kindId);
+}
+
+type KindChangeOptionsInput = {
+  siteKinds: SubmissionEditorKind[];
+  collection: SubmissionEditorCollection;
+  canAllowKinds: boolean;
+};
+
+export function buildKindChangeOptions({
+  siteKinds,
+  collection,
+  canAllowKinds,
+}: KindChangeOptionsInput): AttributeChangeOption[] {
+  const collectionTitle = getCollectionTitle(collection);
+  const candidates = canAllowKinds ? siteKinds : collection.kinds;
+  return buildAttributeChangeOptions(candidates).map((option) => {
+    if (isKindInCollection(collection, option.id)) {
+      return option;
+    }
+    return {
+      ...option,
+      badge: `Not in ${collectionTitle}`,
+      notice: `${option.label} will be allowed in ${collectionTitle} from now on, for every new submission. You can undo this in the collection settings.`,
+      confirmLabel: 'Allow and change kind',
+    };
+  });
 }
 
 export function getOptimisticNameOrTitle(

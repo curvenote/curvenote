@@ -1,27 +1,21 @@
 import type { LoaderFunctionArgs, MetaFunction, ShouldRevalidateFunction } from 'react-router';
 import { withAppSiteContext } from '@curvenote/scms-server';
 import {
-  PageFrame,
   getBrandingFromMetaMatches,
   joinPageTitle,
+  PageFrame,
   site as siteScopes,
+  ui,
 } from '@curvenote/scms-core';
 import { z } from 'zod';
 import { dbCountSubmissionsForIndex, dbListSubmissionsForIndex } from './db.server.js';
 import { formatSubmissionsIndexItems } from './format.server.js';
 import { formatSubmissionListingSiteContext } from './site-context.format.server.js';
 import type { SubmissionListingSiteContext } from './site-context.format.server.js';
-import type { ListingMultiSelectOption } from './ListingMultiSelectChip.js';
 import { SubmissionsListingToolbar } from './SubmissionsListingToolbar.js';
 import { SubmissionsList } from './SubmissionsList.js';
-import {
-  DEFAULT_SUBMISSIONS_PER_PAGE,
-  SUBMISSIONS_PER_PAGE_OPTIONS,
-  SubmissionsPagination,
-} from './SubmissionsPagination.js';
 import type { SubmissionsIndexPage } from './types.js';
 import {
-  LISTING_SEARCH_MIN_LENGTH,
   LISTING_SORTS,
   LISTING_SORT_DEFAULT,
   LISTING_SORTS_AWAITING_DENORMALISATION,
@@ -29,60 +23,10 @@ import {
   LISTING_STATUS_IDS,
   type ListingQuery,
   type ListingSort,
+  SUBMISSIONS_PAGING,
 } from './listingParams.js';
 import { SiteTrackEvent } from '../../analytics/events.js';
-
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-/**
- * Search-query preprocessor. Trims whitespace and drops the value entirely if
- * the trimmed length is below `LISTING_SEARCH_MIN_LENGTH` (3) — see the
- * comment by that constant for the rationale. The search input also enforces
- * this floor before pushing to the URL, but we re-check here as defense in
- * depth in case someone hand-crafts or bookmarks a `?q=ab` URL.
- */
-const searchQuery = z.preprocess((v) => {
-  if (typeof v !== 'string') return undefined;
-  const trimmed = v.trim();
-  if (trimmed.length < LISTING_SEARCH_MIN_LENGTH) return undefined;
-  return trimmed;
-}, z.string().min(LISTING_SEARCH_MIN_LENGTH).max(200).optional());
-
-const csvIds = z.preprocess(
-  (v) => (typeof v === 'string' ? v : undefined),
-  z
-    .string()
-    .optional()
-    .transform((s) => (s ? s.split(',').filter(Boolean) : [])),
-);
-
-const optionalDateString = z.preprocess(
-  (v) => (typeof v === 'string' && ISO_DATE.test(v) ? v : undefined),
-  z.string().optional(),
-);
-
-/**
- * Boolean URL param. Only `?unpublishedOnly=1` flips this on — any other
- * value (including `true`, `0`, empty, missing) is treated as false. Keeps
- * the URL contract trivial and the boolean comparison side-effect free.
- */
-const boolFlag = z.preprocess((v) => v === '1', z.boolean());
-
-const csvStatusIds = z.preprocess(
-  (v) => (typeof v === 'string' ? v : undefined),
-  z
-    .string()
-    .optional()
-    .transform((s) =>
-      // Absent -> the default; present-but-empty (`?statuses=`) -> "All".
-      s === undefined
-        ? [...LISTING_STATUS_DEFAULT_IDS]
-        : s
-            .split(',')
-            .filter(Boolean)
-            .filter((id) => LISTING_STATUS_IDS.has(id)),
-    ),
-);
+import { useSitesCrumb } from '../../sitesCrumb.js';
 
 /**
  * Canonical URL contract for the submissions index listing.
@@ -107,17 +51,9 @@ const csvStatusIds = z.preprocess(
  *                    `from` / `to` (any range is ignored when set).
  */
 const ListingQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  perPage: z.coerce
-    .number()
-    .int()
-    .default(DEFAULT_SUBMISSIONS_PER_PAGE)
-    .transform((value) =>
-      (SUBMISSIONS_PER_PAGE_OPTIONS as readonly number[]).includes(value)
-        ? value
-        : DEFAULT_SUBMISSIONS_PER_PAGE,
-    ),
-  q: searchQuery,
+  page: ui.listingPageSchema,
+  perPage: ui.listingPerPageSchema(SUBMISSIONS_PAGING),
+  q: ui.listingSearchQuerySchema,
   sort: z
     .enum(LISTING_SORTS)
     .catch(LISTING_SORT_DEFAULT)
@@ -125,13 +61,15 @@ const ListingQuerySchema = z.object({
     .transform((value): ListingSort =>
       LISTING_SORTS_AWAITING_DENORMALISATION.has(value) ? LISTING_SORT_DEFAULT : value,
     ),
-  kindIds: csvIds,
-  collectionIds: csvIds,
-  tagIds: csvIds,
-  statuses: csvStatusIds,
-  from: optionalDateString,
-  to: optionalDateString,
-  unpublishedOnly: boolFlag,
+  kindIds: ui.listingCsvSchema,
+  collectionIds: ui.listingCsvSchema,
+  tagIds: ui.listingCsvSchema,
+  statuses: ui
+    .listingCsvWithDefaultSchema(LISTING_STATUS_DEFAULT_IDS)
+    .transform((ids) => ids.filter((id) => LISTING_STATUS_IDS.has(id))),
+  from: ui.listingIsoDateSchema,
+  to: ui.listingIsoDateSchema,
+  unpublishedOnly: ui.listingNoDateSchema,
 });
 
 // Compile-time check that the schema produces a value assignable to the
@@ -159,7 +97,7 @@ interface LoaderData {
   singleKindOnly: boolean;
   availableKinds: ToolbarKindOption[];
   availableCollections: ToolbarCollectionOption[];
-  availableTags: ListingMultiSelectOption[];
+  availableTags: ui.MultiSelectChipOption[];
 }
 
 export async function loader(args: LoaderFunctionArgs): Promise<LoaderData> {
@@ -187,7 +125,7 @@ export async function loader(args: LoaderFunctionArgs): Promise<LoaderData> {
       default: collection.default,
     }),
   );
-  const availableTags: ListingMultiSelectOption[] = (ctx.site.tags ?? []).map((tag) => ({
+  const availableTags: ui.MultiSelectChipOption[] = (ctx.site.tags ?? []).map((tag) => ({
     id: tag.id,
     // Chip `name` is the popover label. Tag.name is the URL-safe slug.
     name: tag.label,
@@ -260,6 +198,7 @@ export const meta: MetaFunction<typeof loader> = ({ matches, loaderData }) => {
 };
 
 export default function Submissions({ loaderData }: { loaderData: LoaderData }) {
+  const sitesCrumb = useSitesCrumb();
   const {
     site,
     submissions,
@@ -271,8 +210,9 @@ export default function Submissions({ loaderData }: { loaderData: LoaderData }) 
   } = loaderData;
 
   const breadcrumbs = [
-    { label: 'Sites', href: '/app/sites' },
-    { label: site.title || site.name, isCurrentPage: true },
+    sitesCrumb,
+    { label: site.title || site.name, href: `/app/sites/${site.name}` },
+    { label: 'All Submissions', isCurrentPage: true },
   ];
 
   return (
@@ -289,10 +229,11 @@ export default function Submissions({ loaderData }: { loaderData: LoaderData }) 
         totalResults={submissions.total}
       />
       <div className="flex flex-col gap-2">
-        <SubmissionsPagination
+        <ui.ListingPagination
           page={submissions.page}
           perPage={submissions.perPage}
           total={submissions.total}
+          paging={SUBMISSIONS_PAGING}
         />
         <SubmissionsList
           siteName={site.name}
@@ -300,10 +241,11 @@ export default function Submissions({ loaderData }: { loaderData: LoaderData }) 
           showCollectionChip={!defaultCollectionOnly}
           showKindChip={!singleKindOnly}
         />
-        <SubmissionsPagination
+        <ui.ListingPagination
           page={submissions.page}
           perPage={submissions.perPage}
           total={submissions.total}
+          paging={SUBMISSIONS_PAGING}
         />
       </div>
     </PageFrame>

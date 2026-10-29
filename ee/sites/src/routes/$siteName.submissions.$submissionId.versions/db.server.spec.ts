@@ -96,7 +96,7 @@ describe('dbLoadSubmissionVersionsTimeline', () => {
     ]);
   });
 
-  it('excludes DRAFT submission versions from the timeline payload', async () => {
+  it('excludes DRAFT and INCOMPLETE versions from the timeline payload', async () => {
     mockPrisma.submission.findFirst.mockResolvedValue({
       collection: { workflow: 'SIMPLE' },
       versions: [
@@ -119,7 +119,7 @@ describe('dbLoadSubmissionVersionsTimeline', () => {
       expect.objectContaining({
         select: expect.objectContaining({
           versions: expect.objectContaining({
-            where: { status: { not: 'DRAFT' } },
+            where: { status: { notIn: ['DRAFT', 'INCOMPLETE'] } },
           }),
         }),
       }),
@@ -140,7 +140,7 @@ describe('dbLoadSubmissionVersionsTimeline', () => {
       select: {
         collection: { select: { workflow: true } },
         versions: {
-          where: { status: { not: 'DRAFT' } },
+          where: { status: { notIn: ['DRAFT', 'INCOMPLETE'] } },
           orderBy: { date_created: 'desc' },
           select: {
             id: true,

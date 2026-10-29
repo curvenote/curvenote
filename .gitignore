@@ -49,19 +49,8 @@ yalc.lock
 
 types/app-config.d.ts
 
-.claude/worktrees
-
-# roborev snapshots
-/.roborev/
-
 # local caches (rich seed overlay, etc.)
 .cache/
-
-CLAUDE.md
-# brainstorming mockups (root session dir, not docs/superpowers/)
-# Superpowers session dir and local design docs
-/.superpowers/
-docs/superpowers/plans/
 
 # Local users' passwords
 prisma/.local-users.secrets.json

@@ -121,14 +121,14 @@ export function AddRoleForm() {
               <ui.Textarea
                 id="scopes"
                 name="scopes"
-                placeholder="app:compliance:read, app:platform:admin"
+                placeholder="app:works:export, app:platform:admin"
                 required
                 disabled={isSubmitting}
                 className="mt-1"
                 rows={3}
               />
               <p className="mt-1 text-sm text-muted-foreground">
-                Comma-separated list of scopes (e.g., app:compliance:read, platform:admin)
+                Comma-separated list of scopes (e.g., app:works:export, app:platform:admin)
               </p>
             </div>
 

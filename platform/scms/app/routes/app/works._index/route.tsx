@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Route } from './+types/route';
 import {
   dbCreateDraftFileWork,
@@ -25,12 +26,14 @@ import {
   scopes,
   capitalize,
   plural,
+  getEnabledExtensionConfigs,
 } from '@curvenote/scms-core';
 import type { LoaderFunctionArgs, ShouldRevalidateFunctionArgs } from 'react-router';
 import { data } from 'react-router';
 import { z } from 'zod';
 import { zfd } from 'zod-form-data';
 import { WorkList } from './WorkList';
+import { CreateWorkUpsell } from './CreateWorkUpsell';
 import type { WorkListCheckService } from './WorkCheckSummaries';
 import { dbGetWorksAndSubmissionVersions, dangerouslyDeleteDraftWork } from './db.server';
 import { getValidDraftWorksForUser } from './getDrafts.server';
@@ -63,7 +66,7 @@ export const loader = async (args: LoaderFunctionArgs) => {
     const userScopes = Array.from(getUserScopesSet(ctx.user));
     const hasChecksFeature = userScopes.includes(scopes.app.works.checks.feature);
     const extensionConfigs = Object.fromEntries(
-      Object.entries(ctx.$config?.app?.extensions ?? {}).map(([key, value]) => [
+      Object.entries(getEnabledExtensionConfigs(ctx.$config)).map(([key, value]) => [
         key,
         { routes: value?.routes ?? false },
       ]),
@@ -251,6 +254,7 @@ export default function MyWorks({ loaderData }: Route.ComponentProps) {
   const workLabel = stringReplacements.work;
   const worksLabel = plural(`${workLabel}(s)`, 2);
   const worksTitle = capitalize(worksLabel);
+  const [upsellOpen, setUpsellOpen] = useState(false);
 
   const worksList = (
     <div className="max-w-[900px]">
@@ -282,9 +286,7 @@ export default function MyWorks({ loaderData }: Route.ComponentProps) {
                   options={hydratedCreateWorkOptions}
                   triggerLabel={`Create new ${workLabel}`}
                   disabled={!canUpload}
-                  onDisabledClick={() =>
-                    alert('For early access to upload features, please contact support')
-                  }
+                  onDisabledClick={() => setUpsellOpen(true)}
                 />
               }
             />
@@ -295,6 +297,9 @@ export default function MyWorks({ loaderData }: Route.ComponentProps) {
           {worksList}
         </PageFrame>
       </MainWrapper>
+      {!canUpload && (
+        <CreateWorkUpsell open={upsellOpen} onOpenChange={setUpsellOpen} workLabel={workLabel} />
+      )}
     </>
   );
 }

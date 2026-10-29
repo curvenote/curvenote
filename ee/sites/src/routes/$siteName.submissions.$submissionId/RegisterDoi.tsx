@@ -1,76 +1,17 @@
 import { Suspense } from 'react';
 import type { ReactNode } from 'react';
-import { Await, Link } from 'react-router';
-import { AlertTriangle } from 'lucide-react';
+import { Await } from 'react-router';
+import { Link2 } from 'lucide-react';
+import { ui } from '@curvenote/scms-core';
 import type { DoiReadiness } from '../../backend/deposit/readiness.server.js';
-import type { DepositIssue } from '../../backend/deposit/types.js';
-import type { RegisterDoiFetcher } from './DoiRow.js';
+import { Blocker, Blockers } from './Blockers.js';
 import { RegisterDoiDialog } from './RegisterDoiDialog.js';
-import { describeDoiBlockers } from './RegisterDoi.utils.js';
-import { CurvenoteSupportLink } from '../../components/ContactCurvenote.js';
-
-type BlockerProps = {
-  children: ReactNode;
-};
-
-function Blocker({ children }: BlockerProps) {
-  return (
-    <div className="flex gap-2 items-center">
-      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" aria-hidden />
-      <p className="text-sm">{children}</p>
-    </div>
-  );
-}
-
-type BlockersProps = {
-  issues: DepositIssue[];
-  /** DOI Registration page; only for people who can configure it. */
-  setupUrl?: string;
-};
-
-function SupportBlocker({ sentence }: { sentence: string }) {
-  return (
-    <Blocker>
-      {sentence}{' '}
-      <CurvenoteSupportLink
-        title="Add a domain to this Site"
-        prompt="Which domain should this Site use?"
-        className="text-primary hover:underline"
-      >
-        Contact Curvenote support
-      </CurvenoteSupportLink>
-    </Blocker>
-  );
-}
-
-function Blockers({ issues, setupUrl }: BlockersProps) {
-  const blockers = describeDoiBlockers(issues);
-  if (blockers.kind === 'support') {
-    return <SupportBlocker sentence={blockers.sentence} />;
-  }
-  if (blockers.kind === 'setup') {
-    return (
-      <Blocker>
-        {blockers.sentence}
-        {setupUrl && (
-          <>
-            {' '}
-            <Link to={setupUrl} className="text-primary hover:underline">
-              {blockers.action}
-            </Link>
-          </>
-        )}
-      </Blocker>
-    );
-  }
-  return (
-    <div className="space-y-2">
-      {blockers.sentences.map((sentence) => (
-        <Blocker key={sentence}>{sentence}</Blocker>
-      ))}
-    </div>
-  );
-}
+import {
+  ASK_ADMIN_FOR_KIND,
+  describeDoiBlockers,
+  hasReadyOption,
+  registrableReadiness,
+} from './RegisterDoi.utils.js';
 
 type NoteProps = {
   children: ReactNode;
@@ -80,37 +21,93 @@ function Note({ children }: NoteProps) {
   return <span className="text-sm text-muted-foreground">{children}</span>;
 }
 
+type NotRegisteredProps = {
+  action: ReactNode;
+  reason?: string;
+};
+
+function NotRegistered({ action, reason }: NotRegisteredProps) {
+  return (
+    <div className="flex gap-4 justify-between items-center w-full min-w-0">
+      <div className="flex flex-col gap-1 items-start min-w-0">
+        <ui.Badge variant="neutral" size="default">
+          Not registered
+        </ui.Badge>
+        {reason && <Note>{reason}</Note>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+type RegisterUnavailableProps = {
+  reason: string;
+};
+
+function RegisterUnavailable({ reason }: RegisterUnavailableProps) {
+  return (
+    <NotRegistered
+      reason={reason}
+      action={
+        <ui.Button variant="outline" size="sm" disabled>
+          <Link2 aria-hidden />
+          Register DOI
+        </ui.Button>
+      }
+    />
+  );
+}
+
 type RegisterDoiStateProps = {
   readiness: DoiReadiness;
   resolvesTo: string;
+  siteTitle: string;
   setupUrl?: string;
   canRegister: boolean;
-  fetcher: RegisterDoiFetcher;
 };
 
 export function RegisterDoiState({
   readiness,
   resolvesTo,
+  siteTitle,
   setupUrl,
   canRegister,
-  fetcher,
 }: RegisterDoiStateProps) {
+  const registrable = registrableReadiness(readiness, canRegister);
+  if (registrable) {
+    return (
+      <NotRegistered
+        action={
+          <RegisterDoiDialog
+            readiness={registrable}
+            siteTitle={siteTitle}
+            resolvesTo={resolvesTo}
+            setupUrl={setupUrl}
+            placement="row"
+          />
+        }
+      />
+    );
+  }
   switch (readiness.kind) {
     case 'ready':
-      if (!canRegister) {
-        return <Note>Ready to register. A site admin can register the DOI.</Note>;
+      return <RegisterUnavailable reason="A site admin can register the DOI." />;
+    case 'enable_kind': {
+      const [first] = readiness.options;
+      if (!hasReadyOption(readiness.options) && first.readiness.kind === 'blocked') {
+        return (
+          <Blockers blockers={describeDoiBlockers(first.readiness.issues)} setupUrl={setupUrl} />
+        );
       }
-      return (
-        <RegisterDoiDialog
-          prefix={readiness.prefix}
-          summary={readiness.summary}
-          warnings={readiness.warnings}
-          resolvesTo={resolvesTo}
-          fetcher={fetcher}
-        />
-      );
-    case 'blocked':
-      return <Blockers issues={readiness.issues} setupUrl={setupUrl} />;
+      return <RegisterUnavailable reason={ASK_ADMIN_FOR_KIND} />;
+    }
+    case 'blocked': {
+      const blockers = describeDoiBlockers(readiness.issues);
+      if (blockers.kind === 'admin') {
+        return <RegisterUnavailable reason={blockers.sentence} />;
+      }
+      return <Blockers blockers={blockers} setupUrl={setupUrl} />;
+    }
     case 'not_published':
       return <Blocker>Publish this submission to register a DOI.</Blocker>;
     case 'rejected':
@@ -125,6 +122,10 @@ export function RegisterDoiState({
       return <Note>DOI registration is not configured on this deployment.</Note>;
     case 'unavailable':
       return <Note>Could not check the DOI requirements. Reload the page to try again.</Note>;
+    default: {
+      const _exhaustive: never = readiness;
+      return _exhaustive;
+    }
   }
 }
 
@@ -132,20 +133,21 @@ type RegisterDoiProps = {
   readiness: Promise<DoiReadiness>;
   /** Public URL of the published work, where the DOI will point. */
   resolvesTo: string;
+  /** Names the Site when Register DOI also turns on DOIs for the submission's kind. */
+  siteTitle: string;
   /** DOI Registration page, linked when the site isn't set up; omit when the user can't open it. */
   setupUrl?: string;
-  /** site.doi.register + the DOI feature flag; without it a ready work shows a note, no button. */
+  /** site.doi.register + the DOI feature flag; without it Register DOI shows disabled. */
   canRegister: boolean;
-  fetcher: RegisterDoiFetcher;
 };
 
 /** The DOI row when the work has no DOI yet. The check reads the CDN, so it streams in. */
 export function RegisterDoi({
   readiness,
   resolvesTo,
+  siteTitle,
   setupUrl,
   canRegister,
-  fetcher,
 }: RegisterDoiProps) {
   const unavailable = (
     <Note>Could not check the DOI requirements. Reload the page to try again.</Note>
@@ -158,9 +160,9 @@ export function RegisterDoi({
           <RegisterDoiState
             readiness={resolved}
             resolvesTo={resolvesTo}
+            siteTitle={siteTitle}
             setupUrl={setupUrl}
             canRegister={canRegister}
-            fetcher={fetcher}
           />
         )}
       </Await>

@@ -9,7 +9,6 @@ export default {
     '../../ee/**/*.{ts,tsx}',
     '../../extensions/**/*.{ts,tsx}',
     './node_modules/@curvenote/check-ui/{src,dist}/**/*.{ts,tsx,jsx,js}',
-    './node_modules/myst-to-react/dist/**/*.js',
   ],
   presets: [preset],
   theme: {

@@ -258,22 +258,22 @@ describe('matchRedirect', () => {
 
 describe('redirecting everything except articles to another host', () => {
   const config: ThemeRedirectsConfig = {
-    $landing: 'https://dhrstage.com/',
-    $info: 'https://dhrstage.com/:slug',
-    $notFound: 'https://dhrstage.com/:path',
+    $landing: 'https://stage.example/',
+    $info: 'https://stage.example/:slug',
+    $notFound: 'https://stage.example/:path',
   };
-  const www = (path: string) => new URL(path, 'https://www.dhrstage.com');
+  const www = (path: string) => new URL(path, 'https://www.stage.example');
 
   it('redirects the landing page and info pages, keeping the query string', () => {
-    expect(matchRedirect(www('/'), config)?.to).toBe('https://dhrstage.com/');
+    expect(matchRedirect(www('/'), config)?.to).toBe('https://stage.example/');
     expect(matchRedirect(www('/about?ref=email'), config)?.to).toBe(
-      'https://dhrstage.com/about?ref=email',
+      'https://stage.example/about?ref=email',
     );
   });
 
   it('redirects unknown multi-segment paths, keeping the full path', () => {
     expect(matchNotFoundRedirect(www('/about/team?x=1'), config)?.to).toBe(
-      'https://dhrstage.com/about/team?x=1',
+      'https://stage.example/about/team?x=1',
     );
   });
 
@@ -304,7 +304,7 @@ describe('redirecting everything except articles to another host', () => {
   });
 
   it('does not loop once the request is already on the destination host', () => {
-    const apex = (path: string) => new URL(path, 'https://dhrstage.com');
+    const apex = (path: string) => new URL(path, 'https://stage.example');
     expect(matchRedirect(apex('/'), config)).toBeNull();
     expect(matchRedirect(apex('/about'), config)).toBeNull();
     expect(matchNotFoundRedirect(apex('/about/team'), config)).toBeNull();

@@ -1,6 +1,7 @@
 import type { SubmissionEditorCollection } from './types.js';
 import { DetailFieldEditorShell, DetailFieldEditorTrigger } from './DetailFieldEditor.js';
 import { AttributeChangeDialog } from './AttributeChangeDialog.js';
+import type { AttributeChangeOption } from './AttributeChangeDialog.utils.js';
 import {
   buildAttributeChangeOptions,
   getOptimisticNameOrTitle,
@@ -29,13 +30,13 @@ export function Collections({
   const current = collections.find((c) => c.id === collectionId);
   const options = buildAttributeChangeOptions(collections);
 
-  const handleConfirm = (newCollectionId: string, nameOrTitle: string) => {
+  const handleConfirm = (option: AttributeChangeOption) => {
     beginSubmit();
     fetcher.submit(
       {
         submission_id: submissionId,
-        collection_id: newCollectionId,
-        name_or_title: nameOrTitle,
+        collection_id: option.id,
+        name_or_title: option.label,
         formAction: 'set-collection',
       },
       { method: 'POST' },

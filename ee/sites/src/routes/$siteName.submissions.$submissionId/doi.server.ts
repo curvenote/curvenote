@@ -1,5 +1,5 @@
 import { data } from 'react-router';
-import { scopes } from '@curvenote/scms-core';
+import { isDoiContentType, scopes } from '@curvenote/scms-core';
 import {
   getPrismaClient,
   userHasScope,
@@ -8,17 +8,21 @@ import {
 } from '@curvenote/scms-server';
 import type { DoiDeps } from '../../backend/doi/types.js';
 import { registrationCredentialsFromConfig } from '../../backend/registration/config.server.js';
+import { enableKindForRegistration } from '../../backend/registration/enableKind.server.js';
 import { startRegistration } from '../../backend/registration/start.server.js';
 
 export type RegisterDoiActionData = { info?: string; error?: string };
 
 /**
- * Register (and Retry) on the submission detail DOI row. The route action only requires
- * site.submissions.update; registering also needs site.doi.register, which only the site's
- * ADMIN role holds, plus the feature flag. The version is resolved on the server from the URL's
- * submission, never taken from the form.
+ * Register (and Retry) on the DOI row. A `content_type` first turns DOIs on for the submission's
+ * kind as that type; an `expected_content_type` is the kind's type the admin reviewed. Either way
+ * the registration refuses if the kind no longer has that type.
  */
-export async function actionRegisterDoi(ctx: SiteContextWithUser, submissionId: string) {
+export async function actionRegisterDoi(
+  ctx: SiteContextWithUser,
+  submissionId: string,
+  formData: FormData,
+) {
   if (!userHasSiteScope(ctx.user, scopes.site.doi.register, ctx.site.id)) {
     return data(
       { error: 'You do not have permission to register DOIs on this site.' },
@@ -27,6 +31,20 @@ export async function actionRegisterDoi(ctx: SiteContextWithUser, submissionId: 
   }
   if (!userHasScope(ctx.user, scopes.app.sites.doi.feature)) {
     return data({ error: 'DOI registration is not available for this account.' }, { status: 403 });
+  }
+  const contentType = formData.get('content_type');
+  if (contentType !== null && !isDoiContentType(contentType)) {
+    return data({ error: 'Choose a valid DOI type.' }, { status: 400 });
+  }
+  const expectedContentType = formData.get('expected_content_type');
+  if (expectedContentType !== null && !isDoiContentType(expectedContentType)) {
+    return data({ error: 'Choose a valid DOI type.' }, { status: 400 });
+  }
+  if (contentType && !userHasSiteScope(ctx.user, scopes.site.doi.configure, ctx.site.id)) {
+    return data(
+      { error: 'You do not have permission to turn on DOIs for this kind.' },
+      { status: 403 },
+    );
   }
   let deps: DoiDeps;
   try {
@@ -41,10 +59,25 @@ export async function actionRegisterDoi(ctx: SiteContextWithUser, submissionId: 
       { status: 500 },
     );
   }
+  if (contentType) {
+    const enabled = await enableKindForRegistration(deps, {
+      siteId: ctx.site.id,
+      submissionId,
+      actor: {
+        userId: ctx.user.id,
+        isSystemAdmin: userHasScope(ctx.user, scopes.system.admin),
+      },
+      contentType,
+    });
+    if (!enabled.ok) {
+      return data({ error: enabled.error }, { status: enabled.status });
+    }
+  }
   const result = await startRegistration(ctx, deps, {
     siteId: ctx.site.id,
     submissionId,
     userId: ctx.user.id,
+    contentType: contentType ?? expectedContentType ?? undefined,
   });
   if (!result.ok) {
     const details = (result.issues ?? [])

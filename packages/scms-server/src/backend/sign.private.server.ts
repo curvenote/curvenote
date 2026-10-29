@@ -10,9 +10,6 @@ export async function getSitePublicKey(
   propertyPublicKey: string,
 ): Promise<string | null> {
   if (site.private) {
-    // TODO - keys are shared across sites, need to move to a per-site key by calling back to the
-    // origin site to get the public key once we've confirmed the origin against our DB or move to another
-    // auth provider
     return propertyPublicKey.replace(/\\n/g, '\n');
   }
   return null;

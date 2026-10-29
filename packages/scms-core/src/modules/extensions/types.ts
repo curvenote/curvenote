@@ -4,6 +4,7 @@ import type { Context, ExtensionEmailTemplate, StorageBackend } from '../../back
 import type { CreateJob, UpdateJob } from '../../backend/loaders/jobs/types.js';
 import type { JobStatus } from '@curvenote/scms-db';
 import type { WorkflowRegistration } from '../../workflow/types.js';
+import type { FormTemplateRegistration } from '../../forms/schema.js';
 import type { ScopeTree } from '../../scopes.js';
 
 export type TaskComponent = React.ComponentType<any>;
@@ -481,6 +482,8 @@ export interface ClientExtension {
   getAnalyticsEvents?: () => ExtensionAnalyticsEvents;
   getEmailTemplates?: () => ExtensionEmailTemplate[];
   getWorkflows?: () => WorkflowRegistration;
+  /** Form templates this extension provides; `defaultTemplate` is the form its sites use. */
+  getFormTemplates?: () => FormTemplateRegistration;
   getChecks?: () => ClientExtensionCheckService[];
   /** Optional timeline rows contributed by this extension (see {@link ClientExtensionTimelineItem}). */
   getTimelineItems?: () => ClientExtensionTimelineItem[];
@@ -601,7 +604,7 @@ export type JobRegistration = {
   /**
    * Optional hook invoked after a successful `PATCH /api/v1/jobs/:jobId` for this job type,
    * and after any first-transition terminal handling (`onJobTerminal`, converter activity).
-   * Used by external workers (e.g. Foundry) to drive extension metadata from job updates.
+   * Used by external workers to drive extension metadata from job updates.
    * Errors are logged and rethrown so workers can retry the hook.
    */
   onJobPatch?: (args: {
@@ -635,6 +638,7 @@ export interface InboundEmail {
 // i.e. it would be good to be able to define the shape of the extension
 // more generically within the app-config schema
 export interface ExtensionConfig {
+  enabled?: boolean;
   dataModels?: boolean;
   inboundEmail?: InboundEmail;
   navigation?: boolean;

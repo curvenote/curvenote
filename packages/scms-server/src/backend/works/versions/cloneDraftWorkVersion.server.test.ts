@@ -256,7 +256,7 @@ describe('baseSeedDraftMetadataFromSource', () => {
       'frontmatter.myst': { title: 'T' },
       'frontmatter.myst.source': 'md5-a',
       'upload.analysis': { sourceSignature: 'md5-a' },
-      pmc: { previewed: true, confirmed: true, journalName: 'Nature Methods' },
+      deposit: { previewed: true, confirmed: true, journalName: 'Nature Methods' },
     });
 
     expect(result.files).toEqual({ a: { path: 'k/a.pdf' } });
@@ -264,7 +264,7 @@ describe('baseSeedDraftMetadataFromSource', () => {
     expect(result['frontmatter.myst']).toEqual({ title: 'T' });
     expect(result['frontmatter.myst.source']).toBe('md5-a');
     expect(result['upload.analysis']).toEqual({ sourceSignature: 'md5-a' });
-    expect(result.pmc).toEqual({
+    expect(result.deposit).toEqual({
       previewed: true,
       confirmed: true,
       journalName: 'Nature Methods',

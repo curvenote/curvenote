@@ -8,6 +8,7 @@ import { CreateCollectionForm } from './CreateCollectionForm.js';
 import { dbListCollections } from './db.server.js';
 import { $actionSimpleCollectionCreate, $actionDeleteCollection } from './actionHelpers.server.js';
 import type { Collection } from '@curvenote/scms-db';
+import { useSitesCrumb } from '../../sitesCrumb.js';
 
 interface LoaderData {
   siteName: string;
@@ -48,9 +49,10 @@ export const meta: MetaFunction<typeof loader> = ({ matches, loaderData }) => {
 };
 
 export default function Collections({ loaderData }: { loaderData: LoaderData }) {
+  const sitesCrumb = useSitesCrumb();
   const { siteName, siteTitle, collections } = loaderData;
   const breadcrumbs = [
-    { label: 'Sites', href: '/app/sites' },
+    sitesCrumb,
     { label: siteTitle, href: `/app/sites/${siteName}` },
     { label: 'Collections', isCurrentPage: true },
   ];

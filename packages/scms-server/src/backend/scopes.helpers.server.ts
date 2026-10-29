@@ -1,11 +1,13 @@
 import type { WorkRole } from '@curvenote/scms-db';
 import type { UserDBO, UserWithRolesDBO } from './db.types.js';
-import { system } from '@curvenote/scms-core';
+import { site as siteScope, system } from '@curvenote/scms-core';
 import {
   hasSiteScope,
   hasWorkScope,
   getDefaultSystemRoleScopes,
   getSiteRoleScopes,
+  isSystemScope,
+  systemRoleMayHoldSystemScopes,
 } from './roles.server.js';
 
 function getLoadedSystemScopes(
@@ -13,9 +15,21 @@ function getLoadedSystemScopes(
 ): string[] {
   const loadedScopes = user.system_scopes;
   if (Array.isArray(loadedScopes) && loadedScopes.every((scope) => typeof scope === 'string')) {
-    return loadedScopes;
+    return allowedSystemRoleScopes(user.system_role, loadedScopes);
   }
   return getDefaultSystemRoleScopes(user.system_role);
+}
+
+/**
+ * Drop `system:*` scopes from a system role that may not hold them, so a `SystemRoleScope` row
+ * edited to give e.g. USER `system:admin` grants nothing.
+ */
+export function allowedSystemRoleScopes(
+  role: UserDBO['system_role'] | null | undefined,
+  scopes: string[],
+): string[] {
+  if (systemRoleMayHoldSystemScopes(role)) return scopes;
+  return scopes.filter((scope) => !isSystemScope(scope));
 }
 
 /**
@@ -127,6 +141,7 @@ export function userHasScopes(
 /**
  * Extract scopes from user.roles (UserRole/Role assignments).
  * Defensively handles the scopes field - only adds if it's an array of strings.
+ * Custom roles never grant `system:*` scopes, so any stored on a role are dropped.
  *
  * @param user - User with roles
  * @returns Array of scopes from user.roles
@@ -136,7 +151,7 @@ function getUserRoleScopes(user: UserWithRolesDBO): string[] {
     // Defensively handle the scopes field - only add if it's an array of strings
     const scopes = r.role.scopes;
     if (Array.isArray(scopes) && scopes.every((s) => typeof s === 'string')) {
-      return [...acc, ...scopes];
+      return [...acc, ...scopes.filter((s) => !isSystemScope(s))];
     }
     return acc;
   }, [] as string[]);
@@ -180,4 +195,16 @@ export function userHasWorkScope(
     return !!workRoles.find((workRole) => hasWorkScope(workRole, scope));
   }
   return false;
+}
+
+type SubmitGateSite = { name: string; private: boolean; restricted: boolean };
+
+export function userCanSubmitToSite(
+  user: UserWithRolesDBO | null | undefined,
+  site: SubmitGateSite,
+): boolean {
+  if (!site.private && !site.restricted) {
+    return true;
+  }
+  return userHasScope(user, siteScope.submissions.create, site.name);
 }

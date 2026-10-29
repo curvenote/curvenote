@@ -1,5 +1,6 @@
-import { userHasScope } from '@curvenote/scms-server';
-import { scopes } from '@curvenote/scms-core';
+import type { Prisma } from '@curvenote/scms-db';
+import { userCanSubmitToSite, type userHasScope } from '@curvenote/scms-server';
+import { defaultCategorizeChoice, isFormDraft, type FormTemplate } from '@curvenote/scms-core';
 
 type UserWithScopes = Parameters<typeof userHasScope>[0];
 
@@ -12,21 +13,21 @@ export type SubmitTargetSite = {
 
 export type SubmitSiteCollection = {
   id: string;
-  default: boolean;
   open: boolean;
-  kindsInCollection: { kind: { id: string; default: boolean } }[];
+  kindsInCollection: { kind: { id: string } }[];
 };
 
 export type SubmitSiteWithCollections = SubmitTargetSite & {
   id: string;
   collections: SubmitSiteCollection[];
-  submissionKinds: { id: string; default: boolean }[];
+  submissionKinds: { id: string }[];
 };
 
 export type ExistingSubmissionVersionForSubmit = {
   id: string;
   work_version_id: string;
   status: string;
+  metadata?: unknown;
 };
 
 export type SubmitToSiteActionResult = {
@@ -43,13 +44,25 @@ type ExistingSubmissionForSubmit = {
 };
 
 export type SubmitWorkVersionToSiteContext = {
+  canFinishDraft: boolean;
+  form: FormTemplate | undefined;
   findExistingSubmission: () => Promise<ExistingSubmissionForSubmit | null>;
 };
 
-type SubmitWorkVersionToSiteDeps = {
+export type SubmitWorkVersionToSiteDeps = {
   createSubmissionVersion: (submissionId: string) => Promise<{ id: string }>;
-  createNewSubmissionReturningVersion: () => Promise<{ id: string }>;
+  createSubmission: () => Promise<{ id: string }>;
+  createDraft: (form: FormTemplate) => Promise<{ id: string }>;
+  createDraftOnSubmission: (submissionId: string, form: FormTemplate) => Promise<{ id: string }>;
+  reopenDraft: (submissionVersionId: string) => Promise<{ id: string }>;
 };
+
+export class SubmitToSiteForbiddenError extends Error {
+  constructor(siteName: string) {
+    super(`Only an owner of this work can submit it to ${siteName}`);
+    this.name = 'SubmitToSiteForbiddenError';
+  }
+}
 
 export class SubmitToSiteConfigError extends Error {
   constructor(message: string) {
@@ -97,32 +110,81 @@ export function isAlreadySubmittedVersion(
   return existingVersion.status !== 'DRAFT';
 }
 
-async function finishSubmitOnExistingSubmission(
+export function dbFindSubmissionForSubmit(
+  tx: Prisma.TransactionClient,
+  workId: string,
+  siteId: string,
+  workVersionId: string,
+) {
+  return tx.submission.findFirst({
+    where: { work_id: workId, site_id: siteId },
+    include: {
+      versions: {
+        where: { OR: [{ work_version_id: workVersionId }, { status: 'DRAFT' }] },
+        orderBy: { date_created: 'desc' },
+        select: { id: true, work_version_id: true, status: true, metadata: true },
+      },
+    },
+  });
+}
+
+function findFormDraft(
+  versions: ExistingSubmissionVersionForSubmit[],
+): ExistingSubmissionVersionForSubmit | undefined {
+  return versions.find(isFormDraft);
+}
+
+export type DraftPermission = Pick<SubmitWorkVersionToSiteContext, 'canFinishDraft' | 'form'>;
+
+export function opensDraftItCannotFinish({ canFinishDraft, form }: DraftPermission): boolean {
+  return form !== undefined && !canFinishDraft;
+}
+
+function submittedTo(siteName: string, submissionVersionId: string): SubmitToSiteActionResult {
+  return { success: true, intent: 'submit-to-site', siteName, submissionVersionId };
+}
+
+async function submitOrOpenDraft(
+  permission: DraftPermission,
+  siteName: string,
+  submit: () => Promise<{ id: string }>,
+  openDraft: (form: FormTemplate) => Promise<{ id: string }>,
+): Promise<SubmitToSiteActionResult> {
+  if (opensDraftItCannotFinish(permission)) {
+    throw new SubmitToSiteForbiddenError(siteName);
+  }
+  const created = permission.form ? await openDraft(permission.form) : await submit();
+  return submittedTo(siteName, created.id);
+}
+
+async function submitToExistingSubmission(
   existingSubmission: ExistingSubmissionForSubmit,
   selectedWorkVersionId: string,
   siteName: string,
-  createSubmissionVersion: SubmitWorkVersionToSiteDeps['createSubmissionVersion'],
+  deps: SubmitWorkVersionToSiteDeps,
+  permission: DraftPermission,
 ): Promise<SubmitToSiteActionResult> {
   const existingVersion = findSubmissionVersionForWorkVersion(
     existingSubmission.versions,
     selectedWorkVersionId,
   );
   if (existingVersion && isAlreadySubmittedVersion(existingVersion, selectedWorkVersionId)) {
-    return {
-      success: true,
-      intent: 'submit-to-site',
-      siteName,
-      submissionVersionId: existingVersion.id,
-      alreadySubmitted: true,
-    };
+    return { ...submittedTo(siteName, existingVersion.id), alreadySubmitted: true };
   }
-  const submissionVersion = await createSubmissionVersion(existingSubmission.id);
-  return {
-    success: true,
-    intent: 'submit-to-site',
+  const formDraft = findFormDraft(existingSubmission.versions);
+  if (formDraft) {
+    if (!permission.canFinishDraft) {
+      throw new SubmitToSiteForbiddenError(siteName);
+    }
+    const reopened = await deps.reopenDraft(formDraft.id);
+    return submittedTo(siteName, reopened.id);
+  }
+  return submitOrOpenDraft(
+    permission,
     siteName,
-    submissionVersionId: submissionVersion.id,
-  };
+    () => deps.createSubmissionVersion(existingSubmission.id),
+    (form) => deps.createDraftOnSubmission(existingSubmission.id, form),
+  );
 }
 
 /**
@@ -137,65 +199,52 @@ export async function submitWorkVersionToSite(
 ): Promise<SubmitToSiteActionResult> {
   const existingSubmission = await submitCtx.findExistingSubmission();
   if (existingSubmission) {
-    return finishSubmitOnExistingSubmission(
+    return submitToExistingSubmission(
       existingSubmission,
       selectedWorkVersionId,
       siteName,
-      deps.createSubmissionVersion,
+      deps,
+      submitCtx,
     );
   }
-
-  const submissionVersion = await deps.createNewSubmissionReturningVersion();
-  return {
-    success: true,
-    intent: 'submit-to-site',
-    siteName,
-    submissionVersionId: submissionVersion.id,
-  };
+  return submitOrOpenDraft(submitCtx, siteName, deps.createSubmission, deps.createDraft);
 }
 
-export function canUserSubmitToSite(user: UserWithScopes, site: SubmitTargetSite): boolean {
-  if (!site.private && !site.restricted) return true;
-  return userHasScope(user, scopes.site.submissions.create, site.name);
-}
+export type CategorizeSite = Pick<SubmitSiteWithCollections, 'collections' | 'submissionKinds'>;
 
-// TODO(submit-to-site): When a site has multiple open collections (or kinds), let the
-// user choose in SubmittedToBar instead of auto-picking here. For now: default-open
-// collection, else first open; then default/first kind on that collection, else site kind.
-export function resolveOpenCollection(collections: SubmitSiteCollection[]) {
-  return (
-    collections.find((item) => item.default && item.open) ?? collections.find((item) => item.open)
-  );
-}
-
-export function resolveSubmissionKind(
-  collection: SubmitSiteCollection | undefined,
-  submissionKinds: { id: string; default: boolean }[],
-) {
-  const collectionKinds = collection?.kindsInCollection.map((item) => item.kind) ?? [];
-  return (
-    collectionKinds.find((item) => item.default) ??
-    collectionKinds[0] ??
-    submissionKinds.find((item) => item.default) ??
-    submissionKinds[0]
-  );
+export function siteCategorizeChoice(site: CategorizeSite) {
+  const collections = site.collections.map((collection) => ({
+    id: collection.id,
+    open: collection.open,
+    kinds: collection.kindsInCollection.map(({ kind }) => kind),
+  }));
+  return defaultCategorizeChoice(collections, site.submissionKinds);
 }
 
 /** Whether a site can receive a first-time submission for a work (open collection + kind). */
-export function canSiteAcceptNewSubmission(
-  site: Pick<SubmitSiteWithCollections, 'collections' | 'submissionKinds'>,
-): boolean {
-  const collection = resolveOpenCollection(site.collections);
-  if (!collection) return false;
-  return Boolean(resolveSubmissionKind(collection, site.submissionKinds));
+export function canSiteAcceptNewSubmission(site: CategorizeSite): boolean {
+  return siteCategorizeChoice(site) !== undefined;
 }
+
+export type SubmitToOffer = {
+  workSubmittedSiteIds: ReadonlySet<string>;
+  refusesCentralSubmit: boolean;
+  submitsThroughExtension: (siteName: string) => boolean;
+};
 
 export function isSiteAvailableForWorkSubmit(
   user: UserWithScopes,
   site: SubmitSiteWithCollections,
-  workSubmittedSiteIds: ReadonlySet<string>,
+  offer: SubmitToOffer,
 ): boolean {
-  if (!canUserSubmitToSite(user, site)) return false;
-  if (workSubmittedSiteIds.has(site.id)) return true;
+  if (!userCanSubmitToSite(user, site)) {
+    return false;
+  }
+  if (offer.refusesCentralSubmit && !offer.submitsThroughExtension(site.name)) {
+    return false;
+  }
+  if (offer.workSubmittedSiteIds.has(site.id)) {
+    return true;
+  }
   return canSiteAcceptNewSubmission(site);
 }

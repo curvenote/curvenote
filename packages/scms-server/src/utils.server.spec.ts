@@ -544,6 +544,37 @@ describe('root', () => {
       expect(result.items).toEqual([]);
       expect(result.helpItem).toBeUndefined();
     });
+
+    describe('items tied to an extension', () => {
+      const inboxItem = {
+        name: 'admin-inbox',
+        label: 'Inbox',
+        icon: 'inbox',
+        path: 'admin-inbox',
+        extension: 'admin-inbox',
+      };
+      const contextWithExtensions = (extensions: Record<string, unknown>) =>
+        ({ ...MockEmptyContext, $config: { app: { extensions } } }) as unknown as Context;
+
+      test('keeps the item while its extension is enabled', async () => {
+        const ctx = contextWithExtensions({ 'admin-inbox': { routes: true } });
+        const result = await buildClientNavigation(ctx, { items: [inboxItem] });
+        expect(result.items.map((item) => item.name)).toEqual(['admin-inbox']);
+      });
+
+      test('drops the item when its extension has enabled set to false', async () => {
+        const ctx = contextWithExtensions({ 'admin-inbox': { enabled: false, routes: true } });
+        const result = await buildClientNavigation(ctx, { items: [inboxItem] });
+        expect(result.items).toEqual([]);
+      });
+
+      test('drops the item when its extension is not configured', async () => {
+        const result = await buildClientNavigation(contextWithExtensions({}), {
+          items: [inboxItem],
+        });
+        expect(result.items).toEqual([]);
+      });
+    });
   });
 
   describe('resolveAccessibleDefaultRoute', () => {
@@ -749,6 +780,28 @@ describe('root', () => {
           items: [
             { name: 'works', label: 'Works', icon: 'files', path: 'works' },
             { name: 'settings', label: 'Settings', icon: 'settings', path: 'settings' },
+          ],
+        }),
+      ).toBe('works');
+    });
+
+    test('skips an item whose extension has enabled set to false', () => {
+      const ctx = {
+        ...userCtx([]),
+        $config: { app: { extensions: { 'admin-inbox': { enabled: false } } } },
+      } as unknown as Context;
+      expect(
+        resolveAccessibleDefaultRoute(ctx, {
+          defaultRoute: 'admin-inbox',
+          items: [
+            {
+              name: 'admin-inbox',
+              label: 'Inbox',
+              icon: 'inbox',
+              path: 'admin-inbox',
+              extension: 'admin-inbox',
+            },
+            { name: 'works', label: 'Works', icon: 'files', path: 'works' },
           ],
         }),
       ).toBe('works');

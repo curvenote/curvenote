@@ -11,6 +11,7 @@ import { dbGetSiteAnalyticsDashboards, dbGetSiteSubmissionStats } from './db.ser
 import type { LoaderFunctionArgs, MetaFunction } from 'react-router';
 import type { SiteDTO } from '@curvenote/common';
 import type { AnalyticsDashboard } from '@curvenote/scms-db';
+import { useSiteCrumbs } from '../../sitesCrumb.js';
 
 interface LoaderData {
   site: SiteDTO;
@@ -43,9 +44,10 @@ export const meta: MetaFunction = ({ matches }) => {
 
 export default function SiteAnalytics({ loaderData }: { loaderData: LoaderData }) {
   const { site, analyticsDashboards, submissionStats } = loaderData;
+  const breadcrumbs = useSiteCrumbs(site, 'Analytics');
 
   return (
-    <PageFrame title="Analytics" subtitle={`Analytics for ${site.title}`}>
+    <PageFrame breadcrumbs={breadcrumbs} title="Analytics" subtitle={`Analytics for ${site.title}`}>
       <div className="space-y-6">
         {/* Site Statistics */}
         <div className="p-6 rounded-lg border bg-card">

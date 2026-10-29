@@ -14,6 +14,20 @@ export function isSystemRole(value: string): value is SystemRole {
   return SYSTEM_ROLE_SET.has(value);
 }
 
+/**
+ * `system:*` scopes grant system admin. Only these system roles may hold them: never another
+ * system role, and never a custom role.
+ */
+const SYSTEM_SCOPE_ROLES = new Set<SystemRole>([SystemRole.ADMIN, SystemRole.SYSTEM_SERVICE]);
+
+export function isSystemScope(scope: string): boolean {
+  return scope.startsWith('system:');
+}
+
+export function systemRoleMayHoldSystemScopes(role: SystemRole | null | undefined): boolean {
+  return role != null && SYSTEM_SCOPE_ROLES.has(role);
+}
+
 /** Runtime order follows the Prisma `SystemRole` enum definition. */
 export const SYSTEM_ROLES: readonly SystemRole[] = Object.freeze(
   Object.values(SystemRole) as SystemRole[],
@@ -179,6 +193,7 @@ const WORK_ROLES: Record<WorkRole, Set<string>> = {
     work.id.submissions.update,
     work.id.submissions.versions.create,
     work.id.submissions.delete,
+    work.id.submissions.submit,
     work.id.users.read,
     work.id.users.update,
     work.id.checks.read,

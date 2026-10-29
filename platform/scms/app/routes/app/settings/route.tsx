@@ -47,6 +47,7 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
     <>
       <SecondaryNav
         contents={menu}
+        icon="settings"
         title="Settings"
         subtitle="Manage your account"
         extensions={extensions}

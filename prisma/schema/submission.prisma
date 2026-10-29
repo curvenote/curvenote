@@ -165,9 +165,11 @@ model Submission {
   collection_id   String
   work            Work?               @relation(fields: [work_id], references: [id])
   work_id         String?
-  /// True iff the submission has at least one version and none are DRAFT/INCOMPLETE.
+  /// True iff at least one version is neither DRAFT nor INCOMPLETE, so a published
+  /// work with a draft revision stays listed.
   /// Maintained by Postgres trigger function `submission_recompute_listing_fields`
-  /// — see migration `20260526120000_add_submission_is_listed`. The function name
+  /// — added in migration `20260526120000_add_submission_is_listed`, rule as of
+  /// `20261022120000_list_submissions_with_a_finished_version`. The function name
   /// is intentionally generic so future denormalised listing columns (e.g.
   /// `cached_title`, `active_status`, `last_activity_at`) can be added by
   /// extending the same function rather than introducing new triggers.
@@ -191,9 +193,7 @@ model Submission {
   /// DESC`, with LIMIT/OFFSET pushed into an index range scan. This is the
   /// non-partial twin of `Submission_is_listed_listing_idx` (migration
   /// `20260526120000`): the public endpoint keys on "has a PUBLISHED version"
-  /// rather than `is_listed`, so it cannot use the partial index (a published
-  /// work with an in-progress draft has `is_listed = FALSE` but must still be
-  /// listed).
+  /// rather than `is_listed`, so it cannot use the partial index.
   @@index([site_id, date_published(sort: Desc), date_created(sort: Desc)])
   /// DOI resolution probes this first (`sites.doi`, `doi.resolve`); work DOIs are tried only when
   /// no submission owns the DOI.

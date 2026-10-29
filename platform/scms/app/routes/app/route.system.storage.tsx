@@ -744,7 +744,7 @@ export default function StorageAdminPanel({ loaderData }: Route.ComponentProps) 
       <div className="py-4">
         <h2 className="text-xl font-semibold">
           Storage Configuration
-          <span className="ml-2 px-2 py-0.5 text-xs font-medium rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 align-middle">
+          <span className="ml-2 px-2 py-0.5 text-xs font-medium rounded-full bg-blue-100 text-blue-800 dark:bg-primary/20 dark:text-blue-200 align-middle">
             {summary.providerType === 'gcs' && 'Google Cloud Storage'}
             {summary.providerType === 'azure' && 'Azure Blob Storage'}
             {summary.providerType === 's3' && 'AWS S3'}

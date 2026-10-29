@@ -12,6 +12,7 @@ import type {
   SubmissionDetailSubmission,
   SubmissionDetailVersion,
   SubmissionEditorCollection,
+  SubmissionEditorKind,
 } from './types.js';
 import type { SubmissionDetailRow, SubmissionEditorCollectionRow } from './db.server.js';
 
@@ -218,11 +219,23 @@ export function formatSubmissionEditorCollections(
     id: row.id,
     name: row.name,
     content: coerceToObject(row.content),
-    kinds: row.kindsInCollection.map(({ kind }) => ({
-      id: kind.id,
-      name: kind.name,
-      content: coerceToObject(kind.content),
-      default: kind.default,
-    })),
+    kinds: row.kindsInCollection.map(({ kind }) => formatSubmissionEditorKind(kind)),
   }));
+}
+
+type SubmissionEditorKindRow = { id: string; name: string; content: unknown; default: boolean };
+
+function formatSubmissionEditorKind(row: SubmissionEditorKindRow): SubmissionEditorKind {
+  return {
+    id: row.id,
+    name: row.name,
+    content: coerceToObject(row.content),
+    default: row.default,
+  };
+}
+
+export function formatSubmissionEditorKinds(
+  rows: SubmissionEditorKindRow[],
+): SubmissionEditorKind[] {
+  return rows.map(formatSubmissionEditorKind);
 }

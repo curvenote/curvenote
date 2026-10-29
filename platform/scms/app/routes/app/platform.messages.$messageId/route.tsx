@@ -9,6 +9,10 @@ import {
   extractMessageEmailData,
   isLikelyHtmlContent,
 } from '../platform.messages/message-utils';
+import {
+  MessageStatusBadge,
+  PmcReportedStatusBadge,
+} from '../platform.messages/MessageStatusBadge';
 
 export const meta: Route.MetaFunction = () => {
   return [
@@ -30,25 +34,6 @@ export async function loader(args: Route.LoaderArgs) {
   }
 
   return { message };
-}
-
-function getStatusVariant(
-  status: string | undefined | null,
-): 'default' | 'secondary' | 'destructive' | 'outline' {
-  switch ((status ?? '').toUpperCase()) {
-    case 'SUCCESS':
-      return 'default';
-    case 'ERROR':
-      return 'destructive';
-    case 'PENDING':
-      return 'secondary';
-    case 'PARTIAL':
-      return 'outline';
-    case 'IGNORED':
-      return 'outline';
-    default:
-      return 'secondary';
-  }
 }
 
 interface JsonDisplayProps {
@@ -142,7 +127,8 @@ export default function MessageDetailPage({ loaderData }: Route.ComponentProps) 
               <div className="flex gap-2 mt-2">
                 <ui.Badge variant="outline">{message.module}</ui.Badge>
                 <ui.Badge variant="outline">{message.type}</ui.Badge>
-                <ui.Badge variant={getStatusVariant(message.status)}>{message.status}</ui.Badge>
+                <MessageStatusBadge type={message.type} status={message.status} />
+                <PmcReportedStatusBadge module={message.module} results={message.results} />
               </div>
             </div>
             <div className="text-sm text-right text-gray-600 dark:text-gray-400">

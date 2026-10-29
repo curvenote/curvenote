@@ -119,9 +119,17 @@ export async function dbCreateNewSubmissionVersionOnExistingSubmission(
   return prisma.$transaction(run);
 }
 
+type NewSubmissionVersionNotice = {
+  id: string;
+  submission_id: string;
+  status: string;
+  work_version: { work_id: string; title: string };
+  submission: { kind: { id: string; name: string }; collection: { id: string; name: string } };
+};
+
 export async function notifySubmissionVersionCreated(
   ctx: SiteContext,
-  dbo: Awaited<ReturnType<typeof dbCreateNewSubmissionVersionOnExistingSubmission>>,
+  dbo: NewSubmissionVersionNotice,
 ) {
   await ctx.trackEvent(TrackEvent.SUBMISSION_VERSION_CREATED, {
     submissionId: dbo.submission_id,

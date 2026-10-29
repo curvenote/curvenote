@@ -25,6 +25,7 @@ import {
   deleteForm,
 } from './actionHelpers.server.js';
 import { useState, useRef, useEffect } from 'react';
+import { useSitesCrumb } from '../../sitesCrumb.js';
 
 type LoaderData = Awaited<ReturnType<typeof dbGetForm>> & {
   siteName: string;
@@ -116,6 +117,7 @@ export const meta: MetaFunction<typeof loader> = ({ matches, loaderData }) => {
 };
 
 export default function FormDetails({ loaderData }: { loaderData: LoaderData }) {
+  const sitesCrumb = useSitesCrumb();
   const { kinds, siteName, siteTitle, allCollections, ...form } = loaderData;
   const fetcher = useFetcher();
   const kindFormRef = useRef<HTMLFormElement>(null);
@@ -124,10 +126,10 @@ export default function FormDetails({ loaderData }: { loaderData: LoaderData }) 
   const description = (form.data as any)?.description;
 
   const breadcrumbs = [
-    { label: 'Sites', href: '/app/sites' },
-    { label: siteTitle || siteName, href: `/app/sites/${siteName}/inbox` },
+    sitesCrumb,
+    { label: siteTitle || siteName, href: `/app/sites/${siteName}` },
     { label: 'Submission Forms', href: `/app/sites/${siteName}/forms` },
-    { label: title ?? form.name, isCurrentPage: true },
+    { label: `Edit Form: ${title ?? form.name}`, isCurrentPage: true },
   ];
 
   const [nameError, setNameError] = useState<string | null>(null);

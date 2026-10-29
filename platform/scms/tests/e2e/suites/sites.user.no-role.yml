@@ -46,11 +46,6 @@ cases:
         status: 302
         location: /app
 
-      - title: Site Inbox Management Endpoint (Blocked)
-        url: /app/sites/test-site/inbox
-        status: 302
-        location: /app
-
       - title: Site Kinds Management Endpoint (Blocked)
         url: /app/sites/test-site/kinds
         status: 302

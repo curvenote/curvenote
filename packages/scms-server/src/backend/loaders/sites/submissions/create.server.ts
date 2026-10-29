@@ -222,9 +222,16 @@ async function createSubmissionRecord({
   );
 }
 
+export type NewSubmissionNotice = {
+  id: string;
+  kind: { id: string; name: string };
+  collection: { id: string; name: string };
+  versions: { id: string; status: string; work_version: { work_id: string; title: string } }[];
+};
+
 export async function notifyNewSubmissionCreated(
   ctx: SiteContext,
-  submission: Awaited<ReturnType<typeof dbCreateNewSubmission>>,
+  submission: NewSubmissionNotice,
   draft: boolean,
 ) {
   const createdVersion = submission.versions[0];

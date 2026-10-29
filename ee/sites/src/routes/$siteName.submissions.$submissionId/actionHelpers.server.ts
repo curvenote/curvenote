@@ -1,12 +1,20 @@
 import type { ActionFunctionArgs } from 'react-router';
 import { data } from 'react-router';
 import { uuidv7 } from 'uuidv7';
-import { getPrismaClient } from '@curvenote/scms-server';
-import { isSafeSlug, looksLikeUUID, formatZodError, TrackEvent } from '@curvenote/scms-core';
+import { getPrismaClient, userHasSiteScope } from '@curvenote/scms-server';
+import {
+  isSafeSlug,
+  looksLikeUUID,
+  formatZodError,
+  scopes,
+  TrackEvent,
+} from '@curvenote/scms-core';
 import { z } from 'zod';
 import { zfd } from 'zod-form-data';
 import { ActivityType } from '@curvenote/scms-db';
 import type { SiteContextWithUser } from '@curvenote/scms-server';
+import { dbAddKindToCollection } from '../../backend/collectionKinds.db.server.js';
+import { planKindChange } from './kindChange.js';
 
 export async function actionSetPrimarySlug(
   ctx: SiteContextWithUser,
@@ -252,13 +260,13 @@ export async function actionAddSlug(
 
 export async function actionSetKind(
   ctx: SiteContextWithUser,
-  args: ActionFunctionArgs,
+  submissionId: string,
   formData: FormData,
 ) {
   const setKindSchema = zfd.formData({
     kind_id: zfd.text(z.uuid()),
     collection_id: zfd.text(z.uuid()),
-    submission_id: zfd.text(z.uuid()),
+    allow_in_collection: zfd.checkbox({ trueValue: 'true' }),
   });
 
   let payload;
@@ -269,38 +277,62 @@ export async function actionSetKind(
     return data({ error: formatZodError(e) }, { status: 400 });
   }
 
-  const { submission_id, kind_id, collection_id } = payload;
+  const { kind_id, collection_id, allow_in_collection } = payload;
 
   const prisma = await getPrismaClient();
-  const dbo = await prisma.collection.findUnique({
-    where: { id: collection_id },
-    include: {
-      kindsInCollection: true,
-    },
+  const kind = await prisma.submissionKind.findFirst({
+    where: { id: kind_id, site_id: ctx.site.id },
+    select: { collections: { where: { collection_id }, select: { id: true } } },
   });
-  if (!dbo) return data({ error: 'collection not found' }, { status: 404 });
+  if (!kind) return data({ error: 'Submission kind not found.' }, { status: 404 });
 
-  if (!dbo.kindsInCollection.some((kic) => kic.kind_id === kind_id)) {
-    console.error('Selected kind is not in collection');
-    return data({ error: 'Selected kind is not in collection' }, { status: 400 });
+  const plan = planKindChange({
+    inCollection: kind.collections.length > 0,
+    allow: allow_in_collection,
+    canUpdateCollection: userHasSiteScope(ctx.user, scopes.site.collections.update, ctx.site.id),
+  });
+  if (!plan.ok) {
+    return data({ error: plan.error }, { status: plan.status });
   }
 
-  const updated = await prisma.submission.update({
-    where: { id: submission_id },
-    data: {
-      kind_id: kind_id,
-      date_modified: new Date().toISOString(),
-    },
-    include: {
-      kind: true,
-    },
-  });
+  let updated;
+  try {
+    updated = await prisma.$transaction(async (tx) => {
+      const submission = await tx.submission.update({
+        where: { id: submissionId, site_id: ctx.site.id, collection_id },
+        data: {
+          kind_id: kind_id,
+          date_modified: new Date().toISOString(),
+        },
+        include: {
+          kind: true,
+        },
+      });
+      if (plan.allowInCollection) {
+        await dbAddKindToCollection(tx, {
+          kindId: kind_id,
+          collectionId: collection_id,
+          userId: ctx.user.id,
+        });
+      }
+      return submission;
+    });
+  } catch (e: any) {
+    if (e?.code === 'P2025') {
+      return data(
+        { error: 'This submission moved to another collection. Reload the page and try again.' },
+        { status: 409 },
+      );
+    }
+    throw e;
+  }
 
   await ctx.trackEvent(TrackEvent.SUBMISSION_KIND_CHANGED, {
-    submissionId: submission_id,
+    submissionId,
     kindId: kind_id,
     kindName: updated.kind.name,
     collectionId: collection_id,
+    allowedInCollection: plan.allowInCollection,
   });
 
   await ctx.analytics.flush();

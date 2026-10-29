@@ -43,6 +43,7 @@ import { extensions as serverExtensions } from '../../../extensions/server';
 import { RunCheckOnLatestVersionButton } from './RunCheckOnLatestVersionButton';
 import { handleChecksRouteAction } from './checksAction.server';
 import { shouldTrackWorkViewedOnLoader } from '@curvenote/scms-server';
+import { useWorkCrumbs } from '../works.$workId/useWorkCrumbs';
 
 const DISPATCHING_SKELETON_MS = 1500;
 
@@ -184,6 +185,7 @@ export const meta: Route.MetaFunction = ({ matches }) => {
 };
 
 export default function CheckMyWorkPage({ loaderData }: Route.ComponentProps) {
+  const breadcrumbs = useWorkCrumbs('Checks');
   const {
     work,
     canDispatchChecks,
@@ -278,6 +280,7 @@ export default function CheckMyWorkPage({ loaderData }: Route.ComponentProps) {
   return (
     <PageFrame
       title="Checks"
+      breadcrumbs={breadcrumbs}
       description="Results of all check services run on the work are shown below. Each type of check is shown in a separate section and the most recent run is shown at the top. Where checks have been run on mulitple versions use the timeline to explore the history."
       className="max-w-none"
     >

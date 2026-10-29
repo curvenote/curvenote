@@ -41,10 +41,12 @@ export async function runChecks(
       if (!result) return;
       const allResults = Array.isArray(result) ? result : [result];
       return allResults.map((res) => {
+        // A result can make a failure optional (e.g. an ignore rule), but never makes a check the journal marks optional required
+        const merged: CheckResult = { ...res, optional: !!check.optional || !!res.optional };
         return {
           ...def, // The unopinionated check (has id, title, description, etc.)
           ...check, // The "journal" can override the category, description, source, example, etc.
-          ...res, // The specific results adds "status" (pass, fail, error), a message/note/file/position, and may also add "optional"
+          ...merged, // The specific results adds "status" (pass, fail, error), a message/note/file/position, and may also add "optional"
         };
       });
     }),

@@ -7,3 +7,4 @@ export * from './CurvenotePowered.js';
 export * from './ReportProblem.js';
 export * from './SectionWithHeading.js';
 export * from './PageHeader.js';
+export * from './useMenuCrumb.js';

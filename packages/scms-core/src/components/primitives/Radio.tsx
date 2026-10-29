@@ -28,7 +28,7 @@ export const Radio = React.forwardRef<HTMLInputElement, RadioProps>(function (
           'w-5 h-5 bg-transparent border-blue-100 focus:ring-theme-blue-600 text-theme-blue-900 shadow-xs focus:border-theme-blue-700 focus:ring-theme-blue-900/50 focus:ring-offset-0',
           error
             ? 'border-red-700 focus:border-red-700 focus:ring-red-700 dark:border-red-700 dark:focus:border-red-700 dark:focus:ring-red-700'
-            : 'border-blue-100 focus:border-theme-blue-900 focus:ring-theme-blue-900 dark:border-blue-100/20 dark:focus:border-theme-blue-900 dark:focus:ring-theme-blue-900',
+            : 'border-blue-100 focus:border-theme-blue-900 focus:ring-theme-blue-900 dark:border-input dark:focus:border-primary dark:focus:ring-primary',
         )}
         {...rest}
       />

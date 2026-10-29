@@ -9,6 +9,7 @@ import {
   getJobType,
   asSiteSubmissionUrl,
   takesVersionOffline,
+  UNFINISHED_VERSION_STATUSES,
 } from '@curvenote/scms-core';
 import { getPrismaClient } from '../../../../prisma.server.js';
 import {
@@ -97,9 +98,9 @@ import type { Workflow, WorkflowTransition } from '@curvenote/scms-core';
 import { SlackEventType } from '../../../../services/slack.server.js';
 
 /**
- * Get the latest submission version
+ * Get the latest finished submission version, never a draft or an incomplete one.
  *
- * If status is provided, the latest submission of that status will be retrieved
+ * If status is provided, the latest submission version of that status is retrieved instead.
  */
 export async function dbGetLatestSubmissionVersionFromSubmission(
   siteName: string,
@@ -115,7 +116,7 @@ export async function dbGetLatestSubmissionVersionFromSubmission(
         },
         id: submissionId,
       },
-      status,
+      status: status ?? { notIn: UNFINISHED_VERSION_STATUSES },
     },
     orderBy: {
       date_created: 'desc',

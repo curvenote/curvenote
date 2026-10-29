@@ -22,9 +22,14 @@ const authorList = new Intl.ListFormat('en', { style: 'long', type: 'conjunction
 type RegistrationDetailsProps = {
   prefix: string;
   summary: DepositSummary;
+  contentTypeNote?: string;
 };
 
-export function RegistrationDetails({ prefix, summary }: RegistrationDetailsProps) {
+export function RegistrationDetails({
+  prefix,
+  summary,
+  contentTypeNote,
+}: RegistrationDetailsProps) {
   return (
     <dl className="space-y-2">
       <DetailRow label="Work">{summary.title}</DetailRow>
@@ -33,7 +38,12 @@ export function RegistrationDetails({ prefix, summary }: RegistrationDetailsProp
           ? 'None'
           : authorList.format(summary.authors.map((author) => author.name))}
       </DetailRow>
-      <DetailRow label="Content type">{DOI_CONTENT_TYPE_LABELS[summary.contentType]}</DetailRow>
+      <DetailRow label="Content type">
+        {DOI_CONTENT_TYPE_LABELS[summary.contentType]}
+        {contentTypeNote && (
+          <span className="block mt-1 text-muted-foreground">{contentTypeNote}</span>
+        )}
+      </DetailRow>
       {summary.journal && (
         <DetailRow label="Journal">
           {summary.journal.title} ({summary.journal.doi})

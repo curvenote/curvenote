@@ -12,7 +12,7 @@ export interface AlertProps {
 const typeStyles = {
   info: {
     icon: Info,
-    bg: 'bg-blue-50 dark:bg-blue-950/50',
+    bg: 'bg-blue-50 dark:bg-primary/10',
     text: 'text-blue-800 dark:text-blue-200',
     border: 'border-l-4 border-blue-400 dark:border-blue-500',
     iconColor: 'text-blue-400 dark:text-blue-500',

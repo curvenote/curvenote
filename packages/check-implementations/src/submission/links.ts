@@ -80,7 +80,7 @@ export const linksResolve: CheckInterface = {
             file,
             position: node.position,
             help,
-            optional: !!ignore,
+            ...(ignore ? { optional: true } : {}),
           });
         }),
       ),

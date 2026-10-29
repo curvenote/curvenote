@@ -18,7 +18,7 @@ vi.mock('../../context.server.js', () => ({
 const { validateEnqueueLiveDoi } = await import('./validateEnqueueLiveDoi.server.js');
 
 const siteAdmin = { id: 'u', system_role: 'USER', system_scopes: [], site_roles: [] };
-const systemAdmin = { ...siteAdmin, system_scopes: [scopes.system.admin] };
+const systemAdmin = { ...siteAdmin, system_role: 'ADMIN', system_scopes: [scopes.system.admin] };
 
 function unpublishJob(submissionVersionId: string) {
   return {

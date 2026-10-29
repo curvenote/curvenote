@@ -626,6 +626,33 @@ describe('startRegistration: kind eligibility', () => {
     expectNothingCreated();
   });
 
+  it('refuses without assembling when the kind no longer has the type the admin confirmed', async () => {
+    const result = await startRegistration(
+      { $config: CONFIG } as any,
+      { prisma: p, creds },
+      { siteId: SITE, submissionId: 'sub-1', userId: 'u1', contentType: 'JOURNAL_ARTICLE' },
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      status: 409,
+      code: 'kind_changed',
+      error: "The Submission Kind's DOI content type changed. Try again.",
+    });
+    expect(mocks.assembleDeposit).not.toHaveBeenCalled();
+    expectNothingWritten();
+  });
+
+  it('registers when the kind still has the type the admin reviewed', async () => {
+    const result = await startRegistration(
+      { $config: CONFIG } as any,
+      { prisma: p, creds },
+      { siteId: SITE, submissionId: 'sub-1', userId: 'u1', contentType: 'PREPRINT' },
+    );
+
+    expect(result).toEqual({ ok: true, doi: DOI });
+  });
+
   it('refuses a DOI content type Curvenote does not have', async () => {
     p.submission.findUnique.mockResolvedValue(
       submissionRow({ name: 'Blog', content: {}, doi_content_type: 'DATASET' }),

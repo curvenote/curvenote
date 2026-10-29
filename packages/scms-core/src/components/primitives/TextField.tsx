@@ -56,7 +56,7 @@ export const TextField = React.forwardRef<HTMLInputElement, TextFieldProps>(func
             'block px-3 py-2 w-full text-sm rounded-lg border transition-colors duration-200 text-stone-600 placeholder:font-light dark:bg-transparent dark:text-white',
             error
               ? 'border-red-700 focus:border-red-700 focus:ring-red-700 dark:border-red-700 dark:focus:border-red-700 dark:focus:ring-red-700'
-              : 'border-blue-100 focus:border-theme-blue-900 focus:ring-theme-blue-900 dark:border-blue-100/20 dark:focus:border-theme-blue-900 dark:focus:ring-theme-blue-900',
+              : 'border-blue-100 focus:border-theme-blue-900 focus:ring-theme-blue-900 dark:border-input dark:focus:border-primary dark:focus:ring-primary',
             className,
           )}
           {...rest}

@@ -13,6 +13,7 @@ import { uuidv7 } from 'uuidv7';
 
 export function createMockConfig() {
   return {
+    app: { extensions: {} },
     api: {
       propertyPublicKey: 'test-key',
       privateCDNSigningInfo: {},

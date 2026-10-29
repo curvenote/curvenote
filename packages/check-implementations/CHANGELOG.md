@@ -1,5 +1,14 @@
 # @curvenote/check-implementations
 
+## 0.18.1
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - `curvenote check` keeps a check optional when the site's kind sets it to warn. A failing result can still make a required check optional (an `error_rules` ignore), but can no longer make an optional one required, so a dead link under a kind that warns on Links Resolve no longer fails the check.
+
+- Updated dependencies []:
+  - @curvenote/check-definitions@0.18.1
+
 ## 0.18.0
 
 ### Patch Changes

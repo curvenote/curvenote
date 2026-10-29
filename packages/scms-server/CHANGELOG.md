@@ -1,5 +1,24 @@
 # @curvenote/scms-server
 
+## 0.33.0
+
+### Minor Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - `sites.users.grantSiteUserRole` and `sites.users.revokeSiteUserRole` grant and revoke a site role and return `{ ok: true, info }` or `{ ok: false, status, message }`. `sites.submissions` gains the SQL pieces both listings build on: `submissionSearchSql` (and the `escapeIlikePattern` it uses, which the v1 works API also imports), `dateRangeSql`, `cardVersionOrderSql` and `LISTING_CARD_STATUSES`. Site role analytics events are part of `TrackEvent`.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A navigation item with `extension: <id>` is hidden, and never picked as the default route, when that extension is not configured or has `enabled: false`. The field is typed on scms-core's `SimpleNavItemType`.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - A `listings` namespace holds the SQL pieces any raw-SQL listing builds on: `dateRangeSql` (moved from `sites.submissions`, which still re-exports it) and `listingPageSql`, the `LIMIT` / `OFFSET` for a 1-based page.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Platform › Messages lists messages a page at a time: `dbListMessages` and `dbCountMessages` take a `MessageListingQuery` (search, status, type and module filters, a `date_created` window, newest or oldest first, page and page size) and replace `dbGetMessages` and its `MessageQuery`. `dbGetMessageCounts` also returns the oldest message's `earliestDateCreated`.
+
+### Patch Changes
+
+- Updated dependencies:
+  - @curvenote/scms-core@0.33.0
+  - @curvenote/check-definitions@0.18.1
+  - @curvenote/scms-db@0.33.0
+
 ## 0.32.1
 
 ### Patch Changes

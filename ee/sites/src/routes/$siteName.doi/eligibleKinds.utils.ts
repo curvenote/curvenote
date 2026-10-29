@@ -1,5 +1,6 @@
 import { DOI_CONTENT_TYPE, DOI_CONTENT_TYPE_LABELS } from '@curvenote/scms-core';
 import type { DoiContentType } from '@curvenote/scms-core';
+import { siteDoiContentTypes } from '../../backend/doi/contentTypes.js';
 import type { EligibleKindDTO } from '../../backend/doi/types.js';
 
 /** Ticked on a Journal Site before the admin picks a type. Never sent: Save waits for a type. */
@@ -53,26 +54,19 @@ export function typeOptions(
   journalTitle: string | null,
   value: KindDraftValue,
 ): { value: DoiContentType; label: string; disabled: boolean }[] {
-  const preprint = {
-    value: DOI_CONTENT_TYPE.PREPRINT,
-    label: DOI_CONTENT_TYPE_LABELS.PREPRINT,
-    disabled: false,
-  };
-  const article = DOI_CONTENT_TYPE.JOURNAL_ARTICLE;
-  if (journalTitle) {
-    return [
-      preprint,
-      {
-        value: article,
-        label: `${DOI_CONTENT_TYPE_LABELS[article]} · ${journalTitle}`,
-        disabled: false,
-      },
-    ];
-  }
-  if (value === article) {
-    return [preprint, { value: article, label: DOI_CONTENT_TYPE_LABELS[article], disabled: true }];
-  }
-  return [preprint];
+  const offered = siteDoiContentTypes(journalTitle !== null && journalTitle !== '');
+  const types =
+    value === DOI_CONTENT_TYPE.JOURNAL_ARTICLE && !offered.includes(value)
+      ? [...offered, value]
+      : offered;
+  return types.map((type) => ({
+    value: type,
+    label:
+      type === DOI_CONTENT_TYPE.JOURNAL_ARTICLE && journalTitle
+        ? `${DOI_CONTENT_TYPE_LABELS[type]} · ${journalTitle}`
+        : DOI_CONTENT_TYPE_LABELS[type],
+    disabled: !offered.includes(type),
+  }));
 }
 
 /** A kind the draft does not know yet, e.g. one created in another tab, counts as not eligible. */

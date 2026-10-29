@@ -1,12 +1,14 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, it } from 'vitest';
+import { sites } from '@curvenote/scms-server';
 import {
   findImportantVersions,
-  LISTING_CARD_STATUSES,
   mergeListingVersionChips,
   pickListingActiveVersionId,
   type ListingVersionChip,
 } from './listing.utils.server.js';
+
+const { LISTING_CARD_STATUSES } = sites.submissions;
 
 function chip(
   id: string,

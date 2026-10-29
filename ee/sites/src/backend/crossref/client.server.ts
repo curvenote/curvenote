@@ -1,7 +1,6 @@
 /**
  * Crossref HTTP plumbing shared by every call, plus the prefix lookup. HTTP only, no business
- * logic. Behaviour: Linear "Crossref integration facts". Never log or persist response headers,
- * and never put credentials in error messages.
+ * logic. Never log or persist response headers, and never put credentials in error messages.
  */
 import { z } from 'zod';
 import { PREFIX_RE } from './prefix.js';

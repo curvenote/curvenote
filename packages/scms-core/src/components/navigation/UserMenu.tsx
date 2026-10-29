@@ -12,6 +12,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from '../../components/ui/menu.js';
+import { NavRow, NavRowTip } from './NavRow.js';
 
 function UserMenuPanel() {
   const user = useMyUser();
@@ -102,24 +103,18 @@ function UserMenuPanel() {
 
 export function UserMenu() {
   const user = useMyUser();
-
   if (!user) return null;
-
+  const label = user.display_name ?? user.email ?? 'Your account';
   return (
-    <div className="flex flex-col items-start justify-end space-y-2">
-      <Menu>
+    <Menu>
+      <NavRowTip label={label}>
         <MenuTrigger asChild>
-          <button className="flex items-center justify-center rounded-full cursor-pointer sm:w-10 sm:h-10 hover:bg-accent hover:text-accent-foreground">
-            {/* <Avatar className="w-full h-full"> */}
-            <CircleUserRound className="stroke-[1.5] w-7 h-7" />
-            {/* <AvatarFallback>{user.display_name?.charAt(0)}</AvatarFallback> */}
-            {/* </Avatar> */}
-          </button>
+          <NavRow icon={CircleUserRound} label={label} detail={user.email ?? undefined} />
         </MenuTrigger>
-        <MenuContent className="z-30 w-64 p-0 mb-2" align="start" side="top">
-          <UserMenuPanel />
-        </MenuContent>
-      </Menu>
-    </div>
+      </NavRowTip>
+      <MenuContent className="z-30 w-64 p-0 mb-2" align="start" side="top">
+        <UserMenuPanel />
+      </MenuContent>
+    </Menu>
   );
 }

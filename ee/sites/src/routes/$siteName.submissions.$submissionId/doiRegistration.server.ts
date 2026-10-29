@@ -1,6 +1,7 @@
 import { DOI_DEPOSIT_STATUS, DOI_REGISTRATION_STATUS } from '@curvenote/scms-core';
 import { getPrismaClient } from '@curvenote/scms-server';
 import type { DoiReadiness } from '../../backend/deposit/readiness.server.js';
+import { kindLacksDois } from '../../backend/doi/contentTypes.js';
 import { describeDoiFailure } from '../../backend/registration/failure.js';
 import type { DoiRegistrationView, DoiRowState } from './types.js';
 
@@ -95,4 +96,19 @@ export function doiRowState({ doi, registration, startReadiness }: DoiRowSources
     return { kind: 'register', readiness: startReadiness() };
   }
   return { kind: 'none' };
+}
+
+type KindWithoutDoisInput = {
+  row: DoiRowState;
+  doiSetupStatus: string | null;
+  kindDoiContentType: string | null;
+};
+
+/** The Kind row's note, only while the DOI row offers Register: a submission with a DOI needs none. */
+export function kindWithoutDois({
+  row,
+  doiSetupStatus,
+  kindDoiContentType,
+}: KindWithoutDoisInput): boolean {
+  return row.kind === 'register' && kindLacksDois({ doiSetupStatus, kindDoiContentType });
 }

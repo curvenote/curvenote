@@ -110,7 +110,7 @@ describe('selectionAfterPresetClick', () => {
   });
 });
 
-describe('formatMultiSelectChipSummary (prefixed, the default)', () => {
+describe('formatMultiSelectChipSummary', () => {
   const base = { label: 'Kind', options };
 
   it('shows the bare label when nothing is selected and there is no allLabel', () => {
@@ -144,72 +144,33 @@ describe('formatMultiSelectChipSummary (prefixed, the default)', () => {
     });
   });
 
-  it('shows the count for several selections', () => {
-    expect(formatMultiSelectChipSummary({ ...base, selectedIds: ['PENDING', 'APPROVED'] })).toEqual(
-      { kind: 'label-value', prefix: 'Kind', value: '2' },
-    );
-  });
-
-  it('shows the preset label after the prefix when a preset matches', () => {
+  it('shows the first selection and how many more for several selections', () => {
     expect(
-      formatMultiSelectChipSummary({ ...base, selectedIds: ['PENDING', 'PUBLISHED'], presets }),
-    ).toEqual({ kind: 'label-value', prefix: 'Kind', value: 'Active' });
+      formatMultiSelectChipSummary({ ...base, selectedIds: ['APPROVED', 'PENDING', 'REJECTED'] }),
+    ).toEqual({ kind: 'label-value', prefix: 'Kind', value: 'Approved +2' });
   });
-});
 
-describe('formatMultiSelectChipSummary (showCount)', () => {
-  const base = { label: 'Status', options, presets, allLabel: 'All', showCount: true };
-
-  it('keeps "Label: All" when nothing is selected', () => {
-    expect(formatMultiSelectChipSummary({ ...base, selectedIds: [] })).toEqual({
+  it('names the first selection that is still an option', () => {
+    expect(formatMultiSelectChipSummary({ ...base, selectedIds: ['GONE', 'PENDING'] })).toEqual({
       kind: 'label-value',
-      prefix: 'Status',
-      value: 'All',
+      prefix: 'Kind',
+      value: 'Pending +1',
     });
   });
 
-  it('shows "(1) Name" for one selection', () => {
-    expect(formatMultiSelectChipSummary({ ...base, selectedIds: ['PENDING'] })).toEqual({
-      kind: 'counted',
-      text: '(1) Pending',
+  it('falls back to the count when no selected id is an option', () => {
+    expect(formatMultiSelectChipSummary({ ...base, selectedIds: ['GONE', 'LOST'] })).toEqual({
+      kind: 'label-value',
+      prefix: 'Kind',
+      value: '2',
     });
   });
 
-  it('shows just the preset label when the selection equals a preset', () => {
-    expect(
-      formatMultiSelectChipSummary({ ...base, selectedIds: ['PUBLISHED', 'PENDING'] }),
-    ).toEqual({ kind: 'counted', text: 'Active' });
-    expect(
-      formatMultiSelectChipSummary({
-        ...base,
-        selectedIds: ['UNPUBLISHED', 'RETRACTED', 'REJECTED'],
-      }),
-    ).toEqual({ kind: 'counted', text: 'Inactive' });
-  });
-
-  it('shows "(N) Selected" for a multi-selection that is not a preset', () => {
-    expect(
-      formatMultiSelectChipSummary({ ...base, selectedIds: ['PENDING', 'PUBLISHED', 'APPROVED'] }),
-    ).toEqual({ kind: 'counted', text: '(3) Selected' });
-    expect(formatMultiSelectChipSummary({ ...base, selectedIds: ['PENDING', 'REJECTED'] })).toEqual(
-      { kind: 'counted', text: '(2) Selected' },
-    );
-  });
-
-  it('shows "(1) Selected" when the single selected id is not an option', () => {
-    expect(formatMultiSelectChipSummary({ ...base, selectedIds: ['GONE'] })).toEqual({
-      kind: 'counted',
-      text: '(1) Selected',
+  it('shows the statuses, not the preset label, when the selection equals a preset', () => {
+    expect(formatMultiSelectChipSummary({ ...base, selectedIds: presets[0].ids })).toEqual({
+      kind: 'label-value',
+      prefix: 'Kind',
+      value: 'Pending +1',
     });
-  });
-
-  it('prefers a preset over the single-name form when a one-id preset matches', () => {
-    expect(
-      formatMultiSelectChipSummary({
-        ...base,
-        presets: [{ label: 'Queue', ids: ['PENDING'] }],
-        selectedIds: ['PENDING'],
-      }),
-    ).toEqual({ kind: 'counted', text: 'Queue' });
   });
 });

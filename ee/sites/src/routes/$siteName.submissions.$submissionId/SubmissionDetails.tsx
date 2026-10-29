@@ -20,6 +20,7 @@ import type { SubmissionDetailPageData } from './loader.server.js';
 import {
   emptyDetailValue,
   getStatusBanners,
+  registerDoiDialogDetails,
   versionCountLabel,
   type StatusBanner,
 } from './SubmissionDetails.utils.js';
@@ -114,9 +115,11 @@ export function SubmissionDetails({ baseUrl }: SubmissionDetailsProps) {
     signature,
     slugs,
     collections,
+    siteKinds,
     workflow,
     doiRow,
     canRegisterDoi,
+    kindWithoutDois,
   } = useLoaderData<SubmissionDetailPageData>();
 
   let activeVersionIndex = submissionVersions.findIndex(
@@ -132,9 +135,6 @@ export function SubmissionDetails({ baseUrl }: SubmissionDetailsProps) {
     : undefined;
   const datePublished = submission.date_published;
 
-  // Same public URL as the published-version banner.
-  const doiResolvesTo = `${baseUrl}/articles/${submission.slug ?? (published ?? activeVersion).site_work.id}`;
-
   const submissionCollectionMatch = collections.some((c) => c.id === submission.collection.id);
 
   const referenceCollection = collections.find((c) => c.id === submission.collection.id);
@@ -142,12 +142,11 @@ export function SubmissionDetails({ baseUrl }: SubmissionDetailsProps) {
   const slugSuggestion = getSlugSuggestion(site, activeVersion.site_work.doi);
 
   const canUpdate = clientCheckSiteScopes(userScopes, [scopes.site.submissions.update], site.name);
-  // Same gate as the DOI Registration menu item and page. clientCheckSiteScopes matches any
-  // listed scope, so each is checked on its own.
-  const canOpenDoiSetup =
-    clientCheckSiteScopes(userScopes, [scopes.site.doi.configure], site.name) &&
-    clientCheckSiteScopes(userScopes, [scopes.app.sites.doi.feature], site.name);
-  const doiSetupUrl = canOpenDoiSetup ? `/app/sites/${site.name}/doi` : undefined;
+  const canAllowKinds = clientCheckSiteScopes(
+    userScopes,
+    [scopes.site.collections.update],
+    site.name,
+  );
 
   const statusBanners = getStatusBanners({
     baseUrl,
@@ -199,11 +198,13 @@ export function SubmissionDetails({ baseUrl }: SubmissionDetailsProps) {
 
         <DetailRow label="Submission Kind">
           <Kinds
-            submissionId={submission.id}
             collection={referenceCollection}
+            siteKinds={siteKinds}
+            canAllowKinds={canAllowKinds}
             kindId={submission.kind.id}
             kindNameOrTitle={submission.kind.content?.title ?? submission.kind.name}
             canUpdate={canUpdate}
+            withoutDois={kindWithoutDois}
           />
         </DetailRow>
 
@@ -231,8 +232,13 @@ export function SubmissionDetails({ baseUrl }: SubmissionDetailsProps) {
           <DoiRow
             state={doiRow}
             canRegister={canRegisterDoi}
-            resolvesTo={doiResolvesTo}
-            setupUrl={doiSetupUrl}
+            {...registerDoiDialogDetails({
+              baseUrl,
+              site,
+              submission,
+              submissionVersions,
+              userScopes,
+            })}
             statusUrl={`/app/sites/${site.name}/submissions/${submission.id}/doi-status`}
             empty={<span className="text-sm text-muted-foreground">{emptyDetailValue()}</span>}
           />

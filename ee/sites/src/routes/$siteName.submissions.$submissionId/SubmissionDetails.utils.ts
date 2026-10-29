@@ -1,3 +1,6 @@
+import { clientCheckSiteScopes, scopes } from '@curvenote/scms-core';
+import type { SubmissionDetailSiteContext, SubmissionDetailSubmission } from './types.js';
+
 export const SUBMISSION_DETAIL_FORM_ACTIONS = {
   setDatePublished: 'set-date-published',
   setCollection: 'set-collection',
@@ -9,6 +12,18 @@ export const SUBMISSION_DETAIL_FORM_ACTIONS = {
   tagRemove: 'tag-remove',
   registerDoi: 'register-doi',
 } as const;
+
+const REVALIDATE_AFTER_FAILURE: readonly string[] = [
+  SUBMISSION_DETAIL_FORM_ACTIONS.tagAssign,
+  SUBMISSION_DETAIL_FORM_ACTIONS.tagRemove,
+  SUBMISSION_DETAIL_FORM_ACTIONS.registerDoi,
+];
+
+export function revalidatesAfterFailure(
+  formAction: FormDataEntryValue | null | undefined,
+): boolean {
+  return typeof formAction === 'string' && REVALIDATE_AFTER_FAILURE.includes(formAction);
+}
 
 export const SUBMISSION_DETAIL_FIELDS = {
   publicationDate: 'publicationDate',
@@ -113,4 +128,47 @@ export function getStatusBanners({
   }
 
   return banners;
+}
+
+type RegisterDoiDialogInput = {
+  baseUrl: string | undefined;
+  site: Pick<SubmissionDetailSiteContext, 'name' | 'title'>;
+  submission: Pick<
+    SubmissionDetailSubmission,
+    'slug' | 'published_version_id' | 'active_version_id'
+  >;
+  submissionVersions: { id: string; site_work: { id: string } }[];
+  userScopes: string[];
+};
+
+export type RegisterDoiDialogDetails = {
+  /** Public URL of the published work, where the DOI will point. */
+  resolvesTo: string;
+  siteTitle: string;
+  /** DOI Registration page; only for people who can configure it. */
+  setupUrl?: string;
+};
+
+/** What the Register DOI dialog shows, the same from the DOI row and the page header. */
+export function registerDoiDialogDetails({
+  baseUrl,
+  site,
+  submission,
+  submissionVersions,
+  userScopes,
+}: RegisterDoiDialogInput): RegisterDoiDialogDetails {
+  const work =
+    submissionVersions.find((version) => version.id === submission.published_version_id) ??
+    submissionVersions.find((version) => version.id === submission.active_version_id) ??
+    submissionVersions[0];
+  // Same gate as the DOI Registration menu item and page. clientCheckSiteScopes matches any
+  // listed scope, so each is checked on its own.
+  const canOpenDoiSetup =
+    clientCheckSiteScopes(userScopes, [scopes.site.doi.configure], site.name) &&
+    clientCheckSiteScopes(userScopes, [scopes.app.sites.doi.feature], site.name);
+  return {
+    resolvesTo: `${baseUrl}/articles/${submission.slug ?? work.site_work.id}`,
+    siteTitle: site.title || site.name,
+    setupUrl: canOpenDoiSetup ? `/app/sites/${site.name}/doi` : undefined,
+  };
 }

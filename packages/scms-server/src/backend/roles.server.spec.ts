@@ -7,10 +7,13 @@ import {
   getSystemRoleScopes,
   hasDefaultScopeViaSystemRole,
   hasSiteScope,
+  getWorkRoleScopes,
   hasWorkScope,
   isSystemRole,
+  isSystemScope,
   isValidScopeFormat,
   MACHINE_SYSTEM_ROLES,
+  systemRoleMayHoldSystemScopes,
   SYSTEM_ROLES,
 } from './roles.server.js';
 import { userHasScope } from './scopes.helpers.server.js';
@@ -58,6 +61,39 @@ describe('work role scope mapping', () => {
     expect(hasWorkScope(WorkRole.VIEWER, work.id.checks.dispatch)).toBe(false);
     expect(hasWorkScope(WorkRole.VIEWER, work.id.checks.read)).toBe(true);
     expect(hasWorkScope(WorkRole.CONTRIBUTOR, work.id.checks.read)).toBe(true);
+  });
+
+  test('only OWNER may submit a draft', () => {
+    expect(hasWorkScope(WorkRole.OWNER, 'work:submissions:submit')).toBe(true);
+    expect(hasWorkScope(WorkRole.CONTRIBUTOR, 'work:submissions:submit')).toBe(false);
+    expect(hasWorkScope(WorkRole.VIEWER, 'work:submissions:submit')).toBe(false);
+  });
+
+  test('the submit scope leaves every other work scope where the CLI expects it', () => {
+    const contributorScopes = [
+      'work:read',
+      'work:update',
+      'work:submissions:list',
+      'work:submissions:read',
+      'work:submissions:create',
+      'work:submissions:update',
+      'work:submissions:versions:create',
+      'work:users:read',
+      'work:checks:read',
+      'work:checks:dispatch',
+    ];
+    expect(getWorkRoleScopes(WorkRole.CONTRIBUTOR).sort()).toEqual([...contributorScopes].sort());
+    expect(getWorkRoleScopes(WorkRole.VIEWER).sort()).toEqual(
+      ['work:read', 'work:users:read', 'work:checks:read'].sort(),
+    );
+    expect(getWorkRoleScopes(WorkRole.OWNER).sort()).toEqual(
+      [
+        ...contributorScopes,
+        'work:submissions:delete',
+        'work:users:update',
+        'work:submissions:submit',
+      ].sort(),
+    );
   });
 });
 
@@ -159,6 +195,31 @@ describe('site doi scopes', () => {
   test('doi scopes match the scope format', () => {
     for (const scope of [site.doi.read, site.doi.register, site.doi.configure]) {
       expect(isValidScopeFormat(scope)).toBe(true);
+    }
+  });
+});
+
+describe('isSystemScope / systemRoleMayHoldSystemScopes', () => {
+  test('matches the system: namespace only', () => {
+    expect(isSystemScope(system.admin)).toBe(true);
+    expect(isSystemScope('system:anything')).toBe(true);
+    expect(isSystemScope('app:platform:admin')).toBe(false);
+    expect(isSystemScope('systemic:admin')).toBe(false);
+  });
+
+  test('only ADMIN and SYSTEM_SERVICE may hold system:* scopes', () => {
+    expect(systemRoleMayHoldSystemScopes(SystemRole.ADMIN)).toBe(true);
+    expect(systemRoleMayHoldSystemScopes(SystemRole.SYSTEM_SERVICE)).toBe(true);
+    expect(systemRoleMayHoldSystemScopes(SystemRole.USER)).toBe(false);
+    expect(systemRoleMayHoldSystemScopes(SystemRole.SERVICE)).toBe(false);
+    expect(systemRoleMayHoldSystemScopes(SystemRole.ANON)).toBe(false);
+    expect(systemRoleMayHoldSystemScopes(null)).toBe(false);
+  });
+
+  test('the defaults keep system:* on the roles that may hold it', () => {
+    for (const role of SYSTEM_ROLES) {
+      const hasSystemScope = DEFAULT_SYSTEM_ROLE_SCOPES[role].some(isSystemScope);
+      expect(hasSystemScope && !systemRoleMayHoldSystemScopes(role)).toBe(false);
     }
   });
 });

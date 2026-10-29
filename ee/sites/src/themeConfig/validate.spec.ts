@@ -168,11 +168,11 @@ describe('redirectsError', () => {
     expect(
       redirectsError(
         {
-          $landing: 'https://digitalhatereview.com/',
-          $info: { to: 'https://digitalhatereview.com/:slug', status: 301 },
+          $landing: 'https://journal.example/',
+          $info: { to: 'https://journal.example/:slug', status: 301 },
           rules: [{ from: '/docs/*', to: 'https://docs.example.org/:splat' }],
         },
-        ['www.digitalhatereview.com'],
+        ['www.journal.example'],
       ),
     ).toBeUndefined();
   });
@@ -248,13 +248,13 @@ describe('redirectsWarnings', () => {
 
 describe('explainRedirect', () => {
   const config = {
-    $landing: 'https://digitalhatereview.com/',
-    $info: { to: 'https://digitalhatereview.com/:slug', status: 301 as const },
+    $landing: 'https://journal.example/',
+    $info: { to: 'https://journal.example/:slug', status: 301 as const },
     $notFound: '/',
     rules: [{ from: '/docs/*', to: 'https://docs.example.org/:splat', status: 301 as const }],
   };
   const at = (path: string, notFound = false) =>
-    explainRedirect(new URL(path, 'https://www.digitalhatereview.com'), config, { notFound });
+    explainRedirect(new URL(path, 'https://www.journal.example'), config, { notFound });
 
   it('names the rule that matched', () => {
     expect(at('/docs/getting-started')).toMatchObject({
@@ -268,7 +268,7 @@ describe('explainRedirect', () => {
     expect(at('/')).toMatchObject({ kind: '$landing', resolution: { status: 302 } });
     expect(at('/about')).toMatchObject({
       kind: '$info',
-      resolution: { to: 'https://digitalhatereview.com/about' },
+      resolution: { to: 'https://journal.example/about' },
     });
     expect(at('/a/b', true)).toMatchObject({ kind: '$notFound' });
     expect(at('/articles/x')).toEqual({ kind: 'none', reserved: false });

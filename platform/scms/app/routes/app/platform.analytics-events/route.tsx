@@ -50,17 +50,11 @@ export default function AnalyticsEventsPage({ loaderData }: Route.ComponentProps
   const { allEvents } = loaderData;
 
   return (
-    <PageFrame>
-      <div className="space-y-8">
-        <div>
-          <h1 className="text-2xl font-bold">Analytics Events</h1>
-          <p className="mt-2 text-muted-foreground">
-            Overview of all analytics event types tracked in the system
-          </p>
-        </div>
-
-        <AnalyticsEventList events={allEvents} />
-      </div>
+    <PageFrame
+      title="Analytics Events"
+      subtitle="Overview of all analytics event types tracked in the system"
+    >
+      <AnalyticsEventList events={allEvents} />
     </PageFrame>
   );
 }

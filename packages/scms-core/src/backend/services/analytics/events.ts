@@ -88,6 +88,10 @@ export enum TrackEvent {
   MAGIC_LINK_REACTIVATED = 'Magic Link Reactivated',
   MAGIC_LINK_DELETED = 'Magic Link Deleted',
 
+  // Site role events
+  SITE_ROLE_GRANTED = 'Site Role Granted',
+  SITE_ROLE_REVOKED = 'Site Role Revoked',
+
   // Navigation events
   NAVIGATE = 'Navigate',
 }
@@ -191,4 +195,6 @@ export const TrackEventDescriptions: Record<TrackEvent, string> = {
 
   // Navigation events
   [TrackEvent.NAVIGATE]: 'User navigated to a page',
+  [TrackEvent.SITE_ROLE_GRANTED]: 'User role granted on a site',
+  [TrackEvent.SITE_ROLE_REVOKED]: 'User role revoked from a site',
 };

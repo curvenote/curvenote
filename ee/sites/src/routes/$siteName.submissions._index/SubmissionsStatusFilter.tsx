@@ -1,4 +1,4 @@
-import { ListingMultiSelectChip } from './ListingMultiSelectChip.js';
+import { ui } from '@curvenote/scms-core';
 import {
   LISTING_STATUS_DEFAULT_IDS,
   LISTING_STATUS_OPTIONS,
@@ -17,9 +17,9 @@ interface SubmissionsStatusFilterProps {
  * only one status is in active use, so the toolbar layout stays predictable.
  *
  * Starts on `LISTING_STATUS_DEFAULT_IDS` (the loader applies the same default)
- * and reads `<preset>` when the selection equals one of
- * `LISTING_STATUS_PRESETS`, `(1) <Status>` for a single status, `(N) Selected`
- * for any other combination.
+ * and reads `<Status>` for a single status and `<First status> +N` for several;
+ * `LISTING_STATUS_PRESETS` are shortcuts in the popover, marked when the
+ * selection equals one.
  *
  * Renders with `searchable={false}` because the curated set is small (six
  * options) and fits in the popover without needing a type-to-filter input.
@@ -31,11 +31,10 @@ interface SubmissionsStatusFilterProps {
  */
 export function SubmissionsStatusFilter({ className }: SubmissionsStatusFilterProps) {
   return (
-    <ListingMultiSelectChip
+    <ui.ListingMultiSelectChip
       paramKey="statuses"
       label="Status"
       allLabel="All"
-      showCount
       presets={LISTING_STATUS_PRESETS}
       defaultValue={LISTING_STATUS_DEFAULT_IDS}
       searchable={false}

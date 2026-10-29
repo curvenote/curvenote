@@ -8,10 +8,11 @@ import { describeDoiFailure } from '../../backend/registration/failure.js';
 import {
   doiRegistrationAccess,
   doiRowState,
+  kindWithoutDois,
   liveDoiLock,
   loadDoiRegistrationView,
 } from './doiRegistration.server.js';
-import type { DoiRegistrationView } from './types.js';
+import type { DoiRegistrationView, DoiRowState } from './types.js';
 
 type Attempt = { status: string; error: string | null; warning: string | null };
 
@@ -161,6 +162,35 @@ describe('doiRowState', () => {
     expect(doiRowState({ doi: undefined, registration: null, startReadiness: null })).toEqual({
       kind: 'none',
     });
+  });
+});
+
+describe('kindWithoutDois', () => {
+  const offersRegister: DoiRowState = {
+    kind: 'register',
+    readiness: Promise.resolve({ kind: 'unavailable' }),
+  };
+  const post = { row: offersRegister, doiSetupStatus: 'ACTIVE', kindDoiContentType: null };
+
+  it("says the kind doesn't get DOIs while the row offers Register", () => {
+    expect(kindWithoutDois(post)).toBe(true);
+  });
+
+  it('says nothing once the submission has a DOI', () => {
+    expect(kindWithoutDois({ ...post, row: { kind: 'doi', doi: '10.62329/kauy5558' } })).toBe(
+      false,
+    );
+  });
+
+  it('says nothing while the row shows a registration', () => {
+    const registered: DoiRegistrationView = { status: 'REGISTERED', doi: '10.62329/kauy5558' };
+    expect(
+      kindWithoutDois({ ...post, row: { kind: 'registration', registration: registered } }),
+    ).toBe(false);
+  });
+
+  it('says nothing for a kind that gets DOIs', () => {
+    expect(kindWithoutDois({ ...post, kindDoiContentType: 'PREPRINT' })).toBe(false);
   });
 });
 

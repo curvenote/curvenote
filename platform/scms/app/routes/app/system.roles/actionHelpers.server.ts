@@ -1,6 +1,12 @@
 import { data as dataResponse } from 'react-router';
 import type { SecureContext } from '@curvenote/scms-server';
-import { createRole, updateRole, deleteRole, isRoleNameUnique } from '@curvenote/scms-server';
+import {
+  createRole,
+  updateRole,
+  deleteRole,
+  isRoleNameUnique,
+  isSystemScope,
+} from '@curvenote/scms-server';
 import { getInvalidScopes, parseScopes } from './scopeValidation';
 
 /**
@@ -8,6 +14,23 @@ import { getInvalidScopes, parseScopes } from './scopeValidation';
  */
 function validateScopeFormat(scope: string): boolean {
   return getInvalidScopes([scope]).length === 0;
+}
+
+/**
+ * Custom roles may not carry `system:*` scopes: they would grant system admin
+ */
+function systemScopesResponse(scopes: string[]) {
+  const systemScopes = scopes.filter(isSystemScope);
+  if (systemScopes.length === 0) return null;
+  return dataResponse(
+    {
+      error: {
+        type: 'validation',
+        message: `Custom roles cannot include system scopes: ${systemScopes.join(', ')}`,
+      },
+    },
+    { status: 400 },
+  );
 }
 
 /**
@@ -61,6 +84,9 @@ export async function handleCreateRole(ctx: SecureContext, formData: FormData) {
       { status: 400 },
     );
   }
+
+  const systemScopesError = systemScopesResponse(scopes);
+  if (systemScopesError) return systemScopesError;
 
   // Check if name is unique
   const isUnique = await isRoleNameUnique(name);
@@ -151,6 +177,9 @@ export async function handleUpdateRole(ctx: SecureContext, formData: FormData) {
       { status: 400 },
     );
   }
+
+  const systemScopesError = systemScopesResponse(scopes);
+  if (systemScopesError) return systemScopesError;
 
   try {
     const role = await updateRole(

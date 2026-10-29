@@ -1,19 +1,20 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ui } from '@curvenote/scms-core';
 import type { AttributeChangeOption } from './AttributeChangeDialog.utils.js';
+import { AttributeChangeOptions } from './AttributeChangeOptions.js';
 
 type AttributeChangeDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   calloutType: 'warning' | 'info';
-  calloutMessage: string;
+  calloutMessage: ReactNode;
   options: AttributeChangeOption[];
   currentId: string;
   confirmLabel: string;
   isSubmitting: boolean;
   error?: string;
-  onConfirm: (selectedId: string, label: string) => void;
+  onConfirm: (option: AttributeChangeOption) => void;
 };
 
 type AttributeChangeDialogBodyProps = Omit<AttributeChangeDialogProps, 'open' | 'onOpenChange'>;
@@ -33,12 +34,14 @@ function AttributeChangeDialogBody({
   const hasChange = selectedId !== currentId;
   const submittingLabel = confirmLabel.replace(/^Change /, 'Changing ');
 
+  const selectedOption = options.find((option) => option.id === selectedId);
+  const buttonLabel = hasChange ? (selectedOption?.confirmLabel ?? confirmLabel) : confirmLabel;
+
   const handleConfirm = () => {
-    const selectedOption = options.find((option) => option.id === selectedId);
     if (!hasChange || !selectedOption) {
       return;
     }
-    onConfirm(selectedId, selectedOption.label);
+    onConfirm(selectedOption);
   };
 
   return (
@@ -52,29 +55,13 @@ function AttributeChangeDialogBody({
           <ui.SimpleAlert type="warning" message={calloutMessage} size="compact" />
         )}
         {error ? <ui.SimpleAlert type="error" message={error} size="compact" /> : null}
-        <ui.RadioGroup
-          value={selectedId}
-          onValueChange={setSelectedId}
-          className="grid gap-2"
+        <AttributeChangeOptions
+          options={options}
+          currentId={currentId}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
           disabled={isSubmitting}
-        >
-          {options.map((option) => {
-            const optionId = `attribute-change-${option.id}`;
-            return (
-              <div key={option.id} className="flex items-start gap-2">
-                <ui.RadioGroupItem
-                  value={option.id}
-                  id={optionId}
-                  className="mt-0.5"
-                  disabled={isSubmitting}
-                />
-                <label htmlFor={optionId} className="min-w-0 cursor-pointer text-sm leading-snug">
-                  {option.label}
-                </label>
-              </div>
-            );
-          })}
-        </ui.RadioGroup>
+        />
       </div>
       <ui.DialogFooter>
         <ui.DialogClose asChild>
@@ -83,7 +70,7 @@ function AttributeChangeDialogBody({
           </ui.Button>
         </ui.DialogClose>
         <ui.Button onClick={handleConfirm} disabled={!hasChange || isSubmitting}>
-          {isSubmitting ? submittingLabel : confirmLabel}
+          {isSubmitting ? submittingLabel : buttonLabel}
         </ui.Button>
       </ui.DialogFooter>
     </>

@@ -93,6 +93,7 @@ export const work = {
       create: 'work:submissions:create',
       update: 'work:submissions:update',
       delete: 'work:submissions:delete',
+      submit: 'work:submissions:submit',
       versions: {
         create: 'work:submissions:versions:create',
       },

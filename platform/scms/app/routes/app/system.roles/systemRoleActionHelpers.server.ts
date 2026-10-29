@@ -1,5 +1,6 @@
 import { data as dataResponse } from 'react-router';
 import type { SecureContext } from '@curvenote/scms-server';
+import { isSystemRole, isSystemScope, systemRoleMayHoldSystemScopes } from '@curvenote/scms-server';
 import { getInvalidScopes, parseScopes } from './scopeValidation';
 import { deleteSystemRoleScopes, updateSystemRoleScopes } from './systemRoleScopes.server';
 
@@ -39,6 +40,20 @@ export async function handleUpdateSystemRoleScopes(ctx: SecureContext, formData:
         error: {
           type: 'validation',
           message: `Invalid scope format: ${invalidScopes.join(', ')}. Scopes must be lowercase letters, numbers, hyphens, and colon-delimited segments (e.g., app:settings:account:read or ext:plugin:action)`,
+        },
+      },
+      { status: 400 },
+    );
+  }
+
+  // Only ADMIN and SYSTEM_SERVICE may hold system:* scopes
+  const systemScopes = scopes.filter(isSystemScope);
+  if (systemScopes.length > 0 && !(isSystemRole(role) && systemRoleMayHoldSystemScopes(role))) {
+    return dataResponse(
+      {
+        error: {
+          type: 'validation',
+          message: `Only the ADMIN and SYSTEM_SERVICE roles can include system scopes: ${systemScopes.join(', ')}`,
         },
       },
       { status: 400 },

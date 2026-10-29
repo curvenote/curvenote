@@ -1,14 +1,14 @@
-import { ListingMultiSelectChip, type ListingMultiSelectOption } from './ListingMultiSelectChip.js';
+import { ui } from '@curvenote/scms-core';
 
 interface SubmissionsKindFilterProps {
-  kinds: ListingMultiSelectOption[];
+  kinds: ui.MultiSelectChipOption[];
   className?: string;
 }
 
 export function SubmissionsKindFilter({ kinds, className }: SubmissionsKindFilterProps) {
   if (kinds.length === 0) return null;
   return (
-    <ListingMultiSelectChip
+    <ui.ListingMultiSelectChip
       paramKey="kindIds"
       label="Kind"
       searchPlaceholder="Search kinds..."

@@ -40,6 +40,7 @@ import Color from 'color';
 import { ColorSwatch } from './ColorSwatch.js';
 import { $actionUpdateSiteDesign } from './actionHelpers.server.js';
 import type { FileUploadConfig } from '@curvenote/scms-core';
+import { useSitesCrumb } from '../../sitesCrumb.js';
 
 interface LoaderData {
   scopes: string[];
@@ -264,6 +265,7 @@ function FieldLabel({
 }
 
 export default function WebsiteAndDesign({ loaderData }: { loaderData: LoaderData }) {
+  const sitesCrumb = useSitesCrumb();
   const {
     scopes,
     site,
@@ -528,7 +530,14 @@ export default function WebsiteAndDesign({ loaderData }: { loaderData: LoaderDat
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3">
-      <PageFrame className="lg:col-span-2">
+      <PageFrame
+        className="lg:col-span-2"
+        breadcrumbs={[
+          sitesCrumb,
+          { label: site.title || site.name, href: `/app/sites/${site.name}` },
+          { label: 'Website & Design', isCurrentPage: true },
+        ]}
+      >
         <div className="space-y-4">
           <SiteSkeleton
             site={{ ...site, title: currentTitle }}

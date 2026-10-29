@@ -4,6 +4,7 @@ export * from './badge.js';
 export * from './breadcrumb.js';
 export * from './button.js';
 export * from './calendar.js';
+export * from './calendar-bounds.js';
 export * from './card.js';
 export * from './checks/index.js';
 export * from './character-counter.js';

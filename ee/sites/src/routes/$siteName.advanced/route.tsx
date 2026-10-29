@@ -36,6 +36,7 @@ import { dbCountSiteLiveRegistrations } from '../../backend/doi/db.server.js';
 import type { SiteWithAppData } from '../../backend/db.server.js';
 import { z } from 'zod';
 import { zfd } from 'zod-form-data';
+import { useSiteCrumbs } from '../../sitesCrumb.js';
 
 interface LoaderData {
   site: SiteDTO;
@@ -127,9 +128,14 @@ export const meta: MetaFunction = ({ matches }) => {
 
 export default function Settings({ loaderData }: { loaderData: LoaderData }) {
   const { site, siteWithAppData, metadata, liveDoiCount, canOverrideDoiLock } = loaderData;
+  const breadcrumbs = useSiteCrumbs(site, 'Site Settings');
 
   return (
-    <PageFrame title="Site Settings" subtitle={`Manage the settings for ${site.title}`}>
+    <PageFrame
+      breadcrumbs={breadcrumbs}
+      title="Site Settings"
+      subtitle={`Manage the settings for ${site.title}`}
+    >
       <div className="flex flex-col space-y-5">
         <SystemAdminBadge />
         <ui.Card className="px-6 py-4 space-y-4 max-w-4xl">

@@ -78,7 +78,7 @@ export async function parsePdfFirstPagePreview(arrayBuffer: ArrayBuffer): Promis
       wasTruncated: content.length < numPages,
     };
   } finally {
-    await pdfDocument.destroy();
+    await loadingTask.destroy();
   }
 }
 

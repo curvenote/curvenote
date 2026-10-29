@@ -8,6 +8,7 @@ import { withAppSiteContext } from '@curvenote/scms-server';
 import { submissionRuleChecks } from '@curvenote/check-definitions';
 import { createKind, deleteKind } from './actionHelpers.server.js';
 import { isCheckArray } from './utils.server.js';
+import { useSitesCrumb } from '../../sitesCrumb.js';
 
 interface LoaderData {
   siteName: string;
@@ -66,11 +67,12 @@ export const meta: MetaFunction<typeof loader> = ({ matches, loaderData }) => {
 };
 
 export default function Kinds({ loaderData }: { loaderData: LoaderData }) {
+  const sitesCrumb = useSitesCrumb();
   const { siteName, siteTitle, kinds } = loaderData;
 
   const breadcrumbs = [
-    { label: 'Sites', href: '/app/sites' },
-    { label: siteTitle || siteName, href: `/app/sites/${siteName}/inbox` },
+    sitesCrumb,
+    { label: siteTitle || siteName, href: `/app/sites/${siteName}` },
     { label: 'Kinds', isCurrentPage: true },
   ];
 

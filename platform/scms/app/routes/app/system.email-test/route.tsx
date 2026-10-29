@@ -240,12 +240,9 @@ export default function EmailTestPage({ loaderData }: Route.ComponentProps) {
   }, [previewFetcher.data]);
 
   return (
-    <PageFrame>
+    <PageFrame title="Email Test">
       <div className="space-y-6">
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-semibold">Email Test</h1>
-          <SystemAdminBadge />
-        </div>
+        <SystemAdminBadge />
 
         {!resendConfigured && (
           <ui.SimpleAlert

@@ -21,7 +21,7 @@ export const meta: MetaFunction = ({ matches }) => {
 const LIGHT_STENCIL =
   'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTM5IiBoZWlnaHQ9IjExNjMiIHZpZXdCb3g9IjAgMCA1MzkgMTE2MyIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGNsaXAtcnVsZT0iZXZlbm9kZCIgZD0iTTUzOSAwSDBWMTE2M0g1MzlWMFpNNDM4Ljk5OCAxMDAuMDAxQzMyNC4wMjcgOTkuNzQ3MiAyMTMuMzcgMTQ1LjY4NSAxMzIuMTU0IDIyNy4xNTVDNTAuNjg0IDMwOC4zNzEgNSA0MTguNzc0IDUgNTM0LjI1M0g0MzguOTk4VjEwMC4wMDFaTTQzOSA2MjkuNDNINS4wMDE4OUM1LjAwMTg5IDg2OS4wMTcgMTk5LjQxMyAxMDYzLjQzIDQzOSAxMDYzLjQzVjYyOS40M1oiIGZpbGw9IiNmYWZhZjkiLz48L3N2Zz4K';
 const DARK_STENCIL =
-  'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTM5IiBoZWlnaHQ9IjExNjMiIHZpZXdCb3g9IjAgMCA1MzkgMTE2MyIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGNsaXAtcnVsZT0iZXZlbm9kZCIgZD0iTTUzOSAwSDBWMTE2M0g1MzlWMFpNNDM4Ljk5OCAxMDAuMDAxQzMyNC4wMjcgOTkuNzQ3MiAyMTMuMzcgMTQ1LjY4NSAxMzIuMTU0IDIyNy4xNTVDNTAuNjg0IDMwOC4zNzEgNSA0MTguNzc0IDUgNTM0LjI1M0g0MzguOTk4VjEwMC4wMDFaTTQzOSA2MjkuNDNINS4wMDE4OUM1LjAwMTg5IDg2OS4wMTcgMTk5LjQxMyAxMDYzLjQzIDQzOSAxMDYzLjQzVjYyOS40M1oiIGZpbGw9IiMyOTI1MjQiLz48L3N2Zz4=';
+  'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTM5IiBoZWlnaHQ9IjExNjMiIHZpZXdCb3g9IjAgMCA1MzkgMTE2MyIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGNsaXAtcnVsZT0iZXZlbm9kZCIgZD0iTTUzOSAwSDBWMTE2M0g1MzlWMFpNNDM4Ljk5OCAxMDAuMDAxQzMyNC4wMjcgOTkuNzQ3MiAyMTMuMzcgMTQ1LjY4NSAxMzIuMTU0IDIyNy4xNTVDNTAuNjg0IDMwOC4zNzEgNSA0MTguNzc0IDUgNTM0LjI1M0g0MzguOTk4VjEwMC4wMDFaTTQzOSA2MjkuNDNINS4wMDE4OUM1LjAwMTg5IDg2OS4wMTcgMTk5LjQxMyAxMDYzLjQzIDQzOSAxMDYzLjQzVjYyOS40M1oiIGZpbGw9IiMwZTBlMTEiLz48L3N2Zz4=';
 
 function useParallaxEffect() {
   const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
@@ -80,7 +80,7 @@ export default function Layout() {
         </div>
         <div className="hidden overflow-hidden lg:flex">
           <div
-            className={`bg-no-repeat aspect-539/1163 shrink-0 bg-stone-50 dark:bg-stone-800`}
+            className={`bg-no-repeat aspect-539/1163 shrink-0 bg-stone-50 dark:bg-background`}
             style={{
               height: 'calc(100vh + 10px)',
               marginTop: '-5px',

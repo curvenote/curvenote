@@ -25,6 +25,10 @@ vi.mock('./db.server', () => ({
   getSubmissionVersion,
   getSubmissionActivities,
 }));
+vi.mock('./draft.server', () => ({
+  loadDraft: vi.fn(async () => null),
+  draftAction: vi.fn(),
+}));
 vi.mock('@curvenote/scms-server', async (importOriginal) => {
   const actual = await importOriginal<typeof ScmsServer>();
   return {
@@ -101,7 +105,7 @@ describe('submission page loader', () => {
 
     const data = await callLoader('sv_81c2');
 
-    expect(data.viewingVersion.id).toBe('sv_81c2');
+    expect(data).toMatchObject({ mode: 'submission', viewingVersion: { id: 'sv_81c2' } });
     expect(getSubmissionActivities).toHaveBeenCalledWith('sub_1');
   });
 

@@ -32,6 +32,7 @@ export default function PlatformLayout({ loaderData }: Route.ComponentProps) {
     <>
       <SecondaryNav
         contents={menu}
+        icon="platform"
         title="Platform"
         subtitle="Manage platform-wide data and configuration"
         extensions={extensions}

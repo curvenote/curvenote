@@ -124,6 +124,7 @@ import { zfd } from 'zod-form-data';
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { waitUntil } from '@vercel/functions';
 import { uuidv7 } from 'uuidv7';
+import { useWorkCrumbs } from '../works.$workId/useWorkCrumbs';
 
 /**
  * Zod schema for work upload form validation
@@ -1216,6 +1217,7 @@ export async function action(args: Route.ActionArgs) {
 }
 
 export default function WorksUpload({ loaderData }: Route.ComponentProps) {
+  const breadcrumbs = useWorkCrumbs(loaderData.pageTitle);
   const {
     cdnKey,
     uploadConfig,
@@ -1479,6 +1481,7 @@ export default function WorksUpload({ loaderData }: Route.ComponentProps) {
       <MainWrapper>
         <PageFrame
           title={pageTitle}
+          breadcrumbs={breadcrumbs}
           subtitle={pageSubtitle}
           hasSecondaryNav={false}
           className="space-y-16 max-w-none text-left"

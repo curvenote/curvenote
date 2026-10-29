@@ -1,5 +1,22 @@
 # @curvenote/scms-core
 
+## 0.33.0
+
+### Minor Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - URL-backed listing controls are exported from `ui`: `ListingSearchInput`, `ListingMultiSelectChip`, `ListingDateFilter`, `ListingPagination`, `ListingResultsSummary` and `ListingFilteredEmpty`, with the `setListingParam` family of URL helpers and the zod pieces loaders parse with (`listingSearchQuerySchema`, `listingCsvSchema`, `listingCsvWithDefaultSchema`, `listingIsoDateSchema`, `listingNoDateSchema`, `listingPageSchema`, `listingPerPageSchema`). A listing declares its filters once as a `ListingFilters` object, with the selection a filter starts on in `defaults`, which `ListingResultsSummary`, `ListingFilteredEmpty` and `useListingFilters` read from the URL, and its page sizes as a `ListingPaging` object for `listingPerPageSchema` and `ListingPagination`. `MultiSelectChip` always shows its label and names the first pick and counts the rest ("Status: Pending +1"); a matching preset no longer replaces that text, and the `showCount` prop is gone. `AsyncComboBox` no longer shows "no results" while a search is still running, and `onValueChange` also receives the picked option. New helpers: `searchUsers`, `searchUserOptions`, `userLabel`, `personInitials`, `toExclusiveDateUpperBound` and `ui.pastDateCalendarBounds`. The site and work Users searches use `searchUserOptions`, so a person without a display name shows their email instead of "Unknown User".
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - An extension with `enabled: false` in `app.extensions.<id>` is treated as not configured: `getExtensionConfig` returns `undefined` for it, and the new `getEnabledExtensionConfigs` leaves it out, so its routes, menus, checks, timeline items, workflows and dashboard tasks are off.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - URL-backed listings get two more shared pieces in `ui`: `ListingToolbar`, the bordered bar that lays out a listing's controls with the results summary under them, and `ListingSortMenu`, a dropdown that drives the `sort` param (the default sort stays out of the URL), with `listingSortValue` and the `listingSortSchema` loaders parse it with. `ListingSearchInput` takes a `placeholder` and `ariaLabel`, so a listing that is not of submissions can say what its search matches.
+
+### Patch Changes
+
+- Updated dependencies:
+  - @curvenote/app-shell@0.1.0
+  - @curvenote/check-definitions@0.18.1
+  - @curvenote/scms-db@0.33.0
+
 ## 0.32.1
 
 ### Patch Changes

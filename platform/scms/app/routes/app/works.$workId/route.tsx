@@ -12,13 +12,13 @@ import {
   cloneDraftWorkVersionFromSource,
   dbCreateDraftWorkVersion,
   metadataForNewDraftFileWorkVersion,
+  userCanSubmitToSite,
   userHasScope,
   userHasWorkScope,
   works,
   getUserScopesSet,
   getPrismaClient,
   SiteContextWithUser,
-  sites as siteLoaders,
   createWorkVersionPreviewToken,
 } from '@curvenote/scms-server';
 import { seedArticleDraftMetadataFromSource } from './seedArticleDraftMetadata.server';
@@ -45,6 +45,8 @@ import {
   isOnCreateFormPath,
   resolveDraftResumePath,
   resolveExtensionTimelineDescriptors,
+  getEnabledExtensionConfigs,
+  getDefaultFormTemplate,
 } from '@curvenote/scms-core';
 import { buildMenu } from './menu';
 import {
@@ -56,9 +58,10 @@ import {
   dbGetWorkOwnerName,
   dbGetWorkVersionsWithSubmissionVersions,
   dbDeleteDraftVersionOnWork,
+  dbGetSubmitToSites,
 } from './db.server';
 import { dbGetWorkUsers, dtoWorkUsers } from '../works.$workId.users/db.server';
-import { WorkDetailsCard } from './WorkDetailsCard';
+import { WorkHeader } from '@curvenote/app-shell';
 import { getUniqueSubmissions } from './utils.server';
 import {
   computeCanResumeDraftUpload,
@@ -72,16 +75,18 @@ import { extensions as serverExtensions } from '../../../extensions/server';
 import { WORK_ROUTE_CONTENT_CLASS } from './workRouteLayout';
 import { exportToPdfAction, retryWebConversionAction } from './actionHelpers.server';
 import {
-  canUserSubmitToSite,
   getSubmitToSiteLatestVersionPolicyError,
   isSiteAvailableForWorkSubmit,
-  resolveOpenCollection,
-  resolveSubmissionKind,
   SubmitToSiteConfigError,
+  SubmitToSiteForbiddenError,
+  dbFindSubmissionForSubmit,
+  opensDraftItCannotFinish,
   submitWorkVersionToSite,
   workSiteSubmitLockKey,
+  type DraftPermission,
 } from './submitToSite.server';
 import { buildSubmitToVenue } from './submitToVenue';
+import { submitToSiteDeps } from './submitToSiteDeps.server';
 import { z } from 'zod';
 import { zfd } from 'zod-form-data';
 
@@ -100,6 +105,15 @@ const WorkActionIntentSchema = zfd.formData({
   siteName: zfd.text(z.string().optional()),
   workVersionId: zfd.text(z.string().optional()),
 });
+
+type WorkContext = Awaited<ReturnType<typeof withSecureWorkContext>>;
+
+function draftPermission(ctx: WorkContext): DraftPermission {
+  return {
+    form: getDefaultFormTemplate(ctx.$config, extensions),
+    canFinishDraft: userHasWorkScope(ctx.user, scopes.work.id.submissions.submit, ctx.work.id),
+  };
+}
 
 export async function action(args: ActionFunctionArgs) {
   const formData = await args.request.formData();
@@ -148,7 +162,7 @@ export async function action(args: ActionFunctionArgs) {
       >;
       const userScopes = Array.from(getUserScopesSet(ctx.user));
       const extensionConfigs = Object.fromEntries(
-        Object.entries(ctx.$config?.app?.extensions ?? {}).map(([key, value]) => [
+        Object.entries(getEnabledExtensionConfigs(ctx.$config)).map(([key, value]) => [
           key,
           { routes: value?.routes ?? false },
         ]),
@@ -312,7 +326,7 @@ export async function action(args: ActionFunctionArgs) {
           { status: 400 },
         );
       }
-      if (!canUserSubmitToSite(ctx.user, site)) {
+      if (!userCanSubmitToSite(ctx.user, site)) {
         return data(
           { success: false, intent, error: 'You do not have permission to submit to this site' },
           { status: 403 },
@@ -389,74 +403,17 @@ export async function action(args: ActionFunctionArgs) {
 
         return submitWorkVersionToSite(
           {
+            ...draftPermission(ctx),
             findExistingSubmission: () =>
-              tx.submission.findFirst({
-                where: { work_id: ctx.work.id, site_id: site.id },
-                include: {
-                  versions: {
-                    where: { work_version_id: selectedVersion.id },
-                    orderBy: { date_created: 'desc' },
-                    take: 1,
-                    select: { id: true, work_version_id: true, status: true },
-                  },
-                },
-              }),
+              dbFindSubmissionForSubmit(tx, ctx.work.id, site.id, selectedVersion.id),
           },
-          {
-            createSubmissionVersion: async (submissionId) => {
-              const created = await siteLoaders.submissions.versions.create(
-                siteCtx,
-                serverExtensions,
-                submissionId,
-                selectedVersion.id,
-                undefined,
-                undefined,
-                undefined,
-                tx,
-              );
-              if ('dbo' in created && created.dbo) {
-                pendingNotifications.push(() =>
-                  siteLoaders.submissions.versions.notifySubmissionVersionCreated(
-                    siteCtx,
-                    created.dbo,
-                  ),
-                );
-              }
-              return { id: created.id };
-            },
-            createNewSubmissionReturningVersion: async () => {
-              const collection = resolveOpenCollection(site.collections);
-              if (!collection) {
-                throw new SubmitToSiteConfigError('Selected site has no open collection');
-              }
-              const kind = resolveSubmissionKind(collection, site.submissionKinds);
-              if (!kind) {
-                throw new SubmitToSiteConfigError('Selected site has no submission kind');
-              }
-              const created = await siteLoaders.submissions.createReturningVersion(
-                siteCtx,
-                serverExtensions,
-                selectedVersion.id,
-                kind.id,
-                false,
-                undefined,
-                collection.id,
-                undefined,
-                undefined,
-                tx,
-              );
-              if ('submission' in created && created.submission) {
-                pendingNotifications.push(() =>
-                  siteLoaders.submissions.notifyNewSubmissionCreated(
-                    siteCtx,
-                    created.submission,
-                    false,
-                  ),
-                );
-              }
-              return { id: created.id };
-            },
-          },
+          submitToSiteDeps({
+            siteCtx,
+            site,
+            tx,
+            workVersionId: selectedVersion.id,
+            pendingNotifications,
+          }),
           selectedVersion.id,
           siteName,
         );
@@ -468,6 +425,9 @@ export async function action(args: ActionFunctionArgs) {
 
       return result;
     } catch (error) {
+      if (error instanceof SubmitToSiteForbiddenError) {
+        return data({ success: false, intent, error: error.message }, { status: 403 });
+      }
       if (error instanceof SubmitToSiteConfigError) {
         return data({ success: false, intent, error: error.message }, { status: 400 });
       }
@@ -682,36 +642,16 @@ export const loader = async (args: LoaderFunctionArgs) => {
     serverExtensions,
     checkServices.map((service) => service.id),
   );
-  const workSubmittedSiteIds = new Set(submissions.map((submission) => submission.site_id));
+  const offer = {
+    workSubmittedSiteIds: new Set(submissions.map((submission) => submission.site_id)),
+    refusesCentralSubmit: opensDraftItCannotFinish(draftPermission(ctx)),
+    submitsThroughExtension: (name: string) =>
+      resolveSubmitToSiteExtension(serverExtensions, name) != null,
+  };
   const availableSites = canSubmitToSite
-    ? (
-        await (
-          await getPrismaClient()
-        ).site.findMany({
-          orderBy: [{ external: 'desc' }, { title: 'asc' }, { name: 'asc' }],
-          select: {
-            id: true,
-            name: true,
-            title: true,
-            description: true,
-            metadata: true,
-            external: true,
-            private: true,
-            restricted: true,
-            submissionKinds: { select: { id: true, default: true } },
-            collections: {
-              select: {
-                id: true,
-                default: true,
-                open: true,
-                kindsInCollection: {
-                  select: { kind: { select: { id: true, default: true } } },
-                },
-              },
-            },
-          },
-        })
-      ).filter((site) => isSiteAvailableForWorkSubmit(ctx.user, site, workSubmittedSiteIds))
+    ? (await dbGetSubmitToSites()).filter((site) =>
+        isSiteAvailableForWorkSubmit(ctx.user, site, offer),
+      )
     : [];
   const submitToVenue = buildSubmitToVenue(workVersionsWithMetadata, availableSites);
 
@@ -764,6 +704,15 @@ export function shouldRevalidate({
   return defaultShouldRevalidate;
 }
 
+/** The names of a work's authors, for its menu's header. */
+function authorNames(authors: unknown[] | undefined): string[] {
+  return (authors ?? [])
+    .map((author) =>
+      typeof author === 'string' ? author : (author as { name?: string } | null)?.name,
+    )
+    .filter((name): name is string => !!name);
+}
+
 export default function WorkLayout({ loaderData }: Route.ComponentProps) {
   const {
     work,
@@ -791,14 +740,16 @@ export default function WorkLayout({ loaderData }: Route.ComponentProps) {
         {showSecondaryNav && (
           <SecondaryNav
             contents={menu}
-            title={isDrafting ? 'Work Details' : undefined}
+            title={isDrafting ? 'Work Details' : 'Work'}
+            icon="work.details"
             extensions={extensions}
-            detailsCard={
+            header={
               !isDrafting ? (
-                <WorkDetailsCard
-                  title={work.title ?? ''}
-                  authors={work.authors}
+                <WorkHeader
+                  title={work.title || 'Untitled work'}
+                  authors={authorNames(work.authors)}
                   thumbnail={work.links.thumbnail}
+                  to={`/app/works/${work.id}`}
                 />
               ) : undefined
             }

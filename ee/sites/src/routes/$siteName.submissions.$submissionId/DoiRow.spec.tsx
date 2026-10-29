@@ -29,6 +29,7 @@ function render(state: DoiRowState) {
       state={state}
       canRegister
       resolvesTo="the work"
+      siteTitle="OpenNotes Journal"
       statusUrl="/status"
       empty={<span>empty</span>}
     />,

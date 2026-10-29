@@ -59,7 +59,7 @@ export function SuccessStep({ stepNumber, workId, isLoggedIn }: SuccessStepProps
               </ui.Button>
             </div>
           ) : (
-            <div className="p-4 text-sm text-center text-blue-800 bg-blue-50 rounded dark:bg-blue-900/20 dark:text-blue-200">
+            <div className="p-4 text-sm text-center text-blue-800 bg-blue-50 rounded dark:bg-primary/10 dark:text-blue-200">
               <p className="font-medium">Next Steps</p>
               <p className="mt-2">
                 Please check your email for further instructions and updates about your submission.

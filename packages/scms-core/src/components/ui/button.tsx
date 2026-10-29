@@ -28,7 +28,7 @@ const buttonVariants = cva(
         ghost: 'hover:bg-accent hover:text-accent-foreground',
         link: 'font-normal text-primary underline-offset-4 hover:underline py-0 px-0',
         action:
-          'border border-stone-200 bg-white shadow-[0px_1px_2px_0px_rgba(68,64,60,0.24),0px_1px_3px_0px_rgba(68,64,60,0.12)] hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-800 dark:hover:bg-stone-700/50 disabled:hover:bg-white dark:disabled:hover:bg-stone-800',
+          'border border-stone-200 bg-white shadow-[0px_1px_2px_0px_rgba(68,64,60,0.24),0px_1px_3px_0px_rgba(68,64,60,0.12)] hover:bg-stone-50 dark:border-input dark:bg-input/30 dark:hover:bg-input/50 disabled:hover:bg-white dark:disabled:hover:bg-input/30',
       },
     },
     defaultVariants: {

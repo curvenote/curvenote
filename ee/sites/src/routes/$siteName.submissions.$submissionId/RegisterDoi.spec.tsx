@@ -16,19 +16,38 @@ vi.mock('react-router', () => ({
 
 import type { DoiReadiness } from '../../backend/deposit/readiness.server.js';
 import type { DepositIssue } from '../../backend/deposit/types.js';
-import type { RegisterDoiFetcher } from './DoiRow.js';
 import { RegisterDoiState } from './RegisterDoi.js';
 
-function render(readiness: DoiReadiness) {
+function render(readiness: DoiReadiness, canRegister = true) {
   return renderToStaticMarkup(
     <RegisterDoiState
       readiness={readiness}
       resolvesTo="the work"
-      canRegister
-      fetcher={{} as RegisterDoiFetcher}
+      siteTitle="OpenNotes Journal"
+      canRegister={canRegister}
     />,
   );
 }
+
+function blocking(code: string): DepositIssue {
+  return { severity: 'blocking', code, message: `${code} message` };
+}
+
+const ready: Extract<DoiReadiness, { kind: 'ready' }> = {
+  kind: 'ready',
+  prefix: '10.62329',
+  warnings: [],
+  summary: {
+    contentType: 'PREPRINT',
+    title: 'A paper',
+    date: '2026-10-01',
+    authors: [],
+    hasAbstract: false,
+    citationCount: 0,
+  },
+};
+
+const disabledRegister = /<button[^>]*disabled=""[^>]*>.*Register DOI<\/button>/;
 
 describe('RegisterDoiState', () => {
   it('asks to publish a submission that is not published yet', () => {
@@ -60,5 +79,52 @@ describe('RegisterDoiState', () => {
     expect(html).toContain('DOIs need a domain for this Site');
     expect(html).toMatch(/<button[^>]*type="button"[^>]*>Contact Curvenote support<\/button>/);
     expect(html).not.toContain('mailto');
+  });
+
+  it('shows a member a ready work as not registered, with a disabled Register DOI', () => {
+    const html = render(ready, false);
+    expect(html).toContain('Not registered');
+    expect(html).toMatch(disabledRegister);
+    expect(html).toContain('A site admin can register the DOI.');
+  });
+
+  it('asks a member to get DOIs turned on for a kind without them', () => {
+    const html = render({ kind: 'blocked', issues: [blocking('kind_not_eligible')] }, false);
+    expect(html).toContain('Not registered');
+    expect(html).toMatch(disabledRegister);
+    expect(html).toContain('Ask a site admin to turn on DOIs for this kind.');
+  });
+
+  it('offers Register DOI after a Not registered status for a ready work', () => {
+    const html = render(ready);
+    expect(html).toContain('Not registered');
+    expect(html).toContain('Register DOI');
+    expect(html).not.toMatch(disabledRegister);
+  });
+
+  it('offers Register DOI when the kind can be turned on with a ready type', () => {
+    const html = render({
+      kind: 'enable_kind',
+      kindTitle: 'Post',
+      options: [{ contentType: 'PREPRINT', readiness: ready }],
+    });
+    expect(html).toContain('Not registered');
+    expect(html).toContain('Register DOI');
+    expect(html).not.toMatch(disabledRegister);
+  });
+
+  it('shows the other blockers, without Register DOI, when no type is ready', () => {
+    const html = render({
+      kind: 'enable_kind',
+      kindTitle: 'Post',
+      options: [
+        {
+          contentType: 'PREPRINT',
+          readiness: { kind: 'blocked', issues: [blocking('missing_title')] },
+        },
+      ],
+    });
+    expect(html).toContain('Add a title to register a DOI.');
+    expect(html).not.toContain('<button');
   });
 });

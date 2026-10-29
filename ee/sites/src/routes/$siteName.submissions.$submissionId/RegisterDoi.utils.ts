@@ -1,4 +1,7 @@
+import type { DoiReadiness, EnableKindOption } from '../../backend/deposit/readiness.server.js';
 import type { DepositIssue } from '../../backend/deposit/types.js';
+
+export const ASK_ADMIN_FOR_KIND = 'Ask a site admin to turn on DOIs for this kind.';
 
 /** What the author adds to clear each missing-field issue; they share one "Add … " sentence. */
 const MISSING_FIELDS: Record<string, string> = {
@@ -23,9 +26,13 @@ const JOURNAL_SETUP_SENTENCES: Record<string, string> = {
     "Your journal DOI doesn't use this Site's DOI prefix. Update it in DOI Registration to register Journal Articles.",
 };
 
-/** `setup` is fixed on DOI Registration, `action` labels the link there; `support` needs Curvenote. */
+/**
+ * `setup` is fixed on DOI Registration, `action` labels the link there; `admin` needs a site admin
+ * to turn on DOIs for the kind; `support` needs Curvenote.
+ */
 export type DoiBlockers =
   | { kind: 'setup'; sentence: string; action: string }
+  | { kind: 'admin'; sentence: string }
   | { kind: 'support'; sentence: string }
   | { kind: 'submission'; sentences: string[] };
 
@@ -45,9 +52,8 @@ export function describeDoiBlockers(issues: DepositIssue[]): DoiBlockers {
   if (issues.some((issue) => issue.code === 'site_not_active')) {
     return { kind: 'setup', sentence: 'DOIs are not set up for this site.', action: 'Set up DOIs' };
   }
-  const notEligible = issues.find((issue) => issue.code === 'kind_not_eligible');
-  if (notEligible) {
-    return { kind: 'setup', sentence: notEligible.message, action: 'Open DOI Registration' };
+  if (issues.some((issue) => issue.code === 'kind_not_eligible')) {
+    return { kind: 'admin', sentence: ASK_ADMIN_FOR_KIND };
   }
   const journalSetup = issues.find((issue) => issue.code in JOURNAL_SETUP_SENTENCES);
   if (journalSetup) {
@@ -72,4 +78,28 @@ export function describeDoiBlockers(issues: DepositIssue[]): DoiBlockers {
     sentences.unshift(`Add ${joinWithAnd([...new Set(fields)])} to register a DOI.`);
   }
   return { kind: 'submission', sentences };
+}
+
+/** Whether turning DOIs on for the kind leaves at least one type that can be registered now. */
+export function hasReadyOption(options: EnableKindOption[]): boolean {
+  return options.some((option) => option.readiness.kind === 'ready');
+}
+
+export type RegistrableDoiReadiness = Extract<DoiReadiness, { kind: 'ready' | 'enable_kind' }>;
+
+/** The readiness when the viewer gets an enabled Register DOI, in the DOI row and the header. */
+export function registrableReadiness(
+  readiness: DoiReadiness,
+  canRegister: boolean,
+): RegistrableDoiReadiness | null {
+  if (!canRegister) {
+    return null;
+  }
+  if (readiness.kind === 'ready') {
+    return readiness;
+  }
+  if (readiness.kind === 'enable_kind' && hasReadyOption(readiness.options)) {
+    return readiness;
+  }
+  return null;
 }

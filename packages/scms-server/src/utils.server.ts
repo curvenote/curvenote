@@ -1,6 +1,7 @@
 import {
   DEFAULT_REDIRECT,
   error405,
+  getExtensionConfig,
   httpError,
   MESSAGE_401,
   MESSAGE_403,
@@ -108,6 +109,10 @@ export function formValueIsString(value: FormDataEntryValue | null): value is st
   return typeof value === 'string';
 }
 
+function navItemExtensionIsEnabled(ctx: Context, item: SimpleNavItemType): boolean {
+  return !item.extension || getExtensionConfig(ctx.$config, item.extension) !== undefined;
+}
+
 /**
  * Builds the client navigation configuration based on the provided context and navigation configuration.
  *
@@ -134,6 +139,7 @@ export async function buildClientNavigation(
   const items = navItems
     .map((nav) => {
       if (nav.scopes && !userHasScopes(ctx.user, nav.scopes)) return undefined;
+      if (!navItemExtensionIsEnabled(ctx, nav)) return undefined;
       return nav as SimpleNavItemType;
     })
     .filter((nav): nav is SimpleNavItemType => !!nav);
@@ -187,7 +193,8 @@ export function resolveAccessibleDefaultRoute(
   const normalize = (value: string) => value.replace(/^\/+|\/+$/g, '');
 
   const userCanAccess = (item: SimpleNavItemType) =>
-    !item.scopes || item.scopes.length === 0 || userHasScopes(ctx.user, item.scopes);
+    navItemExtensionIsEnabled(ctx, item) &&
+    (!item.scopes || item.scopes.length === 0 || userHasScopes(ctx.user, item.scopes));
 
   const defaultRoute = navConfig.defaultRoute;
   if (defaultRoute) {

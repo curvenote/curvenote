@@ -32,15 +32,10 @@ export interface MultiSelectChipProps {
   onChange: (ids: string[]) => void;
   /**
    * Named selections. Each is listed in the popover as a row you can select
-   * (it replaces the selection; selecting it again clears), and when `value` is
-   * exactly a preset's ids the trigger shows its label (e.g. `Active`).
+   * (it replaces the selection; selecting it again clears) and marked when `value`
+   * is exactly its ids. The trigger still shows the selected options.
    */
   presets?: readonly MultiSelectChipPreset[];
-  /**
-   * Count-first trigger text: `(1) Pending`, `(3) Selected`, or a preset's label (`Active`).
-   * Defaults to `false`, which gives `Kind: Foo` / `Kind: 3`.
-   */
-  showCount?: boolean;
   /**
    * Value shown when nothing is selected (e.g. `"All"`). When set, the trigger
    * reads `{label}: {allLabel}` and an option to clear is offered.
@@ -73,7 +68,6 @@ export function MultiSelectChip({
   value,
   onChange,
   presets,
-  showCount = false,
   allLabel,
   searchable = true,
   searchPlaceholder = 'Search...',
@@ -96,9 +90,7 @@ export function MultiSelectChip({
     label,
     options,
     selectedIds: value,
-    presets,
     allLabel,
-    showCount,
   });
   const hasSelection = value.length > 0;
   const emptyCopy = multiSelectChipEmptyCopy({
@@ -108,11 +100,7 @@ export function MultiSelectChip({
   });
   const showSearch = searchable && options.length > 0;
   const ariaLabel =
-    summary.kind === 'label-only'
-      ? summary.text
-      : summary.kind === 'label-value'
-        ? `${summary.prefix}: ${summary.value}`
-        : `${label}: ${summary.text}`;
+    summary.kind === 'label-only' ? summary.text : `${summary.prefix}: ${summary.value}`;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -130,8 +118,6 @@ export function MultiSelectChip({
         >
           {summary.kind === 'label-only' ? (
             <span>{summary.text}</span>
-          ) : summary.kind === 'counted' ? (
-            <span className="font-medium">{summary.text}</span>
           ) : (
             <span>
               {summary.prefix}: <span className="font-medium">{summary.value}</span>

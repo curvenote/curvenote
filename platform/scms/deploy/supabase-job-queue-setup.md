@@ -2,7 +2,7 @@
 
 SCMS job dispatch stores messages in **Postgres** using the **pgmq** extension (queue name: `job`). On enqueue, a **`pg_net` database trigger** on the queue table wakes **`POST /v1/jobs/push-to-drain`** over HTTP — the wake is fired by Postgres, not the app. A **pg_cron** job in the database calls the same URL every 30 seconds as a backup.
 
-For the complete developer-facing architecture, including diagrams and example cases, see [`docs/jobs/queues-and-jobs.md`](../../../docs/jobs/queues-and-jobs.md).
+For how jobs work, including dependent jobs and how to add a job type, see [`docs/jobs.md`](../docs/jobs.md).
 
 > **Important:** because the wake comes from the database, **`"_JobQueueDrainConfig"` (Step 4) is required** — not just for the backup. If it is empty, neither the enqueue trigger nor pg_cron will wake the consumer and jobs will sit in the queue. (Local dev now runs the same supabase provider; the db seeds auto-populate this row — see Step 4.)
 
@@ -40,9 +40,9 @@ One migration sets this up:
 - `pg_net` extension, `job_queue_cron_drain()`, and an `AFTER INSERT` trigger on `pgmq.q_job` that calls it so **enqueue wakes are fired by the database**
 - `pg_cron` extension and the `job-queue-drain-backup` schedule when available
 
-**Normal path:** CI runs `prisma migrate deploy` when you push to `dev` (staging DB) or `main` (prod DB). Confirm that workflow succeeded for your deploy.
+**Normal path:** your deploy runs `prisma migrate deploy` against that environment's database. Confirm that it succeeded.
 
-**Manual path** (only if CI did not run or failed):
+**Manual path** (only if your deploy did not run it, or it failed):
 
 ```bash
 # From monorepo root, with DATABASE_URL pointing at the Supabase direct connection string
@@ -238,5 +238,3 @@ Primary path is the **database enqueue trigger** (`pg_net`). pg_cron is a safety
 | **Local dev:** jobs stuck, `net.http_request_queue` fills but `net._http_response` stays empty | `pg_net` worker bound to the wrong db. Ensure `pg_net.database_name = 'journals'` is in `docker/postgres/Dockerfile`, then `bun run dx:rebuild`. Verify: `SELECT datname FROM pg_stat_activity WHERE application_name ILIKE '%pg_net%';` should show `journals`. |
 | Need to flush a backlog manually                                                               | Use **Drain now** on the Queues tab — processes up to 10 messages in-process without the `pg_net`/HTTP wake                                                                                                                                                      |
 | `pgmq.send` error in logs                                                                      | Migration not applied on **this** database, or wrong `databaseUrl`                                                                                                                                                                                               |
-
-Further design detail: [`plans/jobs/2026-06-16-job-manager-pgmq-design.md`](../../../../plans/jobs/2026-06-16-job-manager-pgmq-design.md).

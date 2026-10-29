@@ -1,5 +1,13 @@
 # @curvenote/cli-plugin
 
+## 0.18.1
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The `card:blog` and `person` directives come from `@curvenote/cli-plugin`, next to `hero` and `footer`, and `@curvenote/cli` no longer depends on `@curvenote/ext-blog` or `@curvenote/ext-person`.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The `footer` directive comes from `@curvenote/cli-plugin`, next to `hero`, and `@curvenote/cli` no longer depends on `@curvenote/ext-footer`.
+
 ## 0.18.0
 
 ## 0.17.7

@@ -6,6 +6,7 @@ import { FormCard } from './FormCard.js';
 import { withAppSiteContext } from '@curvenote/scms-server';
 import { createForm, deleteFormAction } from './actionHelpers.server.js';
 import { dbListForms } from './db.server.js';
+import { useSitesCrumb } from '../../sitesCrumb.js';
 
 interface LoaderData {
   siteName: string;
@@ -54,11 +55,12 @@ export const meta: MetaFunction<typeof loader> = ({ matches, loaderData }) => {
 };
 
 export default function Forms({ loaderData }: { loaderData: LoaderData }) {
+  const sitesCrumb = useSitesCrumb();
   const { siteName, siteTitle, forms } = loaderData;
 
   const breadcrumbs = [
-    { label: 'Sites', href: '/app/sites' },
-    { label: siteTitle || siteName, href: `/app/sites/${siteName}/inbox` },
+    sitesCrumb,
+    { label: siteTitle || siteName, href: `/app/sites/${siteName}` },
     { label: 'Submission Forms', isCurrentPage: true },
   ];
 

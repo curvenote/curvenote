@@ -229,6 +229,7 @@ export default function SystemDesign() {
 
   return (
     <PageFrame
+      title="Design"
       header={<FrameHeader icon={<Palette />} title="Design" subtitle="Standard UI components" />}
     >
       <SystemAdminBadge />

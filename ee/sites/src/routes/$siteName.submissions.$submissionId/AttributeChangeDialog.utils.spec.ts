@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildAttributeChangeOptions,
+  buildKindChangeOptions,
   getFetcherIdleDialogAction,
   getOptimisticNameOrTitle,
   resolveCollectionChangeOutcome,
@@ -85,5 +86,57 @@ describe('getFetcherIdleDialogAction', () => {
     expect(getFetcherIdleDialogAction(false, 'submitting', 'idle', 'success')).toBeNull();
     expect(getFetcherIdleDialogAction(true, 'idle', 'submitting', 'pending')).toBeNull();
     expect(getFetcherIdleDialogAction(true, 'submitting', 'idle', 'pending')).toBeNull();
+  });
+});
+
+describe('buildKindChangeOptions', () => {
+  const post = { id: 'post', name: 'post', content: { title: 'Post' }, default: true };
+  const article = { id: 'ra', name: 'ra', content: { title: 'Research Article' }, default: false };
+  const opinion = { id: 'op', name: 'op', content: { title: 'Opinion' }, default: false };
+  const articles = {
+    id: 'c1',
+    name: 'articles',
+    content: { title: 'Articles' },
+    kinds: [post],
+  };
+  const siteKinds = [post, article, opinion];
+
+  it('lists every site kind and marks the ones the collection does not allow', () => {
+    const options = buildKindChangeOptions({
+      siteKinds,
+      collection: articles,
+      canAllowKinds: true,
+    });
+
+    expect(options.map((option) => option.label)).toEqual(['Opinion', 'Post', 'Research Article']);
+    expect(options.find((option) => option.id === 'post')).toEqual({ id: 'post', label: 'Post' });
+    expect(options.find((option) => option.id === 'ra')).toEqual({
+      id: 'ra',
+      label: 'Research Article',
+      badge: 'Not in Articles',
+      notice:
+        'Research Article will be allowed in Articles from now on, for every new submission. You can undo this in the collection settings.',
+      confirmLabel: 'Allow and change kind',
+    });
+  });
+
+  it('lists only the kinds the collection allows without permission to allow more', () => {
+    const options = buildKindChangeOptions({
+      siteKinds,
+      collection: articles,
+      canAllowKinds: false,
+    });
+
+    expect(options).toEqual([{ id: 'post', label: 'Post' }]);
+  });
+
+  it('names the collection by its name when it has no title', () => {
+    const options = buildKindChangeOptions({
+      siteKinds,
+      collection: { ...articles, content: {} },
+      canAllowKinds: true,
+    });
+
+    expect(options.find((option) => option.id === 'ra')?.badge).toBe('Not in articles');
   });
 });

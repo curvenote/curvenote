@@ -26,7 +26,12 @@ import type {
   PreviewTokenClaims,
 } from './jwt.context.server.js';
 import { getSystemRoleScopeConfig } from './roles.server.js';
-import { userHasScope, getUserScopesSet, userHasScopes } from './scopes.helpers.server.js';
+import {
+  allowedSystemRoleScopes,
+  userHasScope,
+  getUserScopesSet,
+  userHasScopes,
+} from './scopes.helpers.server.js';
 import { verifyPreviewToken } from './sign.previews.server.js';
 import { verifyHandshakeToken } from './sign.handshake.server.js';
 import type { ModifyUrl } from './loaders/types.js';
@@ -88,7 +93,7 @@ export async function getUserById(id: string): Promise<UserWithRolesDBO | null> 
   const systemRoleConfig = await getSystemRoleScopeConfig(user.system_role);
   return {
     ...user,
-    system_scopes: systemRoleConfig.scopes,
+    system_scopes: allowedSystemRoleScopes(user.system_role, systemRoleConfig.scopes),
   };
 }
 
@@ -103,8 +108,7 @@ export class Context implements ContextType {
   }
 
   set user(user: (MyUserDBO & { email_verified: boolean }) | undefined) {
-    // TODO: when we complete signup flow we will need to hook in email verification
-    // fully, for now we just assume our early users are verified
+    // The user is treated as email-verified
     this.$user = user ? { ...user, email_verified: true } : undefined;
     this.scopes = user ? Array.from(getUserScopesSet(user)) : [];
   }
@@ -224,8 +228,6 @@ export class Context implements ContextType {
       console.error('Could not decode token payload');
     }
 
-    // we accept tokens from multiple audiences, we could lock this
-    // down to a whitelist of audiences via configuration if needed
     let claims;
     if (payload && payload.iss?.endsWith('/tokens/session')) {
       try {

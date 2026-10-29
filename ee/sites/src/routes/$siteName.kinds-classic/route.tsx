@@ -18,6 +18,7 @@ import type { DBO } from './db.server.js';
 import { dbListSubmissionKinds } from './db.server.js';
 import { $actionKindCreate, $actionKindEdit, $actionKindDelete } from './actionHelpers.server.js';
 import type { SiteDTO } from '@curvenote/common';
+import { useSiteCrumbs } from '../../sitesCrumb.js';
 
 interface LoaderData {
   scopes: string[];
@@ -211,6 +212,7 @@ function SubmissionKindForm({
 
 export default function ({ loaderData }: { loaderData: LoaderData }) {
   const { scopes, site, items } = loaderData;
+  const breadcrumbs = useSiteCrumbs(site, 'Submission Kinds');
   const [editInitialState, setEditInitialState] = useState<Partial<DBO[0]> | null>(null);
   const fetcher = useFetcher();
 
@@ -244,7 +246,7 @@ export default function ({ loaderData }: { loaderData: LoaderData }) {
   if (!canRead) return null;
 
   return (
-    <PageFrame title="Submission Kinds">
+    <PageFrame breadcrumbs={breadcrumbs} title="Submission Kinds">
       <div>
         {items.length === 0 && <EmptyMessage message="No Submission Kinds created yet" />}
         <table className="text-left table-fixed dark:text-white">

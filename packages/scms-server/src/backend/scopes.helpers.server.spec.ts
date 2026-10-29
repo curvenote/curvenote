@@ -1,8 +1,15 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, test, expect } from 'vitest';
 import { SiteRole, SystemRole } from '@curvenote/scms-db';
-import { userHasScope, userHasScopes } from './scopes.helpers.server.js';
-import { site } from '@curvenote/scms-core';
+import {
+  getUserScopesSet,
+  userCanSubmitToSite,
+  userHasScope,
+  userHasScopes,
+  userHasSiteScope,
+  userHasWorkScope,
+} from './scopes.helpers.server.js';
+import { site, system } from '@curvenote/scms-core';
 
 function createUser(overrides: Partial<any> = {}) {
   return {
@@ -138,4 +145,59 @@ describe('userHasScopes', () => {
   test('returns false when user is undefined', () => {
     expect(userHasScopes(undefined, ['a'])).toBe(false);
   });
+});
+
+describe('userCanSubmitToSite', () => {
+  const neuroLetters = { name: 'neuro-letters', private: false, restricted: false };
+
+  test('anyone signed in can submit to a public site with open submissions', () => {
+    expect(userCanSubmitToSite(createUser(), neuroLetters)).toBe(true);
+  });
+
+  test('a restricted site needs the submissions create scope', () => {
+    const restricted = { ...neuroLetters, restricted: true };
+    expect(userCanSubmitToSite(createUser(), restricted)).toBe(false);
+    const submitter = createUser({ site_roles: [siteRole('neuro-letters', SiteRole.SUBMITTER)] });
+    expect(userCanSubmitToSite(submitter, restricted)).toBe(true);
+  });
+
+  test('a private site needs it too', () => {
+    expect(userCanSubmitToSite(createUser(), { ...neuroLetters, private: true })).toBe(false);
+  });
+});
+
+describe('system:* scopes only come from the ADMIN and SYSTEM_SERVICE system roles', () => {
+  test('a custom role carrying system:admin does not make the user a system admin', () => {
+    const user = createUser({
+      system_role: SystemRole.USER,
+      roles: [roleWithScopes([system.admin, 'app:platform:admin'])],
+    });
+    expect(userHasScope(user, system.admin)).toBe(false);
+    expect(userHasScope(user, 'anything')).toBe(false);
+    expect(userHasScope(user, 'app:platform:admin')).toBe(true);
+    expect(getUserScopesSet(user).has(system.admin)).toBe(false);
+  });
+
+  test('a USER system role whose loaded scopes include system:admin is not a system admin', () => {
+    const user = createUser({
+      system_role: SystemRole.USER,
+      system_scopes: [system.admin, 'app:works:feature'],
+    });
+    expect(userHasScope(user, system.admin)).toBe(false);
+    expect(userHasScope(user, 'anything')).toBe(false);
+    expect(userHasScope(user, 'app:works:feature')).toBe(true);
+    expect(userHasSiteScope(user, site.update, 'site-1')).toBe(false);
+    expect(userHasWorkScope(user, 'work:read', 'work-1')).toBe(false);
+    expect(getUserScopesSet(user).has(system.admin)).toBe(false);
+  });
+
+  test.each([SystemRole.ADMIN, SystemRole.SYSTEM_SERVICE])(
+    '%s with system:admin in its loaded scopes is still a system admin',
+    (role) => {
+      const user = createUser({ system_role: role, system_scopes: [system.admin] });
+      expect(userHasScope(user, system.admin)).toBe(true);
+      expect(userHasSiteScope(user, site.update, 'site-1')).toBe(true);
+      expect(userHasWorkScope(user, 'work:read', 'work-1')).toBe(true);
+    },
+  );
 });

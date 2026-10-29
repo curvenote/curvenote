@@ -10,6 +10,8 @@ export type ClientDeploymentBranding = {
   logoDark?: string;
   icon?: string;
   iconDark?: string;
+  /** The main menu's look: light (the default) or a dark blue column. */
+  primaryNav?: 'light' | 'dark';
   splash?: string;
   showLoginLink?: boolean;
   poweredBy?: boolean;
@@ -60,6 +62,7 @@ export type SimpleNavItemType = {
   end?: boolean;
   beta?: boolean;
   scopes?: string[];
+  extension?: string;
 };
 
 export type NavigationHelpItem = {

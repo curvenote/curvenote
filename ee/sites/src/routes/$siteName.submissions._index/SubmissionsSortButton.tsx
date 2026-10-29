@@ -6,7 +6,6 @@ import {
   LISTING_SORTS_AWAITING_DENORMALISATION,
   LISTING_SORT_DEFAULT,
   LISTING_SORT_LABEL,
-  setListingParam,
   type ListingSort,
 } from './listingParams.js';
 
@@ -26,7 +25,7 @@ export function SubmissionsSortButton({ className }: SubmissionsSortButtonProps)
 
   const handleSelect = (sort: ListingSort) => {
     setSearchParams(
-      (prev) => setListingParam(prev, 'sort', sort === LISTING_SORT_DEFAULT ? undefined : sort),
+      (prev) => ui.setListingParam(prev, 'sort', sort === LISTING_SORT_DEFAULT ? undefined : sort),
       { replace: false, preventScrollReset: true },
     );
   };

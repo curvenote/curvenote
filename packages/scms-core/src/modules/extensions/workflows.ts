@@ -1,5 +1,6 @@
 import type { Config } from '@/types/app-config.js';
 import type { ClientExtension } from './types.js';
+import { getEnabledExtensionConfigs } from './utils.js';
 import type { WorkflowRegistration } from '../../workflow/types.js';
 
 export function getExtensionWorkflows(
@@ -24,11 +25,7 @@ export function registerExtensionWorkflows(extensions: ClientExtension[]): Workf
 }
 
 export function getEnabledExtensionWorkflowNames(config: Config): string[] {
-  const extensions = config.app?.extensions || {};
-  return (
-    Object.entries(extensions)
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      .filter(([_, extConfig]) => extConfig?.workflows)
-      .map(([name]) => name)
-  );
+  return Object.entries(getEnabledExtensionConfigs(config))
+    .filter(([, extConfig]) => extConfig.workflows)
+    .map(([name]) => name);
 }

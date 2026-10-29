@@ -3,6 +3,7 @@ import {
   DOI_REGISTRATION_STATUS,
   SITE_DOI_CONFIG_STATUS,
   isDoiContentType,
+  type DoiContentType,
 } from '@curvenote/scms-core';
 import type { Context } from '@curvenote/scms-server';
 import { assembleDeposit } from '../deposit/assemble.server.js';
@@ -19,7 +20,12 @@ import { failDeposit } from './result.server.js';
 import type { RegistrationFailure } from './errors.js';
 import { DoiJobTypes } from '../jobs/names.js';
 
-type StartRegistrationInput = { siteId: string; submissionId: string; userId: string };
+type StartRegistrationInput = {
+  siteId: string;
+  submissionId: string;
+  userId: string;
+  contentType?: DoiContentType;
+};
 
 type StartRegistrationResult = { ok: true; doi: string } | RegistrationFailure;
 
@@ -82,6 +88,9 @@ async function loadStart(
   // or as another kind of record.
   const kindType = submission.kind.doi_content_type;
   const contentType = isDoiContentType(kindType) ? kindType : null;
+  if (input.contentType && input.contentType !== contentType) {
+    return errors.KIND_CHANGED;
+  }
   const keepDoi =
     existing && existing.prefix === site.prefix && existing.content_type === contentType;
   const doi = keepDoi ? existing.doi : await generateFreeDoi(deps.prisma, site.prefix);
