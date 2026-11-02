@@ -1,3 +1,5 @@
+import type { StepCheck, StepRefusal } from './steps.js';
+
 export type CategorizeKind = {
   id: string;
   name: string;
@@ -25,9 +27,9 @@ export type CategorizeOptions = {
   kindId?: string;
 };
 
-type CategorizeRefusal = { ok: false; message: string };
+type CategorizeRefusal = StepRefusal;
 
-export type CategorizeCheck = { ok: true } | CategorizeRefusal;
+export type CategorizeCheck = StepCheck;
 
 export type CheckedChoice = { ok: true; choice: Required<CategorizeChoice> } | CategorizeRefusal;
 

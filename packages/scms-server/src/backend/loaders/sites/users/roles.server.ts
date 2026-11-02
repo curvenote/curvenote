@@ -1,5 +1,5 @@
 import type { SiteRole } from '@curvenote/scms-db';
-import { KnownResendEvents, TrackEvent } from '@curvenote/scms-core';
+import { KnownResendEvents, TrackEvent } from '@curvenote/scms-core/server';
 import type { SiteContextWithUser } from '../../../context.site.server.js';
 import { SlackEventType } from '../../../services/slack.server.js';
 import { dbAddSiteUserRole, dbGetUserWithSiteRoles, dbRemoveSiteUserRole } from './db.server.js';

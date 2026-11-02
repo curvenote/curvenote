@@ -3,8 +3,7 @@
  * Create from request ctx (`ctx.$config.api.anthropic.apiKey`) and reuse across tasks.
  */
 
-import Anthropic from '@anthropic-ai/sdk';
-import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
+import type Anthropic from '@anthropic-ai/sdk';
 import type { z } from 'zod';
 import type { Context } from '../context.server.js';
 
@@ -15,7 +14,8 @@ export const DEFAULT_ANTHROPIC_MODEL = 'claude-haiku-4-5-20251001';
  * Construct with request ctx; uses ctx.$config.api.anthropic.apiKey.
  */
 export class AnthropicClient {
-  private readonly client: Anthropic;
+  private readonly apiKey: string;
+  private client: Anthropic | undefined;
   private model: string;
 
   constructor(ctx: Context, defaultModel: string = DEFAULT_ANTHROPIC_MODEL) {
@@ -23,8 +23,17 @@ export class AnthropicClient {
     if (!key || typeof key !== 'string' || key.trim() === '') {
       throw new Error('AnthropicClient requires api.anthropic.apiKey to be set in config');
     }
-    this.client = new Anthropic({ apiKey: key });
+    this.apiKey = key;
     this.model = defaultModel;
+  }
+
+  /** The SDK loads on the first call, so it isn't part of every server cold start. */
+  private async getClient(): Promise<Anthropic> {
+    if (!this.client) {
+      const { default: AnthropicSdk } = await import('@anthropic-ai/sdk');
+      this.client = new AnthropicSdk({ apiKey: this.apiKey });
+    }
+    return this.client;
   }
 
   /** Set the model for subsequent calls. */
@@ -47,7 +56,8 @@ export class AnthropicClient {
     maxTokens?: number;
     temperature?: number;
   }): Promise<Anthropic.Message> {
-    const response = await this.client.messages.create({
+    const client = await this.getClient();
+    const response = await client.messages.create({
       model: this.model,
       max_tokens: params.maxTokens ?? 20000,
       temperature: params.temperature ?? 1,
@@ -68,7 +78,11 @@ export class AnthropicClient {
     maxTokens?: number;
     temperature?: number;
   }): Promise<z.infer<T> | null> {
-    const message = await this.client.messages.parse({
+    const [client, { zodOutputFormat }] = await Promise.all([
+      this.getClient(),
+      import('@anthropic-ai/sdk/helpers/zod'),
+    ]);
+    const message = await client.messages.parse({
       model: this.model,
       max_tokens: params.maxTokens ?? 20000,
       temperature: params.temperature ?? 1,

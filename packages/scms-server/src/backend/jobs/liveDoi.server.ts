@@ -3,7 +3,7 @@ import {
   httpError,
   liveDoiBlocksUnpublish,
   scopes,
-} from '@curvenote/scms-core';
+} from '@curvenote/scms-core/server';
 import { getUserById } from '../context.server.js';
 import { userHasScope } from '../scopes.helpers.server.js';
 import {

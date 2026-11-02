@@ -68,7 +68,7 @@ export function UserCard({ roles, email, name, userId }: UserProps) {
 
   return (
     <>
-      <TableRow className="flex justify-between items-center p-4 bg-white">
+      <TableRow className="flex justify-between items-center p-4">
         <div className="flex items-center space-x-3">
           <div className="flex-shrink-0">
             <div className="flex justify-center items-center w-10 h-10 rounded-full bg-foreground/10">

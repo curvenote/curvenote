@@ -1,5 +1,5 @@
 import type { ServerExtension, RouteRegistration } from '@curvenote/scms-core';
-import { getExtensionConfig } from '@curvenote/scms-core';
+import { getExtensionConfig } from '@curvenote/scms-core/server';
 
 /**
  * Get all route registrations from enabled extensions.

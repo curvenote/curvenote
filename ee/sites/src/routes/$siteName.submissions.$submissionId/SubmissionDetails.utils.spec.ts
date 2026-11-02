@@ -197,7 +197,8 @@ describe('registerDoiDialogDetails', () => {
   const details = {
     baseUrl: 'https://opennotes.example',
     site: { name: 'opennotes', title: 'OpenNotes Journal' },
-    submission: { published_version_id: 'v1', active_version_id: 'v2' } as {
+    submission: { id: 'sub-1', published_version_id: 'v1', active_version_id: 'v2' } as {
+      id: string;
       slug?: string;
       published_version_id?: string;
       active_version_id?: string;
@@ -237,9 +238,9 @@ describe('registerDoiDialogDetails', () => {
     expect(registerDoiDialogDetails({ ...details, site }).siteTitle).toBe('opennotes');
   });
 
-  it('links DOI Registration for someone who can configure it', () => {
+  it('links DOI Registration, carrying the submission, for someone who can configure it', () => {
     expect(registerDoiDialogDetails({ ...details, userScopes: admin }).setupUrl).toBe(
-      '/app/sites/opennotes/doi',
+      '/app/sites/opennotes/doi?submission=sub-1',
     );
   });
 

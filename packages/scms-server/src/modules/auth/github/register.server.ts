@@ -19,7 +19,7 @@ import {
   AnalyticsContext,
   addSegmentAnalytics,
 } from '../../../backend/services/analytics/segment.server.js';
-import { TrackEvent } from '@curvenote/scms-core';
+import { TrackEvent } from '@curvenote/scms-core/server';
 
 /** GitHub API user response (subset we use). */
 export interface GitHubProfile {

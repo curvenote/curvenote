@@ -15,7 +15,7 @@ import { crossrefCredentialsFromConfig } from '../../backend/crossref/client.ser
 import { getSiteWithAppData } from '../../backend/db.server.js';
 import { dbGetDoiConfig, dbGetRoleBoundBy, toDTO } from '../../backend/doi/db.server.js';
 import { dbGetJournal, dbJournalRegistrationState } from '../../backend/doi/journal.db.server.js';
-import { dbListKindMappings } from '../../backend/doi/kinds.db.server.js';
+import { dbGetSubmissionKindId, dbListKindMappings } from '../../backend/doi/kinds.db.server.js';
 import type { EligibleKindDTO, SiteDoiConfigDTO, SiteJournalDTO } from '../../backend/doi/types.js';
 import { runDoiIntent } from './actionHelper.server.js';
 import { DoiStatusCard } from './DoiStatusCard.js';
@@ -27,6 +27,9 @@ import { DoiVersioningPolicyCard } from './DoiVersioningPolicyCard.js';
 import { DoiSetup } from './DoiSetup.js';
 import { DoiRoleAdminCard } from './DoiRoleAdminCard.js';
 import { DoiAdvancedActionsCard } from './DoiAdvancedActionsCard.js';
+import { DoiSetupNotice } from './DoiSetupNotice.js';
+import { doiSetupNotice, isDoiSetUp } from './setupNotice.js';
+import { useJustSetUp } from './useJustSetUp.js';
 import { useSiteCrumbs } from '../../sitesCrumb.js';
 
 export interface LoaderData {
@@ -45,6 +48,7 @@ export interface LoaderData {
   journal: SiteJournalDTO | null;
   /** Title, DOI and ISSNs are read-only once the Site has live Journal Article registrations. */
   journalLocked: boolean;
+  fromSubmission: { url: string; kindId: string } | null;
 }
 
 /** Site admins only: members hold site:doi:read, which does not open this screen. */
@@ -82,6 +86,10 @@ export async function loader(args: LoaderFunctionArgs): Promise<LoaderData> {
       ])
     : [null, null];
   const journalLocked = registrationState === 'locked';
+  const submissionId = new URL(args.request.url).searchParams.get('submission');
+  const fromKindId = submissionId
+    ? await dbGetSubmissionKindId(prisma, { siteId: ctx.site.id, submissionId })
+    : null;
   return {
     site: ctx.siteDTO,
     config: row ? toDTO(row) : null,
@@ -92,6 +100,10 @@ export async function loader(args: LoaderFunctionArgs): Promise<LoaderData> {
     kinds: row ? await dbListKindMappings(prisma, ctx.site.id) : [],
     journal,
     journalLocked,
+    fromSubmission:
+      submissionId && fromKindId
+        ? { url: `/app/sites/${ctx.site.name}/submissions/${submissionId}`, kindId: fromKindId }
+        : null,
   };
 }
 
@@ -116,8 +128,18 @@ export default function DoiRegistration({ loaderData }: { loaderData: LoaderData
     kinds,
     journal,
     journalLocked,
+    fromSubmission,
   } = loaderData;
   const breadcrumbs = useSiteCrumbs(site, 'DOI Registration');
+  const siteTitle = site.title || site.name;
+  const status = config?.status ?? null;
+  const justSetUp = useJustSetUp(isDoiSetUp(status, kinds));
+  const notice = doiSetupNotice({
+    status,
+    kinds,
+    backUrl: fromSubmission?.url ?? null,
+    justSetUp,
+  });
   const journalKinds = kinds
     .filter((kind) => kind.doiContentType === DOI_CONTENT_TYPE.JOURNAL_ARTICLE)
     .map((kind) => kind.title);
@@ -125,15 +147,20 @@ export default function DoiRegistration({ loaderData }: { loaderData: LoaderData
     <PageFrame
       breadcrumbs={breadcrumbs}
       title="DOI Registration"
-      subtitle="Configure how this Site registers DOIs."
+      subtitle={
+        config
+          ? 'Configure how this Site registers DOIs.'
+          : `Set up DOIs for ${siteTitle}. You only do this once; it applies to every eligible article on the site.`
+      }
     >
-      <div className="flex flex-col max-w-4xl space-y-5">
+      <div className="flex flex-col space-y-5">
         {!crossref && (
           <ui.SimpleAlert
             type="error"
             message="DOI registration is not configured on this deployment. Ask a Curvenote engineer to set api.crossref."
           />
         )}
+        {crossref && <DoiSetupNotice notice={notice} siteTitle={siteTitle} />}
         {crossref && !config && <DoiSetup customPrefixEnabled={doiCustomPrefixEnabled} />}
         {crossref && config && (
           <>
@@ -159,6 +186,7 @@ export default function DoiRegistration({ loaderData }: { loaderData: LoaderData
               kinds={kinds}
               kindsUrl={`/app/sites/${site.name}/kinds`}
               journalTitle={journal?.title ?? null}
+              articleKindId={fromSubmission?.kindId ?? null}
             />
             <DoiVersioningPolicyCard />
             {isSystemAdmin && config.mode === SITE_DOI_CONFIG_MODE.CUSTOM_PREFIX && (

@@ -1,5 +1,5 @@
 import type { EnqueueJobParams } from '@curvenote/scms-core';
-import { error401, httpError, KnownJobTypes } from '@curvenote/scms-core';
+import { error401, httpError, KnownJobTypes } from '@curvenote/scms-core/server';
 import { getUserById } from '../../context.server.js';
 import { assertSitePublishingScopesForUser } from '../handlers/utils.server.js';
 

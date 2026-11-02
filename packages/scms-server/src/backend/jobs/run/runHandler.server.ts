@@ -1,5 +1,5 @@
 import type { JobRegistration } from '@curvenote/scms-core';
-import { KnownJobTypes } from '@curvenote/scms-core';
+import { KnownJobTypes } from '@curvenote/scms-core/server';
 import { JobStatus } from '@curvenote/scms-db';
 import type { Context } from '../../context.server.js';
 import { getUserById, withContext } from '../../context.server.js';

@@ -3,7 +3,7 @@ import {
   dbGetPublishedThumbnailRow,
   type PublishedThumbnailRow,
 } from '../submissions/published/resolve.server.js';
-import { error401, error404 } from '@curvenote/scms-core';
+import { error401, error404 } from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../../../prisma.server.js';
 import { submissionVersionForSiteWorkSelect } from '../../../prisma.selects.server.js';
 import { resolveWorkVersionThumbnail } from '../../../thumbnail.server.js';

@@ -1,4 +1,4 @@
-import { error401, error403, error404, httpError } from '@curvenote/scms-core';
+import { error401, error403, error404, httpError } from '@curvenote/scms-core/server';
 import { throwRedirectOr403, throwRedirectOr404 } from '../utils.server.js';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 import { Context, withContext } from './context.server.js';

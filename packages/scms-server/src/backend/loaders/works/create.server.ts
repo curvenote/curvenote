@@ -12,7 +12,7 @@ import type {
 } from '../../db.types.js';
 import { getPrismaClient } from '../../prisma.server.js';
 import { signCdnHost } from '../../sign.private.server.js';
-import { error401, WorkContents, TrackEvent } from '@curvenote/scms-core';
+import { error401, WorkContents, TrackEvent } from '@curvenote/scms-core/server';
 import { formatWorkDTO } from './get.server.js';
 import type { Prisma } from '@curvenote/scms-db';
 import { WorkRole, ActivityType } from '@curvenote/scms-db';

@@ -1,7 +1,7 @@
 import type { Context } from '../../context.server.js';
 import type { UserDBO } from '../../db.types.js';
 import { getPrismaClient } from '../../prisma.server.js';
-import { error401, error404, httpError } from '@curvenote/scms-core';
+import { error401, error404, httpError } from '@curvenote/scms-core/server';
 import { dbGetWorkForUser, formatWorkDTO, getCanonicalOrLatestVersion } from './get.server.js';
 
 async function dbUpdateWork(user: UserDBO, workId: string, key: string) {

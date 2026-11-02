@@ -1,7 +1,7 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, it, expect } from 'vitest';
 import type { FileUploadConfig } from '@curvenote/scms-core';
-import { generateFileLabel, generateUniqueFileLabel } from '@curvenote/scms-core';
+import { generateFileLabel, generateUniqueFileLabel } from '@curvenote/scms-core/server';
 
 describe('Upload Label Behavior', () => {
   it('should show labels when requireLabel is true', () => {

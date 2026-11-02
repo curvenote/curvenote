@@ -16,7 +16,7 @@ import {
   getAllTargetStates,
   getWorkflow,
   registerExtensionWorkflows,
-} from '@curvenote/scms-core';
+} from '@curvenote/scms-core/server';
 import { findImportantVersions } from './utils.server.js';
 import { formatSubmissionKindSummaryDTO } from '../kinds/get.server.js';
 

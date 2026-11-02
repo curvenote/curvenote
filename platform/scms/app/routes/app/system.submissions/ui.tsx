@@ -25,7 +25,7 @@ interface WorkInfoProps {
   }>;
 }
 
-export function WorkInfo({ work, users }: WorkInfoProps): JSX.Element {
+export function WorkInfo({ work, users }: WorkInfoProps): React.JSX.Element {
   const fetcher = useFetcher<{
     work_users?: Array<{
       id: string;

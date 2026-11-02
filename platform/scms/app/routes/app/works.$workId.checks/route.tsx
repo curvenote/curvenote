@@ -279,6 +279,7 @@ export default function CheckMyWorkPage({ loaderData }: Route.ComponentProps) {
 
   return (
     <PageFrame
+      wide
       title="Checks"
       breadcrumbs={breadcrumbs}
       description="Results of all check services run on the work are shown below. Each type of check is shown in a separate section and the most recent run is shown at the top. Where checks have been run on mulitple versions use the timeline to explore the history."

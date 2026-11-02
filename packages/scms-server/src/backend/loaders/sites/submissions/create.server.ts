@@ -1,5 +1,5 @@
 import type { ClientExtension } from '@curvenote/scms-core';
-import { error401, TrackEvent, asSiteSubmissionUrl } from '@curvenote/scms-core';
+import { error401, TrackEvent, asSiteSubmissionUrl } from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../../../prisma.server.js';
 import {
   activitySubmissionVersionRefSelect,
@@ -16,12 +16,19 @@ import type { SiteContext } from '../../../context.site.server.js';
 import { SlackEventType } from '../../../services/slack.server.js';
 
 /**
+ * Status of a new submission's first version: PENDING when it is sent, INCOMPLETE for a CLI
+ * preview (`curvenote submit --draft`), DRAFT for a draft the author finishes in the form.
+ */
+export type NewSubmissionStatus = 'PENDING' | 'INCOMPLETE' | 'DRAFT';
+
+/**
  * Adds a new submission to the database, also making the same entry in the submission history.
  *
  * @param submittedBy
  * @param siteName
  * @param workVersionId
  * @param kind
+ * @param status - the status of the submission's first version
  * @returns
  */
 export async function dbCreateNewSubmission(
@@ -29,7 +36,7 @@ export async function dbCreateNewSubmission(
   siteName: string,
   workVersionId: string,
   kindId: string,
-  draft: boolean,
+  status: NewSubmissionStatus,
   jobId?: string,
   collectionId?: string,
   metadata?: Record<string, any>,
@@ -58,7 +65,7 @@ export async function dbCreateNewSubmission(
             id: submittedBy.id,
           },
         },
-        status: draft ? 'DRAFT' : 'PENDING',
+        status,
         tags: submissionTags,
         metadata: metadata ?? undefined,
         work_version: {
@@ -208,12 +215,13 @@ async function createSubmissionRecord({
   tx,
 }: CreateSubmissionArgs) {
   if (!ctx.user) throw error401();
+  // `draft` here is a CLI preview, not a form draft, which `drafts.create` makes as DRAFT
   return dbCreateNewSubmission(
     ctx.user,
     ctx.site.name,
     workVersionId,
     kindId,
-    draft,
+    draft ? 'INCOMPLETE' : 'PENDING',
     jobId,
     collectionId,
     metadata,

@@ -30,7 +30,7 @@ interface TagsInputContextType<T extends Tag<Primitive>> {
   tags: T[];
   addTags: (tag: Primitive | Primitive[]) => void;
   removeTag: (index: number) => void;
-  inputRef: React.RefObject<HTMLInputElement>;
+  inputRef: React.RefObject<HTMLInputElement | null>;
   keyBindings: Record<React.KeyboardEvent['key'], TagsInputKeyActions>;
   isTagNonInteractive: boolean;
 }
@@ -456,7 +456,7 @@ const TagsInput = forwardRefWithGenerics(
 const TagsInputGroupContext = React.createContext<{
   keyIndex: number;
   textIdPrefix: string;
-  groupRef: React.RefObject<HTMLDivElement>;
+  groupRef: React.RefObject<HTMLDivElement | null>;
 } | null>(null);
 
 const useTagsInputGroup = () => {

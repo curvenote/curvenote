@@ -30,7 +30,7 @@ export function SubmissionsList({
   }
 
   return (
-    <div className="container mx-auto max-w-6xl">
+    <div>
       <div className="overflow-hidden rounded-sm border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
         {items.map((item) => (
           <SubmissionsListItem

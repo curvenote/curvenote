@@ -1,6 +1,6 @@
 import type { CollectionDTO } from '@curvenote/common';
 import type { SiteContext } from '../../../context.site.server.js';
-import { coerceToObject, error404, UNFINISHED_VERSION_STATUSES } from '@curvenote/scms-core';
+import { coerceToObject, error404, UNFINISHED_VERSION_STATUSES } from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../../../prisma.server.js';
 import type { Prisma } from '@curvenote/scms-db';
 

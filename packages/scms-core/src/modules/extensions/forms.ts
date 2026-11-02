@@ -1,18 +1,28 @@
 import type { FormTemplate, FormTemplateRegistration } from '../../forms/schema.js';
-import type { ClientExtension } from './types.js';
+import type { ClientExtension, ServerExtension } from './types.js';
 import { getExtensionConfig } from './utils.js';
 
-type EnabledRegistration = { extensionId: string; registration: FormTemplateRegistration };
+type EnabledRegistration = {
+  extensionId: string;
+  registration: FormTemplateRegistration;
+  operatedSites: string[];
+};
 
 function enabledRegistrations(
   appConfig: AppConfig,
-  extensions: ClientExtension[],
+  extensions: Array<ClientExtension & Pick<ServerExtension, 'getOperatedSites'>>,
 ): EnabledRegistration[] {
   return extensions.flatMap((extension) => {
     if (!getExtensionConfig(appConfig, extension.id) || !extension.getFormTemplates) {
       return [];
     }
-    return [{ extensionId: extension.id, registration: extension.getFormTemplates() }];
+    return [
+      {
+        extensionId: extension.id,
+        registration: extension.getFormTemplates(),
+        operatedSites: extension.getOperatedSites?.() ?? [],
+      },
+    ];
   });
 }
 
@@ -39,14 +49,24 @@ function declaredDefault({ extensionId, registration }: EnabledRegistration) {
   return [{ extensionId, template }];
 }
 
-export function getDefaultFormTemplate(
-  appConfig: AppConfig,
-  extensions: ClientExtension[],
-): FormTemplate | undefined {
-  const defaults = enabledRegistrations(appConfig, extensions).flatMap(declaredDefault);
+function onlyDefault(registrations: EnabledRegistration[]): FormTemplate | undefined {
+  const defaults = registrations.flatMap(declaredDefault);
   if (defaults.length > 1) {
     const ids = defaults.map(({ extensionId }) => extensionId).join(' and ');
     throw new Error(`Extensions ${ids} both declare a default form template`);
   }
   return defaults[0]?.template;
+}
+
+export function getSiteFormTemplate(
+  appConfig: AppConfig,
+  extensions: ServerExtension[],
+  siteName: string,
+): FormTemplate | undefined {
+  const registrations = enabledRegistrations(appConfig, extensions);
+  const operators = registrations.filter(({ operatedSites }) => operatedSites.includes(siteName));
+  return (
+    onlyDefault(operators) ??
+    onlyDefault(registrations.filter(({ operatedSites }) => operatedSites.length === 0))
+  );
 }

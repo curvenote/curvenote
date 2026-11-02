@@ -2,11 +2,9 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { useFetcher } from 'react-router';
 
-export enum Theme {
-  DARK = 'dark',
-  LIGHT = 'light',
-}
-const themes: Array<Theme> = Object.values(Theme);
+import { Theme, isTheme, themes } from './theme.js';
+
+export { Theme, isTheme };
 
 type ThemeContextType = [Theme | null, Dispatch<SetStateAction<Theme | null>>];
 
@@ -71,10 +69,6 @@ export function ThemeProvider({
   }, []);
 
   return <ThemeContext.Provider value={[theme, setTheme]}>{children}</ThemeContext.Provider>;
-}
-
-export function isTheme(value: unknown): value is Theme {
-  return typeof value === 'string' && themes.includes(value as Theme);
 }
 
 export function useTheme() {

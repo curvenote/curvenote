@@ -10,7 +10,7 @@ import {
   asSiteSubmissionUrl,
   takesVersionOffline,
   UNFINISHED_VERSION_STATUSES,
-} from '@curvenote/scms-core';
+} from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../../../../prisma.server.js';
 import {
   activitySubmissionVersionRefSelect,

@@ -14,7 +14,7 @@ import {
   KnownResendEvents,
   asSiteSubmissionUrl,
   ensureTrailingSlash,
-} from '@curvenote/scms-core';
+} from '@curvenote/scms-core/server';
 import { cancelSubmissionVersionTransitionOnJobFailure } from './cancelSubmissionVersionTransition.server.js';
 import { updateCdnOnWorkVersion, validateSitePublishingScopes } from './utils.server.js';
 import { SiteContext } from '../../context.site.server.js';

@@ -1,5 +1,5 @@
 import type { Workflow, ClientExtension } from '@curvenote/scms-core';
-import { getWorkflow, getWorkflows, registerExtensionWorkflows } from '@curvenote/scms-core';
+import { getWorkflow, getWorkflows, registerExtensionWorkflows } from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../backend/prisma.server.js';
 import type { SiteContext } from '../backend/context.site.server.js';
 import { getAppExtensions } from '../extensions/registry.server.js';

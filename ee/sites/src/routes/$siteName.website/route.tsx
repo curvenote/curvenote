@@ -311,8 +311,8 @@ export default function WebsiteAndDesign({ loaderData }: { loaderData: LoaderDat
 
   const licenseSubmittedRef = useRef(false);
   // Use refs to debounce color updates and prevent race conditions
-  const primaryColorTimeoutRef = useRef<NodeJS.Timeout>();
-  const secondaryColorTimeoutRef = useRef<NodeJS.Timeout>();
+  const primaryColorTimeoutRef = useRef<NodeJS.Timeout>(undefined);
+  const secondaryColorTimeoutRef = useRef<NodeJS.Timeout>(undefined);
 
   const canEdit = clientCheckSiteScopes(scopes, [siteScopes.update], site.name);
 

@@ -1,6 +1,6 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { scopes } from '@curvenote/scms-core';
+import { scopes } from '@curvenote/scms-core/server';
 import type { UserWithRolesDBO } from '../db.types.js';
 
 const DOI = '10.62329/abc12';

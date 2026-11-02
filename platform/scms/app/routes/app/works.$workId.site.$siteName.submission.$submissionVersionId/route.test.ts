@@ -47,7 +47,8 @@ vi.mock('@curvenote/scms-core', async (importOriginal) => {
 });
 vi.mock('../../../extensions/client', () => ({ extensions: [] }));
 
-import { loader } from './route';
+import { action, loader } from './route';
+import { draftAction } from './draft.server';
 
 const site = { id: 'site_nl', name: 'neuro-letters', title: 'Neuro Letters', metadata: {} };
 const submission = {
@@ -116,5 +117,30 @@ describe('submission page loader', () => {
     const data = await callLoader('sv_81c2');
 
     expect(data.defaultDomain).toBe('explore.curve.space');
+  });
+});
+
+describe('submission page action', () => {
+  it('hands the draft action the step in the address and the posted form', async () => {
+    withSecureWorkContext.mockResolvedValue({ $config: {} });
+    const body = new FormData();
+    body.set('intent', 'next');
+
+    await action({
+      request: new Request(
+        'http://localhost/app/works/w_4f2a/site/neuro-letters/submission/sv_81c2?step=2',
+        { method: 'POST', body },
+      ),
+      params: { workId: 'w_4f2a', siteName: 'neuro-letters', submissionVersionId: 'sv_81c2' },
+    } as never);
+
+    const [, params, search, form] = vi.mocked(draftAction).mock.calls[0];
+    expect(params).toEqual({
+      workId: 'w_4f2a',
+      siteName: 'neuro-letters',
+      submissionVersionId: 'sv_81c2',
+    });
+    expect(search.get('step')).toBe('2');
+    expect(form.get('intent')).toBe('next');
   });
 });

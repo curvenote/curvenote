@@ -1,5 +1,5 @@
 import type { TagDTO } from '@curvenote/common';
-import { TAG_LABEL_MAX_LENGTH, httpError, isValidTagLabel } from '@curvenote/scms-core';
+import { TAG_LABEL_MAX_LENGTH, httpError, isValidTagLabel } from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../../../prisma.server.js';
 import { formatTagDTO } from './format.server.js';
 

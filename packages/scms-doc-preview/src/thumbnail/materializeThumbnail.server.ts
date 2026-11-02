@@ -3,7 +3,7 @@
  */
 import type { Context } from '@curvenote/scms-server';
 import { findWorkByVersion } from '@curvenote/scms-server';
-import { decodeFigureLocator } from '@curvenote/scms-core';
+import { decodeFigureLocator } from '@curvenote/scms-core/server';
 import {
   METADATA_THUMBNAILS_KEY,
   readPreviewFigureKeysForVersion,

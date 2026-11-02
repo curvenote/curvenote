@@ -117,6 +117,8 @@ export type ClientDeploymentConfig = {
   };
   dashboard?: ClientDashboardConfig;
   fbClientConfig?: string;
+  /** Firebase Auth emulator URL; set only in development, when auth.firebase.emulator is. */
+  fbAuthEmulatorUrl?: string;
   /** PostHog browser settings; undefined when analytics is not configured. */
   posthog?: {
     projectToken: string;

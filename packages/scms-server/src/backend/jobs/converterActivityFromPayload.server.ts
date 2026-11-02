@@ -1,4 +1,4 @@
-import { coerceToObject } from '@curvenote/scms-core';
+import { coerceToObject } from '@curvenote/scms-core/server';
 
 export const DEFAULT_CONVERTER_TARGET = 'pdf';
 export const DEFAULT_CONVERSION_TYPE = 'docx-pd-curvenote-pdf';

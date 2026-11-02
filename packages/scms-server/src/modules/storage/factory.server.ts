@@ -1,8 +1,6 @@
 import type { IStorageProvider } from './provider.interface.js';
 import type { StorageConfig } from './types.js';
-import { GcsStorageProvider } from './gcs/provider.server.js';
-import { AzureStorageProvider } from './azure/provider.server.js';
-import { S3StorageProvider } from './s3/provider.server.js';
+import { LazyStorageProvider } from './lazy.server.js';
 
 /**
  * Resolve storage config from the API config.
@@ -43,18 +41,48 @@ export function createStorageProvider(
   config: StorageConfig,
   bucketUriMap: Record<string, string>,
 ): IStorageProvider {
+  // Each provider module, and its cloud SDK, is imported on first use (see LazyStorageProvider).
   switch (config.provider) {
     case 'gcs': {
-      if (!config.gcs) throw new Error('GCS storage config missing gcs credentials');
-      return new GcsStorageProvider(config.gcs, bucketUriMap);
+      const gcs = config.gcs;
+      if (!gcs) throw new Error('GCS storage config missing gcs credentials');
+      return new LazyStorageProvider(
+        'gcs',
+        async () => {
+          const { GcsStorageProvider } = await import('./gcs/provider.server.js');
+          return new GcsStorageProvider(gcs, bucketUriMap);
+        },
+        (bucketUri, key) => `https://console.cloud.google.com/storage/browser/${bucketUri}/${key}`,
+      );
     }
     case 'azure': {
-      if (!config.azure) throw new Error('Azure storage config missing azure credentials');
-      return new AzureStorageProvider(config.azure, bucketUriMap);
+      const azure = config.azure;
+      if (!azure) throw new Error('Azure storage config missing azure credentials');
+      const accountName =
+        azure.connectionString?.match(/AccountName=([^;]+)/)?.[1] ?? azure.accountName;
+      return new LazyStorageProvider(
+        'azure',
+        async () => {
+          const { AzureStorageProvider } = await import('./azure/provider.server.js');
+          return new AzureStorageProvider(azure, bucketUriMap);
+        },
+        // Azure Portal storage explorer link
+        (bucketUri, key) =>
+          `https://portal.azure.com/#view/Microsoft_Azure_Storage/BlobPropertiesBladeV2/storageAccountId/~2Fsubscriptions~2F...~2FstorageAccounts~2F${accountName}/containerName/${bucketUri}/blobName/${encodeURIComponent(key)}`,
+      );
     }
     case 's3': {
-      if (!config.s3) throw new Error('S3 storage config missing s3 credentials');
-      return new S3StorageProvider(config.s3, bucketUriMap);
+      const s3 = config.s3;
+      if (!s3) throw new Error('S3 storage config missing s3 credentials');
+      return new LazyStorageProvider(
+        's3',
+        async () => {
+          const { S3StorageProvider } = await import('./s3/provider.server.js');
+          return new S3StorageProvider(s3, bucketUriMap);
+        },
+        (bucketUri, key) =>
+          `https://s3.console.aws.amazon.com/s3/object/${bucketUri}?region=${s3.region}&prefix=${encodeURIComponent(key)}`,
+      );
     }
     default:
       throw new Error(`Unknown storage provider: ${(config as any).provider}`);

@@ -1,5 +1,21 @@
 # @curvenote/scms
 
+## 0.34.0
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The SCMS server starts faster. The storage SDKs (GCS, Azure, S3), Pub/Sub, firebase-admin, the Anthropic SDK, the ATProto packages and react-email now load when they're first used rather than at startup, and date-fns and react-day-picker are bundled so only what's used is included. A cold import of the server build loads about 1,700 files instead of about 5,700.
+
+- Updated dependencies:
+  - @curvenote/common@0.11.1
+  - @curvenote/scms-core@0.34.0
+  - @curvenote/scms-server@0.34.0
+  - @curvenote/scms-doc-preview@0.34.0
+  - @curvenote/scms-sites-ext@0.34.0
+  - @curvenote/check-definitions@0.18.2
+  - @curvenote/cdn@0.11.1
+  - @curvenote/scms-db@0.34.0
+
 ## 0.33.0
 
 ### Patch Changes

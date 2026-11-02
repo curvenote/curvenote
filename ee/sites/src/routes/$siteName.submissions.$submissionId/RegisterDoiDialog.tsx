@@ -78,7 +78,7 @@ export function RegisterDoiForm({
 }
 
 const TRIGGER_BUTTON = {
-  row: { variant: 'outline', size: 'sm' },
+  row: {},
   header: {},
 } as const;
 

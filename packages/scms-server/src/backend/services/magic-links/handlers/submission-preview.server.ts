@@ -1,6 +1,6 @@
 import type { MagicLinkHandler } from '../handlers.js';
 import type { MagicLinkData } from '../../magic-links.server.js';
-import { error404 } from '@curvenote/scms-core';
+import { error404 } from '@curvenote/scms-core/server';
 import { dbGetSite } from '../../../loaders/sites/get.server.js';
 import { createPreviewToken } from '../../../sign.previews.server.js';
 import { createPreviewUrl } from '../../../domains.server.js';

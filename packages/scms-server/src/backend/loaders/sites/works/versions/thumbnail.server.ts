@@ -1,5 +1,5 @@
 import type { SiteContext } from '../../../../context.site.server.js';
-import { error401, error404 } from '@curvenote/scms-core';
+import { error401, error404 } from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../../../../prisma.server.js';
 import { cdnWorkVersionSelect } from '../../../../prisma.selects.server.js';
 import { resolveWorkVersionThumbnail } from '../../../../thumbnail.server.js';

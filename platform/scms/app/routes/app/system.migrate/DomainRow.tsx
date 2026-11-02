@@ -33,8 +33,8 @@ export function DomainRow({
   return (
     <tr
       className={classNames('group', backgroundColor, {
-        'border-t border-gray-200': !isFirstInSite,
-        'border-b border-gray-200': !isLastInSite,
+        'border-t border-border': !isFirstInSite,
+        'border-b border-border': !isLastInSite,
       })}
     >
       <td
@@ -49,7 +49,7 @@ export function DomainRow({
         {isPrimary ? (
           <span className="text-green-500">Primary</span>
         ) : (
-          <span className="text-gray-500">Secondary</span>
+          <span className="text-muted-foreground">Secondary</span>
         )}
       </td>
       <td className="px-3 py-2 align-middle">

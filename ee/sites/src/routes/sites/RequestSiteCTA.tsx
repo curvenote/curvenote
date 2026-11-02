@@ -20,7 +20,7 @@ export interface FeaturedSiteItem {
 export interface FeaturedSitesData {
   title: string;
   description: string;
-  sites: FeaturedSiteItem[];
+  sites?: FeaturedSiteItem[];
 }
 
 const CTA_CONTENT = {
@@ -116,7 +116,7 @@ export default function RequestSiteCTA({
               <h4 className="text-2xl font-light tracking-tight">{featured?.title}</h4>
               <p className="mt-2 text-normal text-muted-foreground">{featured?.description}</p>
               <div className="grid grid-cols-1 gap-8 mt-3 sm:grid-cols-2 lg:grid-cols-3">
-                {featured?.sites.map((site) => (
+                {featured?.sites?.map((site) => (
                   <a
                     key={`${site.url}-${site.title}`}
                     href={site.url}

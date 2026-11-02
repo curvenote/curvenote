@@ -7,7 +7,14 @@ import {
   userHasScope,
   sites,
 } from '@curvenote/scms-server';
-import { error401, httpError, scopes } from '@curvenote/scms-core';
+import {
+  error401,
+  getWorkflow,
+  getWorkflowState,
+  httpError,
+  registerExtensionWorkflows,
+  scopes,
+} from '@curvenote/scms-core';
 import type { SubmissionKindDTO } from '@curvenote/common';
 import { extensions } from '../../extensions/server';
 
@@ -94,6 +101,15 @@ export async function action(args: Route.ActionArgs) {
   } else if (!collection.open) {
     console.error(`Collection ${collection_id} is not open`);
     throw httpError(422, `Collection specified is not open`);
+  }
+
+  const workflow = getWorkflow(
+    ctx.$config,
+    registerExtensionWorkflows(extensions),
+    collection.workflow,
+  );
+  if (draft && !getWorkflowState(workflow, 'INCOMPLETE')) {
+    throw httpError(400, "This site doesn't accept CLI previews");
   }
 
   // TODO move all this validation and defaulting into the .create method?

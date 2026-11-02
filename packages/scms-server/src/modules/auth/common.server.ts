@@ -1,6 +1,6 @@
 import { getPrismaClient } from '../../backend/prisma.server.js';
 import { formatDate } from '@curvenote/common';
-import { httpError } from '@curvenote/scms-core';
+import { httpError } from '@curvenote/scms-core/server';
 import { uuidv7 } from 'uuidv7';
 import type { UserInfo, UserRecord } from 'firebase-admin/auth';
 import { redirect } from 'react-router';

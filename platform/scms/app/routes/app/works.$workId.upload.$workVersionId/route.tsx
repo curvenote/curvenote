@@ -1480,11 +1480,12 @@ export default function WorksUpload({ loaderData }: Route.ComponentProps) {
     <CheckMaintenanceProvider maintenanceByServiceId={maintenanceByServiceId}>
       <MainWrapper>
         <PageFrame
+          wide
           title={pageTitle}
           breadcrumbs={breadcrumbs}
           subtitle={pageSubtitle}
           hasSecondaryNav={false}
-          className="space-y-16 max-w-none text-left"
+          className="max-w-none text-left"
         >
           <SectionWithHeading
             heading="Upload your manuscript"

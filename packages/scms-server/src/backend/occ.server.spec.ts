@@ -1,6 +1,6 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { httpError } from '@curvenote/scms-core';
+import { httpError } from '@curvenote/scms-core/server';
 import {
   safeJsonUpdateGeneric,
   safeWorkVersionJsonUpdate,
@@ -13,8 +13,8 @@ vi.mock('./prisma.server', () => ({
   getPrismaClient: vi.fn(),
 }));
 
-vi.mock('@curvenote/scms-core', async () => {
-  const actual = await vi.importActual('@curvenote/scms-core');
+vi.mock('@curvenote/scms-core/server', async () => {
+  const actual = await vi.importActual('@curvenote/scms-core/server');
   return {
     ...actual,
     httpError: vi.fn((status: number, message: string) => {

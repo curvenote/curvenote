@@ -1,5 +1,11 @@
 # @curvenote/common
 
+## 0.11.1
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - `@curvenote/common` exports `UNFINISHED_VERSION_STATUSES` (DRAFT and INCOMPLETE) and `isUnfinishedVersionStatus`, and `@curvenote/scms-core` re-exports both. `curvenote submit` skips INCOMPLETE submissions like DRAFT ones when choosing one to update, since CLI previews (`--draft`) are now saved as INCOMPLETE.
+
 ## 0.11.0
 
 ### Minor Changes

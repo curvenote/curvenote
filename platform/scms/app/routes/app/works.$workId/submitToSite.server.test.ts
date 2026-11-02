@@ -39,7 +39,7 @@ const userWithoutSubmitScopes = {
 function offer(overrides: Partial<SubmitToOffer> = {}): SubmitToOffer {
   return {
     workSubmittedSiteIds: new Set(),
-    refusesCentralSubmit: false,
+    refusesCentralSubmit: () => false,
     submitsThroughExtension: () => false,
     ...overrides,
   };
@@ -117,7 +117,10 @@ describe('submitToSite.server', () => {
   });
 
   it('offers someone who cannot finish a draft only the sites an extension submits to', () => {
-    const refuses = { refusesCentralSubmit: true, workSubmittedSiteIds: new Set(['site-1']) };
+    const refuses = {
+      refusesCentralSubmit: () => true,
+      workSubmittedSiteIds: new Set(['site-1']),
+    };
     expect(isSiteAvailableForWorkSubmit(userWithoutSubmitScopes, openSite, offer(refuses))).toBe(
       false,
     );
@@ -130,10 +133,25 @@ describe('submitToSite.server', () => {
     ).toBe(true);
   });
 
-  it('treats only non-draft submission versions as already submitted', () => {
+  it('offers someone who cannot finish a draft the sites that open no form', () => {
+    const formOnOtherSite = offer({ refusesCentralSubmit: (name) => name === 'deposit-site' });
+    expect(isSiteAvailableForWorkSubmit(userWithoutSubmitScopes, openSite, formOnOtherSite)).toBe(
+      true,
+    );
+    expect(
+      isSiteAvailableForWorkSubmit(
+        userWithoutSubmitScopes,
+        { ...openSite, name: 'deposit-site' },
+        formOnOtherSite,
+      ),
+    ).toBe(false);
+  });
+
+  it('treats only finished submission versions as already submitted', () => {
     const version = { id: 'sv-1', work_version_id: 'wv-1', status: 'PENDING' };
     expect(isAlreadySubmittedVersion(version, 'wv-1')).toBe(true);
     expect(isAlreadySubmittedVersion({ ...version, status: 'DRAFT' }, 'wv-1')).toBe(false);
+    expect(isAlreadySubmittedVersion({ ...version, status: 'INCOMPLETE' }, 'wv-1')).toBe(false);
     expect(isAlreadySubmittedVersion(version, 'wv-2')).toBe(false);
   });
 
@@ -327,22 +345,18 @@ describe('submitToSite.server', () => {
 
   it('reopens the form draft on the submission, pointed at the latest work version', async () => {
     const createDraftOnSubmission = vi.fn();
-    const reopenDraft = vi.fn(async (id: string) => ({ id }));
+    const reopenDraft = vi.fn(async ({ id }: { id: string }) => ({ id }));
+    const draft = {
+      id: 'sv-draft',
+      work_version_id: 'wv-1',
+      status: 'DRAFT',
+      metadata: { form: { template: 'curvenote-article', version: 1 } },
+    };
     const result = await submitWorkVersionToSite(
       {
         canFinishDraft: true,
         form: article,
-        findExistingSubmission: async () => ({
-          id: 'submission-1',
-          versions: [
-            {
-              id: 'sv-draft',
-              work_version_id: 'wv-1',
-              status: 'DRAFT',
-              metadata: { form: { template: 'curvenote-article', version: 1 } },
-            },
-          ],
-        }),
+        findExistingSubmission: async () => ({ id: 'submission-1', versions: [draft] }),
       },
       {
         createSubmissionVersion: vi.fn(),
@@ -356,12 +370,12 @@ describe('submitToSite.server', () => {
     );
 
     expect(result).toMatchObject({ success: true, submissionVersionId: 'sv-draft' });
-    expect(reopenDraft).toHaveBeenCalledWith('sv-draft');
+    expect(reopenDraft).toHaveBeenCalledWith(draft);
     expect(createDraftOnSubmission).not.toHaveBeenCalled();
   });
 
   it('returns the version already submitted for the work version instead of reopening the draft', async () => {
-    const reopenDraft = vi.fn(async (id: string) => ({ id }));
+    const reopenDraft = vi.fn(async ({ id }: { id: string }) => ({ id }));
     const result = await submitWorkVersionToSite(
       {
         canFinishDraft: true,

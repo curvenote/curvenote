@@ -8,7 +8,7 @@ import type {
   DataCollectionStepData,
   UserData,
 } from '@curvenote/scms-core';
-import { KnownResendEvents, TrackEvent } from '@curvenote/scms-core';
+import { KnownResendEvents, TrackEvent } from '@curvenote/scms-core/server';
 import type { Context } from '../context.server.js';
 import type { User } from '@curvenote/scms-db';
 import {

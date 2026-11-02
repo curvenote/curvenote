@@ -1,10 +1,13 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: ['src/index.ts'],
+  // server and emails are UI-free / server-only entry points (see src/server.ts). Splitting
+  // shares the modules they have in common with index, so a consumer of several entries loads
+  // each module once.
+  entry: ['src/index.ts', 'src/server.ts', 'src/emails.ts'],
   format: ['esm'],
   dts: true,
-  splitting: false,
+  splitting: true,
   sourcemap: true,
   clean: true,
   loader: {

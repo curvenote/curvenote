@@ -23,6 +23,7 @@ import {
 import { extensions } from '../../../extensions/client';
 import type { loader as workLayoutLoader } from '../works.$workId/route';
 import { useClientCheckServices } from '../works.$workId/useClientCheckServices';
+import { useWorkVersion } from '../works.$workId/useWorkVersion';
 import { getStatusChanges, getStatusTrackerStops } from './statusTrackerStops';
 import { getSubmissionStatusMessage } from './statusMessage';
 import { StatusTracker } from './StatusTracker';
@@ -50,7 +51,11 @@ export const loader = async (args: Route.LoaderArgs) => {
     siteName: string;
   };
 
-  const draft = await loadDraft(ctx, { workId, siteName, submissionVersionId });
+  const draft = await loadDraft(
+    ctx,
+    { workId, siteName, submissionVersionId },
+    new URL(args.request.url).searchParams,
+  );
   if (draft) {
     return { ...draft, workTitle: ctx.workDTO.title };
   }
@@ -145,7 +150,12 @@ export const action = async (args: Route.ActionArgs) => {
     submissionVersionId: string;
     siteName: string;
   };
-  return draftAction(ctx, { workId, siteName, submissionVersionId }, await args.request.formData());
+  return draftAction(
+    ctx,
+    { workId, siteName, submissionVersionId },
+    new URL(args.request.url).searchParams,
+    await args.request.formData(),
+  );
 };
 
 export const meta: Route.MetaFunction = ({ matches, loaderData }) => {
@@ -192,14 +202,11 @@ function SubmissionDetail({ loaderData }: SubmissionDetailProps) {
   const layout = useRouteLoaderData<typeof workLayoutLoader>('routes/app/works.$workId/route');
   const checkServices = useClientCheckServices();
   const worksCrumb = useMenuCrumb('works', { label: 'Works', href: '/app/works' });
+  const { workVersion, versionNumber, workVersionNumberById } = useWorkVersion(
+    viewingVersion.work_version_id,
+  );
   if (!layout) return null;
 
-  const workVersion = layout.versions.find(
-    (version) => version.id === viewingVersion.work_version_id,
-  );
-  const workVersionNumberById = buildWorkVersionNumberByIdMap(
-    layout.versions.filter((version) => !version.draft),
-  );
   const submissionVersionNumberById = buildWorkVersionNumberByIdMap(submissionVersions);
   const hasChecksFeature = layout.userScopes.includes(scopes.app.works.checks.feature);
   const siteTitle = submission.site.title ?? siteName;
@@ -218,7 +225,7 @@ function SubmissionDetail({ loaderData }: SubmissionDetailProps) {
   ];
 
   return (
-    <PageFrame breadcrumbs={breadcrumbs} className="pr-0 max-w-none">
+    <PageFrame wide breadcrumbs={breadcrumbs} className="pr-0 max-w-none">
       <div className="mt-4 space-y-12">
         <SubmissionStatusCard
           versionMenu={
@@ -237,7 +244,7 @@ function SubmissionDetail({ loaderData }: SubmissionDetailProps) {
             metadata: submission.site.metadata,
           }}
           domain={defaultDomain}
-          workVersionLabel={`v${workVersionNumberById[viewingVersion.work_version_id]} · ${formatDate(
+          workVersionLabel={`v${versionNumber} · ${formatDate(
             workVersion?.date_created ?? viewingVersion.date_created,
           )}`}
           tracker={

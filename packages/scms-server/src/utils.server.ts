@@ -6,7 +6,7 @@ import {
   MESSAGE_401,
   MESSAGE_403,
   MESSAGE_404,
-} from '@curvenote/scms-core';
+} from '@curvenote/scms-core/server';
 import type { Config } from '@/types/app-config.js';
 import type { ClientDeploymentConfig, Context, SimpleNavItemType } from '@curvenote/scms-core';
 import { redirect } from 'react-router';

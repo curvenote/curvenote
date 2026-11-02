@@ -14,4 +14,4 @@ export {
   type FileBase,
   type FileMetadataSectionItem,
   type FileMetadataSection,
-} from '@curvenote/scms-core';
+} from '@curvenote/scms-core/server';

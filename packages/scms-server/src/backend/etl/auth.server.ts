@@ -1,4 +1,4 @@
-import { error401, httpError, system } from '@curvenote/scms-core';
+import { error401, httpError, system } from '@curvenote/scms-core/server';
 import { SiteRole, type SystemRole } from '@curvenote/scms-db';
 import { getConfig } from '../../app-config.server.js';
 import { sessionStorageFactory } from '../../session.server.js';

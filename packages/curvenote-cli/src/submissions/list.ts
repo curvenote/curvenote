@@ -30,7 +30,7 @@ function logSubmissionItem(session: ISession, submission: SubmissionsListItemDTO
   session.log.info(`\n\n${chalk.bold.cyan(submission.title)}`);
   session.log.info(
     chalk.bold(
-      `Submitted as a ${chalk.green(submission.kind)} to ${chalk.green(
+      `Submitted as a ${chalk.green(submission.kind.name)} to ${chalk.green(
         submission.site_name,
       )} on ${chalk.green(formatDate(submission.date_created))}`,
     ),
@@ -41,19 +41,22 @@ function logSubmissionItem(session: ISession, submission: SubmissionsListItemDTO
 
   table.push(
     ['Submission Date', formatDate(submission.date_created)],
-    ['Published?', (submission as any).published ? 'Yes' : 'No'],
+    ['Published?', submission.published_version ? 'Yes' : 'No'],
   );
 
-  if ((submission as any).published) {
-    table.push(
-      ['Publication Date', formatDate((submission as any).date)],
-      ['Published Version Date', (submission as any).published_version_date],
-    );
+  if (submission.published_version) {
+    if (submission.date_published) {
+      table.push(['Publication Date', formatDate(submission.date_published)]);
+    }
+    table.push([
+      'Published Version Submitted',
+      formatDate(submission.published_version.date_created),
+    ]);
   }
 
   table.push(
-    [chalk.grey('Latest Version Status'), chalk.grey((submission as any).latest_status)],
-    [chalk.grey('Num Versions'), chalk.grey((submission as any).num_versions)],
+    [chalk.grey('Active Version Status'), chalk.grey(submission.status)],
+    [chalk.grey('Num Versions'), chalk.grey(submission.num_versions)],
   );
 
   if (submission.last_activity)

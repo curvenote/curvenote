@@ -2,7 +2,7 @@
 import type { Authenticator } from 'remix-auth';
 import { Strategy } from 'remix-auth/strategy';
 import { getServerAuth } from '../../database/firebase/firebase.server.js';
-import { error401, TrackEvent } from '@curvenote/scms-core';
+import { error401, TrackEvent } from '@curvenote/scms-core/server';
 import {
   dbUpsertLinkedUserLinkedAccount,
   dbGetUserById,

@@ -1,6 +1,11 @@
 import type { Prisma } from '@curvenote/scms-db';
 import { userCanSubmitToSite, type userHasScope } from '@curvenote/scms-server';
-import { defaultCategorizeChoice, isFormDraft, type FormTemplate } from '@curvenote/scms-core';
+import {
+  defaultCategorizeChoice,
+  isFormDraft,
+  isUnfinishedVersionStatus,
+  type FormTemplate,
+} from '@curvenote/scms-core';
 
 type UserWithScopes = Parameters<typeof userHasScope>[0];
 
@@ -54,7 +59,7 @@ export type SubmitWorkVersionToSiteDeps = {
   createSubmission: () => Promise<{ id: string }>;
   createDraft: (form: FormTemplate) => Promise<{ id: string }>;
   createDraftOnSubmission: (submissionId: string, form: FormTemplate) => Promise<{ id: string }>;
-  reopenDraft: (submissionVersionId: string) => Promise<{ id: string }>;
+  reopenDraft: (draft: ExistingSubmissionVersionForSubmit) => Promise<{ id: string }>;
 };
 
 export class SubmitToSiteForbiddenError extends Error {
@@ -99,7 +104,7 @@ export function findSubmissionVersionForWorkVersion(
   return versions.find((version) => version.work_version_id === selectedWorkVersionId);
 }
 
-/** True when this work version is already submitted to the site (non-draft). */
+/** True when this work version is already submitted to the site (finished, not a draft). */
 export function isAlreadySubmittedVersion(
   existingVersion: ExistingSubmissionVersionForSubmit | undefined,
   selectedWorkVersionId: string,
@@ -107,7 +112,7 @@ export function isAlreadySubmittedVersion(
   if (!existingVersion || existingVersion.work_version_id !== selectedWorkVersionId) {
     return false;
   }
-  return existingVersion.status !== 'DRAFT';
+  return !isUnfinishedVersionStatus(existingVersion.status);
 }
 
 export function dbFindSubmissionForSubmit(
@@ -176,7 +181,7 @@ async function submitToExistingSubmission(
     if (!permission.canFinishDraft) {
       throw new SubmitToSiteForbiddenError(siteName);
     }
-    const reopened = await deps.reopenDraft(formDraft.id);
+    const reopened = await deps.reopenDraft(formDraft);
     return submittedTo(siteName, reopened.id);
   }
   return submitOrOpenDraft(
@@ -228,7 +233,7 @@ export function canSiteAcceptNewSubmission(site: CategorizeSite): boolean {
 
 export type SubmitToOffer = {
   workSubmittedSiteIds: ReadonlySet<string>;
-  refusesCentralSubmit: boolean;
+  refusesCentralSubmit: (siteName: string) => boolean;
   submitsThroughExtension: (siteName: string) => boolean;
 };
 
@@ -240,7 +245,7 @@ export function isSiteAvailableForWorkSubmit(
   if (!userCanSubmitToSite(user, site)) {
     return false;
   }
-  if (offer.refusesCentralSubmit && !offer.submitsThroughExtension(site.name)) {
+  if (offer.refusesCentralSubmit(site.name) && !offer.submitsThroughExtension(site.name)) {
     return false;
   }
   if (offer.workSubmittedSiteIds.has(site.id)) {

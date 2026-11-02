@@ -1,4 +1,4 @@
-import { looksLikeUUID } from '@curvenote/scms-core';
+import { looksLikeUUID } from '@curvenote/scms-core/server';
 import type { Prisma as PrismaTypes } from '@curvenote/scms-db';
 import { getPrismaClient } from '../../../../prisma.server.js';
 import { publishedThumbnailSelect, siteWorkDtoSelect } from '../../../../prisma.selects.server.js';

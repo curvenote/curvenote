@@ -6,7 +6,7 @@ import { CreatePublishJobPayloadSchema } from './schemas.server.js';
 import { JobStatus } from '@curvenote/scms-db';
 import type { StorageBackend } from '../../storage/index.js';
 import { KnownBuckets } from '../../storage/constants.server.js';
-import { httpError, asSiteSubmissionUrl } from '@curvenote/scms-core';
+import { httpError, asSiteSubmissionUrl } from '@curvenote/scms-core/server';
 import { updateCdnOnWorkVersion, validateSitePublishingScopes } from './utils.server.js';
 import type { Context } from '../../context.server.js';
 import { $updateSubmissionVersion } from '../../db.server.js';

@@ -1,2 +1,5 @@
 export * from './FormFrame.js';
 export * from './CategorizeStep.js';
+export * from './FilesStep.js';
+export * from './QuestionsStep.js';
+export * from './StatementsStep.js';

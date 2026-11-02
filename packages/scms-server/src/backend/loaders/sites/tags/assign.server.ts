@@ -5,7 +5,7 @@ import {
   toTagName,
   httpError,
   TAG_LABEL_MAX_LENGTH,
-} from '@curvenote/scms-core';
+} from '@curvenote/scms-core/server';
 import { ActivityType } from '@curvenote/scms-db';
 import type { Prisma } from '@curvenote/scms-db';
 import { uuidv7 } from 'uuidv7';

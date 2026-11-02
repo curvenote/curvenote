@@ -1,6 +1,6 @@
 import type { SiteContext } from '../../../context.site.server.js';
 import { userHasScope } from '../../../scopes.helpers.server.js';
-import { httpError, scopes } from '@curvenote/scms-core';
+import { httpError, scopes } from '@curvenote/scms-core/server';
 
 /**
  * @deprecated This access check is implicit in the new site context functions

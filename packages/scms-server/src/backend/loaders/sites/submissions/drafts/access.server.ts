@@ -7,7 +7,7 @@ import {
   readFormDraft,
   scopes,
   UNFINISHED_VERSION_STATUSES,
-} from '@curvenote/scms-core';
+} from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../../../../prisma.server.js';
 import type { SiteContext } from '../../../../context.site.server.js';
 import type { UserDBO } from '../../../../db.types.js';
@@ -26,6 +26,7 @@ async function dbGetSiteVersion(siteId: string, submissionVersionId: string) {
       id: true,
       status: true,
       metadata: true,
+      work_version_id: true,
       work_version: { select: { work_id: true } },
       submission: {
         select: {
@@ -98,13 +99,15 @@ export async function getOwnedFormDraft(
   return draft;
 }
 
+type DraftAsRead = Pick<FormDraft, 'id' | 'work_version_id'>;
+
 export async function dbUpdateDraftVersion(
   tx: Prisma.TransactionClient,
-  submissionVersionId: string,
+  draft: DraftAsRead,
   data: Prisma.SubmissionVersionUncheckedUpdateManyInput,
 ) {
   const [updated] = await tx.submissionVersion.updateManyAndReturn({
-    where: { id: submissionVersionId, status: 'DRAFT' },
+    where: { id: draft.id, work_version_id: draft.work_version_id, status: 'DRAFT' },
     data,
   });
   if (!updated) {

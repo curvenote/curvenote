@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import { error401 } from '@curvenote/scms-core';
+import { error401 } from '@curvenote/scms-core/server';
 
 interface SignHandshakeTokenClaims {
   iss: string;

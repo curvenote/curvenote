@@ -1,6 +1,7 @@
 import { uuidv7 as uuid } from 'uuidv7';
 import { getPrismaClient, assertUserDefined } from '@curvenote/scms-server';
 import type { Context } from '@curvenote/scms-core';
+import type { Token } from './tokens';
 
 export async function dbListUserTokens(userId: string) {
   const prisma = await getPrismaClient();
@@ -14,13 +15,13 @@ export async function dbListUserTokens(userId: string) {
   });
 }
 
-export async function dbDeleteUserToken(ctx: Context, tokenId: string) {
+export async function dbDeleteUserTokens(ctx: Context, tokenIds: string[]) {
   assertUserDefined(ctx);
   const userId = ctx.user!.id;
   const prisma = await getPrismaClient();
   return prisma.userToken.deleteMany({
     where: {
-      id: tokenId,
+      id: { in: tokenIds },
       user_id: userId,
     },
   });
@@ -47,14 +48,12 @@ export async function dbCreateUserToken(
 
 export type DBO = Exclude<Awaited<ReturnType<typeof dbCreateUserToken>>, null | undefined>;
 
-export function dtoUserToken(dbo: DBO) {
-  const expired = dbo.date_expires ? new Date() > new Date(dbo.date_expires) : false;
+export function dtoUserToken(dbo: DBO): Token {
   return {
     id: dbo.id,
     description: dbo.description,
     date_created: dbo.date_created,
     date_expires: dbo.date_expires,
     last_used: dbo.date_last_used,
-    expired,
   };
 }

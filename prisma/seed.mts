@@ -9,7 +9,8 @@ import {
 } from './seed.utils.mjs';
 import { uuidv7 } from 'uuidv7';
 import { DEFAULT_SYSTEM_ROLE_SCOPES } from '../packages/scms-server/src/backend/roles.server.js';
-import { LOCAL_USERS } from './local-users.mjs';
+import { FEATURE_FLAG_ROLES, upsertFeatureFlagRoles } from './feature-flag-roles.mjs';
+import { ensureLocalUsersInDatabase } from './local-users-db.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -141,24 +142,6 @@ async function main() {
   summary.users++;
   console.log(`   ✓ Created user: ${adrian.display_name} (${adrian.email})`);
 
-  // Email/password sign-in for scripts and headless browsers; never in a production seed.
-  const devOnlyUsers = [];
-  if (isDevelopmentSeed) {
-    const localAdmin = await prisma.user.create({
-      data: {
-        date_created: startDateString,
-        date_modified: startDateString,
-        id: LOCAL_USERS.admin.id,
-        email: LOCAL_USERS.admin.email,
-        display_name: LOCAL_USERS.admin.displayName,
-        system_role: SystemRole.ADMIN,
-        primaryProvider: 'firebase-email',
-      },
-    });
-    devOnlyUsers.push(localAdmin);
-    summary.users++;
-    console.log(`   ✓ Created user: ${localAdmin.display_name} (${localAdmin.email})`);
-  }
   console.log(`   Total users created: ${summary.users}\n`);
 
   const now = new Date().toISOString();
@@ -199,126 +182,16 @@ async function main() {
   summary.roles++;
   console.log(`   ✓ Created role: ${platformAdminRole.title} (${platformAdminRole.name})`);
 
-  const myWorksPreviewScopes = ['app:works:feature', 'app:works:upload', 'app:works:export'];
-  const myWorksPreviewRole = await prisma.role.upsert({
-    where: { name: 'my-works-preview' },
-    create: {
-      id: 'my-works-preview-role',
-      name: 'my-works-preview',
-      title: 'My Works Preview',
-      description: 'Access to the My Works feature and upload functionality',
-      scopes: myWorksPreviewScopes,
-      createdBy: franklin.id,
-      date_created: startDateString,
-      date_modified: startDateString,
-    },
-    update: {
-      scopes: myWorksPreviewScopes,
-      date_modified: startDateString,
-    },
-  });
-  summary.roles++;
-  console.log(
-    `   ✓ Created/updated role: ${myWorksPreviewRole.title} (${myWorksPreviewRole.name})`,
-  );
-
-  const checksPreviewScopes = ['app:works:checks:feature'];
-  const checksPreviewRole = await prisma.role.upsert({
-    where: { name: 'checks-preview' },
-    create: {
-      id: 'checks-preview-role',
-      name: 'checks-preview',
-      title: 'Checks Preview',
-      description: 'Access to preview the Checks feature for works',
-      scopes: checksPreviewScopes,
-      createdBy: franklin.id,
-      date_created: startDateString,
-      date_modified: startDateString,
-    },
-    update: {
-      scopes: checksPreviewScopes,
-      date_modified: startDateString,
-    },
-  });
-  summary.roles++;
-  console.log(`   ✓ Created/updated role: ${checksPreviewRole.title} (${checksPreviewRole.name})`);
-
-  const doiPreviewScopes = ['app:sites:doi:feature'];
-  const doiPreviewRole = await prisma.role.upsert({
-    where: { name: 'doi-preview' },
-    create: {
-      id: 'doi-preview-role',
-      name: 'doi-preview',
-      title: 'DOI Preview',
-      description: 'Access to preview DOI registration for sites',
-      scopes: doiPreviewScopes,
-      createdBy: franklin.id,
-      date_created: startDateString,
-      date_modified: startDateString,
-    },
-    update: {
-      scopes: doiPreviewScopes,
-      date_modified: startDateString,
-    },
-  });
-  summary.roles++;
-  console.log(`   ✓ Created/updated role: ${doiPreviewRole.title} (${doiPreviewRole.name})`);
-
-  const extractMetadataScopes = ['app:works:metadata-extract'];
-  const extractMetadataRole = await prisma.role.upsert({
-    where: { name: 'extract-metadata' },
-    create: {
-      id: 'extract-metadata-role',
-      name: 'extract-metadata',
-      title: 'Extract Metadata',
-      description: 'Access to document preview metadata extraction during work upload',
-      scopes: extractMetadataScopes,
-      createdBy: franklin.id,
-      date_created: startDateString,
-      date_modified: startDateString,
-    },
-    update: {
-      scopes: extractMetadataScopes,
-      date_modified: startDateString,
-    },
-  });
-  summary.roles++;
-  console.log(
-    `   ✓ Created/updated role: ${extractMetadataRole.title} (${extractMetadataRole.name})`,
-  );
-
-  const submitToSiteScopes = ['app:works:submit-to-site'];
-  const submitToSiteRole = await prisma.role.upsert({
-    where: { name: 'submit-to-site' },
-    create: {
-      id: 'submit-to-site-role',
-      name: 'submit-to-site',
-      title: 'Submit to Site',
-      description: 'Submit works to SCMS sites directly from the work details page',
-      scopes: submitToSiteScopes,
-      createdBy: franklin.id,
-      date_created: startDateString,
-      date_modified: startDateString,
-    },
-    update: {
-      scopes: submitToSiteScopes,
-      date_modified: startDateString,
-    },
-  });
-  summary.roles++;
-  console.log(`   ✓ Created/updated role: ${submitToSiteRole.title} (${submitToSiteRole.name})`);
+  const featureFlagRoles = await upsertFeatureFlagRoles(prisma, franklin.id, startDateString);
+  summary.roles += featureFlagRoles.size;
+  for (const { title, name } of FEATURE_FLAG_ROLES) {
+    console.log(`   ✓ Created/updated role: ${title} (${name})`);
+  }
   console.log(`   Total roles created: ${summary.roles}\n`);
 
   console.log('🔗 Assigning roles to users...');
   // Assign roles to all users except Support for admin roles
-  const usersToAssignRoles = [
-    franklin,
-    rowanStaging,
-    steveStaging,
-    mikeStaging,
-    adrian,
-    ...devOnlyUsers,
-  ];
+  const usersToAssignRoles = [franklin, rowanStaging, steveStaging, mikeStaging, adrian];
 
   for (const user of usersToAssignRoles) {
     // Assign Platform Admin role
@@ -335,75 +208,28 @@ async function main() {
     console.log(`   ✓ Assigned ${platformAdminRole.title} to ${user.display_name}`);
   }
 
-  // Assign My Works Preview role to ALL users including support
-  const allUsers = [
-    franklin,
-    rowanStaging,
-    steveStaging,
-    mikeStaging,
-    support,
-    adrian,
-    ...devOnlyUsers,
-  ];
-  for (const user of allUsers) {
-    await prisma.userRole.create({
-      data: {
-        id: uuidv7(),
-        user_id: user.id,
-        role_id: myWorksPreviewRole.id,
-        date_created: startDateString,
-        date_modified: startDateString,
-      },
-    });
-    summary.userRoles++;
-    console.log(`   ✓ Assigned ${myWorksPreviewRole.title} to ${user.display_name}`);
-  }
-
-  if (isDevelopmentSeed) {
-    // Make the checks UI visible for all seeded users in local development.
+  // Every seeded user, Support included, gets every feature flag in development, and My Works
+  // and metadata extraction elsewhere.
+  const allUsers = [franklin, rowanStaging, steveStaging, mikeStaging, support, adrian];
+  const flagsForAllUsers = isDevelopmentSeed
+    ? FEATURE_FLAG_ROLES
+    : FEATURE_FLAG_ROLES.filter(({ name }) =>
+        ['my-works-preview', 'extract-metadata'].includes(name),
+      );
+  for (const { name, title } of flagsForAllUsers) {
     for (const user of allUsers) {
       await prisma.userRole.create({
         data: {
           id: uuidv7(),
           user_id: user.id,
-          role_id: checksPreviewRole.id,
+          role_id: featureFlagRoles.get(name)!,
           date_created: startDateString,
           date_modified: startDateString,
         },
       });
       summary.userRoles++;
-      console.log(`   ✓ Assigned ${checksPreviewRole.title} to ${user.display_name}`);
+      console.log(`   ✓ Assigned ${title} to ${user.display_name}`);
     }
-
-    // Enable direct submit-to-site from work details for local development.
-    for (const user of allUsers) {
-      await prisma.userRole.create({
-        data: {
-          id: uuidv7(),
-          user_id: user.id,
-          role_id: submitToSiteRole.id,
-          date_created: startDateString,
-          date_modified: startDateString,
-        },
-      });
-      summary.userRoles++;
-      console.log(`   ✓ Assigned ${submitToSiteRole.title} to ${user.display_name}`);
-    }
-  }
-
-  // Assign Extract Metadata role to ALL users including support
-  for (const user of allUsers) {
-    await prisma.userRole.create({
-      data: {
-        id: uuidv7(),
-        user_id: user.id,
-        role_id: extractMetadataRole.id,
-        date_created: startDateString,
-        date_modified: startDateString,
-      },
-    });
-    summary.userRoles++;
-    console.log(`   ✓ Assigned ${extractMetadataRole.title} to ${user.display_name}`);
   }
   console.log(`   Total role assignments: ${summary.userRoles}\n`);
 
@@ -413,7 +239,7 @@ async function main() {
     startDateString,
     {
       support,
-      others: [franklin, rowanStaging, steveStaging, mikeStaging, adrian, ...devOnlyUsers],
+      others: [franklin, rowanStaging, steveStaging, mikeStaging, adrian],
     },
     { environmentOverride: 'development' },
   );
@@ -423,6 +249,12 @@ async function main() {
   summary.works += siteSummary.works;
   summary.submissions += siteSummary.submissions;
   summary.collections += siteSummary.collections;
+
+  // Email/password users for scripts and headless browsers; never in a production seed.
+  if (isDevelopmentSeed) {
+    console.log('\n🔑 Seeding local users...');
+    await ensureLocalUsersInDatabase(prisma);
+  }
 
   console.log('\n📮 Seeding job queue drain config...');
   await seedJobQueueDrainConfig('development');

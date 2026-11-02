@@ -1,7 +1,7 @@
 import type { Context } from '../../context.server.js';
 import type { CreateJob } from '@curvenote/scms-core';
 import { JobStatus } from '@curvenote/scms-db';
-import { httpError, KnownJobTypes, coerceToObject } from '@curvenote/scms-core';
+import { httpError, KnownJobTypes, coerceToObject } from '@curvenote/scms-core/server';
 import type {
   ConverterPayload,
   WorkVersionPayload,

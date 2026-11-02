@@ -2,7 +2,7 @@ import { Trash2, FileText, CloudDownload, Image, Video, Table, Pencil } from 'lu
 import { cn } from '../../utils/cn.js';
 import type { FileState, FileUpload as BaseFileUpload } from './types.js';
 import { useFetcher } from 'react-router';
-import type { Dispatch, SetStateAction } from 'react';
+import type { Dispatch, JSX, SetStateAction } from 'react';
 import { useEffect, useState, useRef } from 'react';
 import { submitCompletedFile } from './utils.js';
 import type { GeneralError } from '../../backend/types.js';

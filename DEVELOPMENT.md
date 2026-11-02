@@ -2,7 +2,7 @@
 
 ## SCMS
 
-You need Git, [Bun](https://bun.sh) (the version in the `packageManager` field of the root `package.json`), Node.js 22 or later, Docker with Compose, and your own Firebase project for [sign-in](#sign-in). Run commands from the repository root unless a step says otherwise.
+You need Git, [Bun](https://bun.sh) (the version in the `packageManager` field of the root `package.json`), Node.js 22 or later, and Docker with Compose. Run commands from the repository root unless a step says otherwise.
 
 ### 1. Install
 
@@ -26,9 +26,15 @@ cp env.sample .env
 
 The root `.env` holds `DATABASE_URL` for the Prisma commands you run from the root.
 
-In `platform/scms/.app-config.development.yml`, set these two keys under `api:`:
+In `platform/scms/.app-config.development.yml`, add the `emulator` block under `auth.firebase:` (keep the keys already there), and set these two keys under `api:`:
 
 ```yaml
+auth:
+  firebase:
+    # Sign in against the local Firebase Auth emulator (see Sign-in below)
+    emulator:
+      host: localhost:9099
+      projectId: demo-curvenote
 api:
   # SCMS looks up each new user in a separate editor service that isn't in this
   # repository. Pointing at SCMS itself makes the lookup return "not found".
@@ -37,26 +43,37 @@ api:
   tasksCallbackUrl: http://host.docker.internal:3031/v1
 ```
 
-In `platform/scms/.app-config.secrets.development.yml`, change `api.databaseUrl` to the development database (the test file points at `journals_test`), and fill in your Firebase values:
+In `platform/scms/.app-config.secrets.development.yml`, change `api.databaseUrl` to the development database (the test file points at `journals_test`):
+
+```yaml
+api:
+  databaseUrl: 'postgresql://journals:curvenote@localhost:5432/journals?statement_cache_size=0'
+```
+
+The other values copied from the test config are placeholders that are enough to start the app; features that call outside services need real ones. This includes `auth.firebase.clientConfig` and `secretKeyfile`: the config schema requires both, but the emulator doesn't use them, so leave them as `'{}'`. All keys are described in [`.app-config.schema.yml`](.app-config.schema.yml).
+
+### Sign-in
+
+Local sign-in uses the **Firebase Auth emulator** (port **9099**, project `demo-curvenote`), which starts with the rest of the [infrastructure](#3-build-and-start-the-infrastructure). You don't need a Firebase project or a Google account. The `auth.firebase.emulator` block in your development config turns it on.
+
+**Sign in with Google** on `/login` opens the emulator's own account chooser. Add an account there with any email address; no password is needed. Emulator accounts are kept when the containers restart. Open the app at `localhost`, not `127.0.0.1`: Google sign-in redirects through the emulator, and both need the same host name.
+
+To use your own Firebase project instead, remove the `emulator` block, then:
+
+1. Create a Firebase project and add a web app to it. Its config object, written as JSON, is `clientConfig`.
+2. In Authentication, enable the Google provider, the email/password provider, or both, and check that `localhost` is an authorized domain.
+3. Create a service account private key (a JSON file). Its contents are `secretKeyfile`.
+
+Set both in `platform/scms/.app-config.secrets.development.yml`:
 
 ```yaml
 auth:
   firebase:
     clientConfig: '<your web app config, as a JSON string>'
     secretKeyfile: '<your service account key, as a JSON string>'
-api:
-  databaseUrl: 'postgresql://journals:curvenote@localhost:5432/journals?statement_cache_size=0'
 ```
 
-The other values copied from the test config are placeholders that are enough to start the app; features that call outside services need real ones. All keys are described in [`.app-config.schema.yml`](.app-config.schema.yml).
-
-### Sign-in
-
-SCMS has no built-in local accounts or sign-in emulator. To use Firebase:
-
-1. Create a Firebase project and add a web app to it. Its config object, written as JSON, is `clientConfig`.
-2. In Authentication, enable the Google provider, the email/password provider, or both, and check that `localhost` is an authorized domain.
-3. Create a service account private key (a JSON file). Its contents are `secretKeyfile`.
+For an email/password user that you added in the Firebase console, choose **Don't have a Google account?** on `/login`.
 
 The config schema also has settings for other providers under `auth:` (`google`, `okta`, `orcid`, `github`, and `bluesky`), each needing your own app registration. This guide doesn't cover them.
 
@@ -67,7 +84,7 @@ bun run build
 bun run dx:reset
 ```
 
-`dx:reset` points your config at local MinIO storage, starts Postgres, MinIO, and the task converter, creates the buckets, then resets and seeds the development database. Postgres listens on port **5432** (databases `journals` and `journals_test`, user `journals`, password `curvenote`), so stop any other Postgres using that port first.
+`dx:reset` points your config at local MinIO storage, starts Postgres, MinIO, the task converter, and the Firebase Auth emulator, creates the buckets, then resets and seeds the development database. Postgres listens on port **5432** (databases `journals` and `journals_test`, user `journals`, password `curvenote`), so stop any other Postgres using that port first.
 
 The first run builds the task converter image, which is large and can take several minutes.
 
@@ -80,7 +97,7 @@ cd platform/scms
 bun run dev
 ```
 
-SCMS listens on **http://localhost:3031**. Sign in at `/login`: use the Google button, or, for an email/password user that you added in the Firebase console, choose **Don't have a Google account?**. The first sign-in creates your user and walks you through sign-up.
+SCMS listens on **http://localhost:3031**. Sign in at `/login` with **Sign in with Google** (the Google button), as described in [Sign-in](#sign-in). The first sign-in creates your user and walks you through sign-up.
 
 To make yourself a system administrator, run `bun run db:studio` from the root, set `system_role` to `ADMIN` on your row in `User`, then sign out and in again.
 
@@ -94,7 +111,7 @@ cd platform/scms
 bun run dev
 ```
 
-`bun run dx:reset` wipes and re-seeds the development database. `bun run dx:rebuild` also rebuilds the Postgres image without cache and deletes the Postgres and MinIO volumes.
+`bun run dx:reset` wipes and re-seeds the development database. `bun run dx:rebuild` also rebuilds the Postgres image without cache and deletes the Postgres, MinIO, and Firebase emulator volumes.
 
 ---
 
@@ -119,26 +136,27 @@ bun run test:scms     # SCMS unit tests
 
 ## Useful commands
 
-| Command                        | Purpose                                           |
-| ------------------------------ | ------------------------------------------------- |
-| `bun run dx:up`                | Start Postgres, MinIO, and the task converter     |
-| `bun run db:down`              | Stop the containers (keep data)                   |
-| `bun run db:down:clean`        | Stop the containers and **delete** their data     |
-| `bun run db:logs`              | Follow the container logs                         |
-| `bun run db:rebuild`           | Delete data and rebuild the stack without seeding |
-| `bun run dx:rebuild:converter` | Rebuild the task converter and recreate it        |
-| `bun run dev:db:reset`         | Reset and seed the development database           |
-| `bun run dev:db:migrate`       | Create and apply a Prisma migration               |
-| `bun run db:studio`            | Open Prisma Studio                                |
+| Command                        | Purpose                                                                   |
+| ------------------------------ | ------------------------------------------------------------------------- |
+| `bun run dx:up`                | Start Postgres, MinIO, the task converter, and the Firebase Auth emulator |
+| `bun run db:down`              | Stop the containers (keep data)                                           |
+| `bun run db:down:clean`        | Stop the containers and **delete** their data                             |
+| `bun run db:logs`              | Follow the container logs                                                 |
+| `bun run db:rebuild`           | Delete data and rebuild the stack without seeding                         |
+| `bun run dx:rebuild:converter` | Rebuild the task converter and recreate it                                |
+| `bun run dev:db:reset`         | Reset and seed the development database                                   |
+| `bun run dev:db:migrate`       | Create and apply a Prisma migration                                       |
+| `bun run db:studio`            | Open Prisma Studio                                                        |
 
 ## Local URLs
 
-| What           | URL                    |
-| -------------- | ---------------------- |
-| SCMS           | http://localhost:3031  |
-| MinIO S3 API   | http://127.0.0.1:9000  |
-| MinIO console  | http://127.0.0.1:9001  |
-| Task converter | http://127.0.0.1:8080/ |
+| What                   | URL                    |
+| ---------------------- | ---------------------- |
+| SCMS                   | http://localhost:3031  |
+| MinIO S3 API           | http://127.0.0.1:9000  |
+| MinIO console          | http://127.0.0.1:9001  |
+| Task converter         | http://127.0.0.1:8080/ |
+| Firebase Auth emulator | http://localhost:9099  |
 
 ---
 

@@ -4,6 +4,7 @@ import {
   cdnWorkVersionSelect,
 } from '@curvenote/scms-server';
 import { ActivityType } from '@curvenote/scms-db';
+import { UNFINISHED_VERSION_STATUSES } from '@curvenote/scms-core';
 
 export async function getSubmissionVersionsForWorkAndSite(workId: string, siteName: string) {
   const prisma = await getPrismaClient();
@@ -19,7 +20,7 @@ export async function getSubmissionVersionsForWorkAndSite(workId: string, siteNa
       },
       // Never show draft submission versions.
       status: {
-        not: 'DRAFT',
+        notIn: UNFINISHED_VERSION_STATUSES,
       },
     },
     include: {
@@ -50,7 +51,7 @@ export async function getSubmissionForWorkAndSite(workId: string, siteName: stri
             work_id: workId,
           },
           status: {
-            not: 'DRAFT',
+            notIn: UNFINISHED_VERSION_STATUSES,
           },
         },
       },

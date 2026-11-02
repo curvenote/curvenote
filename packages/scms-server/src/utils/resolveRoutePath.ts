@@ -17,7 +17,7 @@ import { dirname, relative, resolve } from 'node:path';
  * @example
  * ```ts
  * // In packages/my-extension/src/routes.ts
- * import { resolveRoutePath } from '@curvenote/scms-core';
+ * import { resolveRoutePath } from '@curvenote/scms-core/server';
  *
  * route("compliance", resolveRoutePath(import.meta.url, "./routes/compliance.tsx"))
  * ```

@@ -94,15 +94,14 @@ export default function DraftWorksPage({ loaderData }: Route.ComponentProps) {
   return (
     <MainWrapper>
       <PageFrame
+        title="Draft Works"
         header={
           <FrameHeader
-            className="max-w-4xl"
             title="Draft Works"
             subtitle="Works excluded from My Works: draft work versions and works with only draft submissions."
           />
         }
         hasSecondaryNav={false}
-        className="max-w-[900px]"
       >
         {items.length === 0 ? (
           <div className="flex flex-col gap-2 justify-center items-center py-12 text-gray-500 dark:text-gray-400">

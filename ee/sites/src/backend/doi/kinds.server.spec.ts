@@ -9,6 +9,7 @@ import { journalRow, makeDeps, row, wroteNothing } from './testing.js';
 vi.mock('@curvenote/scms-db', () => ({
   ActivityType: { SITE_DOI_CONFIG_UPDATED: 'SITE_DOI_CONFIG_UPDATED' },
 }));
+vi.mock('@curvenote/scms-server', () => ({}));
 
 const actor = { userId: 'user-1', isSystemAdmin: false };
 const config = row({ mode: 'CURVENOTE_PREFIX', role: 'curv', status: 'ACTIVE', occ: 3 });

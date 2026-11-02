@@ -1,4 +1,4 @@
-import { httpError } from '@curvenote/scms-core';
+import { httpError } from '@curvenote/scms-core/server';
 import { KnownBuckets } from './constants.server.js';
 import type { StorageBackend } from './backend.server.js';
 import { File } from './file.server.js';

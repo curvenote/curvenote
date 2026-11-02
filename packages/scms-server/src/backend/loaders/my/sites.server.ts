@@ -3,7 +3,7 @@ import type { Prisma } from '@curvenote/scms-db';
 import { getPrismaClient } from '../../prisma.server.js';
 import type { Context } from '../../context.server.js';
 import { hasSiteScope } from '../../roles.server.js';
-import { error401, scopes } from '@curvenote/scms-core';
+import { error401, scopes } from '@curvenote/scms-core/server';
 import { formatSiteDTO } from '../sites/get.server.js';
 import type { MyUserDBO } from '../../db.types.js';
 

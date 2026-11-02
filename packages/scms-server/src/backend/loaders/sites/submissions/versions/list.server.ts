@@ -2,7 +2,7 @@ import type { SubmissionVersionListingDTO } from '@curvenote/common';
 import { getPrismaClient } from '../../../../prisma.server.js';
 import { submissionVersionForSiteWorkSelect } from '../../../../prisma.selects.server.js';
 import type { SiteContext } from '../../../../context.site.server.js';
-import { error404, makePaginationLinks } from '@curvenote/scms-core';
+import { error404, makePaginationLinks } from '@curvenote/scms-core/server';
 import { formatSubmissionVersionDTO } from './get.server.js';
 import type { ModifiedSubmissionVersionDTO } from '../../../previews/get.server.js';
 import { fetchWorkVersionSubjects } from '../../../../work-version-subject.server.js';

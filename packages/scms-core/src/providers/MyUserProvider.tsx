@@ -11,6 +11,12 @@ export type MyUserWithAccountsDTO = MyUserDTO & {
     pending: boolean;
     date_linked: string | null;
   }>;
+  /** Roles assigned to the user on top of their system role. */
+  roles?: Array<{
+    name: string;
+    title: string;
+    description: string;
+  }>;
 };
 
 export type MyUser = MyUserWithAccountsDTO & {

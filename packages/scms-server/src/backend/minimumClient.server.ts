@@ -1,4 +1,4 @@
-import { httpError } from '@curvenote/scms-core';
+import { httpError } from '@curvenote/scms-core/server';
 import type { Context } from '@curvenote/scms-core';
 import semver from 'semver';
 

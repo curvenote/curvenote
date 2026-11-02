@@ -138,7 +138,7 @@ export default function Settings({ loaderData }: { loaderData: LoaderData }) {
     >
       <div className="flex flex-col space-y-5">
         <SystemAdminBadge />
-        <ui.Card className="px-6 py-4 space-y-4 max-w-4xl">
+        <ui.Card className="px-6 py-4 space-y-4">
           <h2>Site Information</h2>
           <p className="text-sm font-light">These fields cannot be changed.</p>
           <div className="space-y-4">

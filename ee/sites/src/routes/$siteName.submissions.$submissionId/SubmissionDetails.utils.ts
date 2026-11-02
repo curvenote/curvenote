@@ -135,7 +135,7 @@ type RegisterDoiDialogInput = {
   site: Pick<SubmissionDetailSiteContext, 'name' | 'title'>;
   submission: Pick<
     SubmissionDetailSubmission,
-    'slug' | 'published_version_id' | 'active_version_id'
+    'id' | 'slug' | 'published_version_id' | 'active_version_id'
   >;
   submissionVersions: { id: string; site_work: { id: string } }[];
   userScopes: string[];
@@ -169,6 +169,8 @@ export function registerDoiDialogDetails({
   return {
     resolvesTo: `${baseUrl}/articles/${submission.slug ?? work.site_work.id}`,
     siteTitle: site.title || site.name,
-    setupUrl: canOpenDoiSetup ? `/app/sites/${site.name}/doi` : undefined,
+    setupUrl: canOpenDoiSetup
+      ? `/app/sites/${site.name}/doi?submission=${submission.id}`
+      : undefined,
   };
 }

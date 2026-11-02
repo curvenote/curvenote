@@ -431,12 +431,12 @@ export const ColorPickerFormat = ({ className, ...props }: ColorPickerFormatProp
       >
         <div className="relative flex w-full">
           {/* Non-editable # prefix */}
-          <div className="flex items-center h-8 px-2 text-xs bg-white border border-r-0 rounded-l-md border-input text-muted-foreground">
+          <div className="flex items-center h-8 px-2 text-xs bg-background border border-r-0 rounded-l-md border-input text-muted-foreground">
             #
           </div>
           <Input
             className={cn(
-              'h-8 px-2 text-xs rounded-l-none rounded-r-none shadow-none bg-white border-l-0',
+              'h-8 px-2 text-xs rounded-l-none rounded-r-none shadow-none bg-background border-l-0',
               !isHexValid && 'border-red-500 focus:border-red-500',
             )}
             type="text"
@@ -505,7 +505,7 @@ export const ColorPickerFormat = ({ className, ...props }: ColorPickerFormatProp
         {rgbValues.map((value, index) => (
           <Input
             className={cn(
-              'h-8 rounded-r-none bg-white px-2 text-xs shadow-none',
+              'h-8 rounded-r-none bg-background px-2 text-xs shadow-none',
               index && 'rounded-l-none',
               !isRgbValid[index] && 'border-red-500 focus:border-red-500',
             )}
@@ -603,7 +603,7 @@ export const ColorPickerFormat = ({ className, ...props }: ColorPickerFormatProp
         {hslValues.map((value, index) => (
           <Input
             className={cn(
-              'h-8 rounded-r-none bg-white px-2 text-xs shadow-none',
+              'h-8 rounded-r-none bg-background px-2 text-xs shadow-none',
               index && 'rounded-l-none',
               !isHslValid[index] && 'border-red-500 focus:border-red-500',
             )}

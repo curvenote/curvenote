@@ -9,6 +9,8 @@ import { ConfigurableBreadcrumb, type BreadcrumbItemConfig } from '../ui/Configu
 
 /** The page's sides, shared by the sticky bar and what's under it so they line up. */
 const PAD = 'px-4 xl:px-10 2xl:px-16';
+/** Every page's content stops at the same right edge, unless it is `wide`. */
+const CONTENT_WIDTH = 'max-w-6xl';
 
 interface PageFrameProps {
   title?: React.ReactNode;
@@ -18,6 +20,8 @@ interface PageFrameProps {
   className?: string;
   containerClassName?: string;
   hasSecondaryNav?: boolean;
+  /** Lets the content run the full width of the frame (dashboards, wide tables, side panels). */
+  wide?: boolean;
   breadcrumbs?: BreadcrumbItemConfig[];
   children: React.ReactNode;
 }
@@ -32,6 +36,7 @@ export const PageFrame = forwardRef<HTMLDivElement, PageFrameProps>(function (
     className: propClassName,
     containerClassName: propContainerClassName,
     hasSecondaryNav: propHasSecondaryNav = true,
+    wide = false,
     breadcrumbs: propBreadcrumbs,
   },
   ref,
@@ -90,18 +95,20 @@ export const PageFrame = forwardRef<HTMLDivElement, PageFrameProps>(function (
         {crumbs ?? <div className="h-5" />}
       </PageBar>
       <div className={cn(PAD, 'pt-6 pb-16 xl:pt-8')}>
-        {(finalHeader || finalTitle || finalSubtitle || finalDescription) && (
-          <div className="mb-12">
-            {finalHeader || (
-              <FrameHeader
-                title={finalTitle}
-                subtitle={finalSubtitle}
-                description={finalDescription}
-              />
-            )}
-          </div>
-        )}
-        <div className={cn('space-y-12', finalContainerClassName)}>{children}</div>
+        <div className={cn(!wide && CONTENT_WIDTH)}>
+          {(finalHeader || finalTitle || finalSubtitle || finalDescription) && (
+            <div className="mb-12">
+              {finalHeader || (
+                <FrameHeader
+                  title={finalTitle}
+                  subtitle={finalSubtitle}
+                  description={finalDescription}
+                />
+              )}
+            </div>
+          )}
+          <div className={cn('space-y-12', finalContainerClassName)}>{children}</div>
+        </div>
       </div>
     </div>
   );

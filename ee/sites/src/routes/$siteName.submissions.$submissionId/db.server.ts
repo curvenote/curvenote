@@ -18,7 +18,7 @@ import type { TimelineCheckServiceRunRow } from '@curvenote/scms-core';
 
 /**
  * The details page never shows DRAFT or INCOMPLETE versions, nor their activity, as in My Works.
- * The CLI's `--draft` makes DRAFT versions, and some submissions have hundreds of them.
+ * The CLI's `--draft` makes INCOMPLETE versions, and some submissions have hundreds of them.
  */
 const visibleVersionStatus = { notIn: UNFINISHED_VERSION_STATUSES };
 

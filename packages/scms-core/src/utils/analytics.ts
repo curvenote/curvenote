@@ -1,5 +1,5 @@
 import { useMyUser } from '../providers/MyUserProvider.js';
-import { SystemRole } from '@curvenote/scms-db';
+import { isAdmin } from './isAdmin.js';
 
 export type EventOptions = {
   anonymous?: boolean;
@@ -11,13 +11,7 @@ export type EventOptions = {
   forceTrackPolls?: boolean;
 };
 
-/**
- * Check if the current user has admin privileges
- */
-export function isAdmin(user?: { system_role: SystemRole | string } | null): boolean {
-  if (!user) return false;
-  return user.system_role === SystemRole.ADMIN;
-}
+export { isAdmin };
 
 /**
  * User-aware ping event hook that can check admin status

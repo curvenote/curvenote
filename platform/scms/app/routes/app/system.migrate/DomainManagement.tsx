@@ -8,16 +8,16 @@ type DomainsDBO = Awaited<ReturnType<typeof dbListAllDomains>>;
 
 // Subtle background colors for different sites
 const SITE_BACKGROUNDS = [
-  'bg-gray-50', // Light gray
-  'bg-blue-50', // Light blue
-  'bg-green-50', // Light green
-  'bg-purple-50', // Light purple
-  'bg-orange-50', // Light orange
-  'bg-pink-50', // Light pink
-  'bg-yellow-50', // Light yellow
-  'bg-indigo-50', // Light indigo
-  'bg-teal-50', // Light teal
-  'bg-rose-50', // Light rose
+  'bg-gray-50 dark:bg-gray-900', // Light gray
+  'bg-blue-50 dark:bg-blue-950/40', // Light blue
+  'bg-green-50 dark:bg-green-950/40', // Light green
+  'bg-purple-50 dark:bg-purple-950/40', // Light purple
+  'bg-orange-50 dark:bg-orange-950/40', // Light orange
+  'bg-pink-50 dark:bg-pink-950/40', // Light pink
+  'bg-yellow-50 dark:bg-yellow-950/40', // Light yellow
+  'bg-indigo-50 dark:bg-indigo-950/40', // Light indigo
+  'bg-teal-50 dark:bg-teal-950/40', // Light teal
+  'bg-rose-50 dark:bg-rose-950/40', // Light rose
 ];
 
 export function DomainManagement() {

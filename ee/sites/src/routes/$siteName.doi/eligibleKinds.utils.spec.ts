@@ -13,8 +13,8 @@ import {
 } from './eligibleKinds.utils.js';
 
 const kinds: EligibleKindDTO[] = [
-  { id: 'kind-article', title: 'Article', doiContentType: null },
-  { id: 'kind-blog', title: 'Blog', doiContentType: 'PREPRINT' },
+  { id: 'kind-article', title: 'Article', doiContentType: null, publishedCount: 0 },
+  { id: 'kind-blog', title: 'Blog', doiContentType: 'PREPRINT', publishedCount: 0 },
 ];
 
 describe('eligible kinds draft', () => {
@@ -40,7 +40,12 @@ describe('eligible kinds draft', () => {
 
   it('flags Journal Article on a Site without a journal', () => {
     const saved = [
-      { id: 'kind-article', title: 'Article', doiContentType: 'JOURNAL_ARTICLE' as const },
+      {
+        id: 'kind-article',
+        title: 'Article',
+        doiContentType: 'JOURNAL_ARTICLE' as const,
+        publishedCount: 0,
+      },
     ];
     expect(rowProblem('JOURNAL_ARTICLE', false)).toBe('no_journal');
     expect(canSave(saved, draftFromKinds(saved), false)).toBe(false);
@@ -71,7 +76,10 @@ describe('eligible kinds draft', () => {
   });
 
   it('treats a kind missing from the draft as not eligible', () => {
-    const added = [...kinds, { id: 'kind-new', title: 'New', doiContentType: null }];
+    const added = [
+      ...kinds,
+      { id: 'kind-new', title: 'New', doiContentType: null, publishedCount: 0 },
+    ];
     expect(isDraftDirty(added, draftFromKinds(kinds))).toBe(false);
   });
 

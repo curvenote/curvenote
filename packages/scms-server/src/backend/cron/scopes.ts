@@ -3,7 +3,7 @@ import {
   type CronEndpointScope,
   cronEndpointScope,
   error401,
-} from '@curvenote/scms-core';
+} from '@curvenote/scms-core/server';
 import { type SignHandshakeTokenClaims, verifyHandshakeToken } from '../sign.handshake.server.js';
 
 export { CronEndpointScopes, type CronEndpointScope, cronEndpointScope };

@@ -1,5 +1,5 @@
 import type { EnqueueJobParams } from '@curvenote/scms-core';
-import { KnownJobTypes } from '@curvenote/scms-core';
+import { KnownJobTypes } from '@curvenote/scms-core/server';
 import { assertLiveDoiAllowsUnpublish } from '../liveDoi.server.js';
 
 export async function validateEnqueueLiveDoi(params: EnqueueJobParams): Promise<void> {

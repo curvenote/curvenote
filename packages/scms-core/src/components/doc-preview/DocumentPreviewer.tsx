@@ -154,7 +154,7 @@ function AstNode({ node, figureUrlByName, docMeta }: AstNodeProps): React.ReactE
     case 'heading': {
       const meta = node.metadata as HeadingMetadata | undefined;
       const level = Math.min(6, Math.max(1, meta?.level ?? 1));
-      const Tag = `h${level}` as keyof JSX.IntrinsicElements;
+      const Tag = `h${level}` as keyof React.JSX.IntrinsicElements;
       return (
         <Tag className="mt-4 mb-2 first:mt-0" style={formatStyle(effectiveFormatting)}>
           {renderChildren()}

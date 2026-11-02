@@ -1,4 +1,5 @@
 import { getPrismaClient } from '@curvenote/scms-server';
+import { UNFINISHED_VERSION_STATUSES } from '@curvenote/scms-core';
 
 export async function dbCountSites() {
   const prisma = await getPrismaClient();
@@ -15,10 +16,10 @@ export async function dbCountSubmissionsByStatus() {
     },
   });
 
-  // Count draft submissions (latest version status = DRAFT)
+  // Count unfinished submission versions (DRAFT or INCOMPLETE)
   const draftCount = await prisma.submissionVersion.count({
     where: {
-      status: 'DRAFT',
+      status: { in: UNFINISHED_VERSION_STATUSES },
     },
   });
 

@@ -4,8 +4,12 @@ import {
   defaultCategorizeChoice,
   error401,
   formTemplateStamp,
+  readAcceptedStatements,
+  readFilesAnswers,
+  withFilesAnswers,
+  withFormAnswers,
   type FormTemplate,
-} from '@curvenote/scms-core';
+} from '@curvenote/scms-core/server';
 import { uuidv7 as uuid } from 'uuidv7';
 import type { SiteContext } from '../../../../context.site.server.js';
 import { dbCreateNewSubmission } from '../create.server.js';
@@ -31,7 +35,7 @@ export async function create(
     ctx.site.name,
     workVersionId,
     choice.kindId,
-    true,
+    'DRAFT',
     undefined,
     choice.collectionId,
     { form: formTemplateStamp(form) },
@@ -67,14 +71,25 @@ export async function createOnSubmission(
   return { id: version.id };
 }
 
+type ReopenedDraft = { id: string; work_version_id: string; metadata?: unknown };
+
 export async function reopen(
   tx: Prisma.TransactionClient,
-  submissionVersionId: string,
+  draft: ReopenedDraft,
   workVersionId: string,
 ): Promise<{ id: string }> {
-  await dbUpdateDraftVersion(tx, submissionVersionId, {
+  const data: Prisma.SubmissionVersionUncheckedUpdateManyInput = {
     work_version_id: workVersionId,
     date_modified: formatDate(),
-  });
-  return { id: submissionVersionId };
+  };
+  const files = readFilesAnswers(draft.metadata);
+  if (files && draft.work_version_id !== workVersionId) {
+    data.metadata = withFilesAnswers(draft.metadata, { ...files, certified: false });
+  }
+  const statements = readAcceptedStatements(draft.metadata);
+  if (Object.keys(statements).length > 0 && draft.work_version_id !== workVersionId) {
+    data.metadata = withFormAnswers(data.metadata ?? draft.metadata, { statements: {} });
+  }
+  await dbUpdateDraftVersion(tx, draft, data);
+  return { id: draft.id };
 }

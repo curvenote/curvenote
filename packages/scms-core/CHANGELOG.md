@@ -1,5 +1,23 @@
 # @curvenote/scms-core
 
+## 0.34.0
+
+### Minor Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - `@curvenote/common` exports `UNFINISHED_VERSION_STATUSES` (DRAFT and INCOMPLETE) and `isUnfinishedVersionStatus`, and `@curvenote/scms-core` re-exports both. `curvenote submit` skips INCOMPLETE submissions like DRAFT ones when choosing one to update, since CLI previews (`--draft`) are now saved as INCOMPLETE.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - `@curvenote/scms-core/server` is a new entry point with everything server code takes from scms-core and none of the React component library, and `@curvenote/scms-core/emails` holds the email templates. scms-server and scms-doc-preview import from these instead of the main entry, so a server cold start no longer loads the UI library through them. Import from `@curvenote/scms-core/server` in server code.
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - SCMS can sign in against the Firebase Auth emulator: set `auth.firebase.emulator` (`host`, `projectId`) in a development app-config, and the server and browser use the emulator instead of a Firebase project.
+
+- Updated dependencies:
+  - @curvenote/common@0.11.1
+  - @curvenote/check-definitions@0.18.2
+  - @curvenote/cdn@0.11.1
+  - @curvenote/scms-db@0.34.0
+
 ## 0.33.0
 
 ### Minor Changes

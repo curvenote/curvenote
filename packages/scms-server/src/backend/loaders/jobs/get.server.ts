@@ -2,7 +2,7 @@ import { JobStatus } from '@curvenote/scms-db';
 import type { Context } from '@curvenote/scms-core';
 import type { JobDTO } from '@curvenote/common';
 import { getPrismaClient } from '../../prisma.server.js';
-import { error404, coerceToObject } from '@curvenote/scms-core';
+import { error404, coerceToObject } from '@curvenote/scms-core/server';
 import { createPreviewToken } from '../../sign.previews.server.js';
 
 async function dbGet(id: string) {

@@ -61,7 +61,7 @@ function UserMenuPanel() {
         <MenuItem asChild>
           <Link to="/app/settings/tokens" className="flex items-center cursor-pointer">
             <KeyRound className="w-4 h-4 mr-3" />
-            My Tokens
+            API tokens
           </Link>
         </MenuItem>
       )}

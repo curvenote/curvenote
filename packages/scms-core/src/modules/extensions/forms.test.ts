@@ -1,10 +1,10 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, it } from 'vitest';
 import type { FormTemplate } from '../../forms/schema.js';
-import { getDefaultFormTemplate, getFormTemplate } from './forms.js';
-import type { ClientExtension } from './types.js';
+import { getFormTemplate, getSiteFormTemplate } from './forms.js';
+import type { ServerExtension } from './types.js';
 
-function extension(partial: Partial<ClientExtension>): ClientExtension {
+function extension(partial: Partial<ServerExtension>): ServerExtension {
   return {
     id: partial.id ?? 'ext',
     name: partial.name ?? 'Extension',
@@ -27,9 +27,27 @@ function appConfigWith(extensions: Record<string, unknown>): AppConfig {
   return { app: { extensions } } as unknown as AppConfig;
 }
 
-const config = appConfigWith({ a: {}, b: {}, ext: {}, 'no-forms': {} });
+const config = appConfigWith({
+  a: {},
+  b: {},
+  ext: {},
+  'no-forms': {},
+  sites: {},
+  bridge: {},
+  'other-ext': {},
+});
 const article = template('article');
 const preprint = template('preprint');
+
+const sites = extension({
+  id: 'sites',
+  getFormTemplates: () => ({ templates: [article], defaultTemplate: 'article' }),
+});
+const bridge = extension({
+  id: 'bridge',
+  getFormTemplates: () => ({ templates: [preprint], defaultTemplate: 'preprint' }),
+  getOperatedSites: () => ['deposit-site'],
+});
 
 describe('getFormTemplate', () => {
   it('finds a template any extension registers', () => {
@@ -56,17 +74,25 @@ describe('getFormTemplate', () => {
   });
 });
 
-describe('getDefaultFormTemplate', () => {
-  it('returns the template an extension declares as its default', () => {
-    const extensions = [
-      extension({ id: 'a', getFormTemplates: () => ({ templates: [preprint] }) }),
-      extension({
-        id: 'b',
-        getFormTemplates: () => ({ templates: [preprint, article], defaultTemplate: 'article' }),
-      }),
-    ];
+describe('getSiteFormTemplate', () => {
+  it('opens the form of the extension that operates the site', () => {
+    expect(getSiteFormTemplate(config, [sites, bridge], 'deposit-site')).toBe(preprint);
+  });
 
-    expect(getDefaultFormTemplate(config, extensions)).toBe(article);
+  it('opens the default form on a site no extension operates', () => {
+    expect(getSiteFormTemplate(config, [sites, bridge], 'curvenote-testing')).toBe(article);
+  });
+
+  it('opens the default form when the operating extension is turned off', () => {
+    const bridgeOff = appConfigWith({ sites: {}, bridge: { enabled: false } });
+
+    expect(getSiteFormTemplate(bridgeOff, [sites, bridge], 'deposit-site')).toBe(article);
+  });
+
+  it('opens the default form when the operating extension registers no form', () => {
+    const otherExt = extension({ id: 'other-ext', getOperatedSites: () => ['other-site'] });
+
+    expect(getSiteFormTemplate(config, [sites, otherExt], 'other-site')).toBe(article);
   });
 
   it('returns nothing when no extension declares a default', () => {
@@ -75,7 +101,7 @@ describe('getDefaultFormTemplate', () => {
       extension({ id: 'no-forms' }),
     ];
 
-    expect(getDefaultFormTemplate(config, extensions)).toBeUndefined();
+    expect(getSiteFormTemplate(config, extensions, 'curvenote-testing')).toBeUndefined();
   });
 
   it('ignores the default of an extension that is turned off or not configured', () => {
@@ -91,11 +117,15 @@ describe('getDefaultFormTemplate', () => {
     ];
 
     expect(
-      getDefaultFormTemplate(appConfigWith({ a: { enabled: false } }), extensions),
+      getSiteFormTemplate(
+        appConfigWith({ a: { enabled: false } }),
+        extensions,
+        'curvenote-testing',
+      ),
     ).toBeUndefined();
   });
 
-  it('refuses two extensions declaring a default', () => {
+  it('refuses two extensions that operate no site both declaring a default', () => {
     const extensions = [
       extension({
         id: 'a',
@@ -107,9 +137,13 @@ describe('getDefaultFormTemplate', () => {
       }),
     ];
 
-    expect(() => getDefaultFormTemplate(config, extensions)).toThrow(
+    expect(() => getSiteFormTemplate(config, extensions, 'curvenote-testing')).toThrow(
       'Extensions a and b both declare a default form template',
     );
+  });
+
+  it('accepts a default next to an operating extension declaring its own', () => {
+    expect(() => getSiteFormTemplate(config, [sites, bridge], 'curvenote-testing')).not.toThrow();
   });
 
   it('refuses a default the extension does not register', () => {
@@ -120,7 +154,7 @@ describe('getDefaultFormTemplate', () => {
       }),
     ];
 
-    expect(() => getDefaultFormTemplate(config, extensions)).toThrow(
+    expect(() => getSiteFormTemplate(config, extensions, 'curvenote-testing')).toThrow(
       'Extension a declares preprint as its default form template but does not register it',
     );
   });

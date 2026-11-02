@@ -42,7 +42,7 @@ vi.mock('./loaders/sites/submissions/versions/get.server.js', () => ({
 }));
 
 import { withAPISubmissionContext } from './context.submission.server.js';
-import { site } from '@curvenote/scms-core';
+import { site } from '@curvenote/scms-core/server';
 
 const siteRow = {
   id: 'site-1',

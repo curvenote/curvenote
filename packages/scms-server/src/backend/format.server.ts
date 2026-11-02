@@ -2,7 +2,7 @@ import type { SocialLink, FooterLink, Author } from '@curvenote/common';
 import type { CheckDefinition } from '@curvenote/check-definitions';
 import type { Context } from './context.server.js';
 import type { MyUserWithAccountsDTO } from '@curvenote/scms-core';
-import { error404 } from '@curvenote/scms-core';
+import { error404 } from '@curvenote/scms-core/server';
 
 export function formatFooterLinks(footer_links?: FooterLink[][]): FooterLink[][] | undefined {
   const formatted = footer_links?.map((links: FooterLink[]): FooterLink[] =>
@@ -49,6 +49,11 @@ export function formatMyUserDTO(ctx: Context): MyUserWithAccountsDTO {
       profile: account.profile,
       pending: account.pending,
       date_linked: account.date_linked,
+    })),
+    roles: user.roles?.map(({ role }) => ({
+      name: role.name,
+      title: role.title,
+      description: role.description,
     })),
     links: {
       self: ctx.asApiUrl('/my/user'),

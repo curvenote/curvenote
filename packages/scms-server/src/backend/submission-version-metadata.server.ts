@@ -3,7 +3,7 @@ import {
   type SubmissionVersionMetadata,
 } from './metadata.js';
 import { safeSubmissionVersionJsonUpdate } from './occ.server.js';
-import { coerceToObject } from '@curvenote/scms-core';
+import { coerceToObject } from '@curvenote/scms-core/server';
 import { data as dataResponse } from 'react-router';
 
 /**

@@ -1,4 +1,4 @@
-import { DEFAULT_WORK_CONTENTS, WorkContents } from '@curvenote/scms-core';
+import { DEFAULT_WORK_CONTENTS, WorkContents } from '@curvenote/scms-core/server';
 
 /** Undefined → fallback; explicit [] stays []. */
 export function resolveVersionContains(

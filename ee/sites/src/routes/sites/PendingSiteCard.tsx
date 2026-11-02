@@ -41,7 +41,7 @@ export default function PendingSiteCard({ onCancel }: PendingSiteCardProps) {
   const availabilityFetcher = useFetcher({ key: 'site-name-availability' });
   const revalidate = useRevalidate();
   const cardRef = useRef<HTMLDivElement>(null);
-  const debounceTimerRef = useRef<NodeJS.Timeout>();
+  const debounceTimerRef = useRef<NodeJS.Timeout>(undefined);
   const lastProcessedDataRef = useRef<any>(null);
   const wasSubmittingRef = useRef(false);
   const lastProcessedCreateResponseRef = useRef<any>(null);

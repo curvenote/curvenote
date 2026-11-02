@@ -2,17 +2,31 @@
 import { describe, expect, it } from 'vitest';
 import type { DoiReadiness, EnableKindOption } from '../../backend/deposit/readiness.server.js';
 import type { DepositIssue } from '../../backend/deposit/types.js';
-import { describeDoiBlockers, registrableReadiness } from './RegisterDoi.utils.js';
+import {
+  describeDoiBlockers,
+  registrableReadiness,
+  siteNeedsDoiSetup,
+} from './RegisterDoi.utils.js';
 
 function issue(code: string, message = `${code} message`): DepositIssue {
   return { severity: 'blocking', code, message } as DepositIssue;
 }
 
+describe('siteNeedsDoiSetup', () => {
+  it('is true when the site is not active', () => {
+    expect(siteNeedsDoiSetup([issue('missing_title'), issue('site_not_active')])).toBe(true);
+  });
+
+  it('is false for a journal setup problem', () => {
+    expect(siteNeedsDoiSetup([issue('journal_not_configured')])).toBe(false);
+  });
+});
+
 describe('describeDoiBlockers', () => {
   const siteSetup = {
-    kind: 'setup',
-    sentence: 'DOIs are not set up for this site.',
-    action: 'Set up DOIs',
+    kind: 'site_setup',
+    sentence: 'DOIs aren’t set up for this site yet.',
+    action: 'Set up DOIs for this site (one-time)',
   };
 
   const askAdmin = {

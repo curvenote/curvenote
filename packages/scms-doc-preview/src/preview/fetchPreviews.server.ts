@@ -29,7 +29,7 @@ import {
   type PreviewFigure,
   type PreviewPageImage,
   type DocumentPreviewItem as ClientDocumentPreviewItem,
-} from '@curvenote/scms-core';
+} from '@curvenote/scms-core/server';
 import type { Context } from '@curvenote/scms-server';
 import type { Prisma } from '@curvenote/scms-db';
 import { formatDate } from '@curvenote/common';

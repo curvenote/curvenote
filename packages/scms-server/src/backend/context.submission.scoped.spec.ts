@@ -5,7 +5,7 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { SiteRole, WorkRole } from '@curvenote/scms-db';
-import { site, work } from '@curvenote/scms-core';
+import { site, work } from '@curvenote/scms-core/server';
 import { Context } from './context.server.js';
 
 const withContext = vi.fn();

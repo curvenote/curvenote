@@ -19,15 +19,31 @@ import {
 } from './eligibleKinds.utils.js';
 
 const JOURNAL_MISSING_ID = 'doi-kinds-journal-missing';
+export const DOI_ELIGIBLE_KINDS_ID = 'doi-eligible-kinds';
 const JOURNAL_MISSING_NOTICE =
   'Journal Article needs a journal. Set one up, or choose another type for the marked Kinds.';
 
-const COLUMNS = 'grid grid-cols-2 gap-4 items-center px-4';
+const COLUMNS =
+  'grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,2fr)] gap-4 items-center px-4';
+
+type PublishedCellProps = {
+  kind: EligibleKindDTO;
+  fromArticle: boolean;
+};
+
+function PublishedCell({ kind, fromArticle }: PublishedCellProps) {
+  return (
+    <span className="text-sm text-muted-foreground">
+      {kind.publishedCount} published{fromArticle && ' · incl. this article'}
+    </span>
+  );
+}
 
 type EligibleKindRowProps = {
   kind: EligibleKindDTO;
   value: KindDraftValue;
   journalTitle: string | null;
+  fromArticle: boolean;
   busy: boolean;
   onEligibleChange: (eligible: boolean) => void;
   onContentTypeChange: (value: DoiContentType) => void;
@@ -37,6 +53,7 @@ function EligibleKindRow({
   kind,
   value,
   journalTitle,
+  fromArticle,
   busy,
   onEligibleChange,
   onContentTypeChange,
@@ -45,7 +62,13 @@ function EligibleKindRow({
   const eligible = value !== null;
   const problem = rowProblem(value, journalTitle !== null);
   return (
-    <li className={cn('py-3', !eligible && 'bg-stone-50 dark:bg-stone-800/50')}>
+    <li
+      className={cn(
+        'py-3',
+        !eligible && 'bg-stone-50 dark:bg-stone-800/50',
+        eligible && fromArticle && 'bg-primary/5',
+      )}
+    >
       <div className={COLUMNS}>
         <div className="flex gap-3 items-center">
           <ui.Checkbox
@@ -61,6 +84,7 @@ function EligibleKindRow({
             {kind.title}
           </label>
         </div>
+        <PublishedCell kind={kind} fromArticle={fromArticle} />
         <ui.Select
           value={value ?? ''}
           onValueChange={(next) => {
@@ -102,12 +126,19 @@ type EligibleKindsFormProps = {
   kinds: EligibleKindDTO[];
   fetcher: FetcherWithComponents<DoiActionData>;
   journalTitle: string | null;
+  articleKindId: string | null;
   /** The note under the table; it sits between the rows and the actions. */
   children: React.ReactNode;
 };
 
 /** Owns the draft. The card owns the fetcher, so its toast survives the remount after a save. */
-function EligibleKindsForm({ kinds, fetcher, journalTitle, children }: EligibleKindsFormProps) {
+function EligibleKindsForm({
+  kinds,
+  fetcher,
+  journalTitle,
+  articleKindId,
+  children,
+}: EligibleKindsFormProps) {
   const [draft, setDraft] = useState(() => draftFromKinds(kinds));
   const dirty = isDraftDirty(kinds, draft);
   const journalSite = journalTitle !== null;
@@ -133,6 +164,7 @@ function EligibleKindsForm({ kinds, fetcher, journalTitle, children }: EligibleK
           )}
         >
           <div>Submission Kind</div>
+          <div>Published</div>
           <div>DOI content type</div>
         </div>
         <ul className="divide-y divide-stone-200 dark:divide-stone-600">
@@ -142,6 +174,7 @@ function EligibleKindsForm({ kinds, fetcher, journalTitle, children }: EligibleK
               kind={kind}
               value={draft[kind.id] ?? null}
               journalTitle={journalTitle}
+              fromArticle={kind.id === articleKindId}
               busy={busy}
               onEligibleChange={(eligible) =>
                 setDraft(setEligible(draft, kind.id, eligible, journalSite))
@@ -183,7 +216,7 @@ function NewKindsNote({ kindsUrl }: NewKindsNoteProps) {
     <div className="flex gap-2 items-center px-4 py-3 rounded-sm border border-stone-200 bg-stone-50 text-muted-foreground dark:border-stone-600 dark:bg-stone-800">
       <Info className="w-4 h-4 shrink-0" aria-hidden />
       <p className="text-sm">
-        Newly enabled Submission Kinds will automatically appear here for review.{' '}
+        New Submission Kinds don&apos;t get DOIs until you check them here.{' '}
         <Link to={kindsUrl} className="text-primary hover:underline">
           Manage Submission Kinds
         </Link>
@@ -197,9 +230,16 @@ type DoiEligibleKindsCardProps = {
   /** The site's Submission Kinds settings. */
   kindsUrl: string;
   journalTitle: string | null;
+  /** The kind of the submission DOI Registration was opened from. */
+  articleKindId: string | null;
 };
 
-export function DoiEligibleKindsCard({ kinds, kindsUrl, journalTitle }: DoiEligibleKindsCardProps) {
+export function DoiEligibleKindsCard({
+  kinds,
+  kindsUrl,
+  journalTitle,
+  articleKindId,
+}: DoiEligibleKindsCardProps) {
   const fetcher = useFetcher<DoiActionData>();
   useEffect(() => {
     if (fetcher.state === 'idle' && fetcher.data) {
@@ -213,7 +253,7 @@ export function DoiEligibleKindsCard({ kinds, kindsUrl, journalTitle }: DoiEligi
   const note = <NewKindsNote kindsUrl={kindsUrl} />;
 
   return (
-    <ui.Card className="px-6 py-4 space-y-4">
+    <ui.Card id={DOI_ELIGIBLE_KINDS_ID} className="px-6 py-4 space-y-4">
       <div className="space-y-1">
         <h2>Eligible Submission Kinds</h2>
         <p className="text-sm font-light">
@@ -233,6 +273,7 @@ export function DoiEligibleKindsCard({ kinds, kindsUrl, journalTitle }: DoiEligi
           kinds={kinds}
           fetcher={fetcher}
           journalTitle={journalTitle}
+          articleKindId={articleKindId}
         >
           {note}
         </EligibleKindsForm>

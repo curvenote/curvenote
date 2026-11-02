@@ -1,7 +1,17 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, it, expect } from 'vitest';
-import type { FormTemplate } from './schema.js';
-import { formTemplateStamp, isFormDraft, readFormDraft } from './stamp.js';
+import type { FormTemplate, QuestionsStepConfig, StatementsStepConfig } from './schema.js';
+import {
+  formTemplateStamp,
+  isFormDraft,
+  readAcceptedStatements,
+  readFilesAnswers,
+  readFormDraft,
+  readQuestionAnswers,
+  withFilesAnswers,
+  withFormAnswers,
+  withStepEntries,
+} from './stamp.js';
 
 const article: FormTemplate = {
   id: 'curvenote-article',
@@ -49,5 +59,177 @@ describe('isFormDraft', () => {
 
   it('is not a draft without a template stamp', () => {
     expect(isFormDraft({ status: 'DRAFT', metadata: {} })).toBe(false);
+  });
+});
+
+describe('readFilesAnswers', () => {
+  const answers = {
+    certified: true,
+    files: { 'manuscript/nutrition.docx': { slot: 'manuscript', label: 'Main text' } },
+  };
+
+  it('reads the answers saved beside the template stamp', () => {
+    const metadata = { form: { template: 'deposit-form', version: 1, files: answers } };
+    expect(readFilesAnswers(metadata)).toEqual(answers);
+  });
+
+  it('reads nothing from a draft that never saved Files', () => {
+    expect(readFilesAnswers({ form: { template: 'deposit-form', version: 1 } })).toBeUndefined();
+  });
+
+  it('reads nothing from malformed answers, and the draft keeps its stamp', () => {
+    const metadata = { form: { template: 'deposit-form', version: 1, files: 'x' } };
+    expect(readFilesAnswers(metadata)).toBeUndefined();
+    expect(readFormDraft({ status: 'DRAFT', metadata })).toEqual({
+      template: 'deposit-form',
+      version: 1,
+    });
+  });
+});
+
+describe('withFilesAnswers', () => {
+  const answers = {
+    certified: false,
+    files: { 'manuscript/nutrition.docx': { slot: 'manuscript', label: 'Main text' } },
+  };
+
+  it('saves the answers beside the stamp and keeps the rest of the metadata', () => {
+    const metadata = { checks: ['ok'], form: { template: 'deposit-form', version: 1 } };
+    expect(withFilesAnswers(metadata, answers)).toEqual({
+      checks: ['ok'],
+      form: { template: 'deposit-form', version: 1, files: answers },
+    });
+  });
+
+  it('replaces answers saved before', () => {
+    const metadata = {
+      form: { template: 'deposit-form', version: 1, files: { certified: true, files: {} } },
+    };
+    expect(withFilesAnswers(metadata, answers)).toEqual({
+      form: { template: 'deposit-form', version: 1, files: answers },
+    });
+  });
+});
+
+describe('withFormAnswers', () => {
+  const files = { certified: true, files: {} };
+  const metadata = { form: { template: 'deposit-form', version: 1, files } };
+  const notPublished = { 'not-published': 'Not published by a journal.' };
+
+  it('saves answers and statements beside the stamp and the Files answers', () => {
+    const saved = withFormAnswers(metadata, {
+      questions: { research: 'lab' },
+      statements: notPublished,
+    });
+    expect(saved).toEqual({
+      form: {
+        template: 'deposit-form',
+        version: 1,
+        files,
+        questions: { research: 'lab' },
+        statements: notPublished,
+      },
+    });
+    expect(readQuestionAnswers(saved)).toEqual({ research: 'lab' });
+    expect(readAcceptedStatements(saved)).toEqual(notPublished);
+  });
+
+  it('leaves the statements alone when it saves only answers', () => {
+    const accepted = withFormAnswers(metadata, { statements: notPublished });
+    const saved = withFormAnswers(accepted, { questions: { research: 'review' } });
+    expect(readAcceptedStatements(saved)).toEqual(notPublished);
+  });
+
+  it('reads no answers and no statements before the author saves any', () => {
+    expect(readQuestionAnswers(metadata)).toEqual({});
+    expect(readAcceptedStatements(metadata)).toEqual({});
+  });
+
+  it('reads no answers from malformed answers, and the draft keeps its stamp', () => {
+    const malformed = { form: { template: 'deposit-form', version: 1, questions: ['x'] } };
+    expect(readQuestionAnswers(malformed)).toEqual({});
+    expect(readFormDraft({ status: 'DRAFT', metadata: malformed })).toEqual({
+      template: 'deposit-form',
+      version: 1,
+    });
+  });
+
+  it('reads statements saved as a list as not accepted', () => {
+    const list = [{ id: 'not-published', text: 'Not published by a journal.' }];
+    const listed = { form: { ...metadata.form, statements: list } };
+    expect(readAcceptedStatements(listed)).toEqual({});
+    expect(readFormDraft({ status: 'DRAFT', metadata: listed })).toEqual({
+      template: 'deposit-form',
+      version: 1,
+    });
+  });
+});
+
+describe('withStepEntries', () => {
+  const questions: QuestionsStepConfig = {
+    type: 'questions',
+    title: 'About the research',
+    questions: [
+      {
+        id: 'research',
+        title: 'How would you describe your research?',
+        options: [
+          { id: 'lab', label: 'Lab study' },
+          { id: 'field', label: 'Field trial' },
+        ],
+      },
+      {
+        id: 'article-type',
+        title: 'What type of article is it?',
+        options: [
+          { id: 'article', label: 'Article' },
+          { id: 'note', label: 'Note' },
+        ],
+      },
+    ],
+  };
+
+  const statements: StatementsStepConfig = {
+    type: 'statements',
+    title: 'Policies',
+    statements: [
+      { id: 'authors-approved', text: 'Every author approved this submission.' },
+      { id: 'not-published', text: 'Not published by a journal.' },
+    ],
+  };
+
+  const stamp = { template: 'deposit-form', version: 1 };
+
+  it("replaces this step's answers and keeps those of other steps", () => {
+    const answers = { research: 'lab', 'article-type': 'note', funding: 'public' };
+    const saved = withStepEntries({ form: { ...stamp, questions: answers } }, questions, {
+      research: 'field',
+    });
+    expect(readQuestionAnswers(saved)).toEqual({ funding: 'public', research: 'field' });
+  });
+
+  it("unticks this step's statements and keeps those of other steps", () => {
+    const accepted = {
+      'data-shared': 'The data is shared.',
+      'authors-approved': 'Every author approved this submission.',
+      'not-published': 'Not published by a journal.',
+    };
+    const saved = withStepEntries({ form: { ...stamp, statements: accepted } }, statements, {});
+    expect(readAcceptedStatements(saved)).toEqual({ 'data-shared': 'The data is shared.' });
+  });
+
+  it('replaces an accepted statement whose text changed with the text accepted now', () => {
+    const reworded = { 'authors-approved': 'Every author approved it.' };
+    const now = { 'authors-approved': 'Every author approved this submission.' };
+    const saved = withStepEntries({ form: { ...stamp, statements: reworded } }, statements, now);
+    expect(readAcceptedStatements(saved)).toEqual(now);
+  });
+
+  it('leaves the answers alone when it saves statements', () => {
+    const answers = { research: 'lab' };
+    const saved = withStepEntries({ form: { ...stamp, questions: answers } }, statements, {
+      'not-published': 'Not published by a journal.',
+    });
+    expect(readQuestionAnswers(saved)).toEqual(answers);
   });
 });

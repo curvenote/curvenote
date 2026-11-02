@@ -106,7 +106,7 @@ export function FontLicenseForm({
   const files = license?.files ?? [];
 
   return (
-    <primitives.Card lift className="max-w-4xl px-6 space-y-4" validateUsing={fetcher}>
+    <primitives.Card lift className="px-6 space-y-4" validateUsing={fetcher}>
       <h2>Fonts &amp; License</h2>
       <p className="text-sm font-light">
         What the site asks the theme to load, and the files it uploaded to show it may serve the

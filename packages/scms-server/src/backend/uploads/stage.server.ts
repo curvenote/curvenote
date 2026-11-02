@@ -5,7 +5,7 @@ import type { UploadFileInfo } from '@curvenote/common';
 import { getPrismaClient } from '../prisma.server.js';
 import type { FileMetadataSection, FileUploadConfig, PerFileError } from '@curvenote/scms-core';
 import { assertUserDefined } from '../secure.server.js';
-import { TrackEvent } from '@curvenote/scms-core';
+import { TrackEvent } from '@curvenote/scms-core/server';
 import type { Context } from '../context.server.js';
 import type { WorkContext } from '../context.work.server.js';
 import type { SiteContext } from '../context.site.server.js';

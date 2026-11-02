@@ -4,7 +4,7 @@ import type { Context } from '../../context.server.js';
 import type { UserDBO, WorkVersionDBO, WorkDBO } from '../../db.types.js';
 import { formatAuthorDTO } from '../../format.server.js';
 import { getPrismaClient } from '../../prisma.server.js';
-import { error401, error404, site } from '@curvenote/scms-core';
+import { error401, error404, site } from '@curvenote/scms-core/server';
 import { dbGetSubmission } from '../sites/submissions/get.server.js';
 import { signPrivateUrls } from '../../sign.private.server.js';
 import type { WorkRole } from '@curvenote/scms-db';

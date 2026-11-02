@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import { error401 } from '@curvenote/scms-core';
+import { error401 } from '@curvenote/scms-core/server';
 import type { UserDBO } from './db.types.js';
 
 export interface UserTokenClaims {

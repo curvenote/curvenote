@@ -2,7 +2,7 @@ import type { SubmissionKindDTO, CheckDTO, SubmissionKindSummaryDTO } from '@cur
 import type { Prisma } from '@curvenote/scms-db';
 import type { SiteContext } from '../../../context.site.server.js';
 import { getPrismaClient } from '../../../prisma.server.js';
-import { coerceToObject } from '@curvenote/scms-core';
+import { coerceToObject } from '@curvenote/scms-core/server';
 
 export async function dbGetKind(ctx: SiteContext, where: Prisma.SubmissionKindWhereInput) {
   const prisma = await getPrismaClient();

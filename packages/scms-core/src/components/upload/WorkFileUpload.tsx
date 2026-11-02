@@ -6,7 +6,7 @@ import { cn } from '../../utils/cn.js';
 import { WorkFileCard } from './WorkFileCard.js';
 import type { FileState, FileUpload, StageResponse } from './types.js';
 import { getFileMD5Hash, getFilePath, handleFileUpload, isUploadStagingDTO } from './utils.js';
-import { generateUniqueFileLabel } from '../../backend/uploads/utils.js';
+import { fileLabelError, generateUniqueFileLabel } from '../../backend/uploads/utils.js';
 import type { UploadFileInfo } from '@curvenote/common';
 import type {
   FileMetadataSection,
@@ -482,20 +482,11 @@ export function WorkFileUpload({
 
   function validateFileLabel(newLabel: string, currentFilePath?: string): string | null {
     if (!config.requireLabel) return null;
-    if (!newLabel.trim()) return 'Label cannot be empty.';
-    if (!/^[a-zA-Z0-9 .,&()_-]+$/.test(newLabel))
-      return 'Invalid characters: only letters, numbers, spaces, . , & ( ) - _ allowed.';
-
-    // Build a list of labels as if the new label is already set for the current file
-    const slotLabels = Object.entries(fileState)
-      .map(([path, f]) => (path === currentFilePath ? newLabel : f.label))
+    const otherLabels = Object.entries(fileState)
+      .filter(([path]) => path !== currentFilePath)
+      .map(([, f]) => f.label)
       .filter(Boolean) as string[];
-
-    // Count how many times this label appears in the current slot
-    const labelCount = slotLabels.filter((l) => l === newLabel).length;
-    if (labelCount > 1) return 'Each label must be unique within this slot.';
-
-    return null;
+    return fileLabelError(newLabel, otherLabels);
   }
 
   return (

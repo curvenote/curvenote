@@ -1,9 +1,24 @@
+import type { Prisma } from '@curvenote/scms-db';
 import { z } from 'zod';
-import type { FormTemplate } from './schema.js';
+import { filesAnswersSchema, type FilesAnswers } from './files.js';
+import { questionAnswersSchema, type QuestionAnswers } from './questions.js';
+import {
+  stepEntryIds,
+  type FormTemplate,
+  type QuestionsStepConfig,
+  type StatementsStepConfig,
+} from './schema.js';
+import { acceptedStatementsSchema, type AcceptedStatements } from './statements.js';
 
 const formTemplateStampSchema = z.object({
   template: z.string().min(1),
   version: z.number().int().positive(),
+});
+
+const formMetadataSchema = formTemplateStampSchema.extend({
+  files: filesAnswersSchema.optional().catch(undefined),
+  questions: questionAnswersSchema.optional().catch(undefined),
+  statements: acceptedStatementsSchema.optional().catch(undefined),
 });
 
 export type FormTemplateStamp = z.infer<typeof formTemplateStampSchema>;
@@ -14,15 +29,61 @@ export function formTemplateStamp(template: FormTemplate): FormTemplateStamp {
   return { template: template.id, version: template.version };
 }
 
+function readFormMetadata(metadata: unknown) {
+  const form = (metadata as { form?: unknown } | null | undefined)?.form;
+  const result = formMetadataSchema.safeParse(form);
+  if (!result.success) {
+    return undefined;
+  }
+  return result.data;
+}
+
 export function readFormDraft(version: VersionWithMetadata): FormTemplateStamp | undefined {
   if (version.status !== 'DRAFT') {
     return undefined;
   }
-  const form = (version.metadata as { form?: unknown } | null | undefined)?.form;
-  const result = formTemplateStampSchema.safeParse(form);
-  return result.success ? result.data : undefined;
+  const form = readFormMetadata(version.metadata);
+  if (!form) {
+    return undefined;
+  }
+  return { template: form.template, version: form.version };
 }
 
 export function isFormDraft(version: VersionWithMetadata): boolean {
   return readFormDraft(version) !== undefined;
+}
+
+export function readFilesAnswers(metadata: unknown): FilesAnswers | undefined {
+  return readFormMetadata(metadata)?.files;
+}
+
+export function withFilesAnswers(metadata: unknown, files: FilesAnswers): Prisma.InputJsonObject {
+  const current = (metadata ?? {}) as Prisma.InputJsonObject;
+  return { ...current, form: { ...(current.form as Prisma.InputJsonObject), files } };
+}
+
+export function readQuestionAnswers(metadata: unknown): QuestionAnswers {
+  return readFormMetadata(metadata)?.questions ?? {};
+}
+
+export function readAcceptedStatements(metadata: unknown): AcceptedStatements {
+  return readFormMetadata(metadata)?.statements ?? {};
+}
+
+type FormAnswers = { questions?: QuestionAnswers; statements?: AcceptedStatements };
+
+export function withFormAnswers(metadata: unknown, entries: FormAnswers): Prisma.InputJsonObject {
+  const current = (metadata ?? {}) as Prisma.InputJsonObject;
+  return { ...current, form: { ...(current.form as Prisma.InputJsonObject), ...entries } };
+}
+
+export function withStepEntries(
+  metadata: unknown,
+  step: QuestionsStepConfig | StatementsStepConfig,
+  entries: Record<string, string>,
+): Prisma.InputJsonObject {
+  const ids = stepEntryIds(step);
+  const saved = readFormMetadata(metadata)?.[step.type] ?? {};
+  const kept = Object.entries(saved).filter(([id]) => !ids.includes(id));
+  return withFormAnswers(metadata, { [step.type]: { ...Object.fromEntries(kept), ...entries } });
 }

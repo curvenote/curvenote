@@ -3,7 +3,7 @@ import {
   documentPreviewCacheId,
   documentPreviewCacheSourceLookupIds,
   previewCandidateMd5s,
-} from '@curvenote/scms-core';
+} from '@curvenote/scms-core/server';
 import type { ActivityType, Prisma } from '@curvenote/scms-db';
 import { formatDate } from '@curvenote/common';
 import { uuidv7 } from 'uuidv7';

@@ -106,9 +106,9 @@ export function SubmissionActionsDropdown({
       </DropdownMenu.Trigger>
 
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="min-w-[180px] text-sm text-left bg-white rounded-md p-2 shadow-[0px_10px_38px_-10px_rgba(22,_23,_24,_0.35),_0px_10px_20px_-15px_rgba(22,_23,_24,_0.2)]">
+        <DropdownMenu.Content className="min-w-[180px] text-sm text-left bg-popover text-popover-foreground rounded-md p-2 shadow-[0px_10px_38px_-10px_rgba(22,_23,_24,_0.35),_0px_10px_20px_-15px_rgba(22,_23,_24,_0.2)]">
           {buildUrl && (
-            <DropdownMenu.Item className="group leading-none text-stone-800 rounded-[3px] flex items-center h-[2rem] p-2 relative pl-[25px] select-none outline-hidden data-disabled:text-stone-800 data-disabled:pointer-events-none data-highlighted:bg-stone-100 data-highlighted:text-stone-800 cursor-pointer">
+            <DropdownMenu.Item className="group leading-none text-popover-foreground rounded-[3px] flex items-center h-[2rem] p-2 relative pl-[25px] select-none outline-hidden data-disabled:text-popover-foreground data-disabled:pointer-events-none data-highlighted:bg-accent data-highlighted:text-accent-foreground cursor-pointer">
               <a
                 className="inline-flex items-center grow"
                 href={buildUrl}
@@ -116,14 +116,14 @@ export function SubmissionActionsDropdown({
                 rel="noopener noreferrer"
               >
                 Build Details{' '}
-                <div className="ml-auto pl-[20px] group-data-highlighted:text-black group-data-disabled:text-black">
+                <div className="ml-auto pl-[20px] group-data-highlighted:text-accent-foreground group-data-disabled:text-popover-foreground">
                   <ArrowTopRightOnSquareIcon className="w-4 h-4" />
                 </div>
               </a>
             </DropdownMenu.Item>
           )}
           {previewUrl && (
-            <DropdownMenu.Item className="group leading-none text-stone-800 rounded-[3px] flex items-center h-[2rem] p-2 relative pl-[25px] select-none outline-hidden data-disabled:text-stone-800 data-disabled:pointer-events-none data-highlighted:bg-stone-100 data-highlighted:text-stone-800 cursor-pointer">
+            <DropdownMenu.Item className="group leading-none text-popover-foreground rounded-[3px] flex items-center h-[2rem] p-2 relative pl-[25px] select-none outline-hidden data-disabled:text-popover-foreground data-disabled:pointer-events-none data-highlighted:bg-accent data-highlighted:text-accent-foreground cursor-pointer">
               <a
                 className="inline-flex items-center"
                 href={previewUrl ?? undefined}
@@ -131,14 +131,14 @@ export function SubmissionActionsDropdown({
                 rel="noopener noreferrer"
               >
                 Preview Version{' '}
-                <div className="ml-auto pl-[20px] group-data-highlighted:text-black group-data-disabled:text-black">
+                <div className="ml-auto pl-[20px] group-data-highlighted:text-accent-foreground group-data-disabled:text-popover-foreground">
                   <ArrowTopRightOnSquareIcon className="w-4 h-4" />
                 </div>
               </a>
             </DropdownMenu.Item>
           )}
           {publishedUrl && (
-            <DropdownMenu.Item className="group leading-none text-stone-800 rounded-[3px] flex items-center h-[2rem] p-2 relative pl-[25px] select-none outline-hidden data-disabled:text-stone-800 data-disabled:pointer-events-none data-highlighted:bg-stone-100 data-highlighted:text-stone-800 cursor-pointer">
+            <DropdownMenu.Item className="group leading-none text-popover-foreground rounded-[3px] flex items-center h-[2rem] p-2 relative pl-[25px] select-none outline-hidden data-disabled:text-popover-foreground data-disabled:pointer-events-none data-highlighted:bg-accent data-highlighted:text-accent-foreground cursor-pointer">
               <a
                 href={publishedUrl}
                 className="inline-flex items-center"
@@ -146,14 +146,14 @@ export function SubmissionActionsDropdown({
                 rel="noopener noreferrer"
               >
                 Latest Published{' '}
-                <div className="ml-auto pl-[20px] group-data-highlighted:text-black group-data-disabled:text-black">
+                <div className="ml-auto pl-[20px] group-data-highlighted:text-accent-foreground group-data-disabled:text-popover-foreground">
                   <ArrowTopRightOnSquareIcon className="w-4 h-4" />
                 </div>
               </a>
             </DropdownMenu.Item>
           )}
           {transitions.length > 0 && (
-            <DropdownMenu.Separator className="h-[1px] bg-gray-300 m-[5px]" />
+            <DropdownMenu.Separator className="h-[1px] bg-border m-[5px]" />
           )}
           {transitions.map((tr: WorkflowTransition) => {
             const blockedReason = blockedTransitions?.reason(tr);
@@ -162,10 +162,10 @@ export function SubmissionActionsDropdown({
                 key={`${keyStub}-actions-${tr.name}`}
                 title={blockedReason ?? tr.help}
                 className={cn(
-                  'group leading-none rounded-[3px] flex items-center h-[2rem] p-2 relative pl-[25px] select-none outline-hidden data-highlighted:bg-stone-100',
+                  'group leading-none rounded-[3px] flex items-center h-[2rem] p-2 relative pl-[25px] select-none outline-hidden data-highlighted:bg-accent',
                   blockedReason
-                    ? 'text-stone-500 data-highlighted:text-stone-700 cursor-pointer'
-                    : 'text-stone-800 data-highlighted:text-stone-800 data-disabled:text-stone-800 data-disabled:pointer-events-none cursor-default',
+                    ? 'text-muted-foreground data-highlighted:text-accent-foreground cursor-pointer'
+                    : 'text-popover-foreground data-highlighted:text-accent-foreground data-disabled:text-popover-foreground data-disabled:pointer-events-none cursor-default',
                 )}
                 onClick={(e) => {
                   e.stopPropagation();

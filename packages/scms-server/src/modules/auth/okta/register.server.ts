@@ -3,7 +3,7 @@ import type { OktaIdTokenClaims, OktaProfile } from '@curvenote/remix-auth-okta'
 import { OktaStrategy } from '@curvenote/remix-auth-okta';
 import type { Authenticator } from 'remix-auth';
 import jwt from 'jsonwebtoken';
-import { error401, TrackEvent } from '@curvenote/scms-core';
+import { error401, TrackEvent } from '@curvenote/scms-core/server';
 import {
   assertLinkedAccount,
   dbCreateUserWithPrimaryLinkedAccount,

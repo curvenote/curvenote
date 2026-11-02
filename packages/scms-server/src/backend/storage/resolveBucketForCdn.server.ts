@@ -1,4 +1,4 @@
-import { ensureTrailingSlash } from '@curvenote/scms-core';
+import { ensureTrailingSlash } from '@curvenote/scms-core/server';
 import type { Context } from '../context.server.js';
 import type { StorageBackend } from './backend.server.js';
 import { KnownBuckets } from './constants.server.js';

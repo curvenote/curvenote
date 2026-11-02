@@ -4,7 +4,7 @@ import {
   type CategorizeCheck,
   type CategorizeChoice,
   type CheckedChoice,
-} from '@curvenote/scms-core';
+} from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../../../../prisma.server.js';
 import type { SiteContext } from '../../../../context.site.server.js';
 import { dbUpdateDraftVersion, getOwnedFormDraft, type FormDraft } from './access.server.js';
@@ -23,7 +23,7 @@ export async function dbCheckCategorizeChoice(
 async function saveRevisionCategorize(draft: FormDraft): Promise<CategorizeCheck> {
   const prisma = await getPrismaClient();
   await prisma.$transaction((tx) =>
-    dbUpdateDraftVersion(tx, draft.id, { date_modified: formatDate() }),
+    dbUpdateDraftVersion(tx, draft, { date_modified: formatDate() }),
   );
   return { ok: true };
 }
@@ -44,7 +44,7 @@ export async function saveCategorize(
   const prisma = await getPrismaClient();
   const now = formatDate();
   await prisma.$transaction(async (tx) => {
-    await dbUpdateDraftVersion(tx, draft.id, { date_modified: now });
+    await dbUpdateDraftVersion(tx, draft, { date_modified: now });
     await tx.submission.update({
       where: { id: draft.submission.id },
       data: { collection_id: collectionId, kind_id: kindId, date_modified: now },

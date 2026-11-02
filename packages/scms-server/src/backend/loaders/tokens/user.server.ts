@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import type { Context } from '@curvenote/scms-core';
-import { error401 } from '@curvenote/scms-core';
+import { error401 } from '@curvenote/scms-core/server';
 import { verifyUserToken } from '../../sign.tokens.server.js';
 import { getPrismaClient } from '../../prisma.server.js';
 

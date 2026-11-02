@@ -1,6 +1,6 @@
 import type { Context } from '../../context.server.js';
 import { formatJobDTO } from './get.server.js';
-import { error404 } from '@curvenote/scms-core';
+import { error404 } from '@curvenote/scms-core/server';
 import type { JobRegistration, UpdateJob } from '@curvenote/scms-core';
 import { JobStatus } from '@curvenote/scms-db';
 import { dbUpdateJob } from '../../jobs/handlers/db.server.js';

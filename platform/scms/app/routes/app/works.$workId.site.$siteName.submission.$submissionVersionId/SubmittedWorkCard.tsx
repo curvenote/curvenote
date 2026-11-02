@@ -10,17 +10,21 @@ function authorsSummary(authors: string[]): string {
   return `${authors.slice(0, 2).join(', ')}, +${authors.length - 2} more`;
 }
 
+type SubmittedWorkCardProps = {
+  workVersion: WorkVersionForDetailsClient;
+  versionNumber: number;
+  label?: string;
+  doi: string | null;
+  publishedArticleUrl: string | null;
+};
+
 export function SubmittedWorkCard({
   workVersion,
   versionNumber,
+  label = 'Submitted work',
   doi,
   publishedArticleUrl,
-}: {
-  workVersion: WorkVersionForDetailsClient;
-  versionNumber: number;
-  doi: string | null;
-  publishedArticleUrl: string | null;
-}) {
+}: SubmittedWorkCardProps) {
   const [showFiles, setShowFiles] = useState(false);
   const files = Object.entries(getVersionFiles(workVersion));
   const isMyst = isMystCdnContentSource(workVersion.contains);
@@ -31,7 +35,7 @@ export function SubmittedWorkCard({
       <div className="flex gap-4 justify-between items-start p-5">
         <div className="space-y-1">
           <p className="text-xs font-medium tracking-wider uppercase text-muted-foreground">
-            Submitted work · v{versionNumber}
+            {label} · v{versionNumber}
           </p>
           <h3 className="text-xl font-semibold">{workVersion.title}</h3>
           <p className="text-sm text-muted-foreground">

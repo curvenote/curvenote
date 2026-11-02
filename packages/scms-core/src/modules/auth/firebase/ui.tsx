@@ -1,8 +1,18 @@
 import { useFetcher, useSearchParams } from 'react-router';
 import logo from './logo.svg';
-import { auth as clientAuth } from '../../../modules/database/firebase/firebase.client.js';
-import { GoogleAuthProvider, signInWithEmailAndPassword, signInWithPopup } from 'firebase/auth';
-import { useState } from 'react';
+import {
+  auth as clientAuth,
+  initializeFirebase,
+} from '../../../modules/database/firebase/firebase.client.js';
+import {
+  GoogleAuthProvider,
+  getRedirectResult,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signInWithRedirect,
+} from 'firebase/auth';
+import { useEffect, useState } from 'react';
+import { useDeploymentConfig } from '../../../providers/DeploymentProvider.js';
 import { TextField } from '../../../components/primitives/index.js';
 import type { FirebaseError } from 'firebase-admin/app';
 import { ProfileContentLayout } from '../common.js';
@@ -75,6 +85,25 @@ export function FirebaseGoogleLoginUI({
   const [iAmSubmitting, setIAmSubmitting] = useState(false);
   const firebaseAction =
     returnTo != null ? `/auth/firebase?returnTo=${encodeURIComponent(returnTo)}` : '/auth/firebase';
+  // With the Auth emulator (development only), sign in by redirect: the emulator's popup needs a
+  // window that opens popups, which embedded browsers like an IDE's preview don't have.
+  const { fbClientConfig, fbAuthEmulatorUrl } = useDeploymentConfig();
+  const useRedirect = !!fbAuthEmulatorUrl;
+
+  useEffect(() => {
+    if (!useRedirect || !fbClientConfig) return;
+    // Back from the emulator: this effect runs before the root's, so make sure Firebase is set up.
+    const { auth } = initializeFirebase(JSON.parse(fbClientConfig), fbAuthEmulatorUrl);
+    getRedirectResult(auth)
+      .then(async (credential) => {
+        if (!credential) return;
+        setSubmitting?.(true);
+        setIAmSubmitting(true);
+        const idToken = await credential.user.getIdToken();
+        fetcher.submit({ idToken }, { method: 'POST', action: firebaseAction });
+      })
+      .catch((error) => console.error(error));
+  }, []);
 
   async function handleGoogleSignin() {
     setSubmitting?.(true);
@@ -82,6 +111,10 @@ export function FirebaseGoogleLoginUI({
     try {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
+      if (useRedirect) {
+        await signInWithRedirect(clientAuth, provider);
+        return;
+      }
       const credential = await signInWithPopup(clientAuth, provider);
       const idToken = await credential.user.getIdToken();
       fetcher.submit({ idToken }, { method: 'POST', action: firebaseAction });

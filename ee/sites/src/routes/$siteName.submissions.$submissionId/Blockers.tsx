@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AlertTriangle } from 'lucide-react';
+import { ui } from '@curvenote/scms-core';
 import { CurvenoteSupportLink } from '../../components/ContactCurvenote.js';
 import type { DoiBlockers } from './RegisterDoi.utils.js';
 
@@ -44,6 +45,17 @@ type BlockersProps = {
 
 export function Blockers({ blockers, setupUrl }: BlockersProps) {
   switch (blockers.kind) {
+    case 'site_setup':
+      return (
+        <div className="flex gap-4 justify-between items-center w-full min-w-0">
+          <p className="text-sm">{blockers.sentence}</p>
+          {setupUrl && (
+            <ui.Button asChild>
+              <Link to={setupUrl}>{blockers.action}</Link>
+            </ui.Button>
+          )}
+        </div>
+      );
     case 'support':
       return <SupportBlocker sentence={blockers.sentence} />;
     case 'admin':

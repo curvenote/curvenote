@@ -1,7 +1,7 @@
 import { doi } from 'doi-utils';
 import { Prisma } from '@curvenote/scms-db';
 import { getPrismaClient } from '../../prisma.server.js';
-import { error404 } from '@curvenote/scms-core';
+import { error404 } from '@curvenote/scms-core/server';
 import {
   formatPublishedSiteWorkWithVersions,
   type PublishedSiteWorkDTO,

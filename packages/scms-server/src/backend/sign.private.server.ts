@@ -1,5 +1,5 @@
 import type { HostSpec } from '@curvenote/common';
-import { ensureTrailingSlash } from '@curvenote/scms-core';
+import { ensureTrailingSlash } from '@curvenote/scms-core/server';
 import { createHmac } from 'crypto';
 import type { DBO as SiteDBO } from './loaders/sites/get.server.js';
 import NodeCache from 'node-cache';

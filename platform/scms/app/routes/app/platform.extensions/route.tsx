@@ -95,7 +95,6 @@ export default function ExtensionsPage({ loaderData }: Route.ComponentProps) {
     <PageFrame
       title="Extensions"
       subtitle="Manage extension configuration and external publishing sites"
-      className="mx-auto max-w-screen-lg"
     >
       <ui.Tabs defaultValue={defaultTab} className="space-y-2">
         <ui.TabsList>

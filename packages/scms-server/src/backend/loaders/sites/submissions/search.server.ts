@@ -1,5 +1,5 @@
 import { Prisma } from '@curvenote/scms-db';
-import { UNFINISHED_VERSION_STATUSES } from '@curvenote/scms-core';
+import { UNFINISHED_VERSION_STATUSES } from '@curvenote/scms-core/server';
 
 /**
  * Escape only the ILIKE escape character itself (`\`) so a user-supplied

@@ -7,7 +7,10 @@ import {
 } from '@curvenote/scms-server';
 import type { WorkRole, WorkVersion } from '@curvenote/scms-db';
 import type { SecureContext } from '@curvenote/scms-server';
-import { allPreviewCacheObjectIdsForCleanup } from '@curvenote/scms-core';
+import {
+  allPreviewCacheObjectIdsForCleanup,
+  isUnfinishedVersionStatus,
+} from '@curvenote/scms-core';
 import { dbGetCheckServiceRunsByWorkVersionIds } from '../works.$workId/db.server';
 import {
   getCheckRunSummaryByKind,
@@ -94,7 +97,9 @@ export async function dbGetWorksAndSubmissionVersions(userId: string, config: Ap
     // This keeps listings consistent with the "don't show draft submissions/versions" rule.
     const visibleSubmissions = work.submissions
       .map((submission) => {
-        const nonDraftVersions = (submission.versions ?? []).filter((v) => v.status !== 'DRAFT');
+        const nonDraftVersions = (submission.versions ?? []).filter(
+          (v) => !isUnfinishedVersionStatus(v.status),
+        );
         if (nonDraftVersions.length === 0) return null;
         return {
           ...submission,
@@ -103,7 +108,7 @@ export async function dbGetWorksAndSubmissionVersions(userId: string, config: Ap
       })
       .filter((s): s is NonNullable<typeof s> => !!s);
 
-    // Exclude from listing: single work version + single submission that is DRAFT-only.
+    // Exclude from listing: single work version + single submission with only unfinished versions.
     // (We already exclude "all versions draft" in the route loader.)
     const excludeAsSingleDraftSubmissionWork =
       work.versions.length === 1 && rawSubmissionCount === 1 && visibleSubmissions.length === 0;
@@ -132,7 +137,7 @@ export async function dbGetWorksAndSubmissionVersions(userId: string, config: Ap
     };
   });
 
-  // Drop works that are single-version + single DRAFT-only submission (no visible submissions)
+  // Drop works that are single-version + single unfinished-only submission (no visible submissions)
   const visibleWorks = mapped
     .filter((w) => !w.excludeAsSingleDraftSubmissionWork)
     .map((work) => {

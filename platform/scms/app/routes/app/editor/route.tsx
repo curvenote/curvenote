@@ -43,12 +43,7 @@ export default function Editor({ loaderData }: Route.ComponentProps) {
 
   return (
     <MainWrapper>
-      <PageFrame
-        title="Editor"
-        subtitle="Manage your Curvenote projects"
-        hasSecondaryNav={false}
-        className="max-w-[1600px] space-y-16"
-      >
+      <PageFrame title="Editor" subtitle="Manage your Curvenote projects" hasSecondaryNav={false}>
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-2xl font-semibold text-gray-900 dark:text-white">My Projects</h2>

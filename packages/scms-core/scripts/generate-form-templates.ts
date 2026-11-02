@@ -1,11 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { load } from 'js-yaml';
 import prettier from 'prettier';
-import { formTemplateSchema } from '@curvenote/scms-core';
+import { formTemplateSchema } from '../src/forms/schema.js';
 
-const templatesDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/forms');
+const [templatesArg] = process.argv.slice(2);
+if (!templatesArg) {
+  throw new Error('Usage: generate-form-templates.ts <templates folder>');
+}
+const templatesDir = path.resolve(templatesArg);
 
 function exportName(name: string) {
   const camel = name.replace(/-([a-z0-9])/g, (_, char: string) => char.toUpperCase());
@@ -19,7 +22,7 @@ for (const file of fs.readdirSync(templatesDir).filter((f) => f.endsWith('.yml')
   );
   const outFile = path.join(templatesDir, `${name}.generated.ts`);
   const source = [
-    `// Generated from ${file} by scripts/generate-form-templates.ts. Do not edit.`,
+    `// Generated from ${file} by packages/scms-core/scripts/generate-form-templates.ts. Do not edit.`,
     `import type { FormTemplate } from '@curvenote/scms-core';`,
     '',
     `export const ${exportName(name)}: FormTemplate = ${JSON.stringify(template)};`,

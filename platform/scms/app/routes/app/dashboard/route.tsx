@@ -265,7 +265,7 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
   return (
     <>
       <MainWrapper>
-        <PageFrame hasSecondaryNav={false} className="max-w-[1600px]">
+        <PageFrame wide hasSecondaryNav={false} className="max-w-[1600px]">
           <div className="space-y-16">
             <div className="mx-auto max-w-3xl text-center">
               <h1 className="mb-4 text-4xl font-light text-blue-900 dark:text-gray-100">

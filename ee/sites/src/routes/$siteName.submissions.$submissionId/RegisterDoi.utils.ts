@@ -31,6 +31,7 @@ const JOURNAL_SETUP_SENTENCES: Record<string, string> = {
  * to turn on DOIs for the kind; `support` needs Curvenote.
  */
 export type DoiBlockers =
+  | { kind: 'site_setup'; sentence: string; action: string }
   | { kind: 'setup'; sentence: string; action: string }
   | { kind: 'admin'; sentence: string }
   | { kind: 'support'; sentence: string }
@@ -43,14 +44,22 @@ function joinWithAnd(items: string[]): string {
   return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
+export function siteNeedsDoiSetup(issues: DepositIssue[]): boolean {
+  return issues.some((issue) => issue.code === 'site_not_active');
+}
+
 /**
  * The DOI row's copy for a blocked deposit. Site setup hides the rest, and so do a kind that
  * cannot receive DOIs and a missing or invalid journal setup: until those are fixed, fixing the
  * submission doesn't unblock anything.
  */
 export function describeDoiBlockers(issues: DepositIssue[]): DoiBlockers {
-  if (issues.some((issue) => issue.code === 'site_not_active')) {
-    return { kind: 'setup', sentence: 'DOIs are not set up for this site.', action: 'Set up DOIs' };
+  if (siteNeedsDoiSetup(issues)) {
+    return {
+      kind: 'site_setup',
+      sentence: 'DOIs aren’t set up for this site yet.',
+      action: 'Set up DOIs for this site (one-time)',
+    };
   }
   if (issues.some((issue) => issue.code === 'kind_not_eligible')) {
     return { kind: 'admin', sentence: ASK_ADMIN_FOR_KIND };

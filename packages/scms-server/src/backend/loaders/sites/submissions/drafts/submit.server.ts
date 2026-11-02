@@ -6,7 +6,7 @@ import {
   type CategorizeCheck,
   type CategorizeChoice,
   type ClientExtension,
-} from '@curvenote/scms-core';
+} from '@curvenote/scms-core/server';
 import { uuidv7 } from 'uuidv7';
 import { getPrismaClient } from '../../../../prisma.server.js';
 import type { SiteContext } from '../../../../context.site.server.js';
@@ -14,34 +14,26 @@ import { userCanSubmitToSite } from '../../../../scopes.helpers.server.js';
 import { dbGetWorkflowForCollection } from '../../../../../workflow/utils.server.js';
 import { notifyNewSubmissionCreated } from '../create.server.js';
 import { dbUpdateDraftVersion, getOwnedFormDraft, type FormDraft } from './access.server.js';
-import { dbCheckCategorizeChoice, type DraftChoice } from './categorize.server.js';
+import { dbCheckCategorizeChoice } from './categorize.server.js';
 import { submitRevision } from './submitRevision.server.js';
 
 type SubmitDraftWrite = Required<CategorizeChoice> & {
-  submissionVersionId: string;
-  submissionId: string;
+  draft: FormDraft;
   status: string;
   userId: string;
 };
 
-async function dbSubmitDraft({
-  submissionVersionId,
-  submissionId,
-  collectionId,
-  kindId,
-  status,
-  userId,
-}: SubmitDraftWrite) {
+async function dbSubmitDraft({ draft, collectionId, kindId, status, userId }: SubmitDraftWrite) {
   const prisma = await getPrismaClient();
   const now = formatDate();
   await prisma.$transaction(async (tx) => {
-    const { work_version_id } = await dbUpdateDraftVersion(tx, submissionVersionId, {
+    const { work_version_id } = await dbUpdateDraftVersion(tx, draft, {
       status,
       date_created: now,
       date_modified: now,
     });
     await tx.submission.update({
-      where: { id: submissionId },
+      where: { id: draft.submission.id },
       data: {
         collection_id: collectionId,
         kind_id: kindId,
@@ -50,7 +42,7 @@ async function dbSubmitDraft({
       },
     });
     await tx.activity.updateMany({
-      where: { submission_version_id: submissionVersionId, activity_type: 'NEW_SUBMISSION' },
+      where: { submission_version_id: draft.id, activity_type: 'NEW_SUBMISSION' },
       data: { date_created: now, date_modified: now, kind_id: kindId, work_version_id },
     });
     await tx.activity.create({
@@ -60,8 +52,8 @@ async function dbSubmitDraft({
         date_modified: now,
         activity_by_id: userId,
         activity_type: ActivityType.SUBMISSION_VERSION_STATUS_CHANGE,
-        submission_id: submissionId,
-        submission_version_id: submissionVersionId,
+        submission_id: draft.submission.id,
+        submission_version_id: draft.id,
         status,
       },
       select: { id: true },
@@ -93,18 +85,19 @@ async function submitFirstDraft(
   ctx: SiteContext,
   extensions: ClientExtension[],
   draft: FormDraft,
-  choice: CategorizeChoice,
   userId: string,
 ): Promise<CategorizeCheck> {
-  const check = await dbCheckCategorizeChoice(ctx.site.id, choice);
+  const check = await dbCheckCategorizeChoice(ctx.site.id, {
+    collectionId: draft.submission.collection_id,
+    kindId: draft.submission.kind_id,
+  });
   if (!check.ok) {
     return check;
   }
   const workflow = await dbGetWorkflowForCollection(ctx, check.choice.collectionId, extensions);
   await dbSubmitDraft({
     ...check.choice,
-    submissionVersionId: draft.id,
-    submissionId: draft.submission.id,
+    draft,
     status: workflow.initialState,
     userId,
   });
@@ -119,7 +112,7 @@ async function submitFirstDraft(
 export async function submit(
   ctx: SiteContext,
   extensions: ClientExtension[],
-  { submissionVersionId, ...choice }: DraftChoice,
+  submissionVersionId: string,
 ): Promise<CategorizeCheck> {
   const user = ctx.user;
   if (!user) {
@@ -132,5 +125,5 @@ export async function submit(
   if (draft.revision) {
     return submitRevision(ctx, extensions, draft, user.id);
   }
-  return submitFirstDraft(ctx, extensions, draft, choice, user.id);
+  return submitFirstDraft(ctx, extensions, draft, user.id);
 }

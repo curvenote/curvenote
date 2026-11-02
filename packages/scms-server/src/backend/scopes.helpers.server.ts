@@ -1,6 +1,6 @@
 import type { WorkRole } from '@curvenote/scms-db';
 import type { UserDBO, UserWithRolesDBO } from './db.types.js';
-import { site as siteScope, system } from '@curvenote/scms-core';
+import { site as siteScope, system } from '@curvenote/scms-core/server';
 import {
   hasSiteScope,
   hasWorkScope,

@@ -4,6 +4,7 @@ import { cn } from '../../utils/cn.js';
 export interface AlertProps {
   type: 'info' | 'success' | 'warning' | 'error' | 'neutral';
   message: string | React.ReactNode;
+  action?: React.ReactNode;
   size?: 'normal' | 'compact';
   numbered?: number;
   className?: string;
@@ -47,7 +48,14 @@ const typeStyles = {
   },
 };
 
-export function SimpleAlert({ type, message, size = 'normal', numbered, className }: AlertProps) {
+export function SimpleAlert({
+  type,
+  message,
+  action,
+  size = 'normal',
+  numbered,
+  className,
+}: AlertProps) {
   const style = typeStyles[type];
   const Icon = style.icon;
 
@@ -65,6 +73,7 @@ export function SimpleAlert({ type, message, size = 'normal', numbered, classNam
   };
 
   const currentSize = sizeStyles[size];
+  const text = <span className={cn(style.text, currentSize.text)}>{message}</span>;
 
   return (
     <div
@@ -101,7 +110,14 @@ export function SimpleAlert({ type, message, size = 'normal', numbered, classNam
           aria-hidden="true"
         />
       )}
-      <span className={cn(style.text, currentSize.text)}>{message}</span>
+      {action ? (
+        <div className="flex flex-wrap flex-1 gap-3 justify-between items-center">
+          {text}
+          <div className="not-prose">{action}</div>
+        </div>
+      ) : (
+        text
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import type { Context } from '@curvenote/scms-core';
-import { error401, error404, httpError } from '@curvenote/scms-core';
+import { error401, error404, httpError } from '@curvenote/scms-core/server';
 import { createSessionToken, verifySessionToken } from '../../sign.tokens.server.js';
 import {
   dbGetUser,

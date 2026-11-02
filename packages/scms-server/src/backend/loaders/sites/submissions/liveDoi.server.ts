@@ -1,4 +1,4 @@
-import { LIVE_DOI_REGISTRATION_STATUSES } from '@curvenote/scms-core';
+import { LIVE_DOI_REGISTRATION_STATUSES } from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../../../prisma.server.js';
 
 export async function dbGetSubmissionVersionLiveDoi(

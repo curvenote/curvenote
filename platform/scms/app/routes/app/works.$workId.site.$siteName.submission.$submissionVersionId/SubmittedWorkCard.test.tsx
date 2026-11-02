@@ -54,4 +54,22 @@ describe('SubmittedWorkCard', () => {
   it('says there are no files for a version that holds something other than MyST', () => {
     expect(render({ contains: ['meca'] })).toContain('No files in this version');
   });
+
+  it('names the work version as submitted by default', () => {
+    expect(render({ contains: [] })).toContain('Submitted work · v1');
+  });
+
+  it('names the work version with the label it is given', () => {
+    const html = renderToStaticMarkup(
+      <SubmittedWorkCard
+        workVersion={{ id: 'wv_1', work_id: 'wrk_fgfr', title: 'FGFR2/3 inhibitors' } as never}
+        versionNumber={3}
+        label="Work"
+        doi={null}
+        publishedArticleUrl={null}
+      />,
+    );
+    expect(html).toContain('Work · v3');
+    expect(html).not.toContain('Submitted work');
+  });
 });

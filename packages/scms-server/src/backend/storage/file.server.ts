@@ -2,7 +2,7 @@
 /* eslint-disable no-underscore-dangle */
 /* eslint-disable import/no-cycle */
 import { Readable } from 'stream';
-import { httpError } from '@curvenote/scms-core';
+import { httpError } from '@curvenote/scms-core/server';
 import type { StorageBackend } from './backend.server.js';
 import { KnownBuckets } from './constants.server.js';
 import type { FileMetadata, SignedUploadResult } from '../../modules/storage/types.js';

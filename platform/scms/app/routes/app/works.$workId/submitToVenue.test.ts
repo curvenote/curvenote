@@ -53,6 +53,13 @@ describe('buildSubmitToVenue', () => {
     ]);
   });
 
+  it('does not mark a venue that only has a CLI preview of the sent version', () => {
+    const v2Preview = { ...v2, submissionVersions: [sentTo('neuro-letters', 'INCOMPLETE')] };
+    const { sites } = buildSubmitToVenue([v2Preview], [site('neuro-letters', 'Neuro Letters')]);
+
+    expect(sites[0]?.alreadySubmitted).toBe(false);
+  });
+
   it('reads the light and dark logos from the site metadata', () => {
     const { sites } = buildSubmitToVenue(
       [v2],

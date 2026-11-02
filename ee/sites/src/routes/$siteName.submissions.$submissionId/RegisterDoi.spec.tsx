@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 vi.mock('react-router', () => ({
   Await: () => null,
-  Link: ({ children }: { children?: ReactNode }) => <a>{children}</a>,
+  Link: ({ children, to }: { children?: ReactNode; to?: string }) => <a href={to}>{children}</a>,
   useFetcher: () => ({
     state: 'idle',
     data: undefined,
@@ -50,6 +50,31 @@ const ready: Extract<DoiReadiness, { kind: 'ready' }> = {
 const disabledRegister = /<button[^>]*disabled=""[^>]*>.*Register DOI<\/button>/;
 
 describe('RegisterDoiState', () => {
+  const notSetUp: DoiReadiness = { kind: 'blocked', issues: [blocking('site_not_active')] };
+  const setupUrl = '/app/sites/opennotes/doi?submission=s1';
+
+  it('offers an admin the one-time site setup when DOIs are not set up', () => {
+    const html = renderToStaticMarkup(
+      <RegisterDoiState
+        readiness={notSetUp}
+        resolvesTo="the work"
+        siteTitle="OpenNotes Journal"
+        setupUrl={setupUrl}
+        canRegister
+      />,
+    );
+    expect(html).toContain('DOIs aren’t set up for this site yet.');
+    expect(html).toContain('Set up DOIs for this site (one-time)');
+    expect(html).toContain(`href="${setupUrl}"`);
+  });
+
+  it('tells someone who cannot set DOIs up only that they are not set up, without a warning', () => {
+    const html = render(notSetUp, false);
+    expect(html).toContain('DOIs aren’t set up for this site yet.');
+    expect(html).not.toContain('Set up DOIs for this site');
+    expect(html).not.toMatch(/lucide-(triangle-alert|alert-triangle)/);
+  });
+
   it('asks to publish a submission that is not published yet', () => {
     expect(render({ kind: 'not_published' })).toContain(
       'Publish this submission to register a DOI.',
@@ -100,6 +125,16 @@ describe('RegisterDoiState', () => {
     expect(html).toContain('Not registered');
     expect(html).toContain('Register DOI');
     expect(html).not.toMatch(disabledRegister);
+  });
+
+  it('says a ready work is ready to register, with Register DOI as the primary action', () => {
+    const html = render(ready);
+    expect(html).toContain('Ready to register with Crossref');
+    expect(html).toMatch(/<button[^>]*class="[^"]*bg-primary[^"]*"[^>]*>.*Register DOI<\/button>/);
+  });
+
+  it('does not say a work is ready when the viewer cannot register it', () => {
+    expect(render(ready, false)).not.toContain('Ready to register with Crossref');
   });
 
   it('offers Register DOI when the kind can be turned on with a ready type', () => {

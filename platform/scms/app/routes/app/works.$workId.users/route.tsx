@@ -61,12 +61,7 @@ export default function Users({ loaderData }: Route.ComponentProps) {
   const { users, canUpdateUsers } = loaderData;
 
   return (
-    <PageFrame
-      title="Users"
-      subtitle="Who can access this work?"
-      className="max-w-none"
-      breadcrumbs={breadcrumbs}
-    >
+    <PageFrame title="Users" subtitle="Who can access this work?" breadcrumbs={breadcrumbs}>
       <div className="flex flex-col space-y-5">
         {canUpdateUsers ? (
           <div>

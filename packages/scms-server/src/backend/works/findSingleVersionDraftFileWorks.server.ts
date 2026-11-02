@@ -1,4 +1,4 @@
-import { WorkContents } from '@curvenote/scms-core';
+import { WorkContents } from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../prisma.server.js';
 
 /**

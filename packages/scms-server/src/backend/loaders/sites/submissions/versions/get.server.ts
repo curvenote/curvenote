@@ -5,7 +5,7 @@ import { signPrivateUrls } from '../../../../sign.private.server.js';
 import type { SiteContext } from '../../../../context.site.server.js';
 import { getPrismaClient } from '../../../../prisma.server.js';
 import { submissionVersionForSiteWorkSelect } from '../../../../prisma.selects.server.js';
-import { coerceToObject, error404 } from '@curvenote/scms-core';
+import { coerceToObject, error404 } from '@curvenote/scms-core/server';
 import type { ModifiedSiteWorkDTO } from '../published/get.server.js';
 import { formatSiteWorkDTO } from '../published/get.server.js';
 import { formatSubmissionKindSummaryDTO } from '../../kinds/get.server.js';

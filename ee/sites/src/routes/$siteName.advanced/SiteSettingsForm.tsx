@@ -53,7 +53,7 @@ export function SiteSettingsForm({
   };
 
   return (
-    <primitives.Card lift className="max-w-4xl px-6 py-4 space-y-4" validateUsing={fetcher}>
+    <primitives.Card lift className="px-6 py-4 space-y-4" validateUsing={fetcher}>
       <h2>Site Settings</h2>
       <p className="text-sm font-light">Configure core settings for your site.</p>
 

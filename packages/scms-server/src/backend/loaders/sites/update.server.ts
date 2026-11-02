@@ -3,7 +3,7 @@ import { formatDate } from '@curvenote/common';
 import { getPrismaClient } from '../../prisma.server.js';
 import { ActivityType } from '@curvenote/scms-db';
 import type { SiteContext } from '../../context.site.server.js';
-import { error401, error404 } from '@curvenote/scms-core';
+import { error401, error404 } from '@curvenote/scms-core/server';
 import { formatSiteWithContentDTO } from './get.server.js';
 
 export async function dbUpdateSiteContent(userId: string, name: string, content: string) {

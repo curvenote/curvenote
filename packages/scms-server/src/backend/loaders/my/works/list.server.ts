@@ -3,7 +3,7 @@ import type { WorksDTO } from '@curvenote/common';
 import type { Context } from '../../../context.server.js';
 import { getPrismaClient } from '../../../prisma.server.js';
 import type { UserDBO } from '../../../db.types.js';
-import { error401, error404 } from '@curvenote/scms-core';
+import { error401, error404 } from '@curvenote/scms-core/server';
 import { formatWorkDTO, getCanonicalOrLatestVersion } from '../../works/get.server.js';
 import { siteWorkWorkVersionSelect } from '../../../prisma.selects.server.js';
 

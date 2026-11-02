@@ -17,7 +17,7 @@ import {
   WorkContents,
   TrackEvent,
   scopes,
-} from '@curvenote/scms-core';
+} from '@curvenote/scms-core/server';
 import { userHasScope } from './scopes.helpers.server.js';
 import { draftUploadVersionContains, mergeWorkContains } from './loaders/works/contains.server.js';
 import { uuidv7 } from 'uuidv7';

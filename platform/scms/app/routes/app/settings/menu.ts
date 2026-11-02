@@ -26,7 +26,7 @@ export function buildMenu(basePath: string, userScopes: string[]): ServerSideMen
   if (hasScope(scopes.app.settings.tokens.read)) {
     menus.push({
       name: 'settings.tokens',
-      label: 'My Tokens',
+      label: 'API tokens',
       url: `${basePath}/tokens`,
     });
   }

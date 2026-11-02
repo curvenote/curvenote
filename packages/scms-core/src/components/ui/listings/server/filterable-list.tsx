@@ -53,7 +53,7 @@ export function FilterableList<T>({
 }: FilterableListProps<T>) {
   return (
     <ListErrorBoundary>
-      <div className={`container mx-auto max-w-6xl ${className}`}>
+      <div className={className}>
         {error && (
           <div className="p-4 mb-6 bg-red-50 rounded-lg border border-red-200 dark:bg-red-900/20">
             <div className="text-red-700 dark:text-red-400">

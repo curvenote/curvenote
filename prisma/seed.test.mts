@@ -79,6 +79,16 @@ async function main() {
     },
   });
 
+  await prisma.userToken.create({
+    data: {
+      id: '01a1827e-8b19-73d2-8713-e767d9f86080',
+      user_id: userTwo.id,
+      description: 'CLI smoke test',
+      date_created: dateOneString,
+      date_modified: dateOneString,
+    },
+  });
+
   for (const [role, scopes] of Object.entries(DEFAULT_SYSTEM_ROLE_SCOPES) as [
     SystemRole,
     string[],

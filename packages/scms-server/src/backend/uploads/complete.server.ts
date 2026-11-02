@@ -2,7 +2,7 @@ import { formatDate } from '@curvenote/common';
 import { data as dataResponse } from 'react-router';
 import type { UploadFileInfo } from '@curvenote/common';
 import { safeWorkVersionJsonUpdate, safeSiteDataUpdate } from '../occ.server.js';
-import { TrackEvent, coerceToObject, generateUniqueFileLabel } from '@curvenote/scms-core';
+import { TrackEvent, coerceToObject, generateUniqueFileLabel } from '@curvenote/scms-core/server';
 import { makeDefaultWorkVersionMetadata } from '../../schemas/work-version/index.js';
 import type { FileMetadataSection } from '@curvenote/scms-core';
 import pLimit from 'p-limit';

@@ -5,7 +5,12 @@ import {
   activityWorkVersionRefSelect,
   submissionVersionForListSelect,
 } from '../../../prisma.selects.server.js';
-import { coerceToObject, makePaginationLinks, resolveSiteWorkDoi } from '@curvenote/scms-core';
+import {
+  coerceToObject,
+  makePaginationLinks,
+  resolveSiteWorkDoi,
+  UNFINISHED_VERSION_STATUSES,
+} from '@curvenote/scms-core/server';
 import type { Prisma } from '@curvenote/scms-db';
 import { formatAuthorDTO } from '../../../format.server.js';
 import { findImportantVersions } from './utils.server.js';
@@ -15,18 +20,19 @@ import type { ClientExtension, WorkflowTransition } from '@curvenote/scms-core';
 
 export type DbListSubmissionsOpts = {
   /**
-   * When true (e.g. /my/submissions?drafts=true), include submissions whose versions are all DRAFT.
+   * When true (e.g. /my/submissions?drafts=true), include submissions whose versions are all
+   * unfinished (DRAFT or INCOMPLETE).
    * @default false
    */
   includeDraftOnlySubmissions?: boolean;
 };
 
-/** Submissions whose every version is DRAFT — excluded from list queries unless opted out. */
+/** Submissions whose every version is unfinished — excluded from list queries unless opted out. */
 const submissionWhereDraftOnlyExclusion: Prisma.SubmissionWhereInput = {
   NOT: {
     versions: {
       every: {
-        status: 'DRAFT',
+        status: { in: UNFINISHED_VERSION_STATUSES },
       },
     },
   },

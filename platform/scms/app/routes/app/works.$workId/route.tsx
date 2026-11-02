@@ -46,7 +46,7 @@ import {
   resolveDraftResumePath,
   resolveExtensionTimelineDescriptors,
   getEnabledExtensionConfigs,
-  getDefaultFormTemplate,
+  getSiteFormTemplate,
 } from '@curvenote/scms-core';
 import { buildMenu } from './menu';
 import {
@@ -108,9 +108,9 @@ const WorkActionIntentSchema = zfd.formData({
 
 type WorkContext = Awaited<ReturnType<typeof withSecureWorkContext>>;
 
-function draftPermission(ctx: WorkContext): DraftPermission {
+function draftPermission(ctx: WorkContext, siteName: string): DraftPermission {
   return {
-    form: getDefaultFormTemplate(ctx.$config, extensions),
+    form: getSiteFormTemplate(ctx.$config, serverExtensions, siteName),
     canFinishDraft: userHasWorkScope(ctx.user, scopes.work.id.submissions.submit, ctx.work.id),
   };
 }
@@ -403,7 +403,7 @@ export async function action(args: ActionFunctionArgs) {
 
         return submitWorkVersionToSite(
           {
-            ...draftPermission(ctx),
+            ...draftPermission(ctx, siteName),
             findExistingSubmission: () =>
               dbFindSubmissionForSubmit(tx, ctx.work.id, site.id, selectedVersion.id),
           },
@@ -644,7 +644,7 @@ export const loader = async (args: LoaderFunctionArgs) => {
   );
   const offer = {
     workSubmittedSiteIds: new Set(submissions.map((submission) => submission.site_id)),
-    refusesCentralSubmit: opensDraftItCannotFinish(draftPermission(ctx)),
+    refusesCentralSubmit: (name: string) => opensDraftItCannotFinish(draftPermission(ctx, name)),
     submitsThroughExtension: (name: string) =>
       resolveSubmitToSiteExtension(serverExtensions, name) != null,
   };

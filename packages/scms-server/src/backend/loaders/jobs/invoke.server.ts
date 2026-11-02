@@ -1,5 +1,5 @@
 import type { Context } from '../../context.server.js';
-import { httpError, KnownJobTypes } from '@curvenote/scms-core';
+import { httpError, KnownJobTypes } from '@curvenote/scms-core/server';
 import { formatJobDTO } from './get.server.js';
 import type { CreateJob, JobRegistration } from '@curvenote/scms-core';
 import { getHandlers } from '../../jobs/handlers/index.js';

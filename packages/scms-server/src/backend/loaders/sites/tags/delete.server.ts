@@ -1,4 +1,4 @@
-import { httpError } from '@curvenote/scms-core';
+import { httpError } from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../../../prisma.server.js';
 
 export type DeleteSiteTagParams = {

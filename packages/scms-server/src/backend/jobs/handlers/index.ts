@@ -7,7 +7,7 @@ import { unpublishHandler } from './unpublish.server.js';
 import type { Context } from '../../context.server.js';
 import type { CreateJob, JobRegistration } from '@curvenote/scms-core';
 import type { StorageBackend } from '../../storage/index.js';
-import { KnownJobTypes } from '@curvenote/scms-core';
+import { KnownJobTypes } from '@curvenote/scms-core/server';
 
 export type JobHandler = (
   ctx: Context,

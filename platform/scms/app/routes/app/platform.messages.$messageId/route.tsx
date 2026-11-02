@@ -100,7 +100,6 @@ export default function MessageDetailPage({ loaderData }: Route.ComponentProps) 
     <PageFrame
       title="Message Details"
       description={`Details for message ${message.id}`}
-      className="mx-auto max-w-screen-lg"
       breadcrumbs={breadcrumbs}
     >
       <div className="space-y-6">

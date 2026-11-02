@@ -20,7 +20,7 @@ import {
   AnalyticsContext,
   addSegmentAnalytics,
 } from '../../../backend/services/analytics/segment.server.js';
-import { TrackEvent } from '@curvenote/scms-core';
+import { TrackEvent } from '@curvenote/scms-core/server';
 
 function convertGoogleProfileToFirebaseGoogleProfile(
   profile: GoogleProfile,

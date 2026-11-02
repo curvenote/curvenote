@@ -1,5 +1,10 @@
 import type { ClientExtension } from '@curvenote/scms-core';
-import { error401, TrackEvent, asSiteSubmissionUrl, asSiteWorkUrl } from '@curvenote/scms-core';
+import {
+  error401,
+  TrackEvent,
+  asSiteSubmissionUrl,
+  asSiteWorkUrl,
+} from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../../../../prisma.server.js';
 import { formatSubmissionVersionDTO } from './get.server.js';
 import { formatDate, normalizeExplicitTags } from '@curvenote/common';

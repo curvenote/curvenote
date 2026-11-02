@@ -1,5 +1,19 @@
 # curvenote
 
+## 0.18.2
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - `curvenote submission list` prints the submission's kind name instead of `[object Object]`, and its active version's status, in a row now called `Active Version Status`, instead of `undefined`. The published rows read the published version and the submission's publication date, so a published submission shows `Published? Yes` again. The published version's date row is called `Published Version Submitted`, since it shows when that version was submitted, not when it was published. A date-only publication date prints as that day, with no time, in any time zone.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - `@curvenote/common` exports `UNFINISHED_VERSION_STATUSES` (DRAFT and INCOMPLETE) and `isUnfinishedVersionStatus`, and `@curvenote/scms-core` re-exports both. `curvenote submit` skips INCOMPLETE submissions like DRAFT ones when choosing one to update, since CLI previews (`--draft`) are now saved as INCOMPLETE.
+
+- Updated dependencies:
+  - @curvenote/common@0.11.1
+  - @curvenote/cli-plugin@0.18.2
+  - @curvenote/check-definitions@0.18.2
+  - @curvenote/check-implementations@0.18.2
+
 ## 0.18.1
 
 ### Patch Changes

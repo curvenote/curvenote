@@ -2,6 +2,7 @@ import { selectors } from 'myst-cli';
 import chalk from 'chalk';
 import { format } from 'date-fns';
 import inquirer from 'inquirer';
+import { isUnfinishedVersionStatus } from '@curvenote/common';
 import type {
   CollectionDTO,
   CollectionListingDTO,
@@ -422,18 +423,22 @@ export async function getAllSubmissionsThatICanSeeUsingKey(
   }
 
   // TODO we can remove this additional filtering once the `/my/submissions?key=` API endpoint filters out drafts by default
-  const draftSubmissions = submissions.filter((submission) => submission.status === 'DRAFT');
+  const draftSubmissions = submissions.filter((submission) =>
+    isUnfinishedVersionStatus(submission.status),
+  );
   if (draftSubmissions.length > 0) {
     session.log.debug(`Ignoring ${plural('%s draft submission(s)', draftSubmissions)}`);
   }
-  return submissions.filter((submission) => submission.status !== 'DRAFT');
+  return submissions.filter((submission) => !isUnfinishedVersionStatus(submission.status));
 }
 
 export async function getSubmissionToUpdate(
   session: ISession,
   submissions: SubmissionsListItemDTO[],
 ) {
-  const nonDraftSubmissions = submissions.filter((submission) => submission.status !== 'DRAFT');
+  const nonDraftSubmissions = submissions.filter(
+    (submission) => !isUnfinishedVersionStatus(submission.status),
+  );
   if (nonDraftSubmissions.length === 0) {
     session.log.debug('existing submission not found');
     return;

@@ -1,0 +1,62 @@
+{
+  "name": "@curvenote/check-ui",
+  "version": "2.2.1",
+  "private": true,
+  "description": "UI Components for Curvenote checks",
+  "author": "Steve Purves <steve@curvenote.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/curvenote/curvenote.git",
+    "directory": "packages/check-ui"
+  },
+  "type": "module",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=16"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "typecheck": "tsc --noEmit",
+    "compile": "bun run typecheck",
+    "lint": "eslint \"src/**/*.ts*\" -c ./.eslintrc.cjs",
+    "lint:format": "prettier --check \"src/**/*.{ts,tsx,md}\"",
+    "test": "vitest run",
+    "test:watch": "vitest watch",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@curvenote/check-definitions": "^0.18.0",
+    "@curvenote/check-implementations": "^0.18.0",
+    "@curvenote/common": "^0.11.0",
+    "@curvenote/render-base": "^2.2.1",
+    "@heroicons/react": "^2.1.5",
+    "@radix-ui/react-collapsible": "^1.1.0",
+    "@radix-ui/react-hover-card": "^1.1.2",
+    "classnames": "^2.5.1",
+    "date-fns": "^3.6.0",
+    "swr": "^2.2.4"
+  },
+  "peerDependencies": {
+    "react": "^16.8 || ^17.0 || ^18.0 || ^19.0",
+    "react-dom": "^16.8 || ^17.0 || ^18.0 || ^19.0"
+  },
+  "devDependencies": {
+    "@curvenote/tsconfig": "workspace:*",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.4",
+    "vitest": "^4.0.16"
+  }
+}

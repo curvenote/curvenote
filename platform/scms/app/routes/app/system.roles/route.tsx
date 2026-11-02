@@ -90,7 +90,6 @@ export default function RolesPage({ loaderData }: Route.ComponentProps) {
     <PageFrame
       title="Role Management"
       subtitle="Create and manage custom roles with specific permissions"
-      className="mx-auto max-w-screen-lg"
       breadcrumbs={breadcrumbs}
     >
       <ui.Tabs defaultValue="custom-roles" className="space-y-2">

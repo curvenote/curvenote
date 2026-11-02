@@ -1,101 +1,111 @@
-import { data } from 'react-router';
 import { z } from 'zod';
 import { zfd } from 'zod-form-data';
-import { dbCreateUserToken, dtoUserToken } from './db.server';
 import { TrackEvent } from '@curvenote/scms-core';
-import { createUserToken, SlackEventType } from '@curvenote/scms-server';
-import { type SecureContext } from '@curvenote/scms-server';
+import {
+  createUserToken,
+  SlackEventType,
+  withValidFormData,
+  type SecureContext,
+} from '@curvenote/scms-server';
+import { dbCreateUserToken, dbDeleteUserTokens, dbListUserTokens, dtoUserToken } from './db.server';
+import { EXPIRY_VALUES, NAME_MAX, expiresAt, normalizeName } from './tokens';
 
-const CreateUserTokenObject = {
-  description: zfd.text(z.string().trim()),
-  expiry: zfd.text(
-    z.union([
-      z.literal('NEVER'),
-      z.literal('FIVE_MINUTES'),
-      z.literal('ONE_DAY'),
-      z.literal('SEVEN_DAYS'),
-      z.literal('THIRTY_DAYS'),
-      z.literal('SIXTY_DAYS'),
-      z.literal('NINETY_DAYS'),
-      z.literal('ONE_YEAR'),
-    ]),
+const errorFields = { type: 'general' };
+
+export const CreateUserTokenSchema = zfd.formData({
+  description: zfd.text(
+    z
+      .string({ error: 'Give the token a name.' })
+      .trim()
+      .min(1, 'Give the token a name.')
+      .max(NAME_MAX, `Use at most ${NAME_MAX} characters for the name.`),
   ),
-};
+  expiry: zfd.text(z.enum(EXPIRY_VALUES, 'Choose an expiration.')),
+});
 
-export function tokenExpiryToDays(expiry?: string) {
-  switch (expiry) {
-    case 'FIVE_MINUTES':
-      return (5 * 60) / 24 / 3600;
-    case 'ONE_DAY':
-      return 1;
-    case 'SEVEN_DAYS':
-      return 7;
-    case 'THIRTY_DAYS':
-      return 30;
-    case 'SIXTY_DAYS':
-      return 60;
-    case 'NINETY_DAYS':
-      return 90;
-    case 'ONE_YEAR':
-      return 365;
-    default:
-      return undefined;
-  }
-}
-
-export function tokenExpiryToTimestamp(expiry?: string) {
-  const days = tokenExpiryToDays(expiry);
-  if (!days) return undefined;
-  return Date.now() + days * 24 * 3600 * 1000;
-}
+export const DeleteUserTokensSchema = zfd.formData({
+  tokenId: zfd.repeatable(z.array(zfd.text()).min(1, 'Choose a token to remove.')),
+});
 
 export async function actionCreateUserToken(ctx: SecureContext, formData: FormData) {
-  const userId = ctx.user.id;
-  const CreateUserTokenSchema = zfd.formData(CreateUserTokenObject);
-  let payload;
-  try {
-    payload = CreateUserTokenSchema.parse(Object.fromEntries(formData));
-  } catch (error: any) {
-    console.error(`Invalid form data ${error}`);
-    return data({ error: error.message }, { status: 422 });
-  }
-  const { description, expiry } = payload;
-  const timestampExpires = tokenExpiryToTimestamp(expiry);
-  const dateExpires = timestampExpires ? new Date(timestampExpires).toISOString() : undefined;
-  const token = await dbCreateUserToken(userId, description, dateExpires);
-  const signedToken = createUserToken(
-    ctx.user,
-    token.id,
-    ctx.$config.api.userTokenAudience,
-    ctx.$config.api.userTokenIssuer,
-    description,
-    ctx.$config.api.tokenConfigUrl,
-    ctx.$config.api.jwtSigningSecret,
-    timestampExpires ? timestampExpires / 1000 : undefined,
-  );
+  return withValidFormData(
+    CreateUserTokenSchema,
+    formData,
+    async ({ description, expiry }) => {
+      const userId = ctx.user.id;
+      const taken = await dbListUserTokens(userId);
+      if (taken.some((t) => normalizeName(t.description) === normalizeName(description))) {
+        throw new Error('You already have a token with this name. Choose a different one.');
+      }
 
-  // Send Slack notification for token creation
-  await ctx.sendSlackNotification({
-    eventType: SlackEventType.USER_TOKEN_CREATED,
-    message: `User token created by ${ctx.user.display_name || ctx.user.id}`,
-    user: ctx.user,
-    metadata: {
-      tokenId: token.id,
-      expiry: expiry,
-      ...(dateExpires ? { expiresAt: dateExpires } : {}),
+      const expires = expiresAt(expiry);
+      const dateExpires = expires?.toISOString();
+      const token = await dbCreateUserToken(userId, description, dateExpires);
+      const signedToken = createUserToken(
+        ctx.user,
+        token.id,
+        ctx.$config.api.userTokenAudience,
+        ctx.$config.api.userTokenIssuer,
+        description,
+        ctx.$config.api.tokenConfigUrl,
+        ctx.$config.api.jwtSigningSecret,
+        expires ? expires.getTime() / 1000 : undefined,
+      );
+
+      // Send Slack notification for token creation
+      await ctx.sendSlackNotification({
+        eventType: SlackEventType.USER_TOKEN_CREATED,
+        message: `User token created by ${ctx.user.display_name || ctx.user.id}`,
+        user: ctx.user,
+        metadata: {
+          tokenId: token.id,
+          expiry: expiry,
+          ...(dateExpires ? { expiresAt: dateExpires } : {}),
+        },
+      });
+
+      await ctx.trackEvent(TrackEvent.USER_TOKEN_CREATED, {
+        tokenId: token.id,
+        description: description,
+        expiry: expiry,
+        expiresAt: dateExpires,
+      });
+
+      await ctx.analytics.flush();
+
+      return { token: signedToken, ...dtoUserToken(token) };
     },
-  });
+    { errorFields },
+  );
+}
 
-  await ctx.trackEvent(TrackEvent.USER_TOKEN_CREATED, {
-    tokenId: token.id,
-    description: description,
-    expiry: expiry,
-    expiresAt: dateExpires,
-  });
+/** Revokes one token, or deletes several expired ones, in one request. */
+export async function actionDeleteUserTokens(ctx: SecureContext, formData: FormData) {
+  return withValidFormData(
+    DeleteUserTokensSchema,
+    formData,
+    async ({ tokenId: tokenIds }) => {
+      const { count } = await dbDeleteUserTokens(ctx, tokenIds);
 
-  await ctx.analytics.flush();
+      if (count > 0) {
+        const by = ctx.user.display_name || ctx.user.id;
+        await ctx.sendSlackNotification({
+          eventType: SlackEventType.USER_TOKEN_DELETED,
+          message:
+            count === 1 ? `User token deleted by ${by}` : `${count} user tokens deleted by ${by}`,
+          user: ctx.user,
+          metadata: { tokenIds },
+        });
 
-  const dto = dtoUserToken(token);
+        for (const tokenId of tokenIds) {
+          await ctx.trackEvent(TrackEvent.USER_TOKEN_DELETED, { tokenId });
+        }
 
-  return { token: signedToken, ...dto };
+        await ctx.analytics.flush();
+      }
+
+      return { count };
+    },
+    { errorFields },
+  );
 }

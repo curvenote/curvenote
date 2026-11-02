@@ -1,5 +1,5 @@
 import { Prisma } from '@curvenote/scms-db';
-import { toExclusiveDateUpperBound } from '@curvenote/scms-core';
+import { toExclusiveDateUpperBound } from '@curvenote/scms-core/server';
 
 type DateRange = { from?: string; to?: string };
 

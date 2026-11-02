@@ -22,21 +22,48 @@ vi.mock('react-router', () => ({
 import { DoiEligibleKindsCard } from './DoiEligibleKindsCard.js';
 import type { EligibleKindDTO } from '../../backend/doi/types.js';
 
-function render(kinds: EligibleKindDTO[], journalTitle: string | null = null) {
+function render(
+  kinds: EligibleKindDTO[],
+  journalTitle: string | null = null,
+  articleKindId: string | null = null,
+) {
   return renderToStaticMarkup(
     <DoiEligibleKindsCard
       kinds={kinds}
       kindsUrl="/app/sites/science/kinds"
       journalTitle={journalTitle}
+      articleKindId={articleKindId}
     />,
   );
 }
 
 describe('DoiEligibleKindsCard', () => {
+  const post = { id: 'kind-post', title: 'Post', doiContentType: null, publishedCount: 5 };
+  const research = {
+    id: 'kind-article',
+    title: 'Research Article',
+    doiContentType: null,
+    publishedCount: 0,
+  };
+
+  it('marks the kind of the article setup was opened from', () => {
+    const html = render([post, research], null, 'kind-post');
+    expect(html).toContain('5 published · incl. this article');
+    expect(html.match(/incl\. this article/g)).toHaveLength(1);
+  });
+
+  it('marks no kind when setup was not opened from an article', () => {
+    expect(render([post, research])).not.toContain('incl. this article');
+  });
+
+  it('can be reached from the setup notice', () => {
+    expect(render([post])).toContain('id="doi-eligible-kinds"');
+  });
+
   it('shows each kind checked as saved, and links to the kinds settings', () => {
     const html = render([
-      { id: 'kind-article', title: 'Article', doiContentType: 'PREPRINT' },
-      { id: 'kind-blog', title: 'Blog', doiContentType: null },
+      { id: 'kind-article', title: 'Article', doiContentType: 'PREPRINT', publishedCount: 0 },
+      { id: 'kind-blog', title: 'Blog', doiContentType: null, publishedCount: 0 },
     ]);
     expect(html).toContain('Article');
     expect(html).toContain('Blog');
@@ -46,16 +73,23 @@ describe('DoiEligibleKindsCard', () => {
     expect(html).not.toContain('name="occ"');
   });
 
-  it('lays the kinds out under Submission Kind and DOI content type columns', () => {
-    const html = render([{ id: 'kind-article', title: 'Article', doiContentType: null }]);
+  it('lays the kinds out under Submission Kind, Published and DOI content type columns', () => {
+    const html = render([
+      { id: 'kind-post', title: 'Post', doiContentType: null, publishedCount: 5 },
+      { id: 'kind-article', title: 'Research Article', doiContentType: null, publishedCount: 0 },
+    ]);
     expect(html).toContain(
       'Choose which enabled Submission Kinds can receive DOIs and how they should be registered.',
     );
-    expect(html).toContain('Submission Kind</div>');
-    expect(html).toContain('DOI content type</div>');
-    expect(html).toContain(
-      'Newly enabled Submission Kinds will automatically appear here for review.',
-    );
+    expect(html).toMatch(/Submission Kind<\/div><div>Published<\/div><div>DOI content type<\/div>/);
+    expect(html).toContain('5 published');
+    expect(html).toContain('0 published');
+  });
+
+  it('says new kinds get no DOIs until checked, next to the kinds settings link', () => {
+    const html = render([]);
+    expect(html).toContain('New Submission Kinds don&#x27;t get DOIs until you check them here.');
+    expect(html).not.toContain('Newly enabled Submission Kinds');
   });
 
   it('says so when the site has no kinds', () => {
@@ -64,9 +98,19 @@ describe('DoiEligibleKindsCard', () => {
 
   it('shows one short notice, marks each flagged kind with an icon, and holds Save', () => {
     const html = render([
-      { id: 'kind-article', title: 'Article', doiContentType: 'JOURNAL_ARTICLE' },
-      { id: 'kind-example', title: 'Example Content', doiContentType: 'JOURNAL_ARTICLE' },
-      { id: 'kind-blog', title: 'Blog', doiContentType: 'PREPRINT' },
+      {
+        id: 'kind-article',
+        title: 'Article',
+        doiContentType: 'JOURNAL_ARTICLE',
+        publishedCount: 0,
+      },
+      {
+        id: 'kind-example',
+        title: 'Example Content',
+        doiContentType: 'JOURNAL_ARTICLE',
+        publishedCount: 0,
+      },
+      { id: 'kind-blog', title: 'Blog', doiContentType: 'PREPRINT', publishedCount: 0 },
     ]);
     const notice =
       'Journal Article needs a journal. Set one up, or choose another type for the marked Kinds.';
@@ -88,7 +132,14 @@ describe('DoiEligibleKindsCard', () => {
 
   it('does not flag Journal Article on a Journal Site', () => {
     const html = render(
-      [{ id: 'kind-article', title: 'Computational Article', doiContentType: 'JOURNAL_ARTICLE' }],
+      [
+        {
+          id: 'kind-article',
+          title: 'Computational Article',
+          doiContentType: 'JOURNAL_ARTICLE',
+          publishedCount: 0,
+        },
+      ],
       'Elemental Microscopy',
     );
     expect(html).not.toContain('needs a journal');

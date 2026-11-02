@@ -1,7 +1,10 @@
 import { data } from 'react-router';
 import type { Prisma } from '@curvenote/scms-db';
 import type { AuthorFieldMetadata, MystFrontmatterWithAuthors } from '@curvenote/scms-core';
-import { authorFieldToMystFrontmatter, deriveWorkVersionAuthors } from '@curvenote/scms-core';
+import {
+  authorFieldToMystFrontmatter,
+  deriveWorkVersionAuthors,
+} from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../prisma.server.js';
 
 /**

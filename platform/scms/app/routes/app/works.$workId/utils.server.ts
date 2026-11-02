@@ -1,7 +1,8 @@
+import { isUnfinishedVersionStatus } from '@curvenote/scms-core';
 import type { SubmissionWithVersionsAndSite, WorkVersionWithSubmissionVersions } from './types';
 
 export type GetUniqueSubmissionsOptions = {
-  /** When true, include submission versions with status DRAFT (default: false) */
+  /** When true, include unfinished submission versions, DRAFT or INCOMPLETE (default: false) */
   includeDrafts?: boolean;
 };
 
@@ -9,7 +10,7 @@ export type GetUniqueSubmissionsOptions = {
  * Get unique submissions from work versions using client side transformation
  *
  * @param versions
- * @param options.includeDrafts - when true, do not filter out DRAFT submission versions
+ * @param options.includeDrafts - when true, do not filter out unfinished submission versions
  * @returns an array of unique submissions, with their submission versions sorted by date_created descending
  */
 export function getUniqueSubmissions(
@@ -20,7 +21,7 @@ export function getUniqueSubmissions(
   const submissions: Record<string, SubmissionWithVersionsAndSite> = {};
   versions.forEach((v) => {
     v.submissionVersions.forEach((sv) => {
-      if (!includeDrafts && sv.status === 'DRAFT') return;
+      if (!includeDrafts && isUnfinishedVersionStatus(sv.status)) return;
       if (submissions[sv.submission_id]) {
         submissions[sv.submission_id].versions.push(sv);
       } else {

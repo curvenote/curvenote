@@ -1,4 +1,4 @@
-import { coerceToObject } from '@curvenote/scms-core';
+import { coerceToObject } from '@curvenote/scms-core/server';
 import { converterActivityFromPayload } from '../converterActivityFromPayload.server.js';
 
 /**

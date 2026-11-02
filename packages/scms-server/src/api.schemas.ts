@@ -1,5 +1,5 @@
 import type { ZodError, z } from 'zod';
-import { httpError } from '@curvenote/scms-core';
+import { httpError } from '@curvenote/scms-core/server';
 
 /**
  * Validates data against a Zod schema and returns the parsed result.

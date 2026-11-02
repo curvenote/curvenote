@@ -1,5 +1,3 @@
-import { PubSub } from '@google-cloud/pubsub';
-
 /** GCP Pub/Sub client targeting (topic id or full resource name, per @google-cloud/pubsub). */
 export type PubSubTarget = {
   projectId: string;
@@ -62,6 +60,9 @@ function buildPubSubPushBody(attributes: Record<string, string>, data?: Record<s
 }
 
 async function sendViaPubSub(spec: PubSubPayload): Promise<string> {
+  // Loaded on first publish: the Pub/Sub client brings in the gRPC stack, hundreds of files that
+  // would otherwise load on every cold start.
+  const { PubSub } = await import('@google-cloud/pubsub');
   const pubSubClient = new PubSub({
     projectId: spec.projectId,
     credentials: JSON.parse(spec.credentialsJson),

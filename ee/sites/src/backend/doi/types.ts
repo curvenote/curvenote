@@ -81,6 +81,7 @@ export type EligibleKindDTO = {
   id: string;
   title: string;
   doiContentType: DoiContentType | null;
+  publishedCount: number;
 };
 
 /** Values of `SiteDoiContainer.type`. A Site with no container row is a General Site. */

@@ -1,6 +1,6 @@
 import { data as dataResponse } from 'react-router';
 import { safeWorkVersionJsonUpdate } from '../occ.server.js';
-import { TrackEvent, coerceToObject } from '@curvenote/scms-core';
+import { TrackEvent, coerceToObject } from '@curvenote/scms-core/server';
 import type { FileMetadataSection } from '@curvenote/scms-core';
 import {
   makeDefaultWorkVersionMetadata,

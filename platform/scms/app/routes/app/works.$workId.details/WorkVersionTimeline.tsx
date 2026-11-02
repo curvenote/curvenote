@@ -17,6 +17,7 @@ import {
   compareWorkVersionsByDateCreatedDesc,
   WorkContents,
   buildExtensionTimelineEntriesForWorkVersion,
+  isUnfinishedVersionStatus,
 } from '@curvenote/scms-core';
 import type { WorkVersionForDetailsClient } from '../works.$workId/types';
 import type { WorkActivityRow, CheckServiceRunRow } from '../works.$workId/db.server';
@@ -276,7 +277,7 @@ function WorkVersionTimelineInner({
       {versionsByCreated.map((v) => {
         const submissionVersionsToShow = includeDrafts
           ? v.submissionVersions
-          : v.submissionVersions.filter((sv) => sv.status !== 'DRAFT');
+          : v.submissionVersions.filter((sv) => !isUnfinishedVersionStatus(sv.status));
         const activitiesForVersion = activities.filter((a) => a.work_version_id === v.id);
         const checkRunsForVersion = checkServiceRunsByWorkVersionId[v.id] ?? [];
         const versionLabel = `v${versionNumberByVersionId[v.id] ?? 0}`;

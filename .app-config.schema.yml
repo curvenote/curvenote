@@ -36,6 +36,25 @@ properties:
           secretKeyfile:
             type: string
             secret: true
+          emulator:
+            type: object
+            description: >-
+              Development only. Sign in against the Firebase Auth emulator (started by bun run dx:up)
+              instead of the Firebase project in clientConfig and secretKeyfile.
+            required:
+              - host
+              - projectId
+            properties:
+              host:
+                type: string
+                description: >-
+                  host:port of the Auth emulator, as both the server and the browser reach it. Use
+                  the same host name as the app (localhost:9099 for an app on localhost): Google
+                  sign-in redirects through the emulator, and the browser only hands the result
+                  back when both are on the same site.
+              projectId:
+                type: string
+                description: The emulator's project; a demo-* id never touches a real Firebase project
           adminLogin:
             type: boolean
             default: false

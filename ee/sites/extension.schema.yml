@@ -23,7 +23,6 @@ properties:
   crossref:
     type: object
     description: Crossref deposit system. Host is doi.crossref.org in production, test.crossref.org elsewhere.
-    required: [host, depositorEmail, password, prefix, role, resourceUrlBase]
     properties:
       host:
         type: string
@@ -50,7 +49,6 @@ properties:
   doiService:
     type: object
     description: The DOI service behind doi.curvenote.com. Each registered DOI is added to it so it resolves to its article.
-    required: [url, token]
     properties:
       url:
         type: string
@@ -63,8 +61,6 @@ properties:
     description: Video to display in the request site banner
     type: object
     additionalProperties: false
-    required:
-      - url
     properties:
       title:
         type: string
@@ -79,10 +75,6 @@ properties:
     description: Optional featured sites content to display on the sites page
     type: object
     additionalProperties: false
-    required:
-      - title
-      - description
-      - sites
     properties:
       title:
         type: string
@@ -96,10 +88,6 @@ properties:
         items:
           type: object
           additionalProperties: false
-          required:
-            - title
-            - url
-            - thumbnail
           properties:
             title:
               type: string

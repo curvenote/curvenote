@@ -10,11 +10,14 @@ import type {
   NewCheckJobResults,
 } from './types.js';
 import { tic } from 'myst-cli-utils';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import type { SubmissionDTO, SubmissionVersionDTO } from '@curvenote/common';
 import { getFromUrl, postToJournals, postToUrl } from '../utils/api.js';
 
 export function formatDate(date: string) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return format(parseISO(date), 'dd MMM, yyyy');
+  }
   return format(new Date(date), 'dd MMM, yyyy HH:mm:ss');
 }
 

@@ -3,7 +3,7 @@ import { formatDate, normalizeExplicitTags } from '@curvenote/common';
 import type { Context } from '../../../context.server.js';
 import type { CreateWorkVersion } from '../../../db.types.js';
 import { getPrismaClient } from '../../../prisma.server.js';
-import { error401, error404, isMystCdnContentSource, site } from '@curvenote/scms-core';
+import { error401, error404, isMystCdnContentSource, site } from '@curvenote/scms-core/server';
 import { dbGetWorkForUser, formatWorkDTO, getWorkFromSubmission } from '../get.server.js';
 import { getCreateWorkVersionDataFromMyst } from '../create.server.js';
 import { mergeWorkContains, resolveVersionContains } from '../contains.server.js';

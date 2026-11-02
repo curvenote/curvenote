@@ -1,6 +1,6 @@
 import type { Context } from './context.server.js';
 import type { MyUserDBO } from './db.types.js';
-import { error401, scopes } from '@curvenote/scms-core';
+import { error401, scopes } from '@curvenote/scms-core/server';
 import { userHasScope } from './scopes.helpers.server.js';
 import { throwRedirectOr401 } from '../utils.server.js';
 

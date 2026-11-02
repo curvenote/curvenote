@@ -6,7 +6,7 @@ import {
   type AnthropicClient,
   type Context,
 } from '@curvenote/scms-server';
-import { ExtractedMetadataSchema, type ExtractedMetadata } from '@curvenote/scms-core';
+import { ExtractedMetadataSchema, type ExtractedMetadata } from '@curvenote/scms-core/server';
 import type { FetchPreviewsResult } from '../preview/fetchPreviews.server.js';
 import { astContentToPlainText } from '../preview/fetchPreviews.server.js';
 

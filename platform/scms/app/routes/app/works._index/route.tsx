@@ -257,7 +257,7 @@ export default function MyWorks({ loaderData }: Route.ComponentProps) {
   const [upsellOpen, setUpsellOpen] = useState(false);
 
   const worksList = (
-    <div className="max-w-[900px]">
+    <div>
       {/* Works List Section without title when no tasks */}
       {error && <div className="p-2 my-2 text-red-600 bg-red-50">{error}</div>}
       {items && (
@@ -275,9 +275,9 @@ export default function MyWorks({ loaderData }: Route.ComponentProps) {
     <>
       <MainWrapper>
         <PageFrame
+          title={`My ${worksTitle}`}
           header={
             <FrameHeader
-              className="max-w-4xl"
               actionAlign="right"
               title={`My ${worksTitle}`}
               subtitle={`Manage your ${worksLabel}`}
@@ -292,7 +292,6 @@ export default function MyWorks({ loaderData }: Route.ComponentProps) {
             />
           }
           hasSecondaryNav={false}
-          className="max-w-[1600px] space-y-16"
         >
           {worksList}
         </PageFrame>

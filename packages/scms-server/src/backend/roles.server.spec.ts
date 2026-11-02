@@ -1,6 +1,6 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, test } from 'vitest';
-import { site, system, work } from '@curvenote/scms-core';
+import { site, system, work } from '@curvenote/scms-core/server';
 import { SiteRole, SystemRole, WorkRole } from '@curvenote/scms-db';
 import {
   DEFAULT_SYSTEM_ROLE_SCOPES,

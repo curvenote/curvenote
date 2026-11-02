@@ -169,7 +169,6 @@ export default function KindDetails({ loaderData }: { loaderData: LoaderData }) 
 
   return (
     <PageFrame
-      className="max-w-4xl"
       title={
         <>
           Edit Kind: <strong>{title}</strong>

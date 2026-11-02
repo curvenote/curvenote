@@ -5,7 +5,7 @@
 
 import type { Prisma } from '@curvenote/scms-db';
 import { getPrismaClient } from './prisma.server.js';
-import { httpError, delay } from '@curvenote/scms-core';
+import { httpError, delay } from '@curvenote/scms-core/server';
 
 // Model types that support OCC with metadata
 type ModelType =

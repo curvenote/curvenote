@@ -2,7 +2,7 @@ import { File } from './file.server.js';
 import { KnownBuckets } from './constants.server.js';
 import type { StorageBackend } from './backend.server.js';
 import type { Context } from '../context.server.js';
-import { httpError } from '@curvenote/scms-core';
+import { httpError } from '@curvenote/scms-core/server';
 
 export function splitUploadPathOrUrl(thePath: string) {
   const match = thePath.match(/.*(uploads)\/([A-Za-z0-9]+)\/([A-Za-z0-9-]+)/);

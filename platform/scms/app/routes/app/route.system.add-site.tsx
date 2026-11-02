@@ -323,7 +323,7 @@ export default function AddSite() {
         <SystemAdminBadge />
 
         <fetcher.Form ref={formRef} method="POST" onSubmit={handleSubmit}>
-          <div className="max-w-[1024px] flex flex-col space-y-4 my-4">
+          <div className="flex flex-col space-y-4 my-4">
             <primitives.Card className="p-6 space-y-4" validateUsing={fetcher}>
               <h2>Add a new site</h2>
               <p className="text-sm font-light text-muted-foreground">

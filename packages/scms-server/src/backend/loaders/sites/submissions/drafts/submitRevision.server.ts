@@ -12,7 +12,7 @@ async function dbSubmitRevision(draft: FormDraft, status: string, userId: string
   const prisma = await getPrismaClient();
   const now = formatDate();
   await prisma.$transaction(async (tx) => {
-    const { work_version_id } = await dbUpdateDraftVersion(tx, draft.id, {
+    const { work_version_id } = await dbUpdateDraftVersion(tx, draft, {
       status,
       date_created: now,
       date_modified: now,

@@ -6,7 +6,7 @@
  * /read-public token for lookup and search; otherwise falls back to unauthenticated read where allowed.
  */
 
-import { orcid } from '@curvenote/scms-core';
+import { orcid } from '@curvenote/scms-core/server';
 import { getConfig } from '../app-config.server.js';
 
 const ORCID_PUB_BASE = 'https://pub.orcid.org';

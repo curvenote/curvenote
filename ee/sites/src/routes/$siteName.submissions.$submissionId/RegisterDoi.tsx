@@ -77,6 +77,7 @@ export function RegisterDoiState({
   if (registrable) {
     return (
       <NotRegistered
+        reason="Ready to register with Crossref"
         action={
           <RegisterDoiDialog
             readiness={registrable}

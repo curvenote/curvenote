@@ -149,4 +149,22 @@ describe('dbLoadWorkVersionsTimeline', () => {
       },
     ]);
   });
+
+  it('leaves DRAFT and INCOMPLETE submission versions out of the card', async () => {
+    const { dbLoadWorkVersionsTimeline } = await import('./db.server.js');
+    mockPrisma.workVersion.findMany.mockResolvedValue([]);
+    mockPrisma.checkServiceRun.findMany.mockResolvedValue([]);
+
+    await dbLoadWorkVersionsTimeline('work-1', workflows);
+
+    expect(mockPrisma.workVersion.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          submissionVersions: expect.objectContaining({
+            where: { status: { notIn: ['DRAFT', 'INCOMPLETE'] } },
+          }),
+        }),
+      }),
+    );
+  });
 });

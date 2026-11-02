@@ -35,7 +35,7 @@ export function FrameHeader({
   const description = propDescription;
   // Apply default icon classes, allow override
   const iconWithProps =
-    icon && React.isValidElement(icon)
+    icon && React.isValidElement<{ className?: string; strokeWidth?: number }>(icon)
       ? React.cloneElement(icon, {
           className: `${icon.props.className ?? ''} w-12 h-12 stroke-[1] text-foreground`.trim(),
           strokeWidth: 1.5,

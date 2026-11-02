@@ -26,7 +26,7 @@ const submissionVersionForPreviewSelect = {
 } satisfies Prisma.SubmissionVersionSelect;
 import type { SubmissionVersionDTO, WorkDTO } from '@curvenote/common';
 import type { Context } from '../../context.server.js';
-import { error401, error404, scopes } from '@curvenote/scms-core';
+import { error401, error404, scopes } from '@curvenote/scms-core/server';
 import { userHasScope } from '../../scopes.helpers.server.js';
 import type { ModifiedSiteWorkDTO } from '../sites/submissions/published/get.server.js';
 import { formatSiteWorkDTO } from '../sites/submissions/published/get.server.js';

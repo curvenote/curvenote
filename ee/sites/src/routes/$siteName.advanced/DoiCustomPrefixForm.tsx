@@ -26,7 +26,7 @@ export function DoiCustomPrefixForm({ siteWithAppData }: DoiCustomPrefixFormProp
   }, [fetcher.state, fetcher.data]);
 
   return (
-    <ui.Card className="max-w-4xl px-6 py-4 space-y-4">
+    <ui.Card className="px-6 py-4 space-y-4">
       <h2>DOI Registration</h2>
       <p className="text-sm font-light">
         Every Site can register DOIs under Curvenote&apos;s prefix. Registering under the

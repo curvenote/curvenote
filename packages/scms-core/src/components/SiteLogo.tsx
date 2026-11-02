@@ -16,14 +16,16 @@ export function SiteLogo({
       {logo_dark && (
         <img src={logo_dark} alt={alt} className={classNames(className, 'hidden dark:block')} />
       )}
-      <img
-        src={logo}
-        alt={alt}
-        className={classNames(className, {
-          'dark:hidden': logo_dark,
-          'dark:grayscale': !logo_dark,
-        })}
-      />
+      {logo && (
+        <img
+          src={logo}
+          alt={alt}
+          className={classNames(className, {
+            'dark:hidden': logo_dark,
+            'dark:grayscale': !logo_dark,
+          })}
+        />
+      )}
     </>
   );
 }

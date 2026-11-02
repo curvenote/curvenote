@@ -1,5 +1,5 @@
 import type { EnqueueJobParams, EnqueueJobResult } from '@curvenote/scms-core';
-import { KnownJobTypes } from '@curvenote/scms-core';
+import { KnownJobTypes } from '@curvenote/scms-core/server';
 import { JobStatus } from '@curvenote/scms-db';
 import { uuidv7 } from 'uuidv7';
 import { getPrismaClient } from '../../prisma.server.js';

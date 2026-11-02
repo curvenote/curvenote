@@ -1,4 +1,4 @@
-import { TrackEvent, type FileMetadataSectionItem } from '@curvenote/scms-core';
+import { TrackEvent, type FileMetadataSectionItem } from '@curvenote/scms-core/server';
 import type { Context } from '@curvenote/scms-server';
 import type { DocumentPreviewItem } from '../preview/fetchPreviews.server.js';
 import type { ExtractedMetadata } from '../extract/extractMetadata.server.js';

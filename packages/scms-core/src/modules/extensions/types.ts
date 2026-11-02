@@ -482,7 +482,11 @@ export interface ClientExtension {
   getAnalyticsEvents?: () => ExtensionAnalyticsEvents;
   getEmailTemplates?: () => ExtensionEmailTemplate[];
   getWorkflows?: () => WorkflowRegistration;
-  /** Form templates this extension provides; `defaultTemplate` is the form its sites use. */
+  /**
+   * Form templates this extension provides. `defaultTemplate` is the form for the sites it lists
+   * in `getOperatedSites`; from an extension that operates no site, it is the form for every site
+   * no extension operates.
+   */
   getFormTemplates?: () => FormTemplateRegistration;
   getChecks?: () => ClientExtensionCheckService[];
   /** Optional timeline rows contributed by this extension (see {@link ClientExtensionTimelineItem}). */

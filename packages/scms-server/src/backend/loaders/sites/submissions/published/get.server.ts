@@ -1,7 +1,7 @@
 import type { SiteContext } from '../../../../context.site.server.js';
 import type { HostSpec, SiteWorkDTO, SiteWorkVersionDTO, TagRefDTO } from '@curvenote/common';
 import { formatDate, concatSiteWorkTags, pickVersionTag } from '@curvenote/common';
-import { resolveSiteWorkDoi } from '@curvenote/scms-core';
+import { resolveSiteWorkDoi } from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../../../../prisma.server.js';
 import type { Prisma } from '@curvenote/scms-db';
 import type {

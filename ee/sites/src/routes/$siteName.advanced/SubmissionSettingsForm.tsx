@@ -13,7 +13,7 @@ export function SubmissionSettingsForm({ site }: { site: SiteDTO & { restricted:
   };
 
   return (
-    <primitives.Card lift className="max-w-4xl px-6 space-y-4" validateUsing={fetcher}>
+    <primitives.Card lift className="px-6 space-y-4" validateUsing={fetcher}>
       <h2>Submission Settings</h2>
       <p className="text-sm font-light">
         This setting controls who can make submissions to the venue. Private venues are always

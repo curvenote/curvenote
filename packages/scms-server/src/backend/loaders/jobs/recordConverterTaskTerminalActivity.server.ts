@@ -1,6 +1,6 @@
 import { JobStatus } from '@curvenote/scms-db';
 import type { Job } from '@curvenote/scms-db';
-import { KnownJobTypes, coerceToObject } from '@curvenote/scms-core';
+import { KnownJobTypes, coerceToObject } from '@curvenote/scms-core/server';
 import { converterActivityFromPayload } from '../../jobs/converterActivityFromPayload.server.js';
 import { createWorkActivity } from '../../db.server.js';
 import { getPrismaClient } from '../../prisma.server.js';

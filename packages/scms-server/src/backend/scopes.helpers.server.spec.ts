@@ -9,7 +9,7 @@ import {
   userHasSiteScope,
   userHasWorkScope,
 } from './scopes.helpers.server.js';
-import { site, system } from '@curvenote/scms-core';
+import { site, system } from '@curvenote/scms-core/server';
 
 function createUser(overrides: Partial<any> = {}) {
   return {

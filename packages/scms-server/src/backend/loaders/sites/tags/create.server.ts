@@ -5,7 +5,7 @@ import {
   isValidTagLabel,
   isValidTagName,
   toTagName,
-} from '@curvenote/scms-core';
+} from '@curvenote/scms-core/server';
 import { uuidv7 } from 'uuidv7';
 import { getPrismaClient } from '../../../prisma.server.js';
 import { formatTagDTO } from './format.server.js';

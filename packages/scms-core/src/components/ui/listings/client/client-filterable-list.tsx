@@ -274,7 +274,7 @@ export function ClientFilterableList<T>({
   // Show error state
   if (error || resolveError) {
     return (
-      <div className={`container mx-auto max-w-6xl ${className}`}>
+      <div className={className}>
         <div className="p-4 mb-6 bg-red-50 rounded-lg border border-red-200 dark:bg-red-900/20">
           <div className="text-red-700 dark:text-red-400">
             <h3 className="mb-2 font-semibold">Error</h3>
@@ -287,7 +287,7 @@ export function ClientFilterableList<T>({
 
   return (
     <ClientListErrorBoundary>
-      <div className={`container mx-auto max-w-6xl ${className}`}>
+      <div className={className}>
         {/* Search Component */}
         {searchComponent && searchComponent(searchTerm, setSearchTerm)}
 
@@ -299,7 +299,7 @@ export function ClientFilterableList<T>({
           {/* Items */}
           {!isLoading && renderedContent}
           {isLoading && (
-            <div className={`container mx-auto max-w-6xl ${className}`}>
+            <div className={className}>
               {loadingComponent || (
                 <div className="flex justify-center py-8">
                   <div className="flex gap-2 items-center text-sm text-gray-500">

@@ -1,12 +1,11 @@
 import { Resend } from 'resend';
 import type { Resend as ResendConfig } from '@/types/app-config.js';
-import { render } from '@react-email/components';
 import type {
   DefaultEmailProps,
   ResendEventType,
   ExtensionEmailTemplate,
 } from '@curvenote/scms-core';
-import { baseEmailTemplates, registerExtensionEmailTemplates } from '@curvenote/scms-core';
+import { registerExtensionEmailTemplates } from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../../prisma.server.js';
 import { uuidv7 } from 'uuidv7';
 import { OUTBOUND_EMAIL_PAYLOAD_SCHEMA, OUTBOUND_EMAIL_RESULTS_SCHEMA } from './message-schemas.js';
@@ -17,6 +16,11 @@ export async function renderEmailTemplate(
   defaultProps?: DefaultEmailProps,
   extensionTemplates?: ExtensionEmailTemplate[],
 ): Promise<string> {
+  // react-email and the templates load on the first email, not at server startup.
+  const [{ render }, { baseEmailTemplates }] = await Promise.all([
+    import('@react-email/components'),
+    import('@curvenote/scms-core/emails'),
+  ]);
   const emailTemplates = registerExtensionEmailTemplates(
     extensionTemplates || [],
     baseEmailTemplates,

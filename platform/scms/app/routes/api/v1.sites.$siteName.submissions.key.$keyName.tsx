@@ -1,6 +1,6 @@
 import type { Route } from './+types/v1.sites.$siteName.submissions.key.$keyName';
 import { withAPISiteContext, getPrismaClient } from '@curvenote/scms-server';
-import { site } from '@curvenote/scms-core';
+import { site, UNFINISHED_VERSION_STATUSES } from '@curvenote/scms-core';
 
 export async function loader(args: Route.LoaderArgs) {
   const ctx = await withAPISiteContext(args, [site.submissions.create]);
@@ -12,9 +12,7 @@ export async function loader(args: Route.LoaderArgs) {
       versions: {
         some: {
           work_version: { is: { work: { is: { key: keyName } } } },
-          NOT: {
-            status: 'DRAFT',
-          },
+          status: { notIn: UNFINISHED_VERSION_STATUSES },
         },
       },
     },

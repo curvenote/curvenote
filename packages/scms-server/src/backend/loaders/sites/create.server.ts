@@ -4,7 +4,7 @@ import type { SiteConfig } from '@curvenote/common';
 import { getPrismaClient } from '../../prisma.server.js';
 import type { Context } from '../../context.server.js';
 import { SlackEventType } from '../../services/slack.server.js';
-import { TrackEvent } from '@curvenote/scms-core';
+import { TrackEvent } from '@curvenote/scms-core/server';
 import type { Check } from '@curvenote/check-definitions';
 
 export type CollectionConfig = {

@@ -1,5 +1,17 @@
 # @curvenote/scms-doc-preview
 
+## 0.34.0
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - `@curvenote/scms-core/server` is a new entry point with everything server code takes from scms-core and none of the React component library, and `@curvenote/scms-core/emails` holds the email templates. scms-server and scms-doc-preview import from these instead of the main entry, so a server cold start no longer loads the UI library through them. Import from `@curvenote/scms-core/server` in server code.
+
+- Updated dependencies:
+  - @curvenote/common@0.11.1
+  - @curvenote/scms-core@0.34.0
+  - @curvenote/scms-server@0.34.0
+  - @curvenote/scms-db@0.34.0
+
 ## 0.33.0
 
 ### Patch Changes

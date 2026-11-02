@@ -43,3 +43,16 @@ export function generateUniqueFileLabel(filename: string, existingLabels: Set<st
 
   return uniqueLabel;
 }
+
+export function fileLabelError(label: string, otherLabelsInSlot: string[]): string | null {
+  if (!label.trim()) {
+    return 'Label cannot be empty.';
+  }
+  if (!/^[a-zA-Z0-9 .,&()_-]+$/.test(label)) {
+    return 'Invalid characters: only letters, numbers, spaces, . , & ( ) - _ allowed.';
+  }
+  if (otherLabelsInSlot.includes(label)) {
+    return 'Each label must be unique within this slot.';
+  }
+  return null;
+}

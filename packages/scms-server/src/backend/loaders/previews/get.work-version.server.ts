@@ -1,6 +1,6 @@
 import { type WorkDTO } from '@curvenote/common';
 import { doi } from 'doi-utils';
-import { error404 } from '@curvenote/scms-core';
+import { error404 } from '@curvenote/scms-core/server';
 import type { Context } from '../../context.server.js';
 import type { WorkDBO, WorkVersionDBO } from '../../db.types.js';
 import { getPrismaClient } from '../../prisma.server.js';

@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import { error401 } from '@curvenote/scms-core';
+import { error401 } from '@curvenote/scms-core/server';
 
 /**
  * JWT helpers and claim shapes used when building request context (session, preview, handshake).

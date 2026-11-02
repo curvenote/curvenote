@@ -1,6 +1,6 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { KnownJobTypes, scopes } from '@curvenote/scms-core';
+import { KnownJobTypes, scopes } from '@curvenote/scms-core/server';
 
 const DOI = '10.62329/abc12';
 const mockLiveDoi = vi.fn();

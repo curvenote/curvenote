@@ -8,7 +8,7 @@ import {
   system,
   app,
   sanitizeStringReplacements,
-} from '@curvenote/scms-core';
+} from '@curvenote/scms-core/server';
 import type {
   Context as ContextType,
   DefaultEmailProps,

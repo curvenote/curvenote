@@ -233,7 +233,6 @@ export default function FormDetails({ loaderData }: { loaderData: LoaderData }) 
 
   return (
     <PageFrame
-      className="max-w-4xl"
       title={
         <>
           Edit Form: <strong>{title ?? form.name}</strong>

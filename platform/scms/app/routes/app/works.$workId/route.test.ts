@@ -29,7 +29,6 @@ const {
   getUserScopesSet,
   executeRaw,
   mockServerExtensions,
-  mockClientExtensions,
   createReturningVersion,
 } = vi.hoisted(() => ({
   createDraft: vi.fn(),
@@ -57,12 +56,9 @@ const {
   cloneDraftWorkVersionFromSource: vi.fn(),
   getUserScopesSet: vi.fn(() => new Set(['app:works:upload'])),
   executeRaw: vi.fn(),
-  mockServerExtensions: [] as Array<{
-    id: string;
-    getOperatedSites?: () => string[];
-    submitToSite?: (...args: unknown[]) => Promise<unknown>;
-  }>,
-  mockClientExtensions: [] as ScmsCore.ClientExtension[],
+  mockServerExtensions: [] as Array<
+    Pick<ScmsCore.ServerExtension, 'id'> & Partial<ScmsCore.ServerExtension>
+  >,
   createReturningVersion: vi.fn(),
 }));
 
@@ -73,7 +69,23 @@ const articleForm: ScmsCore.FormTemplate = {
   steps: [{ type: 'kind-and-collection', title: 'Categorize' }],
 };
 
-const sitesExtension: ScmsCore.ClientExtension = {
+const preprintForm: ScmsCore.FormTemplate = {
+  id: 'deposit-form',
+  version: 1,
+  title: 'Deposit',
+  steps: [{ type: 'preview', title: 'Preview & submit' }],
+};
+
+const bridgeExtension: ScmsCore.ServerExtension = {
+  id: 'deposit-ext',
+  name: 'Deposit',
+  description: 'Deposit extension',
+  registerNavigation: () => [],
+  getFormTemplates: () => ({ templates: [preprintForm], defaultTemplate: preprintForm.id }),
+  getOperatedSites: () => ['deposit-site'],
+};
+
+const sitesExtension: ScmsCore.ServerExtension = {
   id: 'sites',
   name: 'Sites',
   description: 'Site management UI',
@@ -155,9 +167,10 @@ vi.mock('@curvenote/scms-core', async () => {
     compareWorkVersionsByDateCreatedDesc,
     siteLogosFromMetadata,
     getEnabledExtensionConfigs,
+    isUnfinishedVersionStatus,
     defaultCategorizeChoice,
     isFormDraft,
-    getDefaultFormTemplate,
+    getSiteFormTemplate,
   } = await vi.importActual<typeof ScmsCore>('@curvenote/scms-core');
   return {
     MainWrapper: vi.fn(),
@@ -172,6 +185,7 @@ vi.mock('@curvenote/scms-core', async () => {
     getExtensionCheckServicesFromServerConfig: vi.fn(() => []),
     resolveExtensionTimelineDescriptors,
     getEnabledExtensionConfigs,
+    isUnfinishedVersionStatus,
     loadCheckMaintenanceByServiceIds,
     CheckMaintenanceProvider: vi.fn(({ children }) => children),
     scopes: {
@@ -209,7 +223,7 @@ vi.mock('@curvenote/scms-core', async () => {
     invokeExtensionCreateWorkVersion: vi.fn(),
     defaultCategorizeChoice,
     isFormDraft,
-    getDefaultFormTemplate,
+    getSiteFormTemplate,
     resolveSubmitToSiteExtension,
     workCreateOptionsForResume,
     isOnCreateFormPath,
@@ -269,9 +283,7 @@ vi.mock('./metadata.server', () => ({
 }));
 
 vi.mock('../../../extensions/client', () => ({
-  get extensions() {
-    return mockClientExtensions;
-  },
+  extensions: [],
 }));
 
 vi.mock('../../../extensions/server', () => ({
@@ -336,8 +348,7 @@ function createSubmitToSiteRequest(siteName = 'private-site', workVersionId = 'w
 describe('work submit-to-site route', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockServerExtensions.length = 0;
-    mockClientExtensions.splice(0, mockClientExtensions.length, sitesExtension);
+    mockServerExtensions.splice(0, mockServerExtensions.length, sitesExtension);
     withSecureWorkContext.mockResolvedValue({
       user: {
         id: 'user-1',
@@ -346,7 +357,7 @@ describe('work submit-to-site route', () => {
       },
       work: { id: 'work-1' },
       workDTO: { title: 'Work 1' },
-      $config: { app: { extensions: { sites: {} } } },
+      $config: { app: { extensions: { sites: {}, 'deposit-ext': {} } } },
       trackEvent: vi.fn(),
       analytics: { flush: vi.fn() },
     });
@@ -406,6 +417,23 @@ describe('work submit-to-site route', () => {
     expect(createDraft).not.toHaveBeenCalled();
   });
 
+  it('opens the form of the extension that operates the site', async () => {
+    mockServerExtensions.push(bridgeExtension);
+    findUniqueSite.mockResolvedValue(submitSite('deposit-site', { external: true }));
+
+    await action({
+      request: createSubmitToSiteRequest('deposit-site'),
+      params: { workId: 'work-1' },
+    } as never);
+
+    expect(createDraft).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      preprintForm,
+      expect.anything(),
+    );
+  });
+
   it('allows submissions to public external sites', async () => {
     findUniqueSite.mockResolvedValue(submitSite('external-site', { external: true }));
 
@@ -427,7 +455,7 @@ describe('work submit-to-site route', () => {
   });
 
   it('submits straight to the editors when no extension provides a form', async () => {
-    mockClientExtensions.length = 0;
+    mockServerExtensions.length = 0;
     findUniqueSite.mockResolvedValue(submitSite('public-site'));
     createReturningVersion.mockResolvedValue({ id: 'sv-pending', submission: { id: 'sub-1' } });
 
@@ -568,11 +596,11 @@ describe('work submit-to-site route', () => {
   it('offers a contributor only the sites an extension submits to', async () => {
     userHasWorkScope.mockImplementation((_user, scope) => scope !== 'work:submissions:submit');
     mockServerExtensions.push(
-      { id: 'pmc', getOperatedSites: () => ['pmc'], submitToSite: vi.fn() },
-      { id: 'agrogeo', getOperatedSites: () => ['agrogeo'] },
+      { id: 'deposit-ext', getOperatedSites: () => ['deposit-site'], submitToSite: vi.fn() },
+      { id: 'other-ext', getOperatedSites: () => ['other-site'] },
     );
     dbGetSubmitToSites.mockResolvedValue(
-      ['public-site', 'pmc', 'agrogeo'].map((name) => ({
+      ['public-site', 'deposit-site', 'other-site'].map((name) => ({
         id: `site-${name}`,
         name,
         title: name,
@@ -592,14 +620,14 @@ describe('work submit-to-site route', () => {
       } as never),
     );
 
-    expect(result.submitToVenue.sites.map((site) => site.name)).toEqual(['pmc']);
+    expect(result.submitToVenue.sites.map((site) => site.name)).toEqual(['deposit-site']);
   });
 
   it('offers a contributor every site when no extension provides a form', async () => {
-    mockClientExtensions.length = 0;
+    mockServerExtensions.length = 0;
     userHasWorkScope.mockImplementation((_user, scope) => scope !== 'work:submissions:submit');
     dbGetSubmitToSites.mockResolvedValue(
-      ['public-site', 'agrogeo'].map((name) => ({
+      ['public-site', 'other-site'].map((name) => ({
         id: `site-${name}`,
         name,
         title: name,
@@ -619,7 +647,10 @@ describe('work submit-to-site route', () => {
       } as never),
     );
 
-    expect(result.submitToVenue.sites.map((site) => site.name)).toEqual(['public-site', 'agrogeo']);
+    expect(result.submitToVenue.sites.map((site) => site.name)).toEqual([
+      'public-site',
+      'other-site',
+    ]);
   });
 
   it('returns the existing submission version when the selected version is already submitted', async () => {
@@ -671,38 +702,38 @@ describe('work submit-to-site route', () => {
     const submitToSite = vi.fn().mockResolvedValue({
       success: true,
       submissionVersionId: 'sv-ext',
-      redirectPath: '/app/works/work-1/site/pmc/deposit/sv-ext',
+      redirectPath: '/app/works/work-1/site/deposit-site/deposit/sv-ext',
     });
     mockServerExtensions.push({
-      id: 'pmc',
-      getOperatedSites: () => ['pmc'],
+      id: 'deposit-ext',
+      getOperatedSites: () => ['deposit-site'],
       submitToSite,
     });
-    findUniqueSite.mockResolvedValue(submitSite('pmc', { private: true, external: true }));
+    findUniqueSite.mockResolvedValue(submitSite('deposit-site', { private: true, external: true }));
 
     const response = await action({
-      request: createSubmitToSiteRequest('pmc', 'wv-1'),
+      request: createSubmitToSiteRequest('deposit-site', 'wv-1'),
       params: { workId: 'work-1' },
     } as never);
 
     expect(response).toMatchObject({
       success: true,
       intent: 'submit-to-site',
-      siteName: 'pmc',
+      siteName: 'deposit-site',
       submissionVersionId: 'sv-ext',
-      redirectPath: '/app/works/work-1/site/pmc/deposit/sv-ext',
+      redirectPath: '/app/works/work-1/site/deposit-site/deposit/sv-ext',
     });
     expect(submitToSite).toHaveBeenCalledWith(
       expect.objectContaining({
         workId: 'work-1',
         workVersionId: 'wv-1',
-        siteName: 'pmc',
+        siteName: 'deposit-site',
       }),
     );
     // The advisory lock is acquired inside the transaction before the extension
     // handler runs, so concurrent delegated submits serialize.
     const lockSql = executeRaw.mock.calls[0][0] as { values: unknown[] };
-    expect(lockSql.values).toContain('work-site-submit:work-1:site-pmc');
+    expect(lockSql.values).toContain('work-site-submit:work-1:site-deposit-site');
     expect(executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
       submitToSite.mock.invocationCallOrder[0],
     );
@@ -712,14 +743,14 @@ describe('work submit-to-site route', () => {
 
   it('fails when an extension submit handler rejects without falling back to the central route', async () => {
     mockServerExtensions.push({
-      id: 'pmc',
-      getOperatedSites: () => ['pmc'],
-      submitToSite: vi.fn().mockRejectedValue(new Error('PMC deposit service unavailable')),
+      id: 'deposit-ext',
+      getOperatedSites: () => ['deposit-site'],
+      submitToSite: vi.fn().mockRejectedValue(new Error('Deposit service unavailable')),
     });
-    findUniqueSite.mockResolvedValue(submitSite('pmc', { private: true, external: true }));
+    findUniqueSite.mockResolvedValue(submitSite('deposit-site', { private: true, external: true }));
 
     const response = await action({
-      request: createSubmitToSiteRequest('pmc', 'wv-1'),
+      request: createSubmitToSiteRequest('deposit-site', 'wv-1'),
       params: { workId: 'work-1' },
     } as never);
     const status = 'init' in response ? response.init?.status : 200;
@@ -729,7 +760,7 @@ describe('work submit-to-site route', () => {
     expect(body).toMatchObject({
       success: false,
       intent: 'submit-to-site',
-      error: 'PMC deposit service unavailable',
+      error: 'Deposit service unavailable',
     });
     expect(createDraft).not.toHaveBeenCalled();
     expect(createDraftOnSubmission).not.toHaveBeenCalled();
@@ -737,17 +768,17 @@ describe('work submit-to-site route', () => {
 
   it('fails when an extension submit handler returns an error without falling back to the central route', async () => {
     mockServerExtensions.push({
-      id: 'pmc',
-      getOperatedSites: () => ['pmc'],
+      id: 'deposit-ext',
+      getOperatedSites: () => ['deposit-site'],
       submitToSite: vi.fn().mockResolvedValue({
         success: false,
         error: 'Extension submission failed',
       }),
     });
-    findUniqueSite.mockResolvedValue(submitSite('pmc', { private: true, external: true }));
+    findUniqueSite.mockResolvedValue(submitSite('deposit-site', { private: true, external: true }));
 
     const response = await action({
-      request: createSubmitToSiteRequest('pmc', 'wv-1'),
+      request: createSubmitToSiteRequest('deposit-site', 'wv-1'),
       params: { workId: 'work-1' },
     } as never);
     const status = 'init' in response ? response.init?.status : 200;
@@ -765,20 +796,20 @@ describe('work submit-to-site route', () => {
 
   it('uses the central route when an extension operates the site but declares no submit handler', async () => {
     mockServerExtensions.push({
-      id: 'pmc',
-      getOperatedSites: () => ['pmc'],
+      id: 'deposit-ext',
+      getOperatedSites: () => ['deposit-site'],
     });
-    findUniqueSite.mockResolvedValue(submitSite('pmc', { private: true, external: true }));
+    findUniqueSite.mockResolvedValue(submitSite('deposit-site', { private: true, external: true }));
 
     const response = await action({
-      request: createSubmitToSiteRequest('pmc', 'wv-1'),
+      request: createSubmitToSiteRequest('deposit-site', 'wv-1'),
       params: { workId: 'work-1' },
     } as never);
 
     expect(response).toMatchObject({
       success: true,
       intent: 'submit-to-site',
-      siteName: 'pmc',
+      siteName: 'deposit-site',
       submissionVersionId: 'sv-1',
     });
     expect(createDraft).toHaveBeenCalled();

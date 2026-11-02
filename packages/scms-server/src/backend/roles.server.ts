@@ -1,5 +1,5 @@
 import { SiteRole, SystemRole, WorkRole } from '@curvenote/scms-db';
-import { app, system, site, work } from '@curvenote/scms-core';
+import { app, system, site, work } from '@curvenote/scms-core/server';
 import { getPrismaClient } from './prisma.server.js';
 
 export const SCOPE_FORMAT_REGEX = /^[a-z]+(?::[a-z0-9-]+)+$/;

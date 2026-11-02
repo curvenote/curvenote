@@ -1,5 +1,5 @@
 import type { ClientExtension } from '@curvenote/scms-core';
-import { error401, error404, work } from '@curvenote/scms-core';
+import { error401, error404, work } from '@curvenote/scms-core/server';
 import type { Context } from '../../../context.server.js';
 import { SiteContext } from '../../../context.site.server.js';
 import { userHasWorkScope } from '../../../scopes.helpers.server.js';

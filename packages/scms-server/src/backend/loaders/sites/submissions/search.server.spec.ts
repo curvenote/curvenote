@@ -1,6 +1,6 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, test } from 'vitest';
-import { UNFINISHED_VERSION_STATUSES } from '@curvenote/scms-core';
+import { UNFINISHED_VERSION_STATUSES } from '@curvenote/scms-core/server';
 import { submissionSearchSql } from './search.server.js';
 
 describe('submission search pattern', () => {

@@ -4,6 +4,7 @@ import {
   type Workflow,
   workVersionNumberAtNewestFirstIndex,
   siteLogosFromMetadata,
+  UNFINISHED_VERSION_STATUSES,
 } from '@curvenote/scms-core';
 import { dbGetCheckServiceRunsByWorkVersionIds } from '../works.$workId/db.server.js';
 
@@ -83,6 +84,7 @@ export async function dbLoadWorkVersionsTimeline(
       date_modified: true,
       draft: true,
       submissionVersions: {
+        where: { status: { notIn: UNFINISHED_VERSION_STATUSES } },
         select: {
           id: true,
           status: true,

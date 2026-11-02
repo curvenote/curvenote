@@ -1,6 +1,14 @@
 {
   "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.svg"],
-  "exclude": ["dist", "node_modules", "src/**/*.test.ts", "src/**/*.test.tsx", "src/**/*.spec.ts", "src/**/*.spec.tsx"],
+  "exclude": [
+    "dist",
+    "node_modules",
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "src/**/*.spec.ts",
+    "src/**/*.spec.tsx",
+    "src/**/test/**"
+  ],
   "files": [
     "../../types/app-config.d.ts",
     "../../types/prisma.d.ts",

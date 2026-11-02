@@ -1,7 +1,7 @@
 import type { SiteContext } from '../../../context.site.server.js';
 import { formatSiteWorkDTO } from '../submissions/published/get.server.js';
 import { dbGetPublishedSiteWorkDto } from '../submissions/published/resolve.server.js';
-import { withApiBaseUrl } from '@curvenote/scms-core';
+import { withApiBaseUrl } from '@curvenote/scms-core/server';
 
 const OG_API = 'https://og.curvenote.com/';
 

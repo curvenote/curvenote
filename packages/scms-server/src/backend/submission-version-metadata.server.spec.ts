@@ -10,7 +10,7 @@ vi.mock('./occ.server', () => ({
   safeSubmissionVersionJsonUpdate: vi.fn(),
 }));
 
-vi.mock('@curvenote/scms-core', () => ({
+vi.mock('@curvenote/scms-core/server', () => ({
   coerceToObject: vi.fn((value) => value || {}),
 }));
 

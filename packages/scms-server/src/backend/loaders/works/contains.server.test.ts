@@ -1,6 +1,6 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, it } from 'vitest';
-import { WorkContents } from '@curvenote/scms-core';
+import { WorkContents } from '@curvenote/scms-core/server';
 import {
   draftUploadVersionContains,
   mergeWorkContains,

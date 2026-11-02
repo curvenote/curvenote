@@ -1,6 +1,6 @@
 import { createCookieSessionStorage } from 'react-router';
 import type { Theme } from '@curvenote/scms-core';
-import { isTheme } from '@curvenote/scms-core';
+import { isTheme } from '@curvenote/scms-core/server';
 import { getConfig } from './app-config.server.js';
 
 type SessionData = {

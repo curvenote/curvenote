@@ -42,13 +42,13 @@ interface UseInfiniteScrollReturn {
    * Ref to attach to the element that should trigger loading when it comes into view.
    * Typically attached to a loading indicator or sentinel element at the bottom of the list.
    */
-  infiniteRef: React.RefObject<HTMLDivElement>;
+  infiniteRef: React.RefObject<HTMLDivElement | null>;
   /**
    * Ref to attach to the scrollable container element.
    * If provided, the intersection observer will use this element as the root.
    * If null, the viewport will be used as the root.
    */
-  rootRef: React.RefObject<HTMLDivElement>;
+  rootRef: React.RefObject<HTMLDivElement | null>;
 }
 
 /**
@@ -67,8 +67,8 @@ interface UseInfiniteScrollReturn {
  * @param {boolean} [options.enabled=true] - Whether the infinite scroll is enabled.
  *
  * @returns {UseInfiniteScrollReturn} An object containing refs to attach to DOM elements.
- * @returns {React.RefObject<HTMLDivElement>} infiniteRef - Ref for the trigger element.
- * @returns {React.RefObject<HTMLDivElement>} rootRef - Ref for the scrollable container.
+ * @returns {React.RefObject<HTMLDivElement | null>} infiniteRef - Ref for the trigger element.
+ * @returns {React.RefObject<HTMLDivElement | null>} rootRef - Ref for the scrollable container.
  *
  * @example
  * Basic usage with a fetcher:

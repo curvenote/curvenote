@@ -2,6 +2,7 @@ import {
   buildWorkVersionNumberByIdMap,
   compareWorkVersionsByDateCreatedDesc,
   siteLogosFromMetadata,
+  isUnfinishedVersionStatus,
 } from '@curvenote/scms-core';
 import type { SubmitToVenue } from './types';
 
@@ -26,7 +27,7 @@ export function buildSubmitToVenue(
   const latest = [...versions].sort(compareWorkVersionsByDateCreatedDesc).find((v) => !v.draft);
   const submittedSiteNames = new Set(
     (latest?.submissionVersions ?? [])
-      .filter((submissionVersion) => submissionVersion.status !== 'DRAFT')
+      .filter((submissionVersion) => !isUnfinishedVersionStatus(submissionVersion.status))
       .map((submissionVersion) => submissionVersion.submission.site.name),
   );
   return {

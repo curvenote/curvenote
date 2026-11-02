@@ -1,9 +1,7 @@
 import type { Authenticator } from 'remix-auth';
 import { Strategy } from 'remix-auth/strategy';
-import { NodeOAuthClient } from '@atproto/oauth-client-node';
+import type { NodeOAuthClient } from '@atproto/oauth-client-node';
 import type { Session } from '@atproto/oauth-client';
-import { Agent } from '@atproto/api';
-import { JoseKey } from '@atproto/jwk-jose';
 import { createPrivateKey } from 'node:crypto';
 import { redirect } from 'react-router';
 import {
@@ -22,7 +20,7 @@ import {
   AnalyticsContext,
   addSegmentAnalytics,
 } from '../../../backend/services/analytics/segment.server.js';
-import { TrackEvent } from '@curvenote/scms-core';
+import { TrackEvent } from '@curvenote/scms-core/server';
 import { oauthStateStore, blueskySessionStore } from './stores.server.js';
 import { persistBlueskySessionForLinkedAccount } from './session-db.server.js';
 import type { BlueskyProfile, BlueskyProviderConfig } from './types.js';
@@ -85,6 +83,11 @@ async function createBlueskyClient(
     redirect_uris: [providerConfig.redirectUrl] as [string, ...string[]],
   };
 
+  // The ATProto packages load here, when Bluesky sign-in is set up, rather than at server startup.
+  const [{ NodeOAuthClient }, { JoseKey }] = await Promise.all([
+    import('@atproto/oauth-client-node'),
+    import('@atproto/jwk-jose'),
+  ]);
   const keyset = providerConfig.privateKeyPem
     ? await Promise.all([JoseKey.fromImportable(providerConfig.privateKeyPem, 'key1')])
     : undefined;
@@ -111,6 +114,7 @@ export function getBlueskyJwks(): Readonly<{ keys: readonly unknown[] }> | null 
 export { getBlueskyClientMetadata };
 
 async function getProfileFromSession(session: { did: string }): Promise<BlueskyProfile> {
+  const { Agent } = await import('@atproto/api');
   const agent = new Agent(session as any);
   const res = await agent.getProfile({ actor: session.did });
   const data = res?.data;

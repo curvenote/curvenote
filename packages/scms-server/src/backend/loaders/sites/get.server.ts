@@ -7,7 +7,7 @@ import type {
   SiteWithContentDTO,
 } from '@curvenote/common';
 import { formatFooterLinks, formatSocialLinks } from '../../format.server.js';
-import { coerceToObject, error404 } from '@curvenote/scms-core';
+import { coerceToObject, error404 } from '@curvenote/scms-core/server';
 import type { Collection, SiteRole } from '@curvenote/scms-db';
 import type { Context } from '../../context.server.js';
 import type { UserDBO } from '../../db.types.js';

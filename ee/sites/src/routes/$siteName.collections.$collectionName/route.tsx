@@ -177,7 +177,6 @@ export default function CollectionDetails({ loaderData }: { loaderData: LoaderDa
   const [dialogOpen, setDialogOpen] = useState(false);
   return (
     <PageFrame
-      className="max-w-4xl"
       title={
         <>
           Edit Collection: <strong>{title ?? collection.name}</strong>

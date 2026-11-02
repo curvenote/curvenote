@@ -1,5 +1,5 @@
 import { doi as doiUtils } from 'doi-utils';
-import { error404 } from '@curvenote/scms-core';
+import { error404 } from '@curvenote/scms-core/server';
 
 /**
  * Crossref API response type based on CSL-JSON format

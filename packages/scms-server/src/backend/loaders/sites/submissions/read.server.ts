@@ -1,6 +1,6 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 import type { Prisma } from '@curvenote/scms-db';
-import { error401, error403, error404, httpError } from '@curvenote/scms-core';
+import { error401, error403, error404, httpError } from '@curvenote/scms-core/server';
 import { withContext } from '../../../context.server.js';
 import { SiteContextWithUser } from '../../../context.site.server.js';
 import { dbGetSite, dbGetUserSiteRoles } from '../get.server.js';

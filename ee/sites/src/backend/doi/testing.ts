@@ -71,6 +71,10 @@ export function makeDeps(fetchMock: ReturnType<typeof fakeFetch> = fakeFetch()) 
       findMany: vi.fn().mockResolvedValue([]),
       update: vi.fn(),
     },
+    submission: {
+      groupBy: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
+    },
     siteDoiContainer: {
       findUnique: vi.fn().mockResolvedValue(null),
       findFirst: vi.fn().mockResolvedValue(null),

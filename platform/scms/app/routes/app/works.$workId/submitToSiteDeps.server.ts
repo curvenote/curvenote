@@ -87,7 +87,6 @@ export function submitToSiteDeps({
       }
       return draft;
     },
-    reopenDraft: (submissionVersionId) =>
-      siteLoaders.submissions.drafts.reopen(tx, submissionVersionId, workVersionId),
+    reopenDraft: (draft) => siteLoaders.submissions.drafts.reopen(tx, draft, workVersionId),
   };
 }

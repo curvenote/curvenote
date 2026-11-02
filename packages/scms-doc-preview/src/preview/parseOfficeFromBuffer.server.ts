@@ -9,7 +9,7 @@
 
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { officeParserFormatForPath } from '@curvenote/scms-core';
+import { officeParserFormatForPath } from '@curvenote/scms-core/server';
 import type { OfficeParserAST, OfficeParserConfig } from 'officeparser';
 
 type ParserFn = (buffer: Buffer, config: OfficeParserConfig) => Promise<OfficeParserAST>;

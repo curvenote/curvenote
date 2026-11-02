@@ -7,7 +7,6 @@ import {
   formatMyUserDTO,
   buildClientNavigation,
   loadAndValidateSigninSignupConfig,
-  setAppExtensions,
 } from '@curvenote/scms-server';
 import {
   ui,
@@ -21,7 +20,6 @@ import {
   useNavigationTracking,
   validateWorkflows,
   registerExtensionWorkflows,
-  registerExtensionsForNavigation,
   getEnabledExtensionConfigs,
   ClientOnly,
 } from '@curvenote/scms-core';
@@ -37,7 +35,6 @@ import packageJson from '../package.json';
 import sonnerStyles from './styles/sonner.css?url';
 import rootStyle from './styles/root.css?url';
 import { extensions } from './extensions/server';
-import { extensions as clientExtensions } from './extensions/client';
 import { PostHogRoot } from './components/posthog';
 
 export const links: LinksFunction = () => [
@@ -116,9 +113,6 @@ function validateKeys<T>(obj: T, validKeys: string[]): void {
 
 export const loader = async (args: Route.LoaderArgs) => {
   const ctx = await withContext(args);
-
-  registerExtensionsForNavigation(clientExtensions);
-  setAppExtensions(extensions);
 
   // Validate that all expected workflows are registered (pass extensions for proper missing detection)
   const extensionWorkflows = registerExtensionWorkflows(extensions);
@@ -280,13 +274,23 @@ export const loader = async (args: Route.LoaderArgs) => {
   const signupConfig = loadAndValidateSigninSignupConfig(ctx.$config);
 
   const posthogToken = ctx.$config.analytics?.posthog?.projectToken?.trim();
+  const fbEmulator = ctx.$config.auth?.firebase?.emulator;
 
   const clientSideConfig: ClientDeploymentConfig = strictObject<ClientDeploymentConfig>({
     name: ctx.$config.name ?? 'Unknown',
     editorApiUrl: ctx.$config.api?.editorApiUrl,
     renderServiceUrl: ctx.$config.app?.renderServiceUrl,
     workVersionPreviewUrl: ctx.$config.app.workVersionPreviewUrl,
-    fbClientConfig: ctx.$config.auth?.firebase?.clientConfig ?? undefined,
+    // The emulator takes any API key; the project id must match the server's, and popup
+    // sign-in needs an auth domain set, though the emulator serves the popup itself.
+    fbClientConfig: fbEmulator
+      ? JSON.stringify({
+          apiKey: 'demo-api-key',
+          authDomain: `${fbEmulator.projectId}.firebaseapp.com`,
+          projectId: fbEmulator.projectId,
+        })
+      : (ctx.$config.auth?.firebase?.clientConfig ?? undefined),
+    fbAuthEmulatorUrl: fbEmulator ? `http://${fbEmulator.host}` : undefined,
     posthog: posthogToken
       ? {
           projectToken: posthogToken,
@@ -363,6 +367,7 @@ export const loader = async (args: Route.LoaderArgs) => {
     'renderServiceUrl',
     'workVersionPreviewUrl',
     'fbClientConfig',
+    'fbAuthEmulatorUrl',
     'posthog',
     'posthog.projectToken',
     'posthog.apiHost',
@@ -515,7 +520,10 @@ export default function App({ loaderData }: Route.ComponentProps) {
   // TODO only initialize firebase if the auth provider is present
   useEffect(() => {
     if (clientSideConfig.fbClientConfig)
-      initializeFirebase(JSON.parse(clientSideConfig.fbClientConfig));
+      initializeFirebase(
+        JSON.parse(clientSideConfig.fbClientConfig),
+        clientSideConfig.fbAuthEmulatorUrl,
+      );
   }, []);
 
   return (

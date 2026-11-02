@@ -1,4 +1,4 @@
-import { httpError } from '@curvenote/scms-core';
+import { httpError } from '@curvenote/scms-core/server';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 import { withContext } from './context.server.js';
 import { dbGetSite } from './loaders/sites/get.server.js';

@@ -1,5 +1,5 @@
 import { formatDate } from '@curvenote/common';
-import { httpError, WorkContents } from '@curvenote/scms-core';
+import { httpError, WorkContents } from '@curvenote/scms-core/server';
 import { ActivityType, WorkRole } from '@curvenote/scms-db';
 import type { Prisma } from '@curvenote/scms-db';
 import { uuidv7 as uuid } from 'uuidv7';

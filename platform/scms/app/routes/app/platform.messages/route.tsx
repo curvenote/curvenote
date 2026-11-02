@@ -50,11 +50,7 @@ export default function SystemMessagesPage({ loaderData }: Route.ComponentProps)
   const { messages, total, query, statuses, types, modules, earliestYear } = loaderData;
 
   return (
-    <PageFrame
-      title="System Messages"
-      description="Message processing logs and system events."
-      className="mx-auto max-w-screen-xl"
-    >
+    <PageFrame title="System Messages" description="Message processing logs and system events.">
       <div className="flex flex-col gap-4">
         <ui.ListingToolbar total={total} filters={MESSAGES_FILTERS}>
           <ui.ListingSearchInput

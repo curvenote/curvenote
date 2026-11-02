@@ -12,7 +12,7 @@ import {
   getProviderDisplayName,
   handleAccountLinking,
 } from '../common.server.js';
-import { orcid, TrackEvent } from '@curvenote/scms-core';
+import { orcid, TrackEvent } from '@curvenote/scms-core/server';
 import { getSetProviderCookie } from '../../../cookies.server.js';
 import { redirect } from 'react-router';
 import { getServerAuth } from '../../database/firebase/firebase.server.js';

@@ -9,8 +9,9 @@ import {
   type ClientStatusBarItem,
 } from '../../providers/DeploymentProvider.js';
 import { SimpleTooltip } from '../ui/tooltip.js';
+import { HoverCard, HoverCardContent, HoverCardTrigger } from '../ui/hover-card.js';
 import { app, system } from '../../scopes.js';
-import { useMyUser } from '../../providers/MyUserProvider.js';
+import { useMyUser, type MyUser } from '../../providers/MyUserProvider.js';
 
 export interface StatusBarContentProps {
   hasSecondaryNav?: boolean;
@@ -60,6 +61,34 @@ function renderStatusBarItem(item: ClientStatusBarItem): React.ReactNode {
   }
 }
 
+function PlatformRole({ user }: { user: MyUser }) {
+  const label = (
+    <div className="flex items-center px-2 text-xs border-r cursor-default sm:px-3 border-stone-300 dark:border-stone-600 text-stone-600 dark:text-stone-400">
+      {user.scopes.includes(system.admin) ? 'SYSTEM ADMIN' : 'PLATFORM ADMIN'}
+    </div>
+  );
+  const roles = user.roles ?? [];
+  if (roles.length === 0) return <SimpleTooltip title="Your Platform Role">{label}</SimpleTooltip>;
+  return (
+    <HoverCard closeDelay={100}>
+      <HoverCardTrigger asChild>{label}</HoverCardTrigger>
+      <HoverCardContent side="top" align="end" className="w-80 p-3">
+        <div className="mb-2 text-xs font-medium text-muted-foreground">Additional roles</div>
+        <ul className="space-y-2">
+          {roles.map((role) => (
+            <li key={role.name}>
+              <div className="text-sm font-medium">{role.title}</div>
+              {role.description && (
+                <div className="text-xs text-muted-foreground">{role.description}</div>
+              )}
+            </li>
+          ))}
+        </ul>
+      </HoverCardContent>
+    </HoverCard>
+  );
+}
+
 export function StatusBarContent({ hasSecondaryNav }: StatusBarContentProps) {
   const config = useDeploymentConfig();
   const user = useMyUser();
@@ -89,11 +118,7 @@ export function StatusBarContent({ hasSecondaryNav }: StatusBarContentProps) {
         )}
 
         {(user?.scopes?.includes(system.admin) || user?.scopes?.includes(app.platform.admin)) && (
-          <SimpleTooltip title="Your Platform Role">
-            <div className="flex items-center px-2 text-xs border-r sm:px-3 border-stone-300 dark:border-stone-600 text-stone-600 dark:text-stone-400">
-              {user?.scopes?.includes(system.admin) ? 'SYSTEM ADMIN' : 'PLATFORM ADMIN'}
-            </div>
-          </SimpleTooltip>
+          <PlatformRole user={user} />
         )}
         {/* Permanent components (always present, hardcoded) */}
         <ThemeSwitcher variant="icon-xs" />

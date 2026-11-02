@@ -131,6 +131,11 @@ export default defineConfig(async ({ mode }) => {
         'katex',
         'posthog-js',
         '@posthog/react',
+        // Bundled so only what we use is included. Left external, Node loads date-fns's entry,
+        // which re-exports every function as its own file, and react-day-picker's
+        // `date-fns/locale` import, which loads every locale: about 1,650 files on a cold start.
+        'date-fns',
+        'react-day-picker',
       ],
     },
     plugins: [
@@ -191,10 +196,6 @@ export default defineConfig(async ({ mode }) => {
         '@firebase/auth',
         'posthog-js',
         '@posthog/react',
-        // @curvenote/check-ui is a workspace package shared with the React 19 themes, so its own
-        // @curvenote/render-base is the React 19 copy. Resolve SCMS's (React 18) so <MyST> in
-        // check-ui reads the ThemeProvider the build route renders.
-        '@curvenote/render-base',
       ],
     },
   };

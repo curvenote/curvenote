@@ -267,7 +267,7 @@ function StatusBadge({ status }: { status: string }) {
       );
     default:
       return (
-        <span className="inline-flex items-center gap-1 text-sm font-medium text-gray-600 bg-gray-100 px-2 py-0.5 rounded">
+        <span className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded">
           {status}
         </span>
       );
@@ -380,25 +380,25 @@ function LoopbackTest() {
       </div>
 
       {jobId && jobState && (
-        <div className="p-4 space-y-3 bg-white rounded-lg border">
+        <div className="p-4 space-y-3 bg-background rounded-lg border">
           <div className="flex justify-between items-center">
             <div className="space-y-1">
-              <div className="font-mono text-xs text-gray-500">{jobId}</div>
+              <div className="font-mono text-xs text-muted-foreground">{jobId}</div>
               <StatusBadge status={jobState.status} />
             </div>
-            {!isTerminal && <RefreshCw className="w-4 h-4 text-gray-400 animate-spin" />}
+            {!isTerminal && <RefreshCw className="w-4 h-4 text-muted-foreground animate-spin" />}
           </div>
 
           {jobState.messages.length > 0 && (
             <div className="space-y-1">
-              <div className="text-xs font-medium tracking-wide text-gray-500 uppercase">
+              <div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 Messages
               </div>
               <div className="space-y-0.5">
                 {jobState.messages.map((msg, i) => (
                   <div
                     key={i}
-                    className="pl-3 font-mono text-sm text-gray-700 border-l-2 border-gray-200"
+                    className="pl-3 font-mono text-sm text-foreground border-l-2 border-border"
                   >
                     {msg}
                   </div>
@@ -409,10 +409,10 @@ function LoopbackTest() {
 
           {jobState.results && (
             <div className="space-y-1">
-              <div className="text-xs font-medium tracking-wide text-gray-500 uppercase">
+              <div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 Results
               </div>
-              <pre className="overflow-x-auto p-2 text-xs bg-gray-50 rounded">
+              <pre className="overflow-x-auto p-2 text-xs bg-muted rounded">
                 {JSON.stringify(jobState.results, null, 2)}
               </pre>
             </div>
@@ -434,31 +434,30 @@ function QueueInfoPanel({
   };
 }) {
   return (
-    <section className="overflow-hidden bg-white rounded-lg border">
-      <div className="flex gap-2 items-center px-4 py-3 bg-gray-50 border-b">
-        <Radio className="w-4 h-4 text-gray-600" />
+    <section className="overflow-hidden bg-background rounded-lg border">
+      <div className="flex gap-2 items-center px-4 py-3 bg-muted border-b">
+        <Radio className="w-4 h-4 text-muted-foreground" />
         <h2 className="text-lg font-semibold">Queue</h2>
       </div>
       <div className="p-4 space-y-4 text-sm">
-        <p className="text-gray-600">
+        <p className="text-muted-foreground">
           Internal jobs call{' '}
-          <code className="text-xs bg-gray-100 px-1 py-0.5 rounded">enqueueAndDispatchJob()</code>,
+          <code className="text-xs bg-muted px-1 py-0.5 rounded">enqueueAndDispatchJob()</code>,
           which inserts a QUEUED row and publishes to the pgmq{' '}
-          <code className="text-xs bg-gray-100 px-1 py-0.5 rounded">{queue.queueName}</code> queue.
-          A pg_net trigger on each enqueue wakes the consumer at{' '}
-          <code className="text-xs bg-gray-100 px-1 py-0.5 rounded">{queue.consumerRoute}</code>;
-          the builtin{' '}
-          <code className="text-xs bg-gray-100 px-1 py-0.5 rounded">job-queue-drain</code> cron job
-          (via cron tick) is the backup if a wake is missed. The handler runs via{' '}
-          <code className="text-xs bg-gray-100 px-1 py-0.5 rounded">processJobMessage</code>.
+          <code className="text-xs bg-muted px-1 py-0.5 rounded">{queue.queueName}</code> queue. A
+          pg_net trigger on each enqueue wakes the consumer at{' '}
+          <code className="text-xs bg-muted px-1 py-0.5 rounded">{queue.consumerRoute}</code>; the
+          builtin <code className="text-xs bg-muted px-1 py-0.5 rounded">job-queue-drain</code> cron
+          job (via cron tick) is the backup if a wake is missed. The handler runs via{' '}
+          <code className="text-xs bg-muted px-1 py-0.5 rounded">processJobMessage</code>.
         </p>
 
         <dl className="grid gap-3 sm:grid-cols-[minmax(0,11rem)_1fr] sm:gap-x-4">
-          <dt className="font-medium text-gray-500">pgmq queue</dt>
-          <dd className="font-mono text-gray-900">{queue.queueName}</dd>
+          <dt className="font-medium text-muted-foreground">pgmq queue</dt>
+          <dd className="font-mono text-foreground">{queue.queueName}</dd>
 
-          <dt className="font-medium text-gray-500">Consumer</dt>
-          <dd className="font-mono text-gray-900">{queue.consumerRoute}</dd>
+          <dt className="font-medium text-muted-foreground">Consumer</dt>
+          <dd className="font-mono text-foreground">{queue.consumerRoute}</dd>
         </dl>
       </div>
     </section>
@@ -515,20 +514,20 @@ function DrainConfigPanel({ status }: { status: JobQueueDrainStatus }) {
   const pauseBusy = pauseFetcher.state !== 'idle';
 
   return (
-    <section className="overflow-hidden bg-white rounded-lg border">
-      <div className="flex gap-2 items-center px-4 py-3 bg-gray-50 border-b">
-        <KeyRound className="w-4 h-4 text-gray-600" />
+    <section className="overflow-hidden bg-background rounded-lg border">
+      <div className="flex gap-2 items-center px-4 py-3 bg-muted border-b">
+        <KeyRound className="w-4 h-4 text-muted-foreground" />
         <h2 className="text-lg font-semibold">Drain config</h2>
       </div>
       <div className="p-4 space-y-5 text-sm">
-        <p className="text-gray-600">
-          The <code className="text-xs bg-gray-100 px-1 py-0.5 rounded">_JobQueueDrainConfig</code>{' '}
-          row is read by the pg_net enqueue trigger inside Postgres — it supplies the push-to-drain
-          URL and bearer secret for wakes fired on insert. Populate it so jobs drain promptly;
-          backup draining is handled by the{' '}
-          <code className="text-xs bg-gray-100 px-1 py-0.5 rounded">job-queue-drain</code> cron job
+        <p className="text-muted-foreground">
+          The <code className="text-xs bg-muted px-1 py-0.5 rounded">_JobQueueDrainConfig</code> row
+          is read by the pg_net enqueue trigger inside Postgres — it supplies the push-to-drain URL
+          and bearer secret for wakes fired on insert. Populate it so jobs drain promptly; backup
+          draining is handled by the{' '}
+          <code className="text-xs bg-muted px-1 py-0.5 rounded">job-queue-drain</code> cron job
           (System → Cron). In local dev the URL should use{' '}
-          <code className="text-xs bg-gray-100 px-1 py-0.5 rounded">host.docker.internal</code> so
+          <code className="text-xs bg-muted px-1 py-0.5 rounded">host.docker.internal</code> so
           Postgres in Docker can reach the dev server on the host.
         </p>
 
@@ -551,9 +550,9 @@ function DrainConfigPanel({ status }: { status: JobQueueDrainStatus }) {
               {urlBusy ? 'Saving…' : 'Save endpoint'}
             </ui.Button>
           </div>
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-muted-foreground">
             Default from app-config:{' '}
-            <code className="bg-gray-100 px-1 rounded">{status.defaultDrainUrl}</code>
+            <code className="bg-muted px-1 rounded">{status.defaultDrainUrl}</code>
           </p>
           {urlFetcher.data && !urlFetcher.data.ok && (
             <p className="text-xs text-red-600">{urlFetcher.data.error}</p>
@@ -566,9 +565,9 @@ function DrainConfigPanel({ status }: { status: JobQueueDrainStatus }) {
         {/* Secret */}
         <div className="space-y-2 pt-2 border-t">
           <div className="flex gap-2 items-center">
-            <span className="font-medium text-gray-500">Secret</span>
+            <span className="font-medium text-muted-foreground">Secret</span>
             <SecretStatus status={status} />
-            <span className="font-mono text-xs text-gray-400">
+            <span className="font-mono text-xs text-muted-foreground">
               stored {status.secretLength} chars · config {status.appConfigSecretLength} chars
             </span>
           </div>
@@ -589,10 +588,10 @@ function DrainConfigPanel({ status }: { status: JobQueueDrainStatus }) {
 
         <div className="space-y-2 pt-2 border-t">
           <div className="flex gap-2 items-center">
-            <span className="font-medium text-gray-500">Queue drain</span>
+            <span className="font-medium text-muted-foreground">Queue drain</span>
             <PauseStatus paused={status.paused} />
           </div>
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-muted-foreground">
             Pausing leaves jobs and pgmq messages queued but makes automatic wakes, cron drain, and
             manual drain no-op. Resuming sends one normal drain wake to start clearing backlog.
           </p>
@@ -636,7 +635,7 @@ function StateBadge({ inFlight }: { inFlight: boolean }) {
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-600 bg-gray-100 px-2 py-0.5 rounded">
+    <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded">
       <Clock className="w-3 h-3" /> pending
     </span>
   );
@@ -663,12 +662,12 @@ function QueueTailPanel({ tail }: { tail: JobQueueTail }) {
   const draining = drainFetcher.state !== 'idle';
 
   return (
-    <section className="overflow-hidden bg-white rounded-lg border">
-      <div className="flex gap-2 justify-between items-center px-4 py-3 bg-gray-50 border-b">
+    <section className="overflow-hidden bg-background rounded-lg border">
+      <div className="flex gap-2 justify-between items-center px-4 py-3 bg-muted border-b">
         <div className="flex gap-2 items-center">
-          <Radio className="w-4 h-4 text-gray-600" />
+          <Radio className="w-4 h-4 text-muted-foreground" />
           <h2 className="text-lg font-semibold">Queue tail</h2>
-          <span className="font-mono text-xs text-gray-500">
+          <span className="font-mono text-xs text-muted-foreground">
             pgmq{tail.depth != null ? ` · depth ${tail.depth}` : ''}
           </span>
         </div>
@@ -716,40 +715,46 @@ function QueueTailPanel({ tail }: { tail: JobQueueTail }) {
           </p>
         )}
         {!tail.error && tail.entries.length === 0 && (
-          <p className="text-gray-500">Queue is empty — no pending or in-flight messages.</p>
+          <p className="text-muted-foreground">
+            Queue is empty — no pending or in-flight messages.
+          </p>
         )}
         {!tail.error && tail.entries.length > 0 && (
           <div className="overflow-x-auto rounded-lg border">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+            <table className="min-w-full divide-y divide-border">
+              <thead className="bg-muted">
                 <tr>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">
+                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
                     Msg
                   </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">
+                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
                     Job type
                   </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">
+                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
                     Job id
                   </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">
+                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
                     Enqueued
                   </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-right text-gray-500 uppercase">
+                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-right text-muted-foreground uppercase">
                     Reads
                   </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">
+                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
                     State
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
+              <tbody className="bg-background divide-y divide-border">
                 {tail.entries.map((entry) => (
                   <tr key={entry.messageId}>
-                    <td className="px-3 py-2 font-mono text-xs text-gray-500">{entry.messageId}</td>
+                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                      {entry.messageId}
+                    </td>
                     <td className="px-3 py-2 font-mono text-sm">{entry.jobType}</td>
-                    <td className="px-3 py-2 font-mono text-xs text-gray-500">{entry.jobId}</td>
-                    <td className="px-3 py-2 text-xs text-gray-500">
+                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                      {entry.jobId}
+                    </td>
+                    <td className="px-3 py-2 text-xs text-muted-foreground">
                       {formatTimestamp(entry.enqueuedAt)}
                     </td>
                     <td className="px-3 py-2 text-sm text-right tabular-nums">
@@ -806,11 +811,11 @@ function RedispatchQueuedJobButton({ job }: { job: RecentJob }) {
   }, [fetcher.data, revalidator]);
 
   if (job.status !== 'QUEUED') {
-    return <span className="text-xs text-gray-400">—</span>;
+    return <span className="text-xs text-muted-foreground">—</span>;
   }
 
   if (job.job_type === KnownJobTypes.CLI_CHECK) {
-    return <span className="text-xs text-gray-500">Externally tracked</span>;
+    return <span className="text-xs text-muted-foreground">Externally tracked</span>;
   }
 
   return (
@@ -823,7 +828,9 @@ function RedispatchQueuedJobButton({ job }: { job: RecentJob }) {
           {busy ? 'Redispatching…' : 'Redispatch'}
         </ui.Button>
       </fetcher.Form>
-      {!repairable && <p className="text-xs text-gray-500">Available after 2 min queued.</p>}
+      {!repairable && (
+        <p className="text-xs text-muted-foreground">Available after 2 min queued.</p>
+      )}
       {fetcher.data?.ok && fetcher.data.intent === 'redispatch-queued-job' && (
         <p className="text-xs text-green-700">Redispatched as message {fetcher.data.messageId}.</p>
       )}
@@ -839,12 +846,12 @@ function RecentJobsPanel({ jobs, limit }: { jobs: RecentJob[]; limit: number }) 
   const refreshing = revalidator.state !== 'idle';
 
   return (
-    <section className="overflow-hidden bg-white rounded-lg border">
-      <div className="flex gap-2 justify-between items-center px-4 py-3 bg-gray-50 border-b">
+    <section className="overflow-hidden bg-background rounded-lg border">
+      <div className="flex gap-2 justify-between items-center px-4 py-3 bg-muted border-b">
         <div className="flex gap-2 items-center">
-          <Clock className="w-4 h-4 text-gray-600" />
+          <Clock className="w-4 h-4 text-muted-foreground" />
           <h2 className="text-lg font-semibold">Recent jobs</h2>
-          <span className="font-mono text-xs text-gray-500">latest up to {limit}</span>
+          <span className="font-mono text-xs text-muted-foreground">latest up to {limit}</span>
         </div>
         <ui.Button variant="ghost" onClick={() => revalidator.revalidate()} disabled={refreshing}>
           <RefreshCw className={`w-4 h-4 mr-1.5 ${refreshing ? 'animate-spin' : ''}`} />
@@ -854,44 +861,44 @@ function RecentJobsPanel({ jobs, limit }: { jobs: RecentJob[]; limit: number }) 
 
       <div className="p-4 text-sm">
         {jobs.length === 0 ? (
-          <p className="text-gray-500">No jobs yet.</p>
+          <p className="text-muted-foreground">No jobs yet.</p>
         ) : (
           <div className="overflow-x-auto rounded-lg border">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+            <table className="min-w-full divide-y divide-border">
+              <thead className="bg-muted">
                 <tr>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">
+                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
                     Job id
                   </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">
+                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
                     Type
                   </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">
+                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
                     Status
                   </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">
+                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
                     Created
                   </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">
+                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
                     Scheduled
                   </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">
+                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
                     Repair
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
+              <tbody className="bg-background divide-y divide-border">
                 {jobs.map((job) => (
                   <tr key={job.id}>
-                    <td className="px-3 py-2 font-mono text-xs text-gray-500">{job.id}</td>
+                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{job.id}</td>
                     <td className="px-3 py-2 font-mono text-sm">{job.job_type}</td>
                     <td className="px-3 py-2">
                       <StatusBadge status={job.status} />
                     </td>
-                    <td className="px-3 py-2 text-xs text-gray-500">
+                    <td className="px-3 py-2 text-xs text-muted-foreground">
                       {formatTimestamp(job.date_created)}
                     </td>
-                    <td className="px-3 py-2 text-xs text-gray-500">
+                    <td className="px-3 py-2 text-xs text-muted-foreground">
                       {formatTimestamp(job.scheduled_at)}
                     </td>
                     <td className="px-3 py-2">
@@ -945,24 +952,24 @@ export default function SystemJobsPage({ loaderData }: Route.ComponentProps) {
           <section>
             <h2 className="mb-3 text-lg font-semibold">Registered Job Types</h2>
             <div className="overflow-hidden rounded-lg border">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
+              <table className="min-w-full divide-y divide-border">
+                <thead className="bg-muted">
                   <tr>
-                    <th className="px-4 py-2 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">
+                    <th className="px-4 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
                       Job Type
                     </th>
-                    <th className="px-4 py-2 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">
+                    <th className="px-4 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
                       Source
                     </th>
                   </tr>
                 </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
+                <tbody className="bg-background divide-y divide-border">
                   {jobTypes.map((jt: string) => {
                     const isCore = Object.values(KnownJobTypes).includes(jt as any);
                     return (
                       <tr key={jt}>
                         <td className="px-4 py-2 font-mono text-sm">{jt}</td>
-                        <td className="px-4 py-2 text-sm text-gray-500">
+                        <td className="px-4 py-2 text-sm text-muted-foreground">
                           {isCore ? 'core' : 'extension'}
                         </td>
                       </tr>
@@ -975,7 +982,7 @@ export default function SystemJobsPage({ loaderData }: Route.ComponentProps) {
 
           <section>
             <h2 className="mb-1 text-lg font-semibold">Loopback Test</h2>
-            <p className="mb-3 text-sm text-gray-500">
+            <p className="mb-3 text-sm text-muted-foreground">
               Enqueues a LOOPBACK job via the queue. The handler simulates ~8 seconds of async work,
               posting status updates along the way. Use this to verify enqueue, queue delivery, and
               job lifecycle.
