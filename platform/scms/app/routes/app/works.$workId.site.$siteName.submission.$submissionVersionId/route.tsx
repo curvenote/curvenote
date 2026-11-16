@@ -9,7 +9,6 @@ import {
   registerExtensionWorkflows,
   resolveSiteWorkDoi,
   buildWorkVersionNumberByIdMap,
-  formatDate,
   scopes,
   useMenuCrumb,
 } from '@curvenote/scms-core';
@@ -35,6 +34,7 @@ import { SubmissionStatusCard } from './SubmissionStatusCard';
 import { SubmissionTimeline } from './SubmissionTimeline';
 import { draftAction, loadDraft } from './draft.server';
 import { DraftSubmission } from './DraftSubmission';
+import { workVersionLabel } from './workVersionLabel';
 
 /**
  *
@@ -175,7 +175,11 @@ export const meta: Route.MetaFunction = ({ matches, loaderData }) => {
 export default function WorkSubmissionDetailRoute({ loaderData }: Route.ComponentProps) {
   if (loaderData.mode === 'draft') {
     return (
-      <DraftSubmission data={loaderData} workTitle={loaderData.workTitle ?? 'Untitled Work'} />
+      <DraftSubmission
+        key={loaderData.stepIndex}
+        data={loaderData}
+        workTitle={loaderData.workTitle ?? 'Untitled Work'}
+      />
     );
   }
   return <SubmissionDetail loaderData={loaderData} />;
@@ -244,9 +248,10 @@ function SubmissionDetail({ loaderData }: SubmissionDetailProps) {
             metadata: submission.site.metadata,
           }}
           domain={defaultDomain}
-          workVersionLabel={`v${versionNumber} · ${formatDate(
-            workVersion?.date_created ?? viewingVersion.date_created,
-          )}`}
+          workVersionLabel={workVersionLabel({
+            versionNumber,
+            date: workVersion?.date_created ?? viewingVersion.date_created,
+          })}
           tracker={
             <StatusTracker
               stops={getStatusTrackerStops({

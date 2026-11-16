@@ -56,6 +56,7 @@ export function em000009Source(overrides: Partial<DepositSource> = {}): DepositS
         },
       ],
     },
+    savedAuthors: [],
     citations: {},
     ...overrides,
   });

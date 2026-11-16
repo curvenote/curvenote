@@ -14,6 +14,7 @@ const {
   hasInvalidEnabledUploadChecks,
   enqueueAndDispatchJob,
   hasDocxInMetadata,
+  findWorkByVersion,
 } = vi.hoisted(() => ({
   findUnique: vi.fn(),
   update: vi.fn(),
@@ -26,6 +27,7 @@ const {
   hasInvalidEnabledUploadChecks: vi.fn(),
   enqueueAndDispatchJob: vi.fn(),
   hasDocxInMetadata: vi.fn(),
+  findWorkByVersion: vi.fn(),
 }));
 
 vi.mock('@curvenote/scms-server', async () => ({
@@ -38,7 +40,7 @@ vi.mock('@curvenote/scms-server', async () => ({
   userHasScope,
   userHasWorkScope,
   dbGetUserWorkRoles,
-  findWorkByVersion: vi.fn(),
+  findWorkByVersion,
   workVersionUploadsStage: vi.fn(),
   workVersionUploadsComplete: vi.fn(),
   workVersionUploadRemove: vi.fn(),
@@ -60,10 +62,8 @@ vi.mock('@curvenote/scms-server', async () => ({
   workVersionCheckNameSchema: z.enum(['text-integrity']),
   ChecksMetadataSchema: z.object({}).passthrough(),
   makeDefaultWorkVersionMetadata: vi.fn(() => ({ checks: { enabled: [] } })),
-  fetchOrcidPerson: vi.fn(),
-  searchOrcid: vi.fn(),
-  searchOrcidById: vi.fn(),
-  searchRor: vi.fn(),
+  isAuthorLookupIntent: vi.fn(() => false),
+  answerAuthorLookup: vi.fn(),
   enqueueAndDispatchJob,
   updateWorkVersionTitle: vi.fn(),
   updateWorkVersionAuthors: vi.fn(),
@@ -108,6 +108,7 @@ vi.mock('@curvenote/scms-core', async () => ({
     },
     work: {
       id: {
+        update: 'work:update',
         checks: {
           dispatch: 'work:checks:dispatch',
         },
@@ -172,7 +173,7 @@ vi.mock('../../../extensions/server', () => ({
   extensions: [],
 }));
 
-const { action } = await import('./route');
+const { action, loader } = await import('./route');
 
 function createConfirmWorkRequest(): Request {
   const formData = new FormData();
@@ -197,7 +198,9 @@ describe('work upload confirm-work action', () => {
       },
     });
     userHasScope.mockReturnValue(false);
-    userHasWorkScope.mockReturnValue(false);
+    // The user can edit the work but not dispatch checks on it.
+    userHasWorkScope.mockImplementation((_user: unknown, scope: string) => scope === 'work:update');
+    findWorkByVersion.mockResolvedValue({ id: 'work-1', version_id: 'wv-1' });
     dbGetUserWorkRoles.mockResolvedValue([]);
     loadCheckMaintenanceByServiceIds.mockResolvedValue({});
     hasInvalidEnabledUploadChecks.mockReturnValue(false);
@@ -295,5 +298,70 @@ describe('work upload confirm-work action', () => {
     await Promise.all(backgroundWork);
 
     expect(enqueueAndDispatchJob).not.toHaveBeenCalled();
+  });
+
+  it('refuses a user who cannot update the work, before touching the version', async () => {
+    userHasWorkScope.mockReturnValue(false);
+
+    const response = await action({
+      request: createConfirmWorkRequest(),
+      params: { workId: 'work-1', workVersionId: 'wv-1' },
+    } as never);
+
+    expect(response).toMatchObject({
+      init: { status: 403 },
+      data: { error: { message: 'You do not have permission to edit this work' } },
+    });
+    expect(safeWorkVersionJsonUpdate).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('refuses a work version that belongs to another work', async () => {
+    findWorkByVersion.mockResolvedValue({ id: 'someone-elses-work', version_id: 'wv-1' });
+
+    const response = await action({
+      request: createConfirmWorkRequest(),
+      params: { workId: 'work-1', workVersionId: 'wv-1' },
+    } as never);
+
+    expect(response).toMatchObject({ init: { status: 404 } });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('rejects a confirm-work request with an invalid force value', async () => {
+    const request = createConfirmWorkRequest();
+    const formData = await request.formData();
+    formData.set('force', 'bogus');
+
+    const response = await action({
+      request: new Request(request.url, { method: 'POST', body: formData }),
+      params: { workId: 'work-1', workVersionId: 'wv-1' },
+    } as never);
+
+    expect(response).toMatchObject({
+      init: { status: 400 },
+      data: { error: { message: 'Invalid form data' } },
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe('work upload loader', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    dbGetUserWorkRoles.mockResolvedValue([]);
+  });
+
+  it('sends a user who cannot update the work back to their works', async () => {
+    userHasWorkScope.mockReturnValue(false);
+
+    const thrown = await loader({
+      request: new Request('http://localhost/app/works/work-1/upload/wv-1'),
+      params: { workId: 'work-1', workVersionId: 'wv-1' },
+    } as never).catch((e: unknown) => e);
+
+    expect(thrown).toBeInstanceOf(Response);
+    expect((thrown as Response).headers.get('Location')).toBe('/app/works');
+    expect(findWorkByVersion).not.toHaveBeenCalled();
   });
 });

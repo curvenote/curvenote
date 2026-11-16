@@ -18,11 +18,13 @@ export function WorkList({
   workflows,
   checkServices,
   hasChecksFeature,
+  hasArchiveFeature,
 }: {
   items: Promise<WorkWithRole[]>;
   workflows: Record<string, any>;
   checkServices: WorkListCheckService[];
   hasChecksFeature: boolean;
+  hasArchiveFeature: boolean;
 }) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const renderItem = (work: WorkWithRole, _globalIndex: number, _localIndex?: number) => (
@@ -31,6 +33,7 @@ export function WorkList({
       workflows={workflows}
       checkServices={checkServices}
       hasChecksFeature={hasChecksFeature}
+      hasArchiveFeature={hasArchiveFeature}
     />
   );
 

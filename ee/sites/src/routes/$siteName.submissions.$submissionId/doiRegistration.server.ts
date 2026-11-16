@@ -2,8 +2,22 @@ import { DOI_DEPOSIT_STATUS, DOI_REGISTRATION_STATUS } from '@curvenote/scms-cor
 import { getPrismaClient } from '@curvenote/scms-server';
 import type { DoiReadiness } from '../../backend/deposit/readiness.server.js';
 import { kindLacksDois } from '../../backend/doi/contentTypes.js';
+import { doiOrgHasDoi } from '../../backend/doi/doiOrg.server.js';
 import { describeDoiFailure } from '../../backend/registration/failure.js';
 import type { DoiRegistrationView, DoiRowState } from './types.js';
+
+const DOI_ORG_WAIT_MS = 30 * 60_000;
+
+async function isDoiOrgPending(doi: string, registeredAt: string | null): Promise<boolean> {
+  if (registeredAt === null) {
+    return false;
+  }
+  if (Date.now() - new Date(registeredAt).getTime() >= DOI_ORG_WAIT_MS) {
+    return false;
+  }
+  const known = await doiOrgHasDoi(doi);
+  return !known;
+}
 
 /**
  * The DOI row's state, from the registration and its latest attempt. Scoped to the site because the
@@ -19,6 +33,7 @@ export async function loadDoiRegistrationView(
     select: {
       status: true,
       doi: true,
+      registered_at: true,
       attempts: {
         orderBy: { date_created: 'desc' },
         take: 1,
@@ -41,8 +56,15 @@ export async function loadDoiRegistrationView(
       };
     case DOI_REGISTRATION_STATUS.FAILED:
       return { status: 'FAILED', doi: row.doi, reason: describeDoiFailure(latest?.error ?? null) };
-    case DOI_REGISTRATION_STATUS.REGISTERED:
-      return { status: 'REGISTERED', doi: row.doi, warning: latest?.warning ?? undefined };
+    case DOI_REGISTRATION_STATUS.REGISTERED: {
+      const doiOrgPending = await isDoiOrgPending(row.doi, row.registered_at);
+      return {
+        status: 'REGISTERED',
+        doi: row.doi,
+        warning: latest?.warning ?? undefined,
+        doiOrgPending,
+      };
+    }
     default:
       return null;
   }
@@ -87,6 +109,9 @@ type DoiRowSources = {
  */
 export function doiRowState({ doi, registration, startReadiness }: DoiRowSources): DoiRowState {
   if (registration && !(registration.status === 'FAILED' && doi)) {
+    if (registration.status === 'FAILED' && startReadiness) {
+      return { kind: 'registration', registration, retryReadiness: startReadiness() };
+    }
     return { kind: 'registration', registration };
   }
   if (doi) {

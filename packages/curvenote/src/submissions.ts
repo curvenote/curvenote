@@ -12,6 +12,8 @@ import {
   makeSkipRebuildOption,
   makeLookupKeyOption,
   makeTagsOption,
+  makeSubmissionTagsOption,
+  makeSubmissionTagFilterOption,
 } from './options.js';
 import { submissions } from '@curvenote/cli';
 
@@ -30,6 +32,7 @@ function makeSubmitCLI(program: Command) {
     .addOption(makeSkipRebuildOption())
     .addOption(makeExecuteOption('Execute Notebooks'))
     .addOption(makeTagsOption())
+    .addOption(makeSubmissionTagsOption())
     .action(clirun(submissions.submit, { program, requireSiteConfig: true }));
   return command;
 }
@@ -47,6 +50,7 @@ function makeSubmissionListCLI(program: Command) {
   const command = new Command('list')
     .description('List your Submissions')
     .addOption(makeVenueOption('Filter list of submissions by venue'))
+    .addOption(makeSubmissionTagFilterOption())
     .action(clirun(submissions.list, { program, requireSiteConfig: true }));
   return command;
 }

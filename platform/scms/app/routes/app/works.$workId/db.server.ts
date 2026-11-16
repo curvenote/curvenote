@@ -1,14 +1,8 @@
-import {
-  getPrismaClient,
-  StorageBackend,
-  KnownBuckets,
-  Folder,
-  sites,
-} from '@curvenote/scms-server';
+import { getPrismaClient, sites } from '@curvenote/scms-server';
 import type { SecureContext } from '@curvenote/scms-server';
-import type { Prisma, WorkVersion } from '@curvenote/scms-db';
-import type { CheckServiceRunRow } from './checkServiceRun.shared';
-import { isCheckServiceRunSupersededByRetry } from './checkServiceRun.shared';
+import type { Prisma } from '@curvenote/scms-db';
+import type { CheckServiceRunRow } from '@curvenote/scms-core';
+import { isCheckServiceRunSupersededByRetry } from '@curvenote/scms-core';
 import { isWebConversionPayload } from './webConversion.shared';
 
 /**
@@ -27,8 +21,8 @@ export type LinkedJobWithStatus = {
   webError?: string;
 };
 
-export type { CheckServiceRunRow } from './checkServiceRun.shared';
-export { isCheckServiceRunSupersededByRetry } from './checkServiceRun.shared';
+export type { CheckServiceRunRow } from '@curvenote/scms-core';
+export { isCheckServiceRunSupersededByRetry } from '@curvenote/scms-core';
 
 export function filterVisibleCheckServiceRuns(runs: CheckServiceRunRow[]): CheckServiceRunRow[] {
   return runs.filter((run) => !isCheckServiceRunSupersededByRetry(run));
@@ -397,56 +391,4 @@ export async function dbGetWorkActivities(workId: string): Promise<WorkActivityR
     data: a.data != null ? (a.data as Record<string, unknown>) : undefined,
     transition: a.transition != null ? (a.transition as Record<string, unknown>) : undefined,
   }));
-}
-
-/**
- * Delete storage files for a single work version (used when deleting a draft version).
- */
-async function deleteWorkVersionStorage(
-  ctx: SecureContext,
-  version: Pick<WorkVersion, 'id' | 'cdn' | 'cdn_key'>,
-) {
-  if (!version.cdn || !version.cdn_key) return;
-  const backend = new StorageBackend(ctx, [KnownBuckets.prv, KnownBuckets.pub, KnownBuckets.tmp]);
-  const bucket = backend.knownBucketFromCDN(version.cdn);
-  const folder = new Folder(backend, version.cdn_key, bucket);
-  const exists = await folder.exists();
-  if (exists) await folder.delete();
-}
-
-/**
- * Delete the latest work version on a work if it is a draft with no submission versions.
- * Used from work details "Upload New Version" resume dialog when user deletes the in-progress draft.
- */
-export async function dbDeleteDraftVersionOnWork(
-  ctx: SecureContext,
-  workId: string,
-): Promise<{ deleted: boolean; error?: string }> {
-  const prisma = await getPrismaClient();
-  const versions = await prisma.workVersion.findMany({
-    where: { work_id: workId },
-    orderBy: { date_created: 'desc' },
-    select: {
-      id: true,
-      draft: true,
-      cdn: true,
-      cdn_key: true,
-      submissionVersions: { select: { id: true }, take: 1 },
-    },
-    take: 1,
-  });
-  const latest = versions[0];
-  if (!latest || !latest.draft || latest.submissionVersions.length > 0) {
-    return {
-      deleted: false,
-      error: latest
-        ? latest.submissionVersions.length > 0
-          ? 'Cannot delete a version that has submissions'
-          : 'Latest version is not a draft'
-        : 'No versions found',
-    };
-  }
-  await prisma.workVersion.delete({ where: { id: latest.id }, select: { id: true } });
-  await deleteWorkVersionStorage(ctx, latest);
-  return { deleted: true };
 }

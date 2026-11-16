@@ -1,7 +1,7 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, it, expect } from 'vitest';
 import type { FormTemplate } from './schema.js';
-import { isLastStep, parseStepIndex, stepSearch } from './steps.js';
+import { hasOwnHeading, isLastStep, parseStepIndex, stepSearch } from './steps.js';
 
 const template: FormTemplate = {
   id: 'curvenote-article',
@@ -37,5 +37,16 @@ describe('isLastStep', () => {
   it('is true only for the final step', () => {
     expect(isLastStep(template, 1)).toBe(true);
     expect(isLastStep(template, 0)).toBe(false);
+  });
+});
+
+describe('hasOwnHeading', () => {
+  it.each([
+    [{ type: 'preview', title: 'Summary' }, true],
+    [{ type: 'questions', title: 'Categorize', questions: [] }, true],
+    [{ type: 'checks', title: 'Checks' }, false],
+    [{ type: 'upload', title: 'Upload' }, false],
+  ] as const)('says whether %o leads with its own heading', (step, expected) => {
+    expect(hasOwnHeading(step as Parameters<typeof hasOwnHeading>[0])).toBe(expected);
   });
 });

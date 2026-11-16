@@ -20,6 +20,7 @@ export type RegisterWorkOpts = BaseOpts & {
   source?: string;
   new?: boolean;
   tags?: string[];
+  submissionTags?: string[];
 };
 
 export type WorkPushLog = BaseLog & {

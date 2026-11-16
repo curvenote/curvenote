@@ -1,57 +1,43 @@
 import type { Element } from 'xast';
 import { contributorXml, e } from 'crossref-utils-sdk';
 import type { ContributorOptions } from 'crossref-utils-sdk';
-import { extractOrcidId } from '@curvenote/scms-core';
+import { DOI_AUTHOR_TYPE, extractOrcidId } from '@curvenote/scms-core';
+import { resolveAuthorType } from './authorTypes.js';
+import type { SavedAuthor } from './authorTypes.js';
 import type {
   DepositAffiliation,
   DepositAuthor,
   DepositFrontmatter,
   DepositIssue,
   DepositSummary,
+  NameSplit,
 } from './types.js';
 
 type ParsedName = { literal: string; given?: string; family: string };
 
-function parseName(
-  author: DepositAuthor,
-  index: number,
-  issues: DepositIssue[],
-): ParsedName | null {
+function nameOf(author: DepositAuthor): string {
+  const parsed = author.nameParsed;
+  if (parsed?.given && parsed?.family) {
+    return parsed.literal ?? `${parsed.given} ${parsed.family}`;
+  }
+  return (author.name ?? parsed?.literal ?? '').trim();
+}
+
+type PersonName = { nameParsed: ParsedName; nameSplit?: NameSplit };
+
+function personName(author: DepositAuthor, literal: string): PersonName {
   const parsed = author.nameParsed;
   if (parsed?.given && parsed?.family) {
     return {
-      literal: parsed.literal ?? `${parsed.given} ${parsed.family}`,
-      given: parsed.given,
-      family: parsed.family,
+      nameParsed: { literal, given: parsed.given, family: parsed.family },
     };
-  }
-  const literal = (author.name ?? parsed?.literal ?? '').trim();
-  if (!literal) {
-    issues.push({
-      severity: 'blocking',
-      code: 'author_missing_name',
-      message: 'An author has no name. Add it before registering the DOI.',
-      path: `authors[${index}]`,
-    });
-    return null;
   }
   const cut = literal.lastIndexOf(' ');
   if (cut <= 0) {
-    issues.push({
-      severity: 'warning',
-      code: 'author_single_name',
-      message: `Is "${literal}" a person or an organization? It will be registered as a person with a single name. If it is an organization, mark it as a collaboration (collaboration: true) in the Work's MyST source and publish a new version before registering.`,
-      path: `authors[${index}]`,
-    });
-    return { literal, family: literal };
+    return { nameParsed: { literal, family: literal } };
   }
-  issues.push({
-    severity: 'warning',
-    code: 'author_name_unparsed',
-    message: `Name of "${literal}" was split on its last space; check given and family names.`,
-    path: `authors[${index}]`,
-  });
-  return { literal, given: literal.slice(0, cut), family: literal.slice(cut + 1) };
+  const nameSplit = { given: literal.slice(0, cut), family: literal.slice(cut + 1) };
+  return { nameParsed: { literal, ...nameSplit }, nameSplit };
 }
 
 type PersonOptions = Omit<ContributorOptions, 'nameParsed'> & { nameParsed: ParsedName };
@@ -94,10 +80,14 @@ function organizationXml(name: string, sequence: 'first' | 'additional'): Elemen
 }
 
 /**
- * Crossref `<contributors>` from merged frontmatter: collaborations as organizations, everyone
- * else as people. An author with no name blocks; other gaps are warnings. Never throws.
+ * Crossref `<contributors>` from merged frontmatter, each author as the type `resolveAuthorType`
+ * gives it; one still waiting for an answer is built as its suggestion, or a person. An author
+ * with no name blocks; other gaps are warnings. Never throws.
  */
-export function contributorsFromFrontmatter(fm: DepositFrontmatter): {
+export function contributorsFromFrontmatter(
+  fm: DepositFrontmatter,
+  saved: SavedAuthor[],
+): {
   element?: Element;
   /** The authors that made it into `element`, for the summary. */
   authors: DepositSummary['authors'];
@@ -109,13 +99,14 @@ export function contributorsFromFrontmatter(fm: DepositFrontmatter): {
   const authors: DepositSummary['authors'] = [];
   (fm.authors ?? []).forEach((author, index) => {
     const sequence = elements.length === 0 ? 'first' : 'additional';
-    if (author.collaboration && author.name) {
-      authors.push({ name: author.name });
-      elements.push(organizationXml(author.name, sequence));
-      return;
-    }
-    const nameParsed = parseName(author, index, issues);
-    if (!nameParsed) {
+    const name = nameOf(author);
+    if (!name) {
+      issues.push({
+        severity: 'blocking',
+        code: 'author_missing_name',
+        message: 'An author has no name. Add it before registering the DOI.',
+        path: `authors[${index}]`,
+      });
       return;
     }
     // extractOrcidId can return a lowercase check digit (e.g. '...000x'); Crossref's orcid_t
@@ -123,7 +114,25 @@ export function contributorsFromFrontmatter(fm: DepositFrontmatter): {
     const orcid = author.orcid
       ? (extractOrcidId(author.orcid)?.toUpperCase() ?? undefined)
       : undefined;
-    authors.push({ name: nameParsed.literal, orcid });
+    const resolution = resolveAuthorType(
+      { name, collaboration: author.collaboration, orcid },
+      saved,
+    );
+    const { nameParsed, nameSplit } = personName(author, name);
+    if (resolution.type === DOI_AUTHOR_TYPE.ORGANIZATION) {
+      authors.push({ name, nameSplit, ...resolution });
+      elements.push(organizationXml(name, sequence));
+      return;
+    }
+    if (nameSplit) {
+      issues.push({
+        severity: 'warning',
+        code: 'author_name_unparsed',
+        message: `Name of "${name}" was split on its last space; check given and family names.`,
+        path: `authors[${index}]`,
+      });
+    }
+    authors.push({ name, orcid, nameSplit, ...resolution });
     elements.push(
       personXml({
         nameParsed,

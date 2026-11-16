@@ -391,6 +391,7 @@ export type SubmissionsListItemDTO = {
   published_version?: SubmissionVersionSummaryDTO;
   retracted_version?: SubmissionVersionSummaryDTO;
   num_versions: number;
+  submission_tags?: TagRefDTO[];
   last_activity: {
     date: string;
     by: {

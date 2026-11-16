@@ -1,5 +1,15 @@
 # @curvenote/scms-doc-preview
 
+## 0.35.0
+
+### Patch Changes
+
+- Updated dependencies:
+  - @curvenote/scms-core@0.35.0
+  - @curvenote/common@0.12.0
+  - @curvenote/scms-server@0.35.0
+  - @curvenote/scms-db@0.35.0
+
 ## 0.34.0
 
 ### Patch Changes

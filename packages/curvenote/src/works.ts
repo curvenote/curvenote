@@ -10,6 +10,7 @@ import {
   makeKindOption,
   makeLookupKeyOption,
   makeTagsOption,
+  makeSubmissionTagsOption,
 } from './options.js';
 
 function makeWorksCLI() {
@@ -65,6 +66,7 @@ function makeWorksRegisterCLI(program: Command) {
       ),
     )
     .addOption(makeTagsOption())
+    .addOption(makeSubmissionTagsOption())
     .addOption(makeYesOption())
     .action(clirun(works.register, { program, skipProjectLoading: true }));
   return command;

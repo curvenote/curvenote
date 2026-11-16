@@ -48,6 +48,10 @@ export const siteWorkSubmissionSelect = {
   },
   slugs: { where: { primary: true }, select: { slug: true, primary: true }, take: 1 },
   work: { select: { doi: true, key: true } },
+  // SEO set on the submission, which takes the place of the work's own.
+  description: true,
+  thumbnail: true,
+  banner: true,
 } satisfies Prisma.SubmissionSelect;
 
 /** Activity feed refs — avoid full version payloads. */
@@ -81,9 +85,10 @@ export const submissionVersionForListSelect = {
  * Minimal select for rows formatted *only* by `formatSiteWorkDTO` (the public
  * site-work DTO). Same relation shape as `submissionVersionForSiteWorkSelect`
  * so the nested summary formatters still type-check, but drops the
- * SubmissionVersion-level bookkeeping the DTO never reads — `status`,
- * `transition`, `job_id`, `work_version_id`, the version-level `date_*`, and
- * crucially `submitted_by` (which otherwise pulls a whole `User` row).
+ * SubmissionVersion-level bookkeeping the DTO never reads — `transition`,
+ * `job_id`, `work_version_id`, the version-level `date_*`, and crucially
+ * `submitted_by` (which otherwise pulls a whole `User` row). It keeps `status`,
+ * which picks the CDN for the submission's own assets.
  *
  * Use this for endpoints that resolve a single site-work and run it straight
  * through `formatSiteWorkDTO` (e.g. `sites.doi`). Endpoints that also build a
@@ -91,6 +96,7 @@ export const submissionVersionForListSelect = {
  */
 export const siteWorkDtoSelect = {
   id: true,
+  status: true,
   tags: true,
   work_version: { select: siteWorkWorkVersionSelect },
   submission: { select: siteWorkSubmissionSelect },
@@ -102,6 +108,8 @@ export const publishedThumbnailSelect = {
   work_version: {
     select: { id: true, work_id: true, cdn: true, cdn_key: true, thumbnail: true },
   },
+  // The submission's SEO thumbnail, which takes the place of the work version's own.
+  submission: { select: { thumbnail: true } },
 } satisfies Prisma.SubmissionVersionSelect;
 
 /**

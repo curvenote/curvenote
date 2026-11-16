@@ -6,9 +6,11 @@ import {
   jobs,
   registerExtensionJobs,
   validate,
+  getPrismaClient,
+  userHasScope,
 } from '@curvenote/scms-server';
 import { extensions } from '../../extensions/server';
-import { error401, error404, httpError } from '@curvenote/scms-core';
+import { error401, error403, error404, httpError, scopes } from '@curvenote/scms-core';
 import { JobStatus } from '@curvenote/scms-db';
 
 const UpdateJobPatchBodySchema = z.object({
@@ -45,11 +47,28 @@ export async function action(args: Route.ActionArgs) {
   if (ctx.authorized.handshake && ctx.claims.handshake?.jobId !== jobId)
     throw error401('Not Authorized for this job id');
 
-  const job = await jobs.get(ctx, jobId);
+  const prisma = await getPrismaClient();
+  const job = await prisma.job.findUnique({
+    where: { id: jobId },
+    select: { status: true, invoked_by_id: true },
+  });
 
   if (!job) throw error404(`Job not found ${jobId}`);
 
-  if (job.status === JobStatus.COMPLETED || job.status === JobStatus.FAILED) {
+  // A user token may update only that user's own job, unless the user is a system admin.
+  if (
+    !ctx.authorized.handshake &&
+    !(ctx.user && job.invoked_by_id === ctx.user.id) &&
+    !userHasScope(ctx.user, scopes.system.admin)
+  ) {
+    throw error403('Not Authorized for this job id');
+  }
+
+  if (
+    job.status === JobStatus.COMPLETED ||
+    job.status === JobStatus.FAILED ||
+    job.status === JobStatus.CANCELLED
+  ) {
     const statusText = `Cannot update ${job.status} job`;
     throw httpError(400, statusText);
   }

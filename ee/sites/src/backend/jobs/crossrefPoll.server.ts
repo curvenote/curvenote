@@ -1,13 +1,19 @@
 import { DOI_DEPOSIT_STATUS, SITE_DOI_CONFIG_STATUS } from '@curvenote/scms-core';
 import type { Context, CreateJob } from '@curvenote/scms-core';
 import { getPrismaClient } from '@curvenote/scms-server';
-import { CrossrefError, crossrefCredentialsFromConfig } from '../crossref/client.server.js';
+import { crossrefCredentialsFromConfig } from '../crossref/client.server.js';
 import { fetchDepositResult } from '../crossref/depositResult.server.js';
 import { resultXmlKey, writePrivateXml } from '../deposit/storage.server.js';
 import type { DoiDeps } from '../doi/types.js';
 import { applyDepositResult, failDeposit } from '../registration/result.server.js';
 import { pastHorizon, pollScheduledAt } from './backoff.js';
-import { complete, fail, loadDeposit, parsePayload } from './handler.server.js';
+import {
+  complete,
+  completeFailedAttempt,
+  fail,
+  loadDeposit,
+  parsePayload,
+} from './handler.server.js';
 import type { DoiJobPayload, JobDepositRow } from './handler.server.js';
 import { insertJobRow } from './schedule.server.js';
 import { loadJobSite } from './site.server.js';
@@ -44,7 +50,9 @@ async function pollOnce({ ctx, prisma, row, role, jobId, userId }: PollInput) {
         userId,
         config: ctx.$config,
       });
-      return { done: await complete(jobId, `deposit ${row.id}: unauthorized, attempt failed`) };
+      return {
+        done: await completeFailedAttempt(jobId, { depositId: row.id, reason: 'unauthorized' }),
+      };
     }
     if (result.state === 'completed') {
       const resultXmlPath = resultXmlKey(row.file_name);
@@ -67,9 +75,7 @@ async function pollOnce({ ctx, prisma, row, role, jobId, userId }: PollInput) {
     }
     return { pending: { reason: 'not yet known to Crossref' } };
   } catch (error) {
-    if (!(error instanceof CrossrefError)) {
-      console.error('[doi-job]', jobId, `deposit ${row.id}: poll error, retrying`, error);
-    }
+    console.error('[doi-job]', jobId, `deposit ${row.id}: poll error, retrying`, error);
     const message = error instanceof Error ? error.message : String(error);
     return { pending: { reason: `${message}; no result yet` } };
   }
@@ -136,7 +142,7 @@ export async function crossrefPollHandler(ctx: Context, data: CreateJob) {
       userId,
       config: ctx.$config,
     });
-    return complete(data.id, `deposit ${row.id}: site is not ACTIVE, attempt failed`);
+    return completeFailedAttempt(data.id, { depositId: row.id, reason: 'site is not ACTIVE' });
   }
   const role = site.role ?? crossrefCredentialsFromConfig(ctx.$config).role;
   const polled = await pollOnce({ ctx, prisma, row, role, jobId: data.id, userId });
@@ -146,7 +152,7 @@ export async function crossrefPollHandler(ctx: Context, data: CreateJob) {
   const { reason, crossrefSubmissionId } = polled.pending;
   if (pastHorizon(row, new Date())) {
     await failDeposit(prisma, { deposit: row, error: NO_RESULT, userId, config: ctx.$config });
-    return complete(data.id, `deposit ${row.id}: ${NO_RESULT}`);
+    return completeFailedAttempt(data.id, { depositId: row.id, reason: NO_RESULT });
   }
   const { scheduledAt, rescheduled } = await reschedulePoll({
     prisma,

@@ -57,7 +57,6 @@ import {
   dbGetWorkActivities,
   dbGetWorkOwnerName,
   dbGetWorkVersionsWithSubmissionVersions,
-  dbDeleteDraftVersionOnWork,
   dbGetSubmitToSites,
 } from './db.server';
 import { dbGetWorkUsers, dtoWorkUsers } from '../works.$workId.users/db.server';
@@ -97,11 +96,11 @@ const WorkActionIntentSchema = zfd.formData({
       'retry-web-conversion',
       'get-drafts-for-work',
       'create-new-version',
-      'delete-draft',
       'submit-to-site',
+      'archive',
+      'unarchive',
     ]),
   ),
-  workId: zfd.text(z.string().optional()),
   siteName: zfd.text(z.string().optional()),
   workVersionId: zfd.text(z.string().optional()),
 });
@@ -125,7 +124,7 @@ export async function action(args: ActionFunctionArgs) {
     );
   }
 
-  const { intent, workId: formWorkId, siteName, workVersionId } = parsed.data;
+  const { intent, siteName, workVersionId } = parsed.data;
   const ctx = await withSecureWorkContext(args, [scopes.work.id.read]);
 
   if (intent === 'get-drafts-for-work') {
@@ -149,6 +148,17 @@ export async function action(args: ActionFunctionArgs) {
   if (intent === 'create-new-version') {
     if (!userHasScope(ctx.user, scopes.app.works.upload)) {
       return data({ success: false, intent, error: 'Upload scope required' }, { status: 403 });
+    }
+    // The feature flag lets a user upload at all; adding a version needs a role that updates the work.
+    if (!userHasWorkScope(ctx.user, scopes.work.id.update, ctx.work.id)) {
+      return data(
+        {
+          success: false,
+          intent,
+          error: 'You do not have permission to add a version to this work',
+        },
+        { status: 403 },
+      );
     }
     try {
       const latestNonDraft = ctx.work.versions?.find((v) => !v.draft);
@@ -270,29 +280,22 @@ export async function action(args: ActionFunctionArgs) {
     }
   }
 
-  if (intent === 'delete-draft') {
-    if (formWorkId && formWorkId !== ctx.work.id) {
-      return data({ success: false, intent, error: 'Work ID mismatch' }, { status: 400 });
+  if (intent === 'archive' || intent === 'unarchive') {
+    if (!userHasScope(ctx.user, scopes.app.works.archive.feature)) {
+      return data(
+        { success: false, intent, error: 'Archiving works is not available' },
+        { status: 403 },
+      );
     }
     try {
-      const result = await dbDeleteDraftVersionOnWork(ctx, ctx.work.id);
-      if (!result.deleted) {
-        return data(
-          { success: false, intent, error: result.error ?? 'Could not delete draft' },
-          { status: 400 },
-        );
-      }
+      await works.setArchived(ctx, ctx.work.id, intent === 'archive');
       return { success: true, intent };
     } catch (error) {
-      console.error('Failed to delete draft version:', error);
-      return data(
-        {
-          success: false,
-          intent,
-          error: error instanceof Error ? error.message : 'Failed to delete draft version',
-        },
-        { status: 500 },
-      );
+      if (error instanceof Response) {
+        return data({ success: false, intent, error: error.statusText }, { status: error.status });
+      }
+      console.error('Failed to archive or unarchive work:', error);
+      return data({ success: false, intent, error: 'Could not update the work' }, { status: 500 });
     }
   }
 
@@ -300,6 +303,12 @@ export async function action(args: ActionFunctionArgs) {
     if (!userHasScope(ctx.user, scopes.app.works.submitToSite)) {
       return data(
         { success: false, intent, error: 'Submit to site scope required' },
+        { status: 403 },
+      );
+    }
+    if (!userHasWorkScope(ctx.user, scopes.work.id.submissions.create, ctx.work.id)) {
+      return data(
+        { success: false, intent, error: 'You do not have permission to submit this work' },
         { status: 403 },
       );
     }
@@ -326,7 +335,7 @@ export async function action(args: ActionFunctionArgs) {
           { status: 400 },
         );
       }
-      if (!userCanSubmitToSite(ctx.user, site)) {
+      if (!userCanSubmitToSite(ctx.user, site, serverExtensions)) {
         return data(
           { success: false, intent, error: 'You do not have permission to submit to this site' },
           { status: 403 },
@@ -463,6 +472,12 @@ export async function action(args: ActionFunctionArgs) {
   }
 
   if (intent === 'retry-web-conversion') {
+    if (!userHasWorkScope(ctx.user, scopes.work.id.update, ctx.work.id)) {
+      return data(
+        { success: false, intent, error: 'You do not have permission to convert this work' },
+        { status: 403 },
+      );
+    }
     return retryWebConversionAction(ctx, formData);
   }
 
@@ -542,8 +557,13 @@ export const loader = async (args: LoaderFunctionArgs) => {
   await ctx.analytics.flush();
 
   const versionIds = workVersionsWithMetadata.map((v) => v.id);
-  const canUpload = userHasScope(ctx.user, scopes.app.works.upload);
-  const canSubmitToSite = userHasScope(ctx.user, scopes.app.works.submitToSite);
+  // The feature flags, and a role on this work that lets the user add versions and submissions.
+  const canUpload =
+    userHasScope(ctx.user, scopes.app.works.upload) &&
+    userHasWorkScope(ctx.user, scopes.work.id.update, ctx.work.id);
+  const canSubmitToSite =
+    userHasScope(ctx.user, scopes.app.works.submitToSite) &&
+    userHasWorkScope(ctx.user, scopes.work.id.submissions.create, ctx.work.id);
 
   const latestVersion = workVersionsWithMetadata[0];
   const latestNonDraftWithMetadata = workVersionsWithMetadata.find((v) => !v.draft);
@@ -606,6 +626,9 @@ export const loader = async (args: LoaderFunctionArgs) => {
     undefined,
     { ignoreSystemAdmin: true },
   );
+  // Retry starts a new conversion, so it also needs a role that can update the work, as the action does.
+  const canRetryWebConversion =
+    canGenerateWebVersion && userHasWorkScope(ctx.user, scopes.work.id.update, ctx.work.id);
   // Generation implies preview; system admins can preview without an explicit grant.
   const canPreviewWebVersion =
     canGenerateWebVersion || userHasScope(ctx.user, scopes.app.works.webArticlePreview);
@@ -643,6 +666,7 @@ export const loader = async (args: LoaderFunctionArgs) => {
     checkServices.map((service) => service.id),
   );
   const offer = {
+    extensions: serverExtensions,
     workSubmittedSiteIds: new Set(submissions.map((submission) => submission.site_id)),
     refusesCentralSubmit: (name: string) => opensDraftItCannotFinish(draftPermission(ctx, name)),
     submitsThroughExtension: (name: string) =>
@@ -655,16 +679,23 @@ export const loader = async (args: LoaderFunctionArgs) => {
     : [];
   const submitToVenue = buildSubmitToVenue(workVersionsWithMetadata, availableSites);
 
+  const hasArchiveFeature = userHasScope(ctx.user, scopes.app.works.archive.feature);
+
   return {
     userScopes: ctx.scopes,
     canReadUsers: userHasWorkScope(ctx.user, scopes.work.id.users.read, ctx.work.id),
     canDispatchChecks: userHasWorkScope(ctx.user, scopes.work.id.checks.dispatch, ctx.work.id),
+    hasArchiveFeature,
+    canArchive:
+      hasArchiveFeature && userHasWorkScope(ctx.user, scopes.work.id.archive, ctx.work.id),
+    archived: ctx.work.archived,
     workflows,
     work,
     versions: versionsForClient,
     webVersionPreviewSignatures,
     canPreviewWebVersion,
     canGenerateWebVersion,
+    canRetryWebConversion,
     extensionTimelineDescriptors,
     submissions: submissions ?? [],
     linkedJobsByWorkVersionId: dbGetLinkedJobsByWorkVersionIds(versionIds),
@@ -694,11 +725,7 @@ export function shouldRevalidate({
   defaultShouldRevalidate,
 }: ShouldRevalidateFunctionArgs) {
   const intent = formData?.get('intent');
-  if (
-    intent === 'get-drafts-for-work' ||
-    intent === 'create-new-version' ||
-    intent === 'delete-draft'
-  ) {
+  if (intent === 'get-drafts-for-work' || intent === 'create-new-version') {
     return false;
   }
   return defaultShouldRevalidate;

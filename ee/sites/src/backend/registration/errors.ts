@@ -15,6 +15,7 @@ export type RefusalCode =
   | 'journal_changed'
   | 'kind_not_eligible'
   | 'deposit_not_ready'
+  | 'author_type_needed'
   | 'not_queued';
 
 export type RegistrationFailure = {

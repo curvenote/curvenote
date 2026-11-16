@@ -64,6 +64,7 @@ export function lapalmaSource(overrides: Partial<DepositSource> = {}): DepositSo
         },
       ],
     },
+    savedAuthors: [],
     citations: { Oldenburg_2005: '10.1190/1.9781560801719.ch5' },
     ...overrides,
   };

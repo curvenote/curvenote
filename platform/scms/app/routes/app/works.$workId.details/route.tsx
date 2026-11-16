@@ -10,6 +10,7 @@ import type { WorkDTO } from '@curvenote/common';
 import type { Workflow, ExtensionTimelineItemDescriptor } from '@curvenote/scms-core';
 import { WorkVersionTimeline } from './WorkVersionTimeline';
 import { WorkDetailsTopBar } from './WorkDetailsTopBar';
+import { ArchivedBadge, WorkActionsMenu } from './WorkArchiveControls';
 import { WorkDetailsContentCard } from './WorkDetailsContentCard';
 import { SubmittedToBar } from './SubmittedToBar';
 import { SubmitToVenueDialog } from './SubmitToVenueDialog';
@@ -40,6 +41,7 @@ type LoaderData = {
   webVersionPreviewSignatures: Record<string, string>;
   canPreviewWebVersion: boolean;
   canGenerateWebVersion: boolean;
+  canRetryWebConversion: boolean;
   extensionTimelineDescriptors: ExtensionTimelineItemDescriptor[];
   submissions: SubmissionWithVersionsAndSite[];
   linkedJobsByWorkVersionId: Promise<LinkedJobsByWorkVersionId>;
@@ -54,6 +56,9 @@ type LoaderData = {
   users: WorkUser[];
   canSubmitToSite: boolean;
   submitToVenue: SubmitToVenue;
+  hasArchiveFeature: boolean;
+  canArchive: boolean;
+  archived: boolean;
 };
 
 export const meta: MetaFunction<() => LoaderData> = ({ matches, data }) => {
@@ -71,6 +76,7 @@ export default function WorkDetailRoute() {
     webVersionPreviewSignatures,
     canPreviewWebVersion,
     canGenerateWebVersion,
+    canRetryWebConversion,
     submissions,
     linkedJobsByWorkVersionId,
     workOwnerName,
@@ -85,6 +91,9 @@ export default function WorkDetailRoute() {
     canSubmitToSite,
     submitToVenue,
     extensionTimelineDescriptors,
+    hasArchiveFeature,
+    canArchive,
+    archived,
   } = useRouteLoaderData('routes/app/works.$workId/route') as LoaderData;
 
   const deploymentConfig = useDeploymentConfig();
@@ -113,6 +122,14 @@ export default function WorkDetailRoute() {
             resumeDraftVersionId,
             resumeDraftUploadPath,
           }}
+          actions={
+            <>
+              {hasArchiveFeature && archived ? <ArchivedBadge /> : null}
+              {canArchive ? (
+                <WorkActionsMenu workBasePath={workBasePath} archived={archived} />
+              ) : null}
+            </>
+          }
         />
         <div className="space-y-1">
           <WorkDetailsContentCard version={latestNonDraftContentCard} />
@@ -131,10 +148,12 @@ export default function WorkDetailRoute() {
             webVersionPreviewSignatures={webVersionPreviewSignatures}
             canPreviewWebVersion={canPreviewWebVersion}
             canGenerateWebVersion={canGenerateWebVersion}
+            canRetryWebConversion={canRetryWebConversion}
             workflows={workflows}
             workOwnerName={workOwnerName}
             basePath={basePath}
             userScopes={userScopes}
+            hasArchiveFeature={hasArchiveFeature}
             canDispatchChecks={canDispatchChecks}
             linkedJobsByWorkVersionId={linkedJobsByWorkVersionId}
             activities={activities}

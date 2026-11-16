@@ -1,7 +1,7 @@
 /* eslint-disable import/no-extraneous-dependencies */
 import { describe, expect, it } from 'vitest';
 import { SIMPLE_PUBLIC_WORKFLOW } from '@curvenote/scms-core';
-import type { CheckServiceRunRow } from '../works.$workId/checkServiceRun.shared';
+import type { CheckServiceRunRow } from '@curvenote/scms-core';
 import type { SubmissionActivity } from './submissionTimelineSections';
 import {
   getSubmissionActivityMessage,

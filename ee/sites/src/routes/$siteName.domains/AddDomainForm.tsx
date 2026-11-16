@@ -4,11 +4,7 @@ import { ui, primitives, useExpandableForm, cn } from '@curvenote/scms-core';
 import { PlusCircle } from 'lucide-react';
 import type { FormError } from '@curvenote/scms-core';
 
-interface AddDomainFormProps {
-  siteName: string;
-}
-
-export function AddDomainForm({ siteName }: AddDomainFormProps) {
+export function AddDomainForm() {
   const [isDefault, setIsDefault] = useState(false);
   const fetcher = useFetcher<{ error?: FormError }>();
   const { isExpanded, isExiting, expand, handleCancel, formRef, onSubmit } = useExpandableForm(
@@ -69,7 +65,6 @@ export function AddDomainForm({ siteName }: AddDomainFormProps) {
               </label>
             </div>
             <div className="flex justify-end gap-2">
-              <input type="hidden" name="site_name" value={siteName} />
               <input type="hidden" name="is_default" value={isDefault.toString()} />
               <ui.Button type="button" variant="ghost" onClick={handleCancel}>
                 Cancel

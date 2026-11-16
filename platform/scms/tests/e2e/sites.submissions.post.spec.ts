@@ -1,5 +1,11 @@
 import { describe, test, expect, beforeAll } from 'vitest';
-import { expectStatus, expectSubmission, expectSuccess, getToken, users } from './helpers';
+import {
+  createUserWithoutSiteRoles,
+  expectStatus,
+  expectSubmission,
+  getToken,
+  users,
+} from './helpers';
 
 describe('sites.submissions.post', () => {
   let token: string | undefined;
@@ -44,7 +50,7 @@ describe('sites.submissions.post', () => {
         kind: 'Totally Made Up Kind',
       }),
     });
-    expect(resp.statusText).toEqual('Invalid submission kind for site');
+    expect(resp.statusText).toEqual('Specified kind does not exist');
   });
   test.skip('POST /site/{siteName}/submissions - 400 unknown work version', async () => {
     const resp = await expectStatus(404, 'sites/science/submissions', {
@@ -58,10 +64,10 @@ describe('sites.submissions.post', () => {
         kind: 'Original',
       }),
     });
-    expect(resp.statusText).toEqual('Invalid submission kind for site');
+    expect(resp.statusText).toEqual('Specified kind does not exist');
   });
-  test('POST /site/{siteName}/submissions - 200', async () => {
-    const resp = await expectSuccess('sites/science/submissions', {
+  test('POST /site/{siteName}/submissions - 201', async () => {
+    const resp = await expectStatus(201, 'sites/science/submissions', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -76,8 +82,8 @@ describe('sites.submissions.post', () => {
     const submission = (await resp.json()) as any;
     expectSubmission(submission);
   });
-  test('POST /site/private/submissions - 200 - caller is on correct team', async () => {
-    const resp = await expectSuccess('sites/private/submissions', {
+  test('POST /site/private/submissions - 201 - caller has a role on the site', async () => {
+    const resp = await expectStatus(201, 'sites/private/submissions', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -92,11 +98,12 @@ describe('sites.submissions.post', () => {
     const submission = (await resp.json()) as any;
     expectSubmission(submission);
   });
-  test('POST /site/private/submissions - 401 - caller is on wrong team', async () => {
+  test('POST /site/private/submissions - 401 - caller has no role on the site', async () => {
+    const outsider = await createUserWithoutSiteRoles();
     await expectStatus(401, 'sites/private/submissions', {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${await getToken(users.steve)}`,
+        Authorization: `Bearer ${await getToken(outsider)}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({

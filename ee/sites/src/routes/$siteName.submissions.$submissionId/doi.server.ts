@@ -1,17 +1,35 @@
 import { data } from 'react-router';
-import { isDoiContentType, scopes } from '@curvenote/scms-core';
+import { z } from 'zod';
+import { zfd } from 'zod-form-data';
+import { DOI_AUTHOR_TYPE, isDoiContentType, scopes } from '@curvenote/scms-core';
 import {
   getPrismaClient,
   userHasScope,
   userHasSiteScope,
   type SiteContextWithUser,
 } from '@curvenote/scms-server';
+import { dbSaveAuthorTypes } from '../../backend/doi/authorTypes.db.server.js';
 import type { DoiDeps } from '../../backend/doi/types.js';
 import { registrationCredentialsFromConfig } from '../../backend/registration/config.server.js';
 import { enableKindForRegistration } from '../../backend/registration/enableKind.server.js';
 import { startRegistration } from '../../backend/registration/start.server.js';
 
 export type RegisterDoiActionData = { info?: string; error?: string };
+
+const registerDoiSchema = zfd.formData({
+  author_types: zfd
+    .json(
+      z
+        .array(
+          z.object({
+            name: z.string().refine((name) => name.trim() !== ''),
+            type: z.enum(DOI_AUTHOR_TYPE),
+          }),
+        )
+        .max(500),
+    )
+    .optional(),
+});
 
 /**
  * Register (and Retry) on the DOI row. A `content_type` first turns DOIs on for the submission's
@@ -39,6 +57,10 @@ export async function actionRegisterDoi(
   const expectedContentType = formData.get('expected_content_type');
   if (expectedContentType !== null && !isDoiContentType(expectedContentType)) {
     return data({ error: 'Choose a valid DOI type.' }, { status: 400 });
+  }
+  const form = registerDoiSchema.safeParse(formData);
+  if (!form.success) {
+    return data({ error: 'Choose a person or an organization for each author.' }, { status: 400 });
   }
   if (contentType && !userHasSiteScope(ctx.user, scopes.site.doi.configure, ctx.site.id)) {
     return data(
@@ -73,6 +95,7 @@ export async function actionRegisterDoi(
       return data({ error: enabled.error }, { status: enabled.status });
     }
   }
+  await dbSaveAuthorTypes(deps.prisma, ctx.site.id, form.data.author_types ?? []);
   const result = await startRegistration(ctx, deps, {
     siteId: ctx.site.id,
     submissionId,

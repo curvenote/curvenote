@@ -161,13 +161,12 @@ export async function loader(args: LoaderFunctionArgs) {
 
     // Return JSON format if requested (for programmatic consumption)
     if (isJsonFormat) {
-      // Get creator information (without exposing user ID)
+      // The creator's display name only: anyone holding the link sees this, so no user id or email.
       const prisma = await getPrismaClient();
       const creator = await prisma.user.findUnique({
         where: { id: magicLink.created_by_id },
         select: {
           display_name: true,
-          email: true,
         },
       });
 
@@ -176,12 +175,7 @@ export async function loader(args: LoaderFunctionArgs) {
           id: magicLink.id,
           type: magicLink.type,
           created: magicLink.date_created,
-          created_by: creator
-            ? {
-                name: creator.display_name,
-                email: creator.email,
-              }
-            : null,
+          created_by: creator ? { name: creator.display_name } : null,
           expires: magicLink.expiry,
           revoked: magicLink.revoked,
           url: url.origin + url.pathname,

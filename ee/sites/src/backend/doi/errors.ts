@@ -43,7 +43,6 @@ export const journalDoiPrefixMismatch = (prefix: string, onCurvenotePrefix: bool
     : `The journal DOI must use your prefix ${prefix}.`;
 export const journalDoiNotAJournal = (type: string) =>
   `This DOI is registered at Crossref as ${type}, not a journal.`;
-export const journalNotAtCrossref = (doi: string) => `Crossref has no journal at ${doi}.`;
 export const journalTitleMismatch = (title: string) => `Crossref has this journal as "${title}".`;
 export const journalIssnMismatch = (issns: string[]) =>
   issns.length === 0

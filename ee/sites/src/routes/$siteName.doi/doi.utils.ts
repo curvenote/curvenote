@@ -1,12 +1,12 @@
 import { SITE_DOI_CONFIG_MODE, SITE_DOI_CONFIG_STATUS } from '@curvenote/scms-core';
-import type { CrossrefJournalDTO, DoiField, SiteDoiConfigDTO } from '../../backend/doi/types.js';
+import type { DoiField, JournalMatchDTO, SiteDoiConfigDTO } from '../../backend/doi/types.js';
 
 /** What the `doi` action answers; every card types its fetcher with it. */
 export type DoiActionData = {
   error?: string;
   info?: string;
   field?: DoiField;
-  found?: CrossrefJournalDTO | null;
+  matches?: JournalMatchDTO[];
 };
 
 /** Where a Site asks about DOI registration. */

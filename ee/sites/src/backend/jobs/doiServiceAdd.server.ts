@@ -5,7 +5,7 @@ import type { DoiDeps } from '../doi/types.js';
 import { addDoiRecord } from '../doiService/client.server.js';
 import { doiServiceFromConfig } from '../doiService/config.server.js';
 import { scheduledAtAfter } from './backoff.js';
-import { complete, fail, parsePayload } from './handler.server.js';
+import { complete, completeRescheduled, fail, parsePayload } from './handler.server.js';
 import type { DoiJobPayload } from './handler.server.js';
 import { insertJobRow } from './schedule.server.js';
 import { DoiJobTypes } from './names.js';
@@ -113,7 +113,7 @@ async function retry({ ctx, jobId, payload, subject, metadata, reason }: RetryIn
     });
   }
   try {
-    return await complete(jobId, `${subject}: ${reason}; retrying at ${scheduledAt}`);
+    return await completeRescheduled(jobId, { subject, reason, scheduledAt });
   } finally {
     if (payload.attempt === ALERT_AT_ATTEMPT) {
       await alertNotAdded(ctx, {

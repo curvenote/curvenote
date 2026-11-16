@@ -29,6 +29,10 @@ export const PublishJobResultsSchema = z
     submission_updated: z.boolean().optional(),
     slug_updated: z.boolean().optional(),
     date_published_updated: z.boolean().optional(),
+    /** Publish: the submission's assets (sub/<submissionId>/) were copied to the public bucket. */
+    submission_assets_published: z.boolean().optional(),
+    /** Unpublish: the last published version went, so the public copy of its assets did too. */
+    submission_assets_removed: z.boolean().optional(),
     cdn: z.url().optional(),
     key: z.string().min(1).optional(),
   })

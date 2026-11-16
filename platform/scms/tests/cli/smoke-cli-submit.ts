@@ -6,14 +6,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dump, load } from 'js-yaml';
 import { uuidv7 } from 'uuidv7';
-import { getLowLevelPrismaClient } from '@curvenote/scms-db';
-import { createUserToken, getConfig } from '@curvenote/scms-server';
+import { getConfig } from '@curvenote/scms-server';
 import type { MySubmissionsListingDTO } from '@curvenote/common';
+import { signSteveToken } from './token.js';
 
 const CURVENOTE_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const CLI = path.join(CURVENOTE_ROOT, 'packages/curvenote/dist/curvenote.cjs');
 const EXAMPLE = path.join(CURVENOTE_ROOT, '../examples/textonly-article');
-const STEVE_ID = '17WdmI3lFHfXjIiWY56FSbxYRkS2';
 const SITE = 'science';
 
 type SubmissionShape = { draft: boolean; versions: number };
@@ -40,22 +39,6 @@ const cases: SmokeCase[] = [
     ],
   },
 ];
-
-async function signSteveToken(api: AppConfig['api']): Promise<string> {
-  const prisma = await getLowLevelPrismaClient();
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: STEVE_ID } });
-  const token = await prisma.userToken.findFirstOrThrow({ where: { user_id: STEVE_ID } });
-  await prisma.$disconnect();
-  return createUserToken(
-    user,
-    token.id,
-    api.userTokenAudience,
-    api.userTokenIssuer,
-    token.description,
-    api.tokenConfigUrl,
-    api.jwtSigningSecret,
-  );
-}
 
 type ProjectYml = { project: { id: string } };
 

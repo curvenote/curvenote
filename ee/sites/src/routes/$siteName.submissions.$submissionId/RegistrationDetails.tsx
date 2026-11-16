@@ -17,8 +17,6 @@ function DetailRow({ label, children }: DetailRowProps) {
   );
 }
 
-const authorList = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
-
 type RegistrationDetailsProps = {
   prefix: string;
   summary: DepositSummary;
@@ -33,11 +31,6 @@ export function RegistrationDetails({
   return (
     <dl className="space-y-2">
       <DetailRow label="Work">{summary.title}</DetailRow>
-      <DetailRow label="Authors">
-        {summary.authors.length === 0
-          ? 'None'
-          : authorList.format(summary.authors.map((author) => author.name))}
-      </DetailRow>
       <DetailRow label="Content type">
         {DOI_CONTENT_TYPE_LABELS[summary.contentType]}
         {contentTypeNote && (

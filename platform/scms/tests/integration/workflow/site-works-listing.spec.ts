@@ -67,6 +67,7 @@ const ITEM_LINK_KEYS = [
   'social',
   'config',
   'doi',
+  'banner',
 ] as const;
 
 const KIND_SUMMARY_KEYS = ['id', 'name', 'content', 'default'] as const;

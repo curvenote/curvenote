@@ -5,7 +5,6 @@ import {
   ensureJsonBodyFromMethod,
   validate,
   withScopedSubmissionContext,
-  withSecureSiteContext,
   sites,
   works,
 } from '@curvenote/scms-server';
@@ -24,18 +23,16 @@ const ParamsSchema = z.object({
 });
 
 export async function loader(args: Route.LoaderArgs) {
-  const ctx = await withSecureSiteContext(args);
+  const ctx = await sites.submissions.withCurvenoteSubmissionReadSiteContext(args, [
+    work.id.submissions.read,
+    site.submissions.read,
+  ]);
   if (ctx.site.external) {
     throw httpError(405, 'External sites do not accept submissions');
   }
 
   const submissionId = args.params.submissionId;
   if (!submissionId) throw httpError(400, 'Missing submission id');
-
-  const submissionExists = await sites.submissions.exists(ctx, submissionId);
-  if (!submissionExists) {
-    throw httpError(404, 'Submission not found');
-  }
 
   const params = new URL(ctx.request.url).searchParams;
   const { limit, page } = validate(ParamsSchema, {

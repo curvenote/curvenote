@@ -1,18 +1,20 @@
 import { credit } from 'credit-roles';
 import type { CheckInterface } from '../types.js';
-import { getCheckDefinition } from '@curvenote/check-definitions';
-import { pass, fail, error } from '../utils.js';
+import {
+  getCheckDefinition,
+  validateAuthorsExist,
+  validateAuthorsHaveAffiliations,
+  validateCorrespondingAuthor,
+  validateCorrespondingAuthorPhone,
+} from '@curvenote/check-definitions';
+import { pass, fail, error, withFile } from '../utils.js';
 import { getFrontmatter } from './utils.js';
 
 export const authorsDefined: CheckInterface = {
   ...getCheckDefinition('authors-exist'),
   validate: async (session) => {
     const { file, config } = await getFrontmatter(session, 'authors');
-    const authors = config?.authors ?? [];
-    if (authors.length === 0) {
-      return fail('No authors found', { file, help: 'Add authors to your project' });
-    }
-    return pass(`Found ${authors.length} authors`, { file, nice: 'Authors found 👋' });
+    return withFile(validateAuthorsExist(config?.authors ?? []), file);
   },
 };
 
@@ -20,25 +22,15 @@ export const correspondingAuthor: CheckInterface = {
   ...getCheckDefinition('authors-corresponding'),
   validate: async (session) => {
     const { file, config } = await getFrontmatter(session, 'authors');
-    const authors = config?.authors ?? [];
-    const help = 'Add an email to one of the authors';
-    if (authors.length === 0) {
-      return error('No authors found', { file, cause: authorsDefined.id, help });
-    }
-    const authorsWithEmails = authors.filter((a) => !!a.email);
-    if (authorsWithEmails.length === 0) {
-      return fail('No authors provided an email', {
-        file,
-        help,
-        note: `There were ${authors.length} authors found, none of them had emails`,
-      });
-    }
-    return authorsWithEmails.map(({ name, email }) =>
-      pass(`${name} provided an email: <${email}>`, {
-        file,
-        nice: 'Corresponding author is set 📧',
-      }),
-    );
+    return withFile(validateCorrespondingAuthor(config?.authors ?? []), file);
+  },
+};
+
+export const correspondingAuthorPhone: CheckInterface = {
+  ...getCheckDefinition('authors-corresponding-phone'),
+  validate: async (session) => {
+    const { file, config } = await getFrontmatter(session, 'authors');
+    return withFile(validateCorrespondingAuthorPhone(config?.authors ?? []), file);
   },
 };
 
@@ -46,19 +38,7 @@ export const authorsHaveAffiliations: CheckInterface = {
   ...getCheckDefinition('authors-have-affiliations'),
   validate: async (session) => {
     const { file, config } = await getFrontmatter(session, 'authors');
-    const authors = config?.authors ?? [];
-    const help = 'Add an affiliation to each author';
-    if (authors.length === 0) {
-      return error('No authors found', { file, cause: authorsDefined.id, help });
-    }
-    return authors.map(({ name, affiliations }) =>
-      affiliations && affiliations.length > 0
-        ? pass(`${name} has an affiliation`, { file, nice: 'All authors have affiliations 🏫' })
-        : fail(`${name} does not have an affiliation`, {
-            file,
-            help,
-          }),
-    );
+    return withFile(validateAuthorsHaveAffiliations(config?.authors ?? []), file);
   },
 };
 
@@ -118,6 +98,7 @@ export const authorsHaveCreditRoles: CheckInterface = {
 export const authorRules = [
   authorsDefined,
   correspondingAuthor,
+  correspondingAuthorPhone,
   authorsHaveAffiliations,
   authorsHaveOrcid,
   authorsHaveCreditRoles,

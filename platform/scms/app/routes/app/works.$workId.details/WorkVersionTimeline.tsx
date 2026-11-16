@@ -34,6 +34,7 @@ import { VersionCreatedTimelineItem } from './timeline/VersionCreatedTimelineIte
 import { SubmissionTimelineItem } from './timeline/SubmissionTimelineItem';
 import { WebVersionCreatedTimelineItem } from './timeline/WebVersionCreatedTimelineItem';
 import { compareTimelineEntries } from './timelineEntrySort';
+import { groupActivitiesByWorkVersion, isArchiveActivity } from './timelineActivities';
 
 type SubmissionVersionRow = WorkVersionForDetailsClient['submissionVersions'][number];
 
@@ -197,16 +198,23 @@ type WorkVersionTimelineProps = {
   webVersionPreviewSignatures: Record<string, string>;
   /** Show the Web Version row once the MyST site is ready (web-article-preview or generation). */
   canPreviewWebVersion: boolean;
-  /** Show web conversion progress and Retry on the Web Version row (web-article-generation). */
+  /** Show web conversion progress on the Web Version row (web-article-generation). */
   canGenerateWebVersion: boolean;
+  /** Show Retry on a failed conversion: the flag plus a role that can update the work. */
+  canRetryWebConversion: boolean;
   workflows: Record<string, Workflow>;
   /** Work owner display name; used for "Work version created by" */
   workOwnerName?: string | null;
   basePath: string;
   userScopes: string[];
   canDispatchChecks?: boolean;
+  /** Show archiving and unarchiving in the timeline (`app:works:archive:feature`). */
+  hasArchiveFeature?: boolean;
   linkedJobsByWorkVersionId: Promise<LinkedJobsByWorkVersionId>;
-  /** Activities for this work (already filtered to work). Shown per version by work_version_id. */
+  /**
+   * Activities for this work (already filtered to work). Shown per version by work_version_id;
+   * work-level ones (no version) under the version that was latest when they happened.
+   */
   activities: WorkActivityRow[];
   /** Check service runs grouped by work_version_id (for timeline check items). */
   checkServiceRunsByWorkVersionId: Record<string, CheckServiceRunRow[]>;
@@ -238,10 +246,12 @@ function WorkVersionTimelineInner({
   webVersionPreviewSignatures,
   canPreviewWebVersion,
   canGenerateWebVersion,
+  canRetryWebConversion,
   workOwnerName,
   basePath,
   userScopes,
   canDispatchChecks = false,
+  hasArchiveFeature = false,
   linkedJobsByWorkVersionId,
   activities,
   checkServiceRunsByWorkVersionId,
@@ -267,6 +277,15 @@ function WorkVersionTimelineInner({
     [versions],
   );
 
+  const activitiesByVersionId = useMemo(
+    () =>
+      groupActivitiesByWorkVersion(
+        hasArchiveFeature ? activities : activities.filter((a) => !isArchiveActivity(a)),
+        versions,
+      ),
+    [activities, versions, hasArchiveFeature],
+  );
+
   // Show all versions; draft versions display only their activities (and submissions), not the "Version created" row
   return (
     <Timeline
@@ -278,7 +297,7 @@ function WorkVersionTimelineInner({
         const submissionVersionsToShow = includeDrafts
           ? v.submissionVersions
           : v.submissionVersions.filter((sv) => !isUnfinishedVersionStatus(sv.status));
-        const activitiesForVersion = activities.filter((a) => a.work_version_id === v.id);
+        const activitiesForVersion = activitiesByVersionId[v.id] ?? [];
         const checkRunsForVersion = checkServiceRunsByWorkVersionId[v.id] ?? [];
         const versionLabel = `v${versionNumberByVersionId[v.id] ?? 0}`;
         const label = (
@@ -338,6 +357,7 @@ function WorkVersionTimelineInner({
                     previewSignature={webVersionPreviewSignatures[version.id]}
                     available={isWebVersionAvailable(version)}
                     showConversionJobs={canGenerateWebVersion}
+                    canRetry={canRetryWebConversion}
                     linkedJobsByWorkVersionIdPromise={linkedJobsByWorkVersionId}
                   />
                 );

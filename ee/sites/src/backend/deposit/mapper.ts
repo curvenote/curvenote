@@ -101,7 +101,7 @@ export function toDeposit(source: DepositSource, opts: DepositOptions): MappedDe
   if (!date) {
     issues.push(blocking('missing_date', 'No publication date found for the submission.'));
   }
-  const contributors = contributorsFromFrontmatter(source.frontmatter);
+  const contributors = contributorsFromFrontmatter(source.frontmatter, source.savedAuthors);
   issues.push(...contributors.issues);
   // abstractFromMdast mutates the tree it's given (xref/cite/newline transforms); clone so
   // toDeposit stays pure and never touches the caller's source.

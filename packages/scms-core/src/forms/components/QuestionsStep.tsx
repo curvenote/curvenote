@@ -1,12 +1,13 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import * as ui from '../../components/ui/index.js';
-import { answerField, type QuestionAnswers } from '../questions.js';
+import { answerField, stoppedQuestion, type QuestionAnswers } from '../questions.js';
 import type { QuestionsStepConfig } from '../schema.js';
 
 type QuestionsStepProps = {
   step: QuestionsStepConfig;
   answers: QuestionAnswers;
   readOnly?: boolean;
+  onStopChange?: (stopped: boolean) => void;
 };
 
 type QuestionConfig = QuestionsStepConfig['questions'][number];
@@ -17,53 +18,140 @@ function chosenOption(question: QuestionConfig, answers: QuestionAnswers) {
 
 type ReadOnlyQuestionsProps = Pick<QuestionsStepProps, 'step' | 'answers'>;
 
-function ReadOnlyQuestions({ step, answers }: ReadOnlyQuestionsProps) {
+type ReadOnlyAnswerProps = { question: QuestionConfig; answers: QuestionAnswers };
+
+function ReadOnlyAnswer({ question, answers }: ReadOnlyAnswerProps) {
+  const option = chosenOption(question, answers);
+  if (!option) {
+    return (
+      <li className="px-3 py-1 rounded-full border border-dashed text-muted-foreground">
+        {question.title} Not answered
+      </li>
+    );
+  }
   return (
-    <dl className="flex flex-col gap-4 text-sm">
-      {step.questions.map((question) => (
-        <div key={question.id} className="flex flex-col gap-1">
-          <dt className="font-medium">{question.title}</dt>
-          <dd>{chosenOption(question, answers)?.label ?? 'Not answered'}</dd>
-        </div>
-      ))}
-    </dl>
+    <li
+      title={question.title}
+      className="px-3 py-1 font-medium rounded-full bg-primary/10 text-primary"
+    >
+      <span className="sr-only">{question.title} </span>
+      {option.label}
+    </li>
   );
 }
 
-type QuestionFieldsetProps = { question: QuestionConfig; answers: QuestionAnswers };
+function ReadOnlyQuestions({ step, answers }: ReadOnlyQuestionsProps) {
+  return (
+    <ul className="flex flex-wrap gap-2 text-sm">
+      {step.questions.map((question) => (
+        <ReadOnlyAnswer key={question.id} question={question} answers={answers} />
+      ))}
+    </ul>
+  );
+}
 
-function QuestionFieldset({ question, answers }: QuestionFieldsetProps) {
+type AnswerInputProps = {
+  question: QuestionConfig;
+  picked: string | undefined;
+  onPick: (optionId: string) => void;
+};
+
+function RadioAnswer({ question, picked, onPick }: AnswerInputProps) {
   const questionId = useId();
   return (
-    <fieldset className="flex flex-col gap-3">
-      <legend className="mb-2 font-medium">{question.title}</legend>
-      <ui.RadioGroup
-        name={answerField(question.id)}
-        defaultValue={chosenOption(question, answers)?.id}
-      >
-        {question.options.map((option) => (
-          <div key={option.id} className="flex items-center gap-2">
-            <ui.RadioGroupItem value={option.id} id={`${questionId}-${option.id}`} />
-            <ui.Label htmlFor={`${questionId}-${option.id}`} className="font-normal">
+    <ui.RadioGroup name={answerField(question.id)} defaultValue={picked} onValueChange={onPick}>
+      {question.options.map((option) => (
+        <div key={option.id} className="flex items-center gap-2">
+          <ui.RadioGroupItem value={option.id} id={`${questionId}-${option.id}`} />
+          <ui.Label htmlFor={`${questionId}-${option.id}`} className="font-normal">
+            {option.label}
+          </ui.Label>
+        </div>
+      ))}
+    </ui.RadioGroup>
+  );
+}
+
+function SelectAnswer({ question, picked, onPick }: AnswerInputProps) {
+  return (
+    <>
+      <input type="hidden" name={answerField(question.id)} value={picked ?? ''} />
+      <ui.Select value={picked ?? ''} onValueChange={onPick}>
+        <ui.SelectTrigger aria-label={question.title} className="w-full max-w-sm">
+          <ui.SelectValue placeholder="Choose one" />
+        </ui.SelectTrigger>
+        <ui.SelectContent>
+          {question.options.map((option) => (
+            <ui.SelectItem key={option.id} value={option.id}>
               {option.label}
-            </ui.Label>
-          </div>
-        ))}
-      </ui.RadioGroup>
+            </ui.SelectItem>
+          ))}
+        </ui.SelectContent>
+      </ui.Select>
+    </>
+  );
+}
+
+function answerInputFor(question: QuestionConfig) {
+  if (question.display === 'select') {
+    return SelectAnswer;
+  }
+  return RadioAnswer;
+}
+
+function QuestionFieldset({ question, picked, onPick }: AnswerInputProps) {
+  const stop = question.options.find(({ id }) => id === picked)?.stop;
+  const AnswerInput = answerInputFor(question);
+  return (
+    <fieldset className="flex flex-col py-6 first:pt-0 last:pb-0">
+      <legend className="float-left mb-4 w-full text-lg font-semibold">{question.title}</legend>
+      <AnswerInput question={question} picked={picked} onPick={onPick} />
+      {stop && (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          {stop}
+        </p>
+      )}
     </fieldset>
   );
 }
 
-export function QuestionsStep({ step, answers, readOnly }: QuestionsStepProps) {
-  if (readOnly) {
-    return <ReadOnlyQuestions step={step} answers={answers} />;
+function savedPicks(step: QuestionsStepConfig, answers: QuestionAnswers): QuestionAnswers {
+  const picks: QuestionAnswers = {};
+  for (const question of step.questions) {
+    const option = chosenOption(question, answers);
+    if (option) {
+      picks[question.id] = option.id;
+    }
   }
+  return picks;
+}
 
+type EditableQuestionsProps = Pick<QuestionsStepProps, 'step' | 'answers' | 'onStopChange'>;
+
+function EditableQuestions({ step, answers, onStopChange }: EditableQuestionsProps) {
+  const [picks, setPicks] = useState(() => savedPicks(step, answers));
+  function pick(questionId: string, optionId: string) {
+    const next = { ...picks, [questionId]: optionId };
+    setPicks(next);
+    onStopChange?.(stoppedQuestion(step, next) !== undefined);
+  }
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col divide-y">
       {step.questions.map((question) => (
-        <QuestionFieldset key={question.id} question={question} answers={answers} />
+        <QuestionFieldset
+          key={question.id}
+          question={question}
+          picked={picks[question.id]}
+          onPick={(optionId) => pick(question.id, optionId)}
+        />
       ))}
     </div>
   );
+}
+
+export function QuestionsStep({ step, answers, readOnly, onStopChange }: QuestionsStepProps) {
+  if (readOnly) {
+    return <ReadOnlyQuestions step={step} answers={answers} />;
+  }
+  return <EditableQuestions step={step} answers={answers} onStopChange={onStopChange} />;
 }

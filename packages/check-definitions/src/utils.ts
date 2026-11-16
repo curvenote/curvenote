@@ -8,3 +8,7 @@ export function withTags(
     return { ...check, ...opts };
   });
 }
+
+export function isBlank(value: string | undefined): boolean {
+  return !value || value.trim() === '';
+}

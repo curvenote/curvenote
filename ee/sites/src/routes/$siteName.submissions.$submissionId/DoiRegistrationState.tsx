@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import { Await } from 'react-router';
 import { AlertCircle, Clock, Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
 import { ui } from '@curvenote/scms-core';
 import type {
@@ -5,11 +7,16 @@ import type {
   SummaryLink,
   SummaryPart,
 } from '../../backend/registration/failure.js';
+import type { DoiReadiness } from '../../backend/deposit/readiness.server.js';
 import { CurvenoteSupportLink } from '../../components/ContactCurvenote.js';
+import { needsAuthorAnswers } from './AuthorTypes.utils.js';
+import { DisabledDoiLink } from './DisabledDoiLink.js';
 import { DoiLink } from './DoiLink.js';
 import type { RegisterDoiFetcher } from './RegisterDoiFetcher.js';
+import { RegisterDoiDialog } from './RegisterDoiDialog.js';
 import type { DoiRegistrationView } from './types.js';
 import { SUBMISSION_DETAIL_FORM_ACTIONS } from './SubmissionDetails.utils.js';
+import type { RegisterDoiDialogDetails } from './SubmissionDetails.utils.js';
 
 type RetryButtonProps = {
   fetcher: RegisterDoiFetcher;
@@ -25,6 +32,54 @@ function RetryButton({ fetcher }: RetryButtonProps) {
         Retry
       </ui.Button>
     </fetcher.Form>
+  );
+}
+
+type RetryWithReadinessProps = RegisterDoiDialogDetails & {
+  readiness: DoiReadiness;
+  fetcher: RegisterDoiFetcher;
+};
+
+/** Retry opens the Register DOI dialog first when an author still needs Person or Organization. */
+export function RetryWithReadiness({ readiness, fetcher, ...details }: RetryWithReadinessProps) {
+  if (needsAuthorAnswers(readiness)) {
+    return <RegisterDoiDialog placement="retry" readiness={readiness} {...details} />;
+  }
+  return <RetryButton fetcher={fetcher} />;
+}
+
+export type RetryDetails = RegisterDoiDialogDetails & {
+  readiness?: Promise<DoiReadiness>;
+};
+
+type RetryProps = {
+  retry: RetryDetails;
+  fetcher: RegisterDoiFetcher;
+};
+
+function CheckingRetry() {
+  return (
+    <ui.Button variant="secondary" size="sm" disabled>
+      <Loader2 className="animate-spin" aria-hidden />
+      Retry
+    </ui.Button>
+  );
+}
+
+function Retry({ retry, fetcher }: RetryProps) {
+  const oneClick = <RetryButton fetcher={fetcher} />;
+  if (!retry.readiness) {
+    return oneClick;
+  }
+  const { readiness, ...details } = retry;
+  return (
+    <Suspense fallback={<CheckingRetry />}>
+      <Await resolve={readiness} errorElement={oneClick}>
+        {(resolved: DoiReadiness) => (
+          <RetryWithReadiness readiness={resolved} fetcher={fetcher} {...details} />
+        )}
+      </Await>
+    </Suspense>
   );
 }
 
@@ -67,22 +122,49 @@ type RegisteredProps = {
   registration: Extract<DoiRegistrationView, { status: 'REGISTERED' }>;
 };
 
+function RegisteredDoi({ registration }: RegisteredProps) {
+  if (registration.doiOrgPending) {
+    return <DisabledDoiLink doi={registration.doi} />;
+  }
+  return <DoiLink doi={registration.doi} />;
+}
+
+type WarningProps = { warning?: string };
+
+function WarningBadge({ warning }: WarningProps) {
+  if (!warning) {
+    return null;
+  }
+  return (
+    <ui.Badge variant="warning" size="default" className="gap-1.5">
+      <TriangleAlert className="w-4 h-4" aria-hidden />
+      Registered with a warning
+    </ui.Badge>
+  );
+}
+
+function WarningNote({ warning }: WarningProps) {
+  if (!warning) {
+    return null;
+  }
+  return (
+    <p className="text-sm text-muted-foreground">
+      Crossref registered the DOI but reported: {warning}
+    </p>
+  );
+}
+
 function Registered({ registration }: RegisteredProps) {
   if (!registration.warning) {
-    return <DoiLink doi={registration.doi} />;
+    return <RegisteredDoi registration={registration} />;
   }
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap gap-2 items-center">
-        <DoiLink doi={registration.doi} />
-        <ui.Badge variant="warning" size="default" className="gap-1.5">
-          <TriangleAlert className="w-4 h-4" aria-hidden />
-          Registered with a warning
-        </ui.Badge>
+        <RegisteredDoi registration={registration} />
+        <WarningBadge warning={registration.warning} />
       </div>
-      <p className="text-sm text-muted-foreground">
-        Crossref registered the DOI but reported: {registration.warning}
-      </p>
+      <WarningNote warning={registration.warning} />
     </div>
   );
 }
@@ -125,9 +207,10 @@ type UnsuccessfulProps = {
   registration: Extract<DoiRegistrationView, { status: 'FAILED' }>;
   canRegister: boolean;
   fetcher: RegisterDoiFetcher;
+  retry: RetryDetails;
 };
 
-function Unsuccessful({ registration, canRegister, fetcher }: UnsuccessfulProps) {
+function Unsuccessful({ registration, canRegister, fetcher, retry }: UnsuccessfulProps) {
   const { reason } = registration;
   return (
     <div className="space-y-2">
@@ -148,7 +231,7 @@ function Unsuccessful({ registration, canRegister, fetcher }: UnsuccessfulProps)
           </pre>
         </details>
       )}
-      {canRegister && <RetryButton fetcher={fetcher} />}
+      {canRegister && <Retry retry={retry} fetcher={fetcher} />}
     </div>
   );
 }
@@ -158,6 +241,8 @@ type DoiRegistrationStateProps = {
   /** site.doi.register + the DOI feature flag; without it the state shows with no action. */
   canRegister: boolean;
   fetcher: RegisterDoiFetcher;
+  /** What Retry needs to open the Register DOI dialog on a failed registration. */
+  retry: RetryDetails;
 };
 
 /** The DOI row once a registration exists, one state per step Crossref reports. */
@@ -165,6 +250,7 @@ export function DoiRegistrationState({
   registration,
   canRegister,
   fetcher,
+  retry,
 }: DoiRegistrationStateProps) {
   switch (registration.status) {
     case 'SUBMITTING':
@@ -173,7 +259,12 @@ export function DoiRegistrationState({
       return <Registered registration={registration} />;
     case 'FAILED':
       return (
-        <Unsuccessful registration={registration} canRegister={canRegister} fetcher={fetcher} />
+        <Unsuccessful
+          registration={registration}
+          canRegister={canRegister}
+          fetcher={fetcher}
+          retry={retry}
+        />
       );
   }
 }

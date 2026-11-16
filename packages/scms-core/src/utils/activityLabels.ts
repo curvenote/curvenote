@@ -14,6 +14,8 @@ export const ACTIVITY_TYPE_LABELS: Record<string, string> = {
   NEW_WORK: 'New Work',
   WORK_VERSION_ADDED: 'New work version',
   DRAFT_WORK_VERSION_STARTED: 'Draft work version started',
+  WORK_ARCHIVED: 'Work archived',
+  WORK_UNARCHIVED: 'Work unarchived',
   CONVERTER_TASK_STARTED: 'Converter task started',
   CONVERTER_TASK_COMPLETED: 'Converter task completed',
   CONVERTER_TASK_FAILED: 'Converter task failed',

@@ -1,6 +1,7 @@
 import type { HostSpec } from '@curvenote/common';
 import { ensureTrailingSlash } from '@curvenote/scms-core/server';
 import { createHmac } from 'crypto';
+import jwt from 'jsonwebtoken';
 import type { DBO as SiteDBO } from './loaders/sites/get.server.js';
 import NodeCache from 'node-cache';
 import type { Context } from './context.server.js';
@@ -13,6 +14,30 @@ export async function getSitePublicKey(
     return propertyPublicKey.replace(/\\n/g, '\n');
   }
   return null;
+}
+
+/**
+ * Whether `token` lets its bearer see a private site found by `hostname` in
+ * GET /v1/sites?hostname=.
+ *
+ * It is the token a theme sends for a private site (see SiteContext.verifySiteToken): signed
+ * with the property key, with the private-site subject. It names the hostname instead of the
+ * site, because the theme looks its site up by hostname before it knows the site's name.
+ */
+export function verifyPrivateSiteHostnameToken(
+  ctx: Context,
+  token: string,
+  hostname: string,
+): boolean {
+  const key = ctx.$config.api.propertyPublicKey?.replace(/\\n/g, '\n');
+  if (!key) return false;
+  try {
+    const claims = jwt.verify(token, key, { subject: ctx.$config.api.privateSiteClaimSubject });
+    if (!claims || typeof claims !== 'object' || typeof claims.aud !== 'string') return false;
+    return claims.hostname === hostname;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -81,6 +106,22 @@ export function signPrivateUrls(ctx: Context, host: HostSpec, thumbnail: string,
     social: `${social}?${query}`,
     config: `${cdnBaseUrl}config.json?${query}`,
   };
+}
+
+/**
+ * The signed query for every asset of a submission on the private CDN: one URL-prefix
+ * signature over `<private cdn>/sub/<submissionId>/`, as `signCdnHost` signs a work version's
+ * `cdn_key` folder. '' when the private CDN has no signing key.
+ */
+export function signSubmissionAssets(ctx: Context, submissionId: string): string {
+  const prvCdn = ctx.$config.api.knownBucketInfoMap.prv.cdn;
+  if (!prvCdn) return '';
+  const baseUrl = `${ensureTrailingSlash(prvCdn)}sub/${submissionId}/`;
+  const cached = cache.get<string>(baseUrl);
+  if (cached !== undefined) return cached;
+  const query = getSignedCDNQuery(ctx, baseUrl);
+  cache.set(baseUrl, query);
+  return query;
 }
 
 export function signCdnHost(ctx: Context, host: HostSpec): HostSpec {

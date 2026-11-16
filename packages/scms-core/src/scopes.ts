@@ -86,6 +86,8 @@ export const work = {
   id: {
     read: 'work:read',
     update: 'work:update',
+    /** Archive or unarchive the work. Owners, and system admins as for every work scope. */
+    archive: 'work:archive',
     delete: 'work:delete',
     submissions: {
       list: 'work:submissions:list',
@@ -148,6 +150,10 @@ export const app = {
     submitToSite: 'app:works:submit-to-site',
     checks: {
       feature: 'app:works:checks:feature',
+    },
+    /** Shows archiving: the Archive menu, the Archived badges and the archive timeline entries. */
+    archive: {
+      feature: 'app:works:archive:feature',
     },
     export: 'app:works:export',
     metadataExtract: 'app:works:metadata-extract',

@@ -87,7 +87,6 @@ export async function action(args: ActionFunctionArgs) {
     if (intent === 'create') {
       const IntentSchema = zfd.formData({
         hostname: z.string().min(6).max(255),
-        site_name: z.string().min(1).max(255),
         is_default: z.string().optional(),
       });
       return withValidFormData(IntentSchema, formData, async (payload) => {
@@ -103,16 +102,22 @@ export async function action(args: ActionFunctionArgs) {
           );
         }
 
-        await dbCreateDomain(payload.site_name, payload.hostname, payload.is_default === 'true');
+        // Always the site in the URL: the form is never trusted to name a site.
+        await dbCreateDomain(ctx.site.id, payload.hostname, payload.is_default === 'true');
         return { success: 'Domain created successfully' };
       });
     } else {
       return withValidFormData(zfd.formData({ domainId: z.uuid() }), formData, async (payload) => {
+        // Only this site's domains: another site's domain id is answered as not found.
         if (intent === 'delete') {
-          await dbDeleteDomain(payload.domainId);
+          if (!(await dbDeleteDomain(ctx.site.id, payload.domainId))) {
+            return data({ error: 'Domain not found' }, { status: 404 });
+          }
           return { success: 'Domain deleted successfully' };
         } else if (intent === 'set-default') {
-          await dbSetDefaultDomain(payload.domainId);
+          if (!(await dbSetDefaultDomain(ctx.site.id, payload.domainId))) {
+            return data({ error: 'Domain not found' }, { status: 404 });
+          }
           return { success: 'Default domain set successfully' };
         } else {
           return data({ error: `Invalid intent: ${intent}` }, { status: 400 });
@@ -271,7 +276,7 @@ export default function Domains({ loaderData }: { loaderData: LoaderData }) {
           icon={GlobeIcon}
           className="flex flex-col space-y-5"
         >
-          <AddDomainForm siteName={site.name} />
+          <AddDomainForm />
           <ListTable>
             {sortedDomains.length === 0 ? (
               <tr>

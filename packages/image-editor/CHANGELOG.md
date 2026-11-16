@@ -1,0 +1,18 @@
+# @curvenote/image-editor
+
+## 0.2.0
+
+### Minor Changes
+
+- Thanks [@rowanc1](https://github.com/rowanc1)! - `@curvenote/image-editor` is now in `packages/` (private until its first npm publish): it no longer needs `@curvenote/ui` (its tooltip and `cn` are its own), takes React 18 or 19, and asks for an image from another origin with CORS so it can be reframed. The submission SEO page uses it for the thumbnail (16:9) and banner (3:1): click or drop an image, frame it, and it uploads to the site's public folder. "Reset to submitted" shows the submitted image in its place while it's hovered, and the "Set here" badges are gone.
+
+## 0.1.0
+
+### Minor Changes
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - A new package: choose, frame and save an image in the browser — an avatar, a banner, a thumbnail. Drag, zoom (slider, wheel, keys) and a background in a dialog; saved as WebP (PNG where WebP can't be written) and uploaded through `upload` or an `ImageEditorProvider` (`uploadTo` posts to an endpoint), or kept as a data URL.
+
+### Patch Changes
+
+- Updated dependencies:
+  - @curvenote/ui@0.1.0

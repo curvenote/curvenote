@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { DOI_CONTENT_TYPE_LABELS, isDoiContentType, ui } from '@curvenote/scms-core';
 import type { DoiContentType } from '@curvenote/scms-core';
 import type { EnableKindOption } from '../../backend/deposit/readiness.server.js';
+import type { AuthorAnswersControl } from './AuthorTypes.utils.js';
 import { Blockers } from './Blockers.js';
 import { describeDoiBlockers } from './RegisterDoi.utils.js';
 import { RegistrationReview } from './RegistrationReview.js';
@@ -43,13 +44,20 @@ export function kindNote({ kindTitle, siteTitle, contentType }: KindNoteInput): 
 
 type ChosenOptionProps = {
   option: EnableKindOption | undefined;
+  authorAnswers: AuthorAnswersControl;
   /** The kind note, under Content type when no select shows it. */
   contentTypeNote?: string;
   resolvesTo: string;
   setupUrl?: string;
 };
 
-function ChosenOption({ option, contentTypeNote, resolvesTo, setupUrl }: ChosenOptionProps) {
+function ChosenOption({
+  option,
+  authorAnswers,
+  contentTypeNote,
+  resolvesTo,
+  setupUrl,
+}: ChosenOptionProps) {
   if (!option) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -67,6 +75,7 @@ function ChosenOption({ option, contentTypeNote, resolvesTo, setupUrl }: ChosenO
       warnings={option.readiness.warnings}
       resolvesTo={resolvesTo}
       contentTypeNote={contentTypeNote}
+      authorAnswers={authorAnswers}
     />
   );
 }
@@ -77,6 +86,7 @@ type EnableKindFieldsProps = {
   options: EnableKindOption[];
   chosen: DoiContentType | null;
   onChoose: (contentType: DoiContentType) => void;
+  authorAnswers: AuthorAnswersControl;
   resolvesTo: string;
   /** DOI Registration page, linked from a blocked type's journal setup. */
   setupUrl?: string;
@@ -89,6 +99,7 @@ export function EnableKindFields({
   options,
   chosen,
   onChoose,
+  authorAnswers,
   resolvesTo,
   setupUrl,
 }: EnableKindFieldsProps) {
@@ -126,6 +137,7 @@ export function EnableKindFields({
       )}
       <ChosenOption
         option={options.find((option) => option.contentType === chosen)}
+        authorAnswers={authorAnswers}
         contentTypeNote={hasSelect ? undefined : note}
         resolvesTo={resolvesTo}
         setupUrl={setupUrl}

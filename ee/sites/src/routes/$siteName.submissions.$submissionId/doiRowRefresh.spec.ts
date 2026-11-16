@@ -26,8 +26,12 @@ describe('doiRowRefreshKey', () => {
     );
   });
 
+  it('has a key while doi.org does not know a registered DOI yet', () => {
+    expect(doiRowRefreshKey({ status: 'REGISTERED', doi, doiOrgPending: true })).toBe('doi-org');
+  });
+
   it('never polls for a settled registration or none at all', () => {
-    expect(doiRowRefreshKey({ status: 'REGISTERED', doi })).toBeNull();
+    expect(doiRowRefreshKey({ status: 'REGISTERED', doi, doiOrgPending: false })).toBeNull();
     expect(
       doiRowRefreshKey({ status: 'FAILED', doi, reason: { heading: 'h', summary: ['x'] } }),
     ).toBeNull();

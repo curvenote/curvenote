@@ -38,13 +38,13 @@ describe('StatementsStep', () => {
   it('leaves a statement unticked when its text changed since the author accepted it', async () => {
     const posted = await postedForm(<StatementsStep step={step} accepted={reworded} />);
     expect([...posted.entries()]).toEqual([]);
-    expect(render({ accepted: reworded, readOnly: true })).not.toContain('— Accepted');
+    expect(render({ accepted: reworded, readOnly: true })).not.toContain('aria-label="Accepted"');
   });
 
   it('says which statements were accepted, without inputs, when read-only', () => {
     const html = render({ readOnly: true });
-    expect(html).toContain('— Accepted');
-    expect(html).toContain('— Not accepted');
+    expect(html).toContain('aria-label="Accepted"');
+    expect(html).toContain('aria-label="Not accepted"');
     expect(html).not.toContain('<input');
   });
 

@@ -1,11 +1,12 @@
 import { getCdnBaseUrl, getCdnLocation, getConfig, getPage } from '@curvenote/cdn';
-import { ensureTrailingSlash, isDoiContentType } from '@curvenote/scms-core';
+import { ensureTrailingSlash, isDoiAuthorType, isDoiContentType } from '@curvenote/scms-core';
 import type { Context } from '@curvenote/scms-server';
 import { createSiteRootUrl, getPrismaClient, getSignedCDNQuery } from '@curvenote/scms-server';
 import { extractPart } from 'myst-common';
 import type { GenericParent } from 'myst-common';
 import { SITE_DOI_CONTAINER_TYPE } from '../doi/types.js';
 import { kindTitle } from '../kinds.utils.js';
+import type { SavedAuthor } from './authorTypes.js';
 import { mergeFrontmatter } from './overlay.js';
 import { depositSourceSelect } from './select.server.js';
 import type { DepositSourceRow } from './select.server.js';
@@ -65,6 +66,15 @@ function journalOf(row: DepositSourceRow): DepositJournal | null {
     issnElectronic: container.issn_electronic ?? undefined,
     issnPrint: container.issn_print ?? undefined,
   };
+}
+
+function savedAuthorsOf(row: DepositSourceRow): SavedAuthor[] {
+  return row.submission.site.doiAuthors.flatMap(({ name, normalized_name, type }) => {
+    if (!isDoiAuthorType(type)) {
+      return [];
+    }
+    return [{ name, normalizedName: normalized_name, type }];
+  });
 }
 
 async function loadCdn(ctx: Context, row: DepositSourceRow) {
@@ -132,6 +142,7 @@ export async function loadDepositSource(
       workVersion: row.work_version.date ?? undefined,
     },
     frontmatter: mergeFrontmatter(dbLayer, project, page.frontmatter),
+    savedAuthors: savedAuthorsOf(row),
     abstractMdast: abstractOf(page),
     citations: citationsOf(page),
   };

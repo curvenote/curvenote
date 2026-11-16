@@ -7,6 +7,7 @@ import { crossrefCredentialsFromConfig } from '../../backend/crossref/client.ser
 import { doiServiceFromConfig } from '../../backend/doiService/config.server.js';
 import { startRegistration } from '../../backend/registration/start.server.js';
 import { enableKindForRegistration } from '../../backend/registration/enableKind.server.js';
+import { dbSaveAuthorTypes } from '../../backend/doi/authorTypes.db.server.js';
 import { actionRegisterDoi } from './doi.server.js';
 
 vi.mock('@curvenote/scms-server', () => ({
@@ -26,6 +27,15 @@ vi.mock('../../backend/registration/start.server.js', () => ({
 vi.mock('../../backend/registration/enableKind.server.js', () => ({
   enableKindForRegistration: vi.fn(),
 }));
+vi.mock('../../backend/doi/authorTypes.db.server.js', () => ({
+  dbSaveAuthorTypes: vi.fn(),
+}));
+
+function withAuthorTypes(value: string): FormData {
+  const form = new FormData();
+  form.set('author_types', value);
+  return form;
+}
 
 const ctx = {
   site: { id: 'site-a', name: 'science' },
@@ -111,6 +121,36 @@ describe('actionRegisterDoi', () => {
     ]);
     expect(vi.mocked(enableKindForRegistration)).not.toHaveBeenCalled();
     expect(result.data).toEqual({ info: 'DOI registration started for 10.1/x.' });
+  });
+
+  it('saves the author answers for the site, then starts the registration', async () => {
+    vi.mocked(startRegistration).mockResolvedValue({ ok: true, doi: '10.1/x' });
+    const answers = [
+      { name: 'n.orth', type: 'ORGANIZATION' },
+      { name: 'Count All Pebbles', type: 'ORGANIZATION' },
+    ];
+    await actionRegisterDoi(ctx, 'sub-1', withAuthorTypes(JSON.stringify(answers)));
+    expect(vi.mocked(dbSaveAuthorTypes)).toHaveBeenCalledWith(
+      { fake: 'prisma' },
+      'site-a',
+      answers,
+    );
+    expect(vi.mocked(dbSaveAuthorTypes).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(startRegistration).mock.invocationCallOrder[0],
+    );
+  });
+
+  it.each([
+    ['not json'],
+    ['{}'],
+    ['[{"name":"n.orth","type":"COLLECTIVE"}]'],
+    ['[{"name":" ","type":"PERSON"}]'],
+  ])('refuses author answers it cannot read (%s)', async (value) => {
+    const result = (await actionRegisterDoi(ctx, 'sub-1', withAuthorTypes(value))) as Rejection;
+    expect(result.init?.status).toBe(400);
+    expect(result.data).toEqual({ error: 'Choose a person or an organization for each author.' });
+    expect(vi.mocked(dbSaveAuthorTypes)).not.toHaveBeenCalled();
+    expect(vi.mocked(startRegistration)).not.toHaveBeenCalled();
   });
 
   it('joins only the blocking issues into the error', async () => {

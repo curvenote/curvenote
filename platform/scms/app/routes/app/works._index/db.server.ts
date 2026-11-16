@@ -10,12 +10,10 @@ import type { SecureContext } from '@curvenote/scms-server';
 import {
   allPreviewCacheObjectIdsForCleanup,
   isUnfinishedVersionStatus,
-} from '@curvenote/scms-core';
-import { dbGetCheckServiceRunsByWorkVersionIds } from '../works.$workId/db.server';
-import {
   getCheckRunSummaryByKind,
   selectWorkListVisibleRunsByServiceKind,
-} from '../works.$workId/checkServiceRunSummaries';
+} from '@curvenote/scms-core';
+import { dbGetCheckServiceRunsByWorkVersionIds } from '../works.$workId/db.server';
 import {
   getWorkListCheckServices,
   isWorkListCheckRunVisible,

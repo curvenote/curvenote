@@ -5,10 +5,15 @@ import {
   validate,
   withSecureSiteContext,
   userHasScope,
+  userHasWorkScope,
+  dbGetUserWorkRoles,
+  findWorkByVersion,
   sites,
 } from '@curvenote/scms-server';
 import {
   error401,
+  error403,
+  error404,
   getWorkflow,
   getWorkflowState,
   httpError,
@@ -134,6 +139,17 @@ export async function action(args: Route.ActionArgs) {
       400,
       `Specified kind is not accepted in the collection ${collection.content.title ?? collection.slug}`,
     );
+  }
+
+  // The caller must be able to submit the work: Owners and Contributors can, Viewers cannot.
+  // System admins and handshake calls (service account) pass via the system.admin scope.
+  if (!ctx.user) throw error401();
+  const work = await findWorkByVersion(work_version_id);
+  if (!work) throw error404('Work version not found');
+  const workRoles = await dbGetUserWorkRoles(ctx.user.id, work.id);
+  const user = { ...ctx.user, work_roles: workRoles };
+  if (!userHasWorkScope(user, scopes.work.id.submissions.create, work.id)) {
+    throw workRoles.length > 0 ? error403() : error404('Work version not found');
   }
 
   try {

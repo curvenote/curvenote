@@ -51,6 +51,7 @@ function render(chosen: DoiContentType | null, setupUrl?: string, offered = opti
       options={offered}
       chosen={chosen}
       onChoose={() => {}}
+      authorAnswers={{ answers: {}, onAnswer: () => {} }}
       resolvesTo="https://example.com/articles/a-paper"
       setupUrl={setupUrl}
     />,

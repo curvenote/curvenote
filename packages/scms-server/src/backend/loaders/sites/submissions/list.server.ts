@@ -16,6 +16,7 @@ import { formatAuthorDTO } from '../../../format.server.js';
 import { findImportantVersions } from './utils.server.js';
 import { formatSubmissionLinksDTO } from './get.server.js';
 import { formatSubmissionKindSummaryDTO } from '../kinds/get.server.js';
+import { formatTagRefDTO } from '../tags/format.server.js';
 import type { ClientExtension, WorkflowTransition } from '@curvenote/scms-core';
 
 export type DbListSubmissionsOpts = {
@@ -67,6 +68,10 @@ export async function dbListSubmissions(
       submitted_by: true,
       slugs: true,
       work: true,
+      tags: {
+        select: { tag: { select: { name: true, label: true } } },
+        orderBy: { tag: { label: 'asc' } },
+      },
       site: {
         include: {
           submissionKinds: true,
@@ -199,6 +204,7 @@ export async function formatSubmissionItemDTO(
     published_version: dboPublished ? formatVersionSummaryDTO(ctx, dboPublished) : undefined,
     retracted_version: dboRetracted ? formatVersionSummaryDTO(ctx, dboRetracted) : undefined,
     num_versions: dbo.versions.length,
+    submission_tags: dbo.tags.map((join) => formatTagRefDTO(join.tag)),
     last_activity: {
       date: dbo.activity[0]?.date_created,
       by: {

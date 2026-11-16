@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Link2 } from 'lucide-react';
+import { Link2, RefreshCw } from 'lucide-react';
 import { ui } from '@curvenote/scms-core';
-import type { DoiContentType } from '@curvenote/scms-core';
+import type { DoiAuthorType, DoiContentType } from '@curvenote/scms-core';
+import { authorsAwaitingAnswer, reviewedSummary, serializeAnswers } from './AuthorTypes.utils.js';
+import type { AuthorAnswers } from './AuthorTypes.utils.js';
 import { canConfirmRegistration, chosenType, EnableKindFields } from './EnableKindFields.js';
 import { useRegisterDoiFetcher } from './RegisterDoiFetcher.js';
 import type { RegistrableDoiReadiness } from './RegisterDoi.utils.js';
@@ -22,10 +24,21 @@ export function RegisterDoiForm({
 }: RegisterDoiFormProps) {
   const fetcher = useRegisterDoiFetcher();
   const [picked, setPicked] = useState<DoiContentType | null>(null);
+  const [answers, setAnswers] = useState<AuthorAnswers>({});
   const chosen = readiness.kind === 'enable_kind' ? chosenType(readiness.options, picked) : null;
   const submitting = fetcher.state !== 'idle';
+  const authorAnswers = {
+    answers,
+    onAnswer: (name: string, type: DoiAuthorType) =>
+      setAnswers((current) => ({ ...current, [name]: type })),
+  };
+  const awaiting = authorsAwaitingAnswer(
+    reviewedSummary(readiness, chosen)?.authors ?? [],
+    answers,
+  );
   const canConfirm =
-    readiness.kind === 'ready' || canConfirmRegistration(readiness.options, chosen);
+    (readiness.kind === 'ready' || canConfirmRegistration(readiness.options, chosen)) &&
+    awaiting.length === 0;
   return (
     <>
       {readiness.kind === 'ready' ? (
@@ -34,6 +47,7 @@ export function RegisterDoiForm({
           summary={readiness.summary}
           warnings={readiness.warnings}
           resolvesTo={resolvesTo}
+          authorAnswers={authorAnswers}
         />
       ) : (
         <EnableKindFields
@@ -42,11 +56,17 @@ export function RegisterDoiForm({
           options={readiness.options}
           chosen={chosen}
           onChoose={setPicked}
+          authorAnswers={authorAnswers}
           resolvesTo={resolvesTo}
           setupUrl={setupUrl}
         />
       )}
       <ui.DialogFooter>
+        {awaiting.length > 0 && (
+          <p className="self-center mr-auto text-sm text-muted-foreground">
+            {awaiting.length === 1 ? '1 author' : `${awaiting.length} authors`} to answer
+          </p>
+        )}
         <ui.DialogClose asChild>
           <ui.Button variant="outline" disabled={submitting}>
             Cancel
@@ -68,6 +88,9 @@ export function RegisterDoiForm({
           {readiness.kind === 'enable_kind' && chosen && (
             <input type="hidden" name="content_type" value={chosen} />
           )}
+          {Object.keys(answers).length > 0 && (
+            <input type="hidden" name="author_types" value={serializeAnswers(answers)} />
+          )}
           <ui.Button type="submit" disabled={submitting || !canConfirm}>
             {submitting ? 'Registering…' : 'Register DOI'}
           </ui.Button>
@@ -78,8 +101,9 @@ export function RegisterDoiForm({
 }
 
 const TRIGGER_BUTTON = {
-  row: {},
-  header: {},
+  row: { label: 'Register DOI', Icon: Link2, button: {} },
+  header: { label: 'Register DOI', Icon: Link2, button: {} },
+  retry: { label: 'Retry', Icon: RefreshCw, button: { variant: 'secondary', size: 'sm' } },
 } as const;
 
 type RegisterDoiDialogProps = RegisterDoiFormProps & {
@@ -91,12 +115,13 @@ type RegisterDoiDialogProps = RegisterDoiFormProps & {
  * their own; it closes by unmounting once the row shows the registration.
  */
 export function RegisterDoiDialog({ placement, ...form }: RegisterDoiDialogProps) {
+  const { label, Icon, button } = TRIGGER_BUTTON[placement];
   return (
     <ui.Dialog>
       <ui.DialogTrigger asChild>
-        <ui.Button {...TRIGGER_BUTTON[placement]}>
-          <Link2 aria-hidden />
-          Register DOI
+        <ui.Button {...button}>
+          <Icon aria-hidden />
+          {label}
         </ui.Button>
       </ui.DialogTrigger>
       <ui.DialogContent variant="wide">

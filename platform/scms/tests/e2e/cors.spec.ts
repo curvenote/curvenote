@@ -1,6 +1,10 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, test, expect } from 'vitest';
 import { apiFetch } from './helpers';
+import science from '../../../../prisma/data.test/science.json';
+
+const [articles] = science.site.collections;
+const [original] = science.site.kinds;
 
 /**
  * CORS on the v1 API. A public site's published content (PUBLIC_CORS) answers GET and OPTIONS
@@ -16,9 +20,9 @@ const PUBLIC_CORS = [
   'sites/science/works?limit=500',
   'sites/science/collections',
   // The rest of a public site's published content
-  'sites/science/collections/articles',
+  `sites/science/collections/${articles.id}`,
   'sites/science/kinds',
-  'sites/science/kinds/Original',
+  `sites/science/kinds/${original.id}`,
   'sites/science/works/CRV0001/published',
   'sites/science/doi/10.5281/zenodo.5634114',
 ];

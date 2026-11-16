@@ -7,8 +7,11 @@ import {
   TimelineSection,
   ui,
 } from '@curvenote/scms-core';
-import type { ClientExtensionCheckService, Workflow } from '@curvenote/scms-core';
-import type { CheckServiceRunRow } from '../works.$workId/checkServiceRun.shared';
+import type {
+  ClientExtensionCheckService,
+  Workflow,
+  CheckServiceRunRow,
+} from '@curvenote/scms-core';
 import type { SubmissionActivity } from './submissionTimelineSections';
 import {
   getSubmissionActivityMessage,

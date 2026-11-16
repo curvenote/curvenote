@@ -16,6 +16,7 @@ import type {
   WorkDTO,
 } from '@curvenote/common';
 import { resolveExistingWork } from './resolveExistingWork.js';
+import { applySubmissionTags } from '../submissions/tags.js';
 
 function detectContentYamlPath() {
   const cwd = process.cwd();
@@ -274,4 +275,7 @@ export async function register(session: ISession, opts?: RegisterWorkOpts) {
   session.log.debug(`Work Version ID: ${workVersionId}`);
   session.log.debug(`Submission ID: ${submissionId}`);
   session.log.debug(`Submission Version ID: ${submissionVersionId}`);
+  if (opts?.submissionTags !== undefined) {
+    await applySubmissionTags(session, { venue, submissionId, tags: opts.submissionTags });
+  }
 }

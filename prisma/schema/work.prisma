@@ -39,6 +39,9 @@ model Work {
   submissions        Submission[]
   landingContentSite Site[]
   access             Access[]
+  /// Set aside by an owner. Reversible. When and who are on the WORK_ARCHIVED and WORK_UNARCHIVED
+  /// activities. SCMS only records and shows it; nothing filters on it yet.
+  archived           Boolean       @default(false)
 
   /// Equality lookup for DOI resolution (`GET /v1/sites/:siteName/doi/...`).
   /// Btree for `doi = ?`; GIN trgm for submissions search ILIKE (migration

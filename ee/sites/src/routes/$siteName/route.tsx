@@ -1,4 +1,4 @@
-import { redirect, Outlet } from 'react-router';
+import { redirect, Outlet, useMatches } from 'react-router';
 import type { LoaderFunctionArgs, MetaFunction } from 'react-router';
 import type { MenuContents } from '@curvenote/scms-core';
 import {
@@ -12,6 +12,7 @@ import { withAppSiteContext } from '@curvenote/scms-server';
 import { buildMenu } from './menu.server.js';
 import { formatSiteLayoutSite, type SiteLayoutSite } from './layout.format.server.js';
 import { extension } from '../../client.js';
+import { replacesSiteMenu } from '../$siteName.submissions.$submissionId.layout/menu.js';
 
 interface LoaderData {
   scopes: string[];
@@ -42,12 +43,16 @@ export const meta: MetaFunction = ({ matches, loaderData }) => {
 
 export default function ({ loaderData }: { loaderData: LoaderData }) {
   const { menu, site } = loaderData;
+  // A page with a menu of its own (a submission's) draws it in the site menu's place.
+  const nested = replacesSiteMenu(useMatches());
+  if (nested) return <Outlet />;
 
   return (
     <>
       <SecondaryNav
         branding={{
-          logo: site.logo,
+          // The header's mark is a small square: the favicon fits it, a wide logo is cropped.
+          logo: site.favicon || site.logo,
           logo_dark: site.logo_dark,
           url: site.links.html,
         }}

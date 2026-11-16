@@ -1,10 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown, ShieldCheck } from 'lucide-react';
-import type { ClientExtensionCheckService } from '@curvenote/scms-core';
-import type { CheckServiceRunRow } from '../works.$workId/checkServiceRun.shared';
-import { getCheckRunSummaryByKind } from '../works.$workId/checkServiceRunSummaries';
-import { getCheckRows } from '../works.$workId/checkRows';
-import { CheckSummaryRow } from '../works.$workId/CheckSummaryRow';
+import { checkSummaryRows, ui } from '@curvenote/scms-core';
+import type { CheckServiceRunRow, ClientExtensionCheckService } from '@curvenote/scms-core';
 
 export function SubmissionChecksSummary({
   workVersion,
@@ -18,10 +15,7 @@ export function SubmissionChecksSummary({
   versionNumberByVersionId: Record<string, number>;
 }) {
   const [open, setOpen] = useState(false);
-  const { latestRunByServiceKind } = getCheckRunSummaryByKind([workVersion], {
-    [workVersion.id]: runs,
-  });
-  const rows = getCheckRows(checkServices, latestRunByServiceKind).filter((row) => row.entry);
+  const rows = checkSummaryRows(workVersion, runs, checkServices);
   if (rows.length === 0) {
     return <p className="text-sm text-muted-foreground">No checks ran on this version.</p>;
   }
@@ -41,7 +35,7 @@ export function SubmissionChecksSummary({
       {open && (
         <div className="space-y-1.5 max-w-xl">
           {rows.map((row) => (
-            <CheckSummaryRow
+            <ui.CheckSummaryRow
               key={row.id}
               row={row}
               viewedWorkVersionId={workVersion.id}

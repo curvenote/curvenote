@@ -5,6 +5,7 @@ export * from './exports-exist.js';
 export * from './figure-count.js';
 export * from './keywords.js';
 export * from './links.js';
+export * from './presence.js';
 export * from './word-count.js';
 import { abstractRules } from './abstract.js';
 import { authorRules } from './authors.js';
@@ -14,9 +15,11 @@ import { exportsExistRules } from './exports-exist.js';
 import { figureCountRules } from './figure-count.js';
 import { keywordsRules } from './keywords.js';
 import { linksRules } from './links.js';
+import { presenceRules } from './presence.js';
 import { wordCountRules } from './word-count.js';
 
 export const submissionRuleChecks = [
+  ...presenceRules,
   ...abstractRules,
   ...authorRules,
   ...dataAvailabilityRules,

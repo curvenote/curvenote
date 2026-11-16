@@ -27,7 +27,7 @@ async function dbGetSiteVersion(siteId: string, submissionVersionId: string) {
       status: true,
       metadata: true,
       work_version_id: true,
-      work_version: { select: { work_id: true } },
+      work_version: { select: { work_id: true, draft: true } },
       submission: {
         select: {
           id: true,
@@ -55,6 +55,7 @@ function toFormDraft(version: SiteVersion) {
     ...version,
     stamp,
     workId: version.work_version.work_id,
+    workVersionDraft: version.work_version.draft,
     revision: version.submission._count.versions > 0,
   };
 }

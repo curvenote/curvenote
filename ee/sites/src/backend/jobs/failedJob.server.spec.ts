@@ -8,7 +8,8 @@ const mocks = vi.hoisted(() => ({
   dbUpdateJob: vi.fn(),
 }));
 vi.mock('../registration/result.server.js', () => ({ failDeposit: mocks.failDeposit }));
-vi.mock('@curvenote/scms-server', () => ({
+vi.mock('@curvenote/scms-server', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   getPrismaClient: async () => ({
     doiDeposit: { findUnique: mocks.findUnique },
     job: { findUnique: mocks.findJob },
@@ -63,6 +64,22 @@ describe('doiDepositFailHandler', () => {
       expect.anything(),
       expect.objectContaining({ error: 'internal_error' }),
     );
+  });
+
+  it("carries the failed job's last non-blank message into its own message and the error log", async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const cause =
+      'Handler failed: Crossref config is missing or invalid: app.extensions.sites.crossref.password';
+    mocks.findJob.mockResolvedValue({ status: 'FAILED', messages: [cause, '  '] });
+
+    await doiDepositFailHandler(ctx, job);
+
+    const message = `deposit dep-1: job-p3 failed (${cause}); attempt failed`;
+    expect(mocks.dbUpdateJob).toHaveBeenCalledWith('job-f3', {
+      status: 'COMPLETED',
+      message,
+    });
+    expect(error).toHaveBeenCalledWith('[doi-job]', 'job-f3', message);
   });
 
   it('leaves the attempt alone once another job acts on it', async () => {

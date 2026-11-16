@@ -2,10 +2,10 @@ import { z } from 'zod';
 import { DOI_DEPOSIT_STATUS } from '@curvenote/scms-core';
 import type { Context, CreateJob } from '@curvenote/scms-core';
 import { JobStatus } from '@curvenote/scms-db';
-import { getPrismaClient } from '@curvenote/scms-server';
+import { getPrismaClient, lastJobMessage } from '@curvenote/scms-server';
 import type { DoiDeps } from '../doi/types.js';
 import { failDeposit } from '../registration/result.server.js';
-import { complete, loadDeposit } from './handler.server.js';
+import { complete, completeFailedAttempt, loadDeposit } from './handler.server.js';
 
 const PayloadSchema = z.object({
   depositId: z.string().min(1),
@@ -16,9 +16,15 @@ export type DepositFailPayload = z.output<typeof PayloadSchema>;
 
 const FAILED_FOR_GOOD: readonly JobStatus[] = [JobStatus.FAILED, JobStatus.CANCELLED];
 
-async function hasFailed(prisma: DoiDeps['prisma'], jobId: string) {
-  const job = await prisma.job.findUnique({ where: { id: jobId }, select: { status: true } });
-  return job !== null && FAILED_FOR_GOOD.includes(job.status);
+async function loadFailedJob(prisma: DoiDeps['prisma'], jobId: string) {
+  const job = await prisma.job.findUnique({
+    where: { id: jobId },
+    select: { status: true, messages: true },
+  });
+  if (job === null || !FAILED_FOR_GOOD.includes(job.status)) {
+    return null;
+  }
+  return job;
 }
 
 /**
@@ -38,7 +44,8 @@ export async function doiDepositFailHandler(ctx: Context, data: CreateJob) {
       `deposit ${depositId}: ${failedJobId} is not its current job, left alone`,
     );
   }
-  if (!(await hasFailed(prisma, failedJobId))) {
+  const failedJob = await loadFailedJob(prisma, failedJobId);
+  if (!failedJob) {
     return complete(data.id, `deposit ${depositId}: ${failedJobId} has not failed, left alone`);
   }
   await failDeposit(prisma, {
@@ -47,5 +54,10 @@ export async function doiDepositFailHandler(ctx: Context, data: CreateJob) {
     userId: ctx.$config.api.submissionsServiceAccount.id,
     config: ctx.$config,
   });
-  return complete(data.id, `deposit ${row.id}: ${failedJobId} failed, attempt failed`);
+  let failed = `${failedJobId} failed`;
+  const cause = lastJobMessage(failedJob.messages);
+  if (cause) {
+    failed = `${failed} (${cause})`;
+  }
+  return completeFailedAttempt(data.id, { depositId: row.id, reason: failed });
 }

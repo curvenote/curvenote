@@ -47,7 +47,11 @@ describe('doi-status loader', () => {
   });
 
   it('returns a null key once the registration settled', async () => {
-    mocks.loadDoiRegistrationView.mockResolvedValue({ status: 'REGISTERED', doi: 'd' });
+    mocks.loadDoiRegistrationView.mockResolvedValue({
+      status: 'REGISTERED',
+      doi: 'd',
+      doiOrgPending: false,
+    });
     expect(await body(await loader(args()))).toEqual({ key: null });
   });
 

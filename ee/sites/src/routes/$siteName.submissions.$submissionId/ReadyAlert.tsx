@@ -27,7 +27,7 @@ type ReadyAlertProps = {
   warnings: DepositIssue[];
 };
 
-/** One line when nothing is missing; warnings get a callout of their own. */
+/** One line when nothing is missing; warnings get a callout of their own. Author warnings sit in their rows. */
 export function ReadyAlert({ warnings }: ReadyAlertProps) {
   if (warnings.length === 0) {
     return (
@@ -37,7 +37,6 @@ export function ReadyAlert({ warnings }: ReadyAlertProps) {
       </p>
     );
   }
-  const aboutAnAuthor = (issue: DepositIssue) => issue.path?.startsWith('authors[') ?? false;
   return (
     <ui.SimpleAlert
       type="warning"
@@ -47,11 +46,7 @@ export function ReadyAlert({ warnings }: ReadyAlertProps) {
           <strong>Ready to register</strong>
           <WarningList
             intro="This DOI can be registered, but some recommended metadata will not be included:"
-            warnings={warnings.filter((issue) => !aboutAnAuthor(issue))}
-          />
-          <WarningList
-            intro="Check the author information before registering:"
-            warnings={warnings.filter(aboutAnAuthor)}
+            warnings={warnings}
           />
         </>
       }

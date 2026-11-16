@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { coverage } from './vitest.coverage.mjs';
 import tsconfigPaths from 'vite-tsconfig-paths';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -21,6 +22,7 @@ export default defineConfig({
       '**/node_modules/**',
     ],
     forceReruntriggers: ['app/**/*.{ts,tsx}'],
+    coverage,
     alias: {
       '~': path.resolve(__dirname, './app/'),
     },

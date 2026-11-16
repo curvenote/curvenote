@@ -42,3 +42,20 @@ export const DOI_CONTENT_TYPE_LABELS: Record<DoiContentType, string> = {
   PREPRINT: 'Preprint',
   JOURNAL_ARTICLE: 'Journal Article',
 };
+
+/** Values of `SiteDoiAuthor.type`: how an author without an ORCID is registered. */
+export const DOI_AUTHOR_TYPE = {
+  PERSON: 'PERSON',
+  ORGANIZATION: 'ORGANIZATION',
+} as const;
+
+export type DoiAuthorType = (typeof DOI_AUTHOR_TYPE)[keyof typeof DOI_AUTHOR_TYPE];
+
+export const DOI_AUTHOR_TYPE_LABELS: Record<DoiAuthorType, string> = {
+  PERSON: 'Person',
+  ORGANIZATION: 'Organization',
+};
+
+export function isDoiAuthorType(value: unknown): value is DoiAuthorType {
+  return (Object.values(DOI_AUTHOR_TYPE) as unknown[]).includes(value);
+}

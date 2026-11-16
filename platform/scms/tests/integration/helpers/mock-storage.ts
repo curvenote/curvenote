@@ -9,11 +9,29 @@ export interface MockFolder {
   move: ReturnType<typeof vi.fn>;
 }
 
+/**
+ * The object store a StorageBackend wraps. The job handlers build real Folder and File objects
+ * over the backend (createFolder), so those call this rather than the folder mock below. By default
+ * every folder holds one file, so it exists and copies.
+ */
+export interface MockStorageProvider {
+  listObjects: ReturnType<typeof vi.fn>;
+  exists: ReturnType<typeof vi.fn>;
+  getMetadata: ReturnType<typeof vi.fn>;
+  setMetadata: ReturnType<typeof vi.fn>;
+  copy: ReturnType<typeof vi.fn>;
+  move: ReturnType<typeof vi.fn>;
+  delete: ReturnType<typeof vi.fn>;
+  makePublic: ReturnType<typeof vi.fn>;
+}
+
 export class MockStorageBackend {
   knownBucketFromCDN: ReturnType<typeof vi.fn>;
   ensureConnection: ReturnType<typeof vi.fn>;
   cdnFromKnownBucket: ReturnType<typeof vi.fn>;
   folder: MockFolder;
+  provider: MockStorageProvider;
+  concurrency = 4;
 
   constructor() {
     this.knownBucketFromCDN = vi.fn().mockImplementation((cdn) => {
@@ -28,6 +46,20 @@ export class MockStorageBackend {
       return null;
     });
     this.folder = createMockFolder();
+    this.provider = {
+      listObjects: vi
+        .fn()
+        .mockImplementation(async (_bucket: string, prefix: string) => [
+          `${prefix.replace(/\/$/, '')}/index.html`,
+        ]),
+      exists: vi.fn().mockResolvedValue(true),
+      getMetadata: vi.fn().mockResolvedValue({}),
+      setMetadata: vi.fn().mockResolvedValue(undefined),
+      copy: vi.fn().mockResolvedValue(undefined),
+      move: vi.fn().mockResolvedValue(undefined),
+      delete: vi.fn().mockResolvedValue(undefined),
+      makePublic: vi.fn().mockResolvedValue(undefined),
+    };
   }
 }
 

@@ -9,7 +9,7 @@ import { concatSiteWorkTags, formatDate } from '@curvenote/common';
 import { coerceToObject, makePaginationLinks, resolveSiteWorkDoi } from '@curvenote/scms-core';
 // Value imports: called at runtime — must NOT be converted to `import type`
 // (doing so elides them and yields a `ReferenceError` at call time).
-import { createArticleUrl, signPrivateUrls } from '@curvenote/scms-server';
+import { createArticleUrl, signPrivateUrls, submissionAssetUrl } from '@curvenote/scms-server';
 import type { SiteContext } from '@curvenote/scms-server';
 import type { Prisma } from '@curvenote/scms-db';
 
@@ -17,12 +17,14 @@ import type { Prisma } from '@curvenote/scms-db';
  * The exact set of columns/relations this endpoint's formatter reads — nothing
  * more. Narrower than the shared `submissionVersionForSiteWorkSelect`: it drops
  * `submitted_by` (unused → removes a whole query), version bookkeeping columns
- * (`status`, `transition`, `job_id`, `date_*`), `kind.checks`, `work.contains`,
+ * (`transition`, `job_id`, `date_*`), `kind.checks`, `work.contains`,
  * and `work_version.{draft,occ,date}`, and fetches only the primary slug. Kept
  * co-located so the select and the formatting that consumes it evolve together.
  */
 export const siteWorkListingSelect = {
   id: true,
+  // Picks the CDN for the submission's own assets.
+  status: true,
   tags: true,
   work_version: {
     select: {
@@ -50,6 +52,9 @@ export const siteWorkListingSelect = {
       },
       slugs: { where: { primary: true }, select: { slug: true, primary: true }, take: 1 },
       work: { select: { doi: true, key: true } },
+      description: true,
+      thumbnail: true,
+      banner: true,
     },
   },
 } satisfies Prisma.SubmissionVersionSelect;
@@ -67,6 +72,8 @@ export type ListDBO = { items: RowDBO[]; total: number };
 
 type ModifiedSiteWorkLinksDTO = Omit<SiteWorkDTO['links'], 'thumbnail' | 'social' | 'config'> & {
   thumbnail?: string;
+  /** The submission's SEO banner, when a site admin set one. */
+  banner?: string;
   social?: string;
   config?: string;
   html?: string;
@@ -144,6 +151,13 @@ export function formatSiteWorkDTO(
     config = configUrl;
   }
 
+  // The submission's own thumbnail and banner (paths under sub/<submissionId>/) come first:
+  // the public CDN for a published version, the signed private CDN for any other.
+  const assetUrl = (path: string | null) =>
+    path
+      ? submissionAssetUrl(ctx, dbo.submission.id, path, { published: dbo.status === 'PUBLISHED' })
+      : undefined;
+
   // Get primary domain for HTML link
   const htmlUrl = createArticleUrl(ctx.site, work_id);
 
@@ -158,7 +172,8 @@ export function formatSiteWorkDTO(
     key: dbo.submission.work?.key ?? undefined,
     cdn_query: host?.query,
     title: title ?? '',
-    description: description || undefined,
+    // SEO set on the submission comes first; the work's own is the fallback.
+    description: dbo.submission.description || description || undefined,
     subject: opts?.subject,
     authors: authors.map((a) => ({ name: a })),
     canonical: canonical ? true : false,
@@ -180,7 +195,8 @@ export function formatSiteWorkDTO(
       submission: ctx.asApiUrl(`/sites/${ctx.site.name}/submissions/${dbo.submission.id}`),
       versions: ctx.asApiUrl(`/sites/${ctx.site.name}/submissions/${dbo.submission.id}/versions`),
       html: htmlUrl,
-      thumbnail,
+      thumbnail: assetUrl(dbo.submission.thumbnail) ?? thumbnail,
+      banner: assetUrl(dbo.submission.banner),
       social,
       config,
       doi: doi ? `https://doi.org/${doi}` : undefined,

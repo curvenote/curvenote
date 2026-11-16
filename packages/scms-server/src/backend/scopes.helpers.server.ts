@@ -1,6 +1,11 @@
 import type { WorkRole } from '@curvenote/scms-db';
 import type { UserDBO, UserWithRolesDBO } from './db.types.js';
-import { site as siteScope, system } from '@curvenote/scms-core/server';
+import {
+  resolveSiteSubmitScope,
+  site as siteScope,
+  system,
+  type SiteSubmitScopeExtension,
+} from '@curvenote/scms-core/server';
 import {
   hasSiteScope,
   hasWorkScope,
@@ -197,12 +202,25 @@ export function userHasWorkScope(
   return false;
 }
 
-type SubmitGateSite = { name: string; private: boolean; restricted: boolean };
+type SubmitGateSite = { name: string; private: boolean; restricted: boolean; external: boolean };
 
+/**
+ * Whether a user may submit to a site, or start a draft submission for it.
+ *
+ * An external site is an integration that an extension operates: only the scope that extension
+ * names through `getSiteSubmitScope` lets a user submit, and site roles play no part. An external
+ * site that no extension gates is closed to everyone. Any other site is open when it is public
+ * with open submissions, and otherwise needs `site.submissions.create` on the site.
+ */
 export function userCanSubmitToSite(
   user: UserWithRolesDBO | null | undefined,
   site: SubmitGateSite,
+  extensions: SiteSubmitScopeExtension[],
 ): boolean {
+  if (site.external) {
+    const scope = resolveSiteSubmitScope(extensions, site.name);
+    return !!scope && userHasScope(user, scope);
+  }
   if (!site.private && !site.restricted) {
     return true;
   }

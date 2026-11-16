@@ -38,6 +38,7 @@ const userWithoutSubmitScopes = {
 
 function offer(overrides: Partial<SubmitToOffer> = {}): SubmitToOffer {
   return {
+    extensions: [],
     workSubmittedSiteIds: new Set(),
     refusesCentralSubmit: () => false,
     submitsThroughExtension: () => false,
@@ -145,6 +146,78 @@ describe('submitToSite.server', () => {
         formOnOtherSite,
       ),
     ).toBe(false);
+  });
+
+  describe('an external site', () => {
+    const testSite = { ...openSite, id: 'test-site-id', name: 'test-site', external: true };
+    const gatedBy = (scope?: string) => ({
+      extensions: [
+        { getOperatedSites: () => ['test-site'], getSiteSubmitScope: () => scope },
+        {
+          getOperatedSites: () => ['other-site'],
+          getSiteSubmitScope: () => 'ext:other-ext:feature',
+        },
+      ],
+    });
+    const withRole = (overrides: Record<string, unknown>) =>
+      ({ ...userWithoutSubmitScopes, ...overrides }) as typeof userWithoutSubmitScopes;
+    const featureUser = withRole({ roles: [{ role: { scopes: ['ext:test-ext:feature'] } }] });
+    const siteSubmitter = withRole({
+      site_roles: [{ site: { name: 'test-site' }, role: 'SUBMITTER' }],
+    });
+
+    it("is offered to a user with its extension's submit scope", () => {
+      expect(
+        isSiteAvailableForWorkSubmit(featureUser, testSite, offer(gatedBy('ext:test-ext:feature'))),
+      ).toBe(true);
+    });
+
+    it('is not offered to a user without that scope, even when the site is public', () => {
+      expect(
+        isSiteAvailableForWorkSubmit(
+          userWithoutSubmitScopes,
+          testSite,
+          offer(gatedBy('ext:test-ext:feature')),
+        ),
+      ).toBe(false);
+    });
+
+    it('is not offered for a site role alone', () => {
+      expect(
+        isSiteAvailableForWorkSubmit(
+          siteSubmitter,
+          { ...testSite, restricted: true },
+          offer(gatedBy('ext:test-ext:feature')),
+        ),
+      ).toBe(false);
+    });
+
+    it('is not offered when its extension names no submit scope, or no extension operates it', () => {
+      expect(isSiteAvailableForWorkSubmit(featureUser, testSite, offer(gatedBy(undefined)))).toBe(
+        false,
+      );
+      expect(isSiteAvailableForWorkSubmit(featureUser, testSite, offer())).toBe(false);
+    });
+  });
+
+  it("offers a site that isn't external by site roles, whatever the extensions' scopes", () => {
+    const extensions = [
+      { getOperatedSites: () => ['site-1'], getSiteSubmitScope: () => 'ext:test-ext:feature' },
+    ];
+    const restricted = { ...openSite, restricted: true };
+    expect(
+      isSiteAvailableForWorkSubmit(userWithoutSubmitScopes, openSite, offer({ extensions })),
+    ).toBe(true);
+    expect(
+      isSiteAvailableForWorkSubmit(userWithoutSubmitScopes, restricted, offer({ extensions })),
+    ).toBe(false);
+    const siteSubmitter = {
+      ...userWithoutSubmitScopes,
+      site_roles: [{ site: { name: 'site-1' }, role: 'SUBMITTER' }],
+    } as unknown as typeof userWithoutSubmitScopes;
+    expect(isSiteAvailableForWorkSubmit(siteSubmitter, restricted, offer({ extensions }))).toBe(
+      true,
+    );
   });
 
   it('treats only finished submission versions as already submitted', () => {

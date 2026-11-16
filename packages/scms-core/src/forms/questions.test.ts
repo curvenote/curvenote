@@ -1,7 +1,14 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, it } from 'vitest';
-import { answerField, checkQuestionAnswers, postedQuestionAnswers } from './questions.js';
+import {
+  answerField,
+  checkQuestionAnswers,
+  postedQuestionAnswers,
+  stoppedQuestion,
+} from './questions.js';
 import type { QuestionsStepConfig } from './schema.js';
+
+const OUT_OF_SCOPE = 'Test Site only takes biological research.';
 
 const step: QuestionsStepConfig = {
   type: 'questions',
@@ -14,6 +21,7 @@ const step: QuestionsStepConfig = {
         { id: 'lab', label: 'Lab study' },
         { id: 'field', label: 'Field trial' },
         { id: 'review', label: 'Review' },
+        { id: 'epidemiology', label: 'Epidemiological research', stop: OUT_OF_SCOPE },
       ],
     },
     {
@@ -39,6 +47,18 @@ describe('postedQuestionAnswers', () => {
     const form = new FormData();
     form.set(answerField('funding'), 'public');
     expect(postedQuestionAnswers(step, form)).toEqual({});
+  });
+});
+
+describe('stoppedQuestion', () => {
+  it('finds the question whose answer stops the form', () => {
+    const answers = { research: 'epidemiology', 'article-type': 'article' };
+    expect(stoppedQuestion(step, answers)?.id).toBe('research');
+  });
+
+  it('finds none while every answer is one the venue takes, or unanswered', () => {
+    expect(stoppedQuestion(step, { research: 'field' })).toBeUndefined();
+    expect(stoppedQuestion(step, {})).toBeUndefined();
   });
 });
 
@@ -71,6 +91,29 @@ describe('checkQuestionAnswers', () => {
     expect(checkQuestionAnswers(step, { research: 'Field trial' }, { complete: false })).toEqual({
       ok: false,
       message: 'Unknown answer for "How would you describe your research?"',
+    });
+  });
+
+  it('stops on Next at an answer that stops the form', () => {
+    const posted = { research: 'epidemiology', 'article-type': 'article' };
+    expect(checkQuestionAnswers(step, posted, { complete: true })).toEqual({
+      ok: false,
+      message: 'Change your answer to "How would you describe your research?" to continue',
+    });
+  });
+
+  it('stops before asking for an unanswered question', () => {
+    expect(checkQuestionAnswers(step, { research: 'epidemiology' }, { complete: true })).toEqual({
+      ok: false,
+      message: 'Change your answer to "How would you describe your research?" to continue',
+    });
+  });
+
+  it('keeps an answer that stops the form when the author finishes later', () => {
+    const posted = { research: 'epidemiology', 'article-type': 'article' };
+    expect(checkQuestionAnswers(step, posted, { complete: false })).toEqual({
+      ok: true,
+      entries: posted,
     });
   });
 });

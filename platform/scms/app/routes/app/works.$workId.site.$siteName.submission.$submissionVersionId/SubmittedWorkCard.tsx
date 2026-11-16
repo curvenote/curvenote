@@ -5,7 +5,7 @@ import type { WorkVersionForDetailsClient } from '../works.$workId/types';
 import { getFileLabel, getVersionFiles } from '../works.$workId/versionFiles';
 import { MystPackageAccordion } from '../works.$workId/MystPackageAccordion';
 
-function authorsSummary(authors: string[]): string {
+export function authorsSummary(authors: string[]): string {
   if (authors.length <= 2) return authors.join(', ');
   return `${authors.slice(0, 2).join(', ')}, +${authors.length - 2} more`;
 }

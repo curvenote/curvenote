@@ -19,7 +19,7 @@ interface FileIconProps {
 }
 
 // Helper function to format bytes to human-readable format
-function formatBytes(bytes: number): string {
+export function formatBytes(bytes: number): string {
   if (bytes === 0) return '0 Bytes';
   const k = 1024;
   const sizes = ['Bytes', 'KB', 'MB', 'GB'];
@@ -171,7 +171,7 @@ function RemoveButton({
    * - Removes file from local state
    * - Submits removal intent to server
    */
-  const removeFile = (e: React.FormEvent<HTMLFormElement>) => {
+  const removeFile = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
 
@@ -184,22 +184,18 @@ function RemoveButton({
   };
 
   return (
-    <fetcher.Form
-      method="POST"
-      {...(actionUrl ? { action: actionUrl } : {})}
-      onSubmit={removeFile}
-      className="absolute -top-2 -right-2"
-    >
+    <div className="absolute -top-2 -right-2">
       <SimpleTooltip title="Delete file" side="right" sideOffset={10}>
         <button
-          type="submit"
+          type="button"
+          onClick={removeFile}
           className="p-1.5 bg-stone-100 border border-stone-400 dark:bg-stone-600 dark:border-stone-600 rounded-full hover:bg-stone-50 dark:hover:bg-stone-500 shadow-sm z-20 cursor-pointer"
           aria-label="Remove file"
         >
           <Trash2 className="w-3.5 h-3.5 text-red-500" />
         </button>
       </SimpleTooltip>
-    </fetcher.Form>
+    </div>
   );
 }
 

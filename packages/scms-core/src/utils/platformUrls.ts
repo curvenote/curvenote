@@ -1,3 +1,5 @@
+import { stepSearch } from '../forms/steps.js';
+
 /**
  * Canonical app paths for deep links (Slack, email, etc.).
  */
@@ -44,4 +46,18 @@ export function asSiteWorkUrl(
 ) {
   if (!workId) return undefined;
   return asBaseUrl(siteWorkAppPath(workId));
+}
+
+type DraftAddress = {
+  workId: string;
+  siteName: string;
+  submissionVersionId: string;
+};
+
+export function draftSubmissionPath(
+  { workId, siteName, submissionVersionId }: DraftAddress,
+  stepIndex?: number,
+): string {
+  const path = `/app/works/${workId}/site/${siteName}/submission/${submissionVersionId}`;
+  return stepIndex === undefined ? path : `${path}${stepSearch(stepIndex)}`;
 }

@@ -1,6 +1,7 @@
 import type { GenericParent } from 'myst-common';
 import type { DoiBatchOptions, JournalArticle, Preprint } from 'crossref-utils-sdk';
 import type { DoiContentType } from '@curvenote/scms-core';
+import type { AuthorTypeResolution, SavedAuthor } from './authorTypes.js';
 
 export type DepositIssue = {
   severity: 'blocking' | 'warning';
@@ -8,6 +9,9 @@ export type DepositIssue = {
   message: string;
   path?: string;
 };
+
+/** How a person's name reaches Crossref when the source only gave it whole. */
+export type NameSplit = { given: string; family: string };
 
 export type DepositAuthor = {
   id?: string;
@@ -68,6 +72,8 @@ export type DepositSource = {
     workVersion?: string;
   };
   frontmatter: DepositFrontmatter;
+  /** How the site registers each author without an ORCID, by name. */
+  savedAuthors: SavedAuthor[];
   abstractMdast?: GenericParent;
   /** citation key -> DOI, from the index page's references. */
   citations: Record<string, string>;
@@ -88,7 +94,8 @@ export type DepositSummary = {
   subtitle?: string;
   /** Publication date as deposited: the UTC calendar day, `YYYY-MM-DD`. */
   date: string;
-  authors: { name: string; orcid?: string }[];
+  /** `nameSplit` only when the name was split on its last space, for whichever type it ends up as. */
+  authors: ({ name: string; orcid?: string; nameSplit?: NameSplit } & AuthorTypeResolution)[];
   license?: string;
   hasAbstract: boolean;
   citationCount: number;

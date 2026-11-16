@@ -4,6 +4,12 @@ import { CheckTags } from './types.js';
 
 export const submissionRuleChecks: CheckDefinition[] = [
   {
+    id: 'title-exists',
+    title: 'Title Exists',
+    purpose: 'ensure title exists',
+    tags: [CheckTags.frontmatter],
+  },
+  {
     id: 'abstract-exists',
     title: 'Abstract Exists',
     purpose: 'ensure abstract exists',
@@ -36,6 +42,12 @@ export const submissionRuleChecks: CheckDefinition[] = [
     tags: [CheckTags.frontmatter, CheckTags.authors],
   },
   {
+    id: 'authors-corresponding-phone',
+    title: 'Corresponding Author Phone',
+    purpose: 'ensure the corresponding author has a phone number',
+    tags: [CheckTags.frontmatter, CheckTags.authors],
+  },
+  {
     id: 'authors-have-affiliations',
     title: 'Author Affiliations',
     purpose: 'ensure each author has an affiliation',
@@ -58,6 +70,24 @@ export const submissionRuleChecks: CheckDefinition[] = [
     title: 'Data Availability Statement',
     purpose: 'ensure data availability statement exists',
     tags: [CheckTags.frontmatter, CheckTags.dataAvailability],
+  },
+  {
+    id: 'funding-exists',
+    title: 'Funding',
+    purpose: 'ensure funding is declared, or that there was none',
+    tags: [CheckTags.frontmatter],
+  },
+  {
+    id: 'license-exists',
+    title: 'License',
+    purpose: 'ensure a content license is set',
+    tags: [CheckTags.frontmatter],
+  },
+  {
+    id: 'competing-interests-exist',
+    title: 'Competing Interests',
+    purpose: 'ensure competing interests are declared, or that there are none',
+    tags: [CheckTags.frontmatter],
   },
   {
     id: 'keywords-defined',

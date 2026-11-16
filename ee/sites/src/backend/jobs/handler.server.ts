@@ -47,6 +47,24 @@ export function complete(jobId: string, message: string) {
   return dbUpdateJob(jobId, { status: JobStatus.COMPLETED, message });
 }
 
+type FailedAttempt = { depositId: string; reason: string };
+
+/** COMPLETED, not FAILED: a FAILED job would run DOI_DEPOSIT_FAIL on an attempt already settled. */
+export function completeFailedAttempt(jobId: string, { depositId, reason }: FailedAttempt) {
+  const message = `deposit ${depositId}: ${reason}; attempt failed`;
+  console.error('[doi-job]', jobId, message);
+  return dbUpdateJob(jobId, { status: JobStatus.COMPLETED, message });
+}
+
+type Rescheduled = { subject: string; reason: string; scheduledAt: string };
+
+/** COMPLETED, not FAILED: the job it scheduled carries the attempt on. */
+export function completeRescheduled(jobId: string, { subject, reason, scheduledAt }: Rescheduled) {
+  const message = `${subject}: ${reason}; retrying at ${scheduledAt}`;
+  console.error('[doi-job]', jobId, message);
+  return dbUpdateJob(jobId, { status: JobStatus.COMPLETED, message });
+}
+
 export function fail(jobId: string, message: string) {
   console.error('[doi-job]', jobId, message);
   return dbUpdateJob(jobId, { status: JobStatus.FAILED, message });

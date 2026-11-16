@@ -1,4 +1,9 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from 'react-router';
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  MetaFunction,
+  ShouldRevalidateFunctionArgs,
+} from 'react-router';
 import { redirect } from 'react-router';
 import type { SiteDTO } from '@curvenote/common';
 import {
@@ -22,7 +27,6 @@ import { DoiStatusCard } from './DoiStatusCard.js';
 import { DoiAccountCard } from './DoiAccountCard.js';
 import { DoiEligibleKindsCard } from './DoiEligibleKindsCard.js';
 import { DoiSiteTypeCard } from './DoiSiteTypeCard.js';
-import { prefixOwner } from './doi.utils.js';
 import { DoiVersioningPolicyCard } from './DoiVersioningPolicyCard.js';
 import { DoiSetup } from './DoiSetup.js';
 import { DoiRoleAdminCard } from './DoiRoleAdminCard.js';
@@ -112,6 +116,16 @@ export async function action(args: ActionFunctionArgs) {
   return runDoiIntent(ctx, await ctx.request.formData());
 }
 
+export function shouldRevalidate({
+  formData,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  if (formData?.get('intent') === 'search-journal') {
+    return false;
+  }
+  return defaultShouldRevalidate;
+}
+
 export const meta: MetaFunction<typeof loader> = ({ matches, loaderData }) => {
   const branding = getBrandingFromMetaMatches(matches);
   return [{ title: joinPageTitle('DOI Registration', loaderData?.site?.title, branding.title) }];
@@ -179,7 +193,7 @@ export default function DoiRegistration({ loaderData }: { loaderData: LoaderData
               locked={journalLocked}
               onCurvenotePrefix={config.mode === SITE_DOI_CONFIG_MODE.CURVENOTE_PREFIX}
               prefix={config.prefix}
-              owner={prefixOwner(config)}
+              siteTitle={siteTitle}
               journalKinds={journalKinds}
             />
             <DoiEligibleKindsCard

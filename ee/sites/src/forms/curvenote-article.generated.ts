@@ -7,6 +7,6 @@ export const curvenoteArticleTemplate: FormTemplate = {
   title: 'Curvenote article',
   steps: [
     { type: 'kind-and-collection', title: 'Categorize' },
-    { type: 'preview', title: 'Preview & submit' },
+    { type: 'preview', title: 'Summary' },
   ],
 };

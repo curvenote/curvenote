@@ -11,8 +11,8 @@ import {
   configureCustom,
   updatePrefix,
 } from '../../backend/doi/configure.server.js';
-import { lookupSiteJournal } from '../../backend/doi/journal.lookup.server.js';
 import { removeJournal, updateJournal } from '../../backend/doi/journal.server.js';
+import { searchSiteJournals } from '../../backend/doi/journal.search.server.js';
 import { updateKindMapping } from '../../backend/doi/kinds.server.js';
 import { bindRole, resetConfig, unlinkRole } from '../../backend/doi/role.server.js';
 import { DOI_INTENTS } from '../../backend/doi/types.js';
@@ -35,7 +35,7 @@ const JournalSchema = zfd.formData({
   issnElectronic: JournalText,
   issnPrint: JournalText,
 });
-const LookupJournalSchema = zfd.formData({ doi: JournalText });
+const SearchJournalSchema = zfd.formData({ query: Text });
 const KindMappingSchema = zfd.formData({
   kinds: zfd.json(
     z
@@ -122,9 +122,9 @@ async function dispatch(
         issnPrint: fields.issnPrint ?? '',
       });
     }
-    case 'lookup-journal': {
-      const { doi } = validateFormData(LookupJournalSchema, formData);
-      return lookupSiteJournal(deps, { siteId, doi: doi ?? '' });
+    case 'search-journal': {
+      const { query } = validateFormData(SearchJournalSchema, formData);
+      return searchSiteJournals(deps, { siteId, query: query ?? '' });
     }
     case 'remove-journal':
       return removeJournal(deps, { siteId, actor });
@@ -179,6 +179,6 @@ export async function runDoiIntent(ctx: SiteContextWithUser, formData: FormData)
   const info = result.info ?? INFO[intent];
   return {
     ...(info ? { info } : {}),
-    ...(result.found !== undefined ? { found: result.found } : {}),
+    ...(result.matches ? { matches: result.matches } : {}),
   };
 }

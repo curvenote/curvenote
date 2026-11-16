@@ -132,6 +132,19 @@ describe('doiServiceAddHandler', () => {
     expect(lastJobUpdate()).toMatchObject({ status: 'COMPLETED' });
   });
 
+  it('logs each retry as an error, with the reason the attempt failed', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.doiServiceFromConfig.mockImplementation(() => {
+      throw new Error('DOI service config is missing or invalid: app.extensions.sites.doiService');
+    });
+    await doiServiceAddHandler(ctx, job(2));
+    expect(error).toHaveBeenCalledWith(
+      '[doi-job]',
+      'job-a',
+      expect.stringContaining('DOI service config is missing or invalid'),
+    );
+  });
+
   it('runs the attempt that alerts, 6, about 50 minutes after Crossref confirms the DOI', () => {
     const now = new Date('2026-10-07T10:00:00.000Z');
     const firstRun = scheduledAtAfter(now, 1);

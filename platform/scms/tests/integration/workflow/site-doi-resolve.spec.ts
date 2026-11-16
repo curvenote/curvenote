@@ -57,6 +57,7 @@ const ITEM_LINK_KEYS = [
   'social',
   'config',
   'doi',
+  'banner',
 ] as const;
 
 const VERSION_KEYS = ['submission_version_id', 'version', 'date', 'tags'] as const;

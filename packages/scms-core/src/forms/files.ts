@@ -17,7 +17,7 @@ export const workFileSchema = FileMetadataSectionItemSchema.pick({
   slot: true,
   label: true,
   order: true,
-});
+}).merge(FileMetadataSectionItemSchema.pick({ size: true, type: true }).partial());
 
 export type WorkFile = z.infer<typeof workFileSchema>;
 
@@ -26,7 +26,26 @@ export type FilesRow = {
   name: string;
   slot: string | undefined;
   label: string;
+  size?: number;
+  type?: string;
 };
+
+export type FileKind = 'file' | 'image' | 'video' | 'table';
+
+const TABLE_TYPES = ['text/csv', 'application/vnd.ms-excel', 'spreadsheetml'];
+
+export function fileKind(type: string | undefined): FileKind {
+  if (type?.startsWith('image/')) {
+    return 'image';
+  }
+  if (type?.startsWith('video/')) {
+    return 'video';
+  }
+  if (type && TABLE_TYPES.some((tableType) => type.includes(tableType))) {
+    return 'table';
+  }
+  return 'file';
+}
 
 export type FilesField = { path: string; slot: string; label: string };
 
@@ -37,6 +56,17 @@ type FilesCheck = { ok: true; answers: FilesAnswers } | StepRefusal;
 function workSlotMatch(step: FilesStepConfig, workSlot: string): string | undefined {
   const lastPart = workSlot.split('/').pop();
   return step.slots.find(({ slot }) => slot === lastPart)?.slot;
+}
+
+function answerSlots(step: FilesStepConfig): Set<string> {
+  return new Set([...step.slots.map(({ slot }) => slot), LEAVE_OUT_SLOT]);
+}
+
+function savedSlot(step: FilesStepConfig, slot: string | undefined): string | undefined {
+  if (slot && answerSlots(step).has(slot)) {
+    return slot;
+  }
+  return undefined;
 }
 
 function slotRank(step: FilesStepConfig, slot: string | undefined): number {
@@ -56,12 +86,12 @@ export function filesRows(
   const usedLabels = new Map<string | undefined, Set<string>>();
   const rows = [...workFiles].sort(byWorkOrder).map((file) => {
     const answer = saved?.files[file.path];
-    const slot = answer ? answer.slot : workSlotMatch(step, file.slot);
+    const slot = answer ? savedSlot(step, answer.slot) : workSlotMatch(step, file.slot);
     const labels = usedLabels.get(slot) ?? new Set<string>();
     const label = answer?.label ?? file.label ?? generateUniqueFileLabel(file.name, labels);
     labels.add(label);
     usedLabels.set(slot, labels);
-    return { path: file.path, name: file.name, slot, label };
+    return { path: file.path, name: file.name, slot, label, size: file.size, type: file.type };
   });
   return rows.sort((a, b) => slotRank(step, a.slot) - slotRank(step, b.slot));
 }
@@ -75,7 +105,7 @@ function structureError(
   if (rows.some(({ path }) => !paths.has(path))) {
     return 'These files are not on this work version';
   }
-  const slots = new Set([...step.slots.map(({ slot }) => slot), LEAVE_OUT_SLOT]);
+  const slots = answerSlots(step);
   return rows
     .filter(({ slot }) => slot && !slots.has(slot))
     .map(({ slot }) => `Unknown slot: ${slot}`)[0];
@@ -96,6 +126,10 @@ function slotCountError(step: FilesStepConfig, answers: FilesAnswers): string | 
 }
 
 type LabelledFile = { path: string; slot?: string; label: string };
+
+export function includedFilesCount(rows: { slot?: string }[]): number {
+  return rows.filter(({ slot }) => slot && slot !== LEAVE_OUT_SLOT).length;
+}
 
 export function labelErrors(rows: LabelledFile[]): Map<string, string> {
   const errors = new Map<string, string>();

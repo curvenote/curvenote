@@ -3,8 +3,8 @@ import { Check, Pencil } from 'lucide-react';
 import { AuthorField } from './AuthorField.js';
 import type { Affiliation, Author } from './types.js';
 import * as ui from '../ui/index.js';
-import { useFetcher } from 'react-router';
-import type { AuthorFieldMetadata } from './mystAuthorAdapters.js';
+import { useFetcher, useNavigation } from 'react-router';
+import { AUTHOR_METADATA_FIELD, type AuthorFieldMetadata } from './mystAuthorAdapters.js';
 import { AuthorSummaryView } from './AuthorSummaryView.js';
 
 const SAVE_DEBOUNCE_MS = 400;
@@ -18,6 +18,7 @@ export type AuthorMetadataFormProps = {
 
 export function AuthorMetadataForm({ value, onChange }: AuthorMetadataFormProps) {
   const fetcher = useFetcher<{ error?: { message?: string } }>();
+  const navigation = useNavigation();
   const [isEditing, setIsEditing] = useState(false);
   const [authors, setAuthors] = useState<Author[]>(value.authors);
   const [affiliations, setAffiliations] = useState<Affiliation[]>(value.affiliations);
@@ -38,13 +39,19 @@ export function AuthorMetadataForm({ value, onChange }: AuthorMetadataFormProps)
     }
   }, [fetcher.state, fetcher.data]);
 
+  useEffect(() => {
+    if (navigation.formData?.has(AUTHOR_METADATA_FIELD) && timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+    }
+  }, [navigation.formData]);
+
   const submit = useCallback(
     (next: AuthorFieldMetadata) => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       timeoutRef.current = setTimeout(() => {
         const formData = new FormData();
         formData.set('intent', 'update-author-metadata');
-        formData.set('authorMetadata', JSON.stringify(next));
+        formData.set(AUTHOR_METADATA_FIELD, JSON.stringify(next));
         fetcher.submit(formData, { method: 'POST' });
       }, SAVE_DEBOUNCE_MS);
     },

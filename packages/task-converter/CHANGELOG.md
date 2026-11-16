@@ -1,5 +1,14 @@
 # @curvenote/task-converter
 
+## 0.4.6
+
+### Patch Changes
+
+- Updated dependencies:
+  - @curvenote/scms-core@0.35.0
+  - @curvenote/common@0.12.0
+  - @curvenote/scms-tasks@0.35.0
+
 ## 0.4.5
 
 ### Patch Changes

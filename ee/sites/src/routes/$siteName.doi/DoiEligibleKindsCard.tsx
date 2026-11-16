@@ -24,7 +24,7 @@ const JOURNAL_MISSING_NOTICE =
   'Journal Article needs a journal. Set one up, or choose another type for the marked Kinds.';
 
 const COLUMNS =
-  'grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,2fr)] gap-4 items-center px-4';
+  '@xl:grid @xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,2fr)] gap-4 items-center px-4';
 
 type PublishedCellProps = {
   kind: EligibleKindDTO;
@@ -33,7 +33,7 @@ type PublishedCellProps = {
 
 function PublishedCell({ kind, fromArticle }: PublishedCellProps) {
   return (
-    <span className="text-sm text-muted-foreground">
+    <span className="pl-7 text-sm text-muted-foreground @xl:pl-0">
       {kind.publishedCount} published{fromArticle && ' · incl. this article'}
     </span>
   );
@@ -69,8 +69,8 @@ function EligibleKindRow({
         eligible && fromArticle && 'bg-primary/5',
       )}
     >
-      <div className={COLUMNS}>
-        <div className="flex gap-3 items-center">
+      <div className={cn('flex flex-wrap', COLUMNS, 'gap-y-2')}>
+        <div className="flex gap-3 items-center w-full min-w-0">
           <ui.Checkbox
             id={checkboxId}
             checked={eligible}
@@ -99,7 +99,7 @@ function EligibleKindRow({
             aria-label={`DOI content type for ${kind.title}`}
             aria-describedby={problem === 'no_journal' ? JOURNAL_MISSING_ID : undefined}
           >
-            <span className="flex gap-2 items-center min-w-0">
+            <span className="flex gap-2 items-center min-w-0 *:data-[slot=select-value]:truncate">
               {problem === 'no_journal' && (
                 <TriangleAlert
                   className="w-4 h-4 text-yellow-600 shrink-0 dark:text-yellow-400"
@@ -155,9 +155,10 @@ function EligibleKindsForm({
           <ui.SimpleAlert type="warning" size="compact" message={JOURNAL_MISSING_NOTICE} />
         </div>
       )}
-      <div className="overflow-hidden rounded-sm border border-stone-200 dark:border-stone-600">
+      <div className="overflow-hidden rounded-sm border @container border-stone-200 dark:border-stone-600">
         <div
           className={cn(
+            'hidden',
             COLUMNS,
             'py-3 text-xs tracking-wide uppercase border-b text-muted-foreground',
             'border-stone-200 bg-stone-50 dark:border-stone-600 dark:bg-stone-800',

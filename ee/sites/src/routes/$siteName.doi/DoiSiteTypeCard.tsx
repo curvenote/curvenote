@@ -15,7 +15,7 @@ type DoiSiteTypeCardProps = {
   locked: boolean;
   onCurvenotePrefix: boolean;
   prefix: string;
-  owner: string | null;
+  siteTitle: string;
   journalKinds: string[];
 };
 
@@ -71,7 +71,7 @@ function JournalSummary({
             : 'Title, DOI and ISSNs lock once the first Journal Article is registered.'}
         </p>
         <ui.Button type="button" variant="outline" onClick={onEdit}>
-          Edit journal
+          Edit Crossref journal
         </ui.Button>
       </div>
     </div>
@@ -83,7 +83,7 @@ export function DoiSiteTypeCard({
   locked,
   onCurvenotePrefix,
   prefix,
-  owner,
+  siteTitle,
   journalKinds,
 }: DoiSiteTypeCardProps) {
   const fetcher = useFetcher<DoiActionData>();
@@ -164,7 +164,7 @@ export function DoiSiteTypeCard({
         journal={journal}
         locked={locked}
         prefix={prefix}
-        owner={owner}
+        siteTitle={siteTitle}
         onCurvenotePrefix={onCurvenotePrefix}
         fetcher={fetcher}
       />

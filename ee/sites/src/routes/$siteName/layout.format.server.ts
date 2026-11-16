@@ -8,6 +8,8 @@ export type SiteLayoutSite = {
   title: string;
   logo: string;
   logo_dark?: string;
+  /** A square icon, for where a wide logo would be cropped: the menus' site mark. */
+  favicon?: string;
   links: { html?: string };
 };
 
@@ -18,6 +20,7 @@ export function formatSiteLayoutSite(ctx: SiteContext): SiteLayoutSite {
     title: ctx.site.title ?? ctx.site.name,
     logo: config?.logo ?? '',
     logo_dark: config?.logo_dark,
+    favicon: config?.favicon,
     links: { html: createSiteRootUrl(ctx.site) },
   };
 }

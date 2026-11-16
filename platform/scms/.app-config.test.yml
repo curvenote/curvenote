@@ -38,7 +38,8 @@ api:
       uri: qwerty
   privateSiteClaimSubject: qwerty
   submissionsServiceAccount:
-    id: qwerty
+    # The service account user prisma/seed.test.mts creates; job handshakes act as this user.
+    id: 018b9034-d660-7a20-9135-5794c1eb0bfb
   resend:
     fromEmail: Acme <onboarding@resend.dev>
   slack:
@@ -123,7 +124,6 @@ app:
         label: My Sites
         icon: site
         path: sites
-        end: true
       - name: settings
         label: Settings
         icon: settings

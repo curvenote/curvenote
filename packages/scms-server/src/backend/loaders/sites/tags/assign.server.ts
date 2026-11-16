@@ -5,6 +5,7 @@ import {
   toTagName,
   httpError,
   TAG_LABEL_MAX_LENGTH,
+  TAG_NAME_MIN_LENGTH,
 } from '@curvenote/scms-core/server';
 import { ActivityType } from '@curvenote/scms-db';
 import type { Prisma } from '@curvenote/scms-db';
@@ -37,7 +38,25 @@ export type RemoveTagParams = {
   tagId: string;
 };
 
-async function assertSubmissionOnSite(siteId: string, submissionId: string) {
+export function validateTagLabel(raw: string): { label: string; name: string } {
+  const label = raw.trim();
+  if (!isValidTagLabel(label)) {
+    throw httpError(400, `tag label must be 1 to ${TAG_LABEL_MAX_LENGTH} characters`);
+  }
+  const name = toTagName(label);
+  if (name.length < TAG_NAME_MIN_LENGTH) {
+    throw httpError(
+      400,
+      `tag "${label}" is too short: a tag needs at least ${TAG_NAME_MIN_LENGTH} letters or digits`,
+    );
+  }
+  if (!isValidTagName(name)) {
+    throw httpError(400, `invalid tag name derived from label: "${label}"`);
+  }
+  return { label, name };
+}
+
+export async function assertSubmissionOnSite(siteId: string, submissionId: string) {
   const prisma = await getPrismaClient();
   const submission = await prisma.submission.findFirst({
     where: { id: submissionId, site_id: siteId },
@@ -68,14 +87,7 @@ async function resolveTag(siteId: string, input: AssignTagInput): Promise<TagRow
     return tag;
   }
 
-  const label = input.label.trim();
-  if (!isValidTagLabel(label)) {
-    throw httpError(400, `tag label must be 1 to ${TAG_LABEL_MAX_LENGTH} characters`);
-  }
-  const name = toTagName(label);
-  if (!isValidTagName(name)) {
-    throw httpError(400, `invalid tag name derived from label: "${label}"`);
-  }
+  const { label, name } = validateTagLabel(input.label);
 
   try {
     return await prisma.tag.create({
@@ -99,7 +111,7 @@ async function resolveTag(siteId: string, input: AssignTagInput): Promise<TagRow
   }
 }
 
-async function recordTagActivity(
+export async function recordTagActivity(
   tx: Prisma.TransactionClient,
   submissionId: string,
   userId: string,
@@ -125,7 +137,7 @@ async function recordTagActivity(
  * Bump `Submission.date_modified`, mirroring what the kind and date-published
  * actions do, so anything ordering by it sees a tag change as recent activity.
  */
-async function touchSubmission(
+export async function touchSubmission(
   tx: Prisma.TransactionClient,
   submissionId: string,
   timestamp: string,

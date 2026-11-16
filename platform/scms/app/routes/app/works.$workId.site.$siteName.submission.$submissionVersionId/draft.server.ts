@@ -1,22 +1,45 @@
 import { redirect } from 'react-router';
-import { sites, SiteContextWithUser, type Context } from '@curvenote/scms-server';
 import {
+  answerAuthorLookup,
+  getPrimaryDomain,
+  isAuthorLookupIntent,
+  sites,
+  SiteContextWithUser,
+  type Context,
+} from '@curvenote/scms-server';
+import {
+  checksChoices,
+  checksEditing,
+  checksRows,
   error403,
-  getFormTemplate,
   isLastStep,
+  missingFunderError,
   parseStepIndex,
+  postedAuthorMetadata,
   postedQuestionAnswers,
   postedStatements,
+  postedWorkFields,
   readAcceptedStatements,
   readFilesAnswers,
+  readKindChecks,
   readQuestionAnswers,
-  type FormStep,
+  type DraftForm,
+  type DraftFormStep,
   type StepCheck,
 } from '@curvenote/scms-core';
+import { readWorkFields } from '@curvenote/scms-core/server';
 import { z } from 'zod';
 import { zfd } from 'zod-form-data';
-import { extensions } from '../../../extensions/client';
+import { extensions } from '../../../extensions/server';
 import { draftHref } from './draftHref';
+import {
+  draftForm,
+  handleUploadEdit,
+  isUploadEditIntent,
+  loadNewWorkUpload,
+  nextStepIndex,
+} from './newWorkDraft.server';
+import { saveDetailsStep, saveUploadStep } from './newWorkSteps.server';
 
 type DraftParams = {
   workId: string;
@@ -28,6 +51,24 @@ type FormDraft = NonNullable<Awaited<ReturnType<typeof sites.submissions.drafts.
 
 async function userOwnsDraft(ctx: Context, draft: FormDraft): Promise<boolean> {
   return !!ctx.user && sites.submissions.drafts.userCanChangeDraft(ctx.user, draft.workId);
+}
+
+type DraftSite = NonNullable<Awaited<ReturnType<typeof sites.dbGetSite>>>;
+
+async function loadChecks(template: DraftForm, site: DraftSite, draft: FormDraft) {
+  const step = template.steps.find((each) => each.type === 'checks');
+  if (!step) {
+    return { checksRows: [], checksEditing: undefined };
+  }
+  const version = await sites.submissions.drafts.dbGetDraftWorkVersion(draft.work_version_id);
+  const kind = site.submissionKinds.find(({ id }) => id === draft.submission.kind_id);
+  return {
+    checksRows: checksRows(readWorkFields(version), readKindChecks(kind?.checks)),
+    checksEditing: {
+      ...checksEditing(version),
+      choices: checksChoices(step),
+    },
+  };
 }
 
 export async function loadDraft(ctx: Context, params: DraftParams, search: URLSearchParams) {
@@ -43,16 +84,24 @@ export async function loadDraft(ctx: Context, params: DraftParams, search: URLSe
   if (!(await userOwnsDraft(ctx, draft))) {
     throw redirect(workPath);
   }
-  const template = getFormTemplate(ctx.$config, extensions, draft.stamp.template);
+  const template = draftForm(ctx, draft);
   if (!template) {
     throw redirect(workPath);
   }
   const { collections, siteKinds } = await sites.submissions.drafts.dbGetCategorizeData(site.id);
   const workFiles = await sites.submissions.drafts.dbGetDraftWorkFiles(draft.work_version_id);
+  const workChecks = await loadChecks(template, site, draft);
+  const newWorkUpload = await loadNewWorkUpload(ctx, draft, template);
   return {
     mode: 'draft' as const,
     ...params,
     siteTitle: site.title ?? params.siteName,
+    site: {
+      title: site.title ?? params.siteName,
+      description: site.description,
+      metadata: site.metadata,
+    },
+    domain: getPrimaryDomain(site)?.hostname ?? null,
     template,
     stepIndex: parseStepIndex(template, search) ?? 0,
     workVersionId: draft.work_version_id,
@@ -64,13 +113,17 @@ export async function loadDraft(ctx: Context, params: DraftParams, search: URLSe
     filesAnswers: readFilesAnswers(draft.metadata),
     questionAnswers: readQuestionAnswers(draft.metadata),
     acceptedStatements: readAcceptedStatements(draft.metadata),
+    ...workChecks,
+    ...newWorkUpload,
   };
 }
 
 export type DraftLoaderData = NonNullable<Awaited<ReturnType<typeof loadDraft>>>;
 
 const DraftIntentSchema = zfd.formData({
-  intent: zfd.text(z.enum(['next', 'finish-later', 'submit'])),
+  intent: zfd.text(
+    z.enum(['next', 'save', 'finish-later', 'submit', 'update-author-metadata', 'update-title']),
+  ),
 });
 
 const CategorizeFieldsSchema = zfd.formData({
@@ -95,11 +148,15 @@ const FilesFieldsSchema = zfd
     })),
   }));
 
+const TitleFieldSchema = zfd.formData({
+  title: zfd.text(z.string().default('')),
+});
+
 const reloadPage: StepCheck = { ok: false, message: 'Reload the page and try again' };
 
 async function saveDraftStep(
   siteCtx: SiteContextWithUser,
-  step: FormStep,
+  step: DraftFormStep,
   submissionVersionId: string,
   form: FormData,
   { validate }: { validate: boolean },
@@ -141,13 +198,62 @@ async function saveDraftStep(
         posted: postedStatements(step, form),
         complete: validate,
       });
+    case 'checks': {
+      const missingFunder = missingFunderError(form);
+      if (missingFunder) {
+        return { ok: false, message: missingFunder };
+      }
+      return sites.submissions.drafts.saveWorkFields(siteCtx, {
+        submissionVersionId,
+        change: postedWorkFields(checksChoices(step), form),
+      });
+    }
     case 'preview':
       return { ok: true };
+    case 'upload':
+      return saveUploadStep(siteCtx, { submissionVersionId, complete: validate });
+    case 'details':
+      return saveDetailsStep(siteCtx, { submissionVersionId, form });
     default: {
       const unknownType: never = step;
       throw new Error(`No form step saves ${JSON.stringify(unknownType)}`);
     }
   }
+}
+
+async function saveAuthorMetadata(
+  siteCtx: SiteContextWithUser,
+  submissionVersionId: string,
+  form: FormData,
+) {
+  const authorMetadata = postedAuthorMetadata(form);
+  if (!authorMetadata) {
+    return { error: { message: 'Reload the page and try again' } };
+  }
+  const saved = await sites.submissions.drafts.saveWorkFields(siteCtx, {
+    submissionVersionId,
+    change: { authorMetadata },
+  });
+  return saved.ok ? { ok: true } : { error: { message: saved.message } };
+}
+
+async function saveTitle(
+  siteCtx: SiteContextWithUser,
+  submissionVersionId: string,
+  form: FormData,
+) {
+  const posted = TitleFieldSchema.safeParse(form);
+  if (!posted.success) {
+    return { error: { message: 'Reload the page and try again' } };
+  }
+  const saved = await sites.submissions.drafts.saveWorkFields(siteCtx, {
+    submissionVersionId,
+    change: { title: posted.data.title },
+  });
+  if (saved.ok) {
+    return { ok: true };
+  }
+  return { error: { message: saved.message } };
 }
 
 export async function draftAction(
@@ -165,13 +271,30 @@ export async function draftAction(
   if (draft.workId !== params.workId || !(await userOwnsDraft(ctx, draft))) {
     throw error403('Only an owner of the work can change this draft');
   }
-  const template = getFormTemplate(ctx.$config, extensions, draft.stamp.template);
+  const lookupIntent = form.get('intent');
+  if (isAuthorLookupIntent(lookupIntent)) {
+    return answerAuthorLookup(lookupIntent, form);
+  }
+  if (isUploadEditIntent(form.get('intent'))) {
+    return handleUploadEdit(ctx, draft, form);
+  }
+  const siteCtx = new SiteContextWithUser(ctx, site);
   const parsed = DraftIntentSchema.safeParse(form);
+  if (parsed.success && parsed.data.intent === 'update-author-metadata') {
+    return saveAuthorMetadata(siteCtx, params.submissionVersionId, form);
+  }
+  if (parsed.success && parsed.data.intent === 'update-title') {
+    return saveTitle(siteCtx, params.submissionVersionId, form);
+  }
+  const template = draftForm(ctx, draft);
   const stepIndex = template && parseStepIndex(template, search);
   if (!template || !parsed.success || stepIndex === undefined) {
     return { error: 'Reload the page and try again' };
   }
   const { intent } = parsed.data;
+  if (intent === 'submit' && draft.workVersionDraft) {
+    return { error: 'Finish the Details step before you submit' };
+  }
   if (intent === 'submit' && template.submitUnavailable) {
     return { error: template.submitUnavailable };
   }
@@ -182,7 +305,6 @@ export async function draftAction(
   if (intent === 'submit' && !lastStep) {
     return { error: 'Go to the last step to submit' };
   }
-  const siteCtx = new SiteContextWithUser(ctx, site);
   const saved = await saveDraftStep(
     siteCtx,
     template.steps[stepIndex],
@@ -194,7 +316,14 @@ export async function draftAction(
     return { error: saved.message };
   }
   if (intent === 'next') {
-    return redirect(draftHref(params, stepIndex + 1));
+    const next = nextStepIndex(ctx, draft, { step: template.steps[stepIndex], index: stepIndex });
+    return redirect(draftHref(params, next));
+  }
+  if (intent === 'save') {
+    return redirect(draftHref(params, stepIndex));
+  }
+  if (intent === 'finish-later' && draft.workVersionDraft) {
+    return redirect('/app/works');
   }
   if (intent === 'finish-later') {
     return redirect(`/app/works/${params.workId}`);

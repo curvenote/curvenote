@@ -141,7 +141,7 @@ describe('crossrefDepositHandler', () => {
     expect(mocks.dispatchJob).not.toHaveBeenCalled();
     expect(out).toMatchObject({
       status: 'COMPLETED',
-      message: expect.stringMatching(/rescheduled/),
+      message: expect.stringMatching(/retrying at/),
     });
     mocks.deposit.mockRejectedValue(new CrossrefError('timed out'));
     const timeoutOut = await crossrefDepositHandler(ctx, job);
@@ -151,6 +151,17 @@ describe('crossrefDepositHandler', () => {
       expect.objectContaining({ jobType: 'CROSSREF_DEPOSIT' }),
     );
     expect(mocks.failDeposit).not.toHaveBeenCalled();
+  });
+
+  it('logs a reschedule as an error, with what Crossref answered', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.deposit.mockRejectedValue(new CrossrefError('Crossref deposit answered 503', 503));
+    await crossrefDepositHandler(ctx, job);
+    expect(error).toHaveBeenCalledWith(
+      '[doi-job]',
+      'job-1',
+      expect.stringMatching(/^deposit dep-1: Crossref deposit answered 503; retrying at /),
+    );
   });
 
   it('reschedules on a 429 without failing the deposit', async () => {
@@ -163,7 +174,7 @@ describe('crossrefDepositHandler', () => {
     expect(mocks.failDeposit).not.toHaveBeenCalled();
     expect(out).toMatchObject({
       status: 'COMPLETED',
-      message: expect.stringMatching(/rescheduled/),
+      message: expect.stringMatching(/retrying at/),
     });
   });
 
@@ -194,6 +205,17 @@ describe('crossrefDepositHandler', () => {
       config: ctx.$config,
     });
     expect(out).toMatchObject({ status: 'COMPLETED' });
+  });
+
+  it('logs a failed attempt as an error, so it shows in error-level logs', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.deposit.mockResolvedValue({ state: 'unauthorized' });
+    await crossrefDepositHandler(ctx, job);
+    expect(error).toHaveBeenCalledWith(
+      '[doi-job]',
+      'job-1',
+      'deposit dep-1: unauthorized; attempt failed',
+    );
   });
 
   it('fails the attempt on a non-retryable Crossref answer instead of throwing', async () => {

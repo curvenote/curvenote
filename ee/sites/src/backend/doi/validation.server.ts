@@ -1,4 +1,4 @@
-import { CrossrefError, lookupPrefix } from '../crossref/client.server.js';
+import { CROSSREF_CONFIG_PATH, CrossrefError, lookupPrefix } from '../crossref/client.server.js';
 import { checkRole } from '../crossref/depositResult.server.js';
 import { normalizePrefix } from '../crossref/prefix.js';
 import { DOI_ERRORS } from './errors.js';
@@ -72,7 +72,9 @@ export async function validateRole(
     if (control.authenticated) {
       return { ok: false, status: 400, error: DOI_ERRORS.roleRejected };
     }
-    console.error('[doi] Crossref rejected the control login: check api.crossref.password');
+    console.error(
+      `[doi] Crossref rejected the control login: check ${CROSSREF_CONFIG_PATH}.password`,
+    );
     return { ok: false, status: 502, error: DOI_ERRORS.systemCredentials };
   } catch (e) {
     if (e instanceof CrossrefError) {

@@ -4,6 +4,7 @@ import {
   asPlatformMessageUrl,
   asSiteSubmissionUrl,
   asSiteWorkUrl,
+  draftSubmissionPath,
   platformMessageAppPath,
   siteSubmissionAppPath,
   siteWorkAppPath,
@@ -36,5 +37,11 @@ describe('platformUrls', () => {
     expect(asSiteWorkUrl(asBaseUrl, 'some-site', 'w1')).toBe(
       'https://app.example.com/app/works/w1',
     );
+  });
+
+  it('draft submission paths, with an optional step', () => {
+    const ids = { workId: 'w1', siteName: 'test-site', submissionVersionId: 'sv1' };
+    expect(draftSubmissionPath(ids)).toBe('/app/works/w1/site/test-site/submission/sv1');
+    expect(draftSubmissionPath(ids, 1)).toBe('/app/works/w1/site/test-site/submission/sv1?step=2');
   });
 });

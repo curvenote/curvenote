@@ -13,7 +13,7 @@ export const DOI_INTENTS = [
   'reset',
   'update-kind-mapping',
   'update-journal',
-  'lookup-journal',
+  'search-journal',
   'remove-journal',
 ] as const;
 export type DoiIntent = (typeof DOI_INTENTS)[number];
@@ -56,9 +56,16 @@ export type CrossrefJournalDTO = {
   issnPrint: string | null;
 };
 
-/** `info` replaces the intent's default success message; `found` answers lookup-journal, null when Crossref has no journal at the DOI. */
+export type JournalMatchDTO = CrossrefJournalDTO & { takenByOtherSite: boolean };
+
+/** `info` replaces the intent's default success message; `matches` answers search-journal. */
 export type DoiResult =
-  | { ok: true; config: SiteDoiConfigDTO | null; info?: string; found?: CrossrefJournalDTO | null }
+  | {
+      ok: true;
+      config: SiteDoiConfigDTO | null;
+      info?: string;
+      matches?: JournalMatchDTO[];
+    }
   | DoiFailure;
 
 export type DoiDeps = {

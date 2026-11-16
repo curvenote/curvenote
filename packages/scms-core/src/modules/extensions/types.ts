@@ -503,6 +503,36 @@ export interface ClientExtension {
   getDesigns?: () => React.ComponentType;
 }
 
+/**
+ * A site an extension can install on a deployment. Platform › Extensions shows its status on the
+ * extension's tab, and an install button while the site is missing.
+ */
+export type ExtensionSiteSeed = {
+  name: string;
+  title: string;
+  description?: string;
+  private: boolean;
+  restricted: boolean;
+  external: boolean;
+  default_workflow: string;
+  logo?: string;
+  kinds: {
+    name: string;
+    content: { title: string; description?: string };
+    default: boolean;
+    checks: { id: string }[];
+  }[];
+  collections: {
+    name: string;
+    slug: string;
+    workflow: string;
+    kinds: string[];
+    content: { title: string; description: string };
+    open: boolean;
+    default: boolean;
+  }[];
+};
+
 export interface ExtensionAdminActionHandler {
   name: string;
   handler: (ctx: Context, formData: FormData) => Promise<ExtensionCheckHandleActionResult>;
@@ -529,6 +559,8 @@ export interface ServerExtension extends ClientExtension {
    * custom submission flow — omit `submitToSite` to use the central submit-to-site route.
    */
   getOperatedSites?: () => string[];
+  /** Sites this extension can install on a deployment; see {@link ExtensionSiteSeed}. */
+  getSiteSeeds?: () => ExtensionSiteSeed[];
   /**
    * Optional opt-in: when present together with `getOperatedSites`, this extension owns submit-to-site
    * for those sites. Must resolve success/failure; never returns null to fall back to core.
@@ -538,6 +570,14 @@ export interface ServerExtension extends ClientExtension {
    * (re-check for an existing submission/version and reuse it) rather than unconditionally creating.
    */
   submitToSite?: (args: ExtensionSubmitToSiteArgs) => Promise<ExtensionSubmitToSiteResult>;
+  /**
+   * The scope a user needs to submit to one of the sites this extension lists in
+   * `getOperatedSites`. Core asks only for external sites (`Site.external`): for those the scope
+   * replaces site roles entirely, and an external site with no scope here is not offered. Return
+   * a scope from `getScopes` (usually the extension's feature scope), or undefined when this
+   * extension doesn't gate the site.
+   */
+  getSiteSubmitScope?: (siteName: string) => string | undefined;
   getJobs?: () => JobRegistration[];
   /**
    * Returns the effective configuration for this extension.

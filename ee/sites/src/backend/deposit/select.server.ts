@@ -37,6 +37,7 @@ export const depositSourceSelect = {
               issn_print: true,
             },
           },
+          doiAuthors: { select: { name: true, normalized_name: true, type: true } },
         },
       },
     },

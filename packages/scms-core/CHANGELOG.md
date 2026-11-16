@@ -1,5 +1,31 @@
 # @curvenote/scms-core
 
+## 0.35.0
+
+### Minor Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A form template's `checks` step now lists the licenses it offers (`licenses`) and the statements its "none" boxes save (`noFunding`, `noCompetingInterests`). `LICENSE_CHOICES` is gone, `postedWorkFields` takes the step's choices first and saves only a license the step lists, and `checksChoices` picks those choices from a step. A step that lists no licenses shows no license choice, and a step without a statement shows no box for it.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Extensions can name the scope that submitting to a site they operate needs, with `getSiteSubmitScope`. For an external site (`Site.external`), `userCanSubmitToSite` now checks only that scope, so it takes the extensions as a third argument; an external site no extension gates is closed to everyone. Other sites keep their site-role rules.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Work archiving is behind a new feature flag, `app:works:archive:feature`, granted by the `work-archive-preview` feature flag role. Without it, users see no Archive menu, no Archived badge on a work's page or icon in My Works, and no archive or unarchive entries in a work's timeline, and the work route refuses the `archive` and `unarchive` intents with a 403. Owners still need `work:archive` on the work.
+
+- Thanks [@rowanc1](https://github.com/rowanc1)! - A submission in a site opens under a menu of its own, in the site menu's place, with a way back to All Submissions: Overview (the page as it was), Versions (the versions listing on a page of its own) and SEO. The SEO page sets the description, thumbnail and banner that search, cards and shares show, each with a reset back to what the work was submitted with. The thumbnail and banner are the submission's own assets: always in the private bucket under `sub/<submissionId>/`, and copied to the public bucket while one of its versions is published (the publish and unpublish jobs move them, like a work version's files). Adds `Submission.description`, `thumbnail` and `banner` (migration `20261031120000_add_submission_description_thumbnail_banner`; the image columns hold storage paths), which the public site works API uses ahead of the work's own, plus `links.banner`. `SecondaryNav` takes `back` and `to`, and the submission version timeline JSON moved from `/versions` to `/timeline`.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - Work owners can archive and unarchive a work from its more-actions menu. `Work.archived` is a new boolean column, and each change is recorded as a `WORK_ARCHIVED` or `WORK_UNARCHIVED` activity with no work version, which the timeline shows under the version that was latest at the time. The new `work:archive` scope is granted to work owners (and, as for every work scope, system admins). `works.setArchived` in `@curvenote/scms-server` checks that scope, writes the change and its activity, and sends a `WORK_ARCHIVED` or `WORK_UNARCHIVED` analytics event. A work already in that state is left unchanged. Archived works show an archive icon in My Works and a badge on their page; nothing is hidden or filtered yet.
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The Register DOI dialog asks whether each author without an ORCID is a person or an organization, and Register stays disabled until every highlighted author has an answer. Organizations go to Crossref as organization contributors. The site remembers each answer by the author's name, so the next submission with that author is already set and folded with the other settled authors. A name that differs only in capitals, spaces or punctuation is still asked, with the earlier answer shown as a hint. Retry on a failed registration opens the dialog first when an author still needs an answer. An author marked `collaboration: true` in the MyST source is always an organization. This replaces the warning that asked admins to edit the MyST source for a one-name author. Adds the `SiteDoiAuthor` table and `DOI_AUTHOR_TYPE` to `@curvenote/scms-core`.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Extensions can provide site seeds with `getSiteSeeds`: Platform › Extensions shows each site's status and submission counts on the extension's tab, or an install button while the site is missing. `dbCreateSite` now honors `restricted`, takes a kind's title and description from its `content`, and keeps the workflows it is given on a private site: System › Add site sets `PRIVATE` itself.
+
+- Updated dependencies:
+  - @curvenote/check-definitions@0.19.0
+  - @curvenote/common@0.12.0
+  - @curvenote/scms-db@0.35.0
+  - @curvenote/cdn@0.12.0
+
 ## 0.34.0
 
 ### Minor Changes

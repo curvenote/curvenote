@@ -14,8 +14,10 @@ type WebVersionCreatedTimelineItemProps = {
   previewSignature?: string;
   /** True when version has cdn + cdn_key + contains MYST. */
   available: boolean;
-  /** Show web conversion jobs (queued/building/failed + Retry); otherwise only the ready row. */
+  /** Show web conversion jobs (queued/building/failed); otherwise only the ready row. */
   showConversionJobs: boolean;
+  /** Offer Retry on a failed conversion; needs a role that can update the work. */
+  canRetry: boolean;
   linkedJobsByWorkVersionIdPromise: Promise<LinkedJobsByWorkVersionId>;
 };
 
@@ -36,6 +38,7 @@ type WebVersionRowProps = {
   previewSignature?: string;
   available: boolean;
   showConversionJobs: boolean;
+  canRetry: boolean;
   linkedJobs: LinkedJobsByWorkVersionId[string];
 };
 
@@ -47,6 +50,7 @@ function WebVersionRow({
   previewSignature,
   available,
   showConversionJobs,
+  canRetry: mayRetry,
   linkedJobs,
 }: WebVersionRowProps) {
   const { workVersionPreviewUrl } = useDeploymentConfig();
@@ -98,7 +102,7 @@ function WebVersionRow({
   const forceQueued = optimisticJobId != null && latestJob?.id !== optimisticJobId;
   const phase = forceQueued ? 'queued' : (model?.phase ?? 'queued');
   const error = phase === 'failed' ? model?.error : undefined;
-  const canRetry = phase === 'failed';
+  const canRetry = phase === 'failed' && mayRetry;
   const statusDateCreated = model?.dateCreated ?? dateCreated;
   const statusDateModified = model?.dateModified ?? dateModified;
 
@@ -202,7 +206,7 @@ function WebVersionRow({
 
 /**
  * Timeline row for web preview lifecycle (any converter job with target=web):
- * queued → building → failed (Retry) or available (View).
+ * queued → building → failed (Retry, with `canRetry`) or available (View).
  * Without `showConversionJobs` (preview-only users) the row appears only when available.
  */
 export function WebVersionCreatedTimelineItem({
@@ -213,6 +217,7 @@ export function WebVersionCreatedTimelineItem({
   previewSignature,
   available,
   showConversionJobs,
+  canRetry,
   linkedJobsByWorkVersionIdPromise,
 }: WebVersionCreatedTimelineItemProps) {
   const rowProps = {
@@ -223,6 +228,7 @@ export function WebVersionCreatedTimelineItem({
     previewSignature,
     available,
     showConversionJobs,
+    canRetry,
   };
 
   return (

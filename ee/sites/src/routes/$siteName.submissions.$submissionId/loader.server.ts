@@ -64,9 +64,7 @@ export type SubmissionDetailPageData = {
   activeVersionNumber: number;
   magicLinks: MagicLinkWithAccessCount[];
   checkServiceRunsByWorkVersionId: Record<string, TimelineCheckServiceRunRow[]>;
-  /** SSR-safe thumbnail URL for MEDIA (resolved via column or CDN config). */
-  mediaThumbnailUrl: string | undefined;
-  /** Active work version CDN config.json (null when no CDN); for MEDIA and upcoming sections. */
+  /** Active work version CDN config.json (null when no CDN). */
   activeVersionCdnConfig: WorkVersionCdnMedia['cdnConfig'];
   siteTags: TagDTO[];
   /**
@@ -159,7 +157,7 @@ export async function loadSubmissionDetailPage(
   const rawActiveVersion =
     loaded.submission.versions.find((version) => version.id === activeVersion.id) ??
     loaded.submission.versions[0];
-  const [{ mediaThumbnailUrl, cdnConfig: activeVersionCdnConfig }, liveDoi] = await Promise.all([
+  const [{ cdnConfig: activeVersionCdnConfig }, liveDoi] = await Promise.all([
     resolveWorkVersionCdnMedia(ctx, siteName, rawActiveVersion.work_version),
     sites.submissions.dbGetSubmissionVersionLiveDoi(activeVersion.id),
   ]);
@@ -193,7 +191,6 @@ export async function loadSubmissionDetailPage(
     activeVersionNumber,
     magicLinks,
     checkServiceRunsByWorkVersionId,
-    mediaThumbnailUrl,
     activeVersionCdnConfig,
     siteTags,
     doiRow,

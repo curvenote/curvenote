@@ -4,6 +4,7 @@ import type { FetcherWithComponents } from 'react-router';
 import { useFetcher } from 'react-router';
 import { cn } from '../../utils/cn.js';
 import { WorkFileCard } from './WorkFileCard.js';
+import { WorkFileUploadButton } from './WorkFileUploadButton.js';
 import type { FileState, FileUpload, StageResponse } from './types.js';
 import { getFileMD5Hash, getFilePath, handleFileUpload, isUploadStagingDTO } from './utils.js';
 import { fileLabelError, generateUniqueFileLabel } from '../../backend/uploads/utils.js';
@@ -72,6 +73,7 @@ interface WorkFileUploadProps {
   action?: string;
   /** Called after duplicate filtering when the user selects one or more files (before staging upload). */
   onFilesSelected?: (files: File[]) => void;
+  variant?: 'card' | 'button';
 }
 
 // Helper to detect upload complete DTO
@@ -119,6 +121,7 @@ export function WorkFileUpload({
   alert,
   action: actionUrl,
   onFilesSelected,
+  variant = 'card',
 }: WorkFileUploadProps) {
   // Extract config values
   const {
@@ -489,6 +492,37 @@ export function WorkFileUpload({
     return fileLabelError(newLabel, otherLabels);
   }
 
+  function fileCard(upload: FileUpload) {
+    return (
+      <WorkFileCard
+        key={upload.path}
+        slot={slot}
+        upload={upload}
+        onSetFileState={setFileState}
+        onError={(e) => setGeneralError(e)}
+        readonly={readonly}
+        iconType={icon}
+        validateLabel={validateFileLabel}
+        showLabel={config.requireLabel}
+        isHighlighted={isHighlighted(upload.path)}
+        action={actionUrl}
+      />
+    );
+  }
+
+  if (variant === 'button') {
+    return (
+      <WorkFileUploadButton
+        config={config}
+        error={error?.message}
+        disabled={readonly || isMaxFilesReached}
+        onChange={handleFileSelect}
+      >
+        {displayFiles.filter(({ status }) => status !== 'completed').map(fileCard)}
+      </WorkFileUploadButton>
+    );
+  }
+
   return (
     <Card
       validateUsing={mergedFetcher as FetcherWithComponents<any>}
@@ -549,21 +583,7 @@ export function WorkFileUpload({
         {displayFiles.length > 0 && (
           <div className="pt-4 border-t border-stone-300 dark:border-stone-500">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {displayFiles.map((upload) => (
-                <WorkFileCard
-                  key={upload.path}
-                  slot={slot}
-                  upload={upload}
-                  onSetFileState={setFileState}
-                  onError={(e) => setGeneralError(e)}
-                  readonly={readonly}
-                  iconType={icon}
-                  validateLabel={validateFileLabel}
-                  showLabel={config.requireLabel}
-                  isHighlighted={isHighlighted(upload.path)}
-                  action={actionUrl}
-                />
-              ))}
+              {displayFiles.map(fileCard)}
             </div>
           </div>
         )}

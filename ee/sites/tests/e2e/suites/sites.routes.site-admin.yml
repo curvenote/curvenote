@@ -1,0 +1,95 @@
+# Site routes with no other sweep case, as: Site admin of science. Generated from a probe of each route, then reviewed.
+# 500s from an empty-body POST and the MyST package's external fetch are left out.
+title: Site routes with no other sweep case (Site admin of science)
+extension: sites
+system_role: USER
+site_roles:
+  - name: science
+    role: ADMIN
+headers:
+  Authorization: Bearer ${TOKEN}
+cases:
+  - title: GET /forms/:siteName/:formName/:pageName?
+    url: /forms/science/does-not-exist
+    status: 404
+  - title: GET /app/sites/:siteName/
+    url: /app/sites/science
+    status: 302
+    location: /app/sites/science/submissions
+  - title: GET /app/sites/:siteName/kinds/:kindName
+    url: /app/sites/science/kinds/does-not-exist
+    status: 404
+  - title: POST /app/sites/:siteName/kinds/:kindName
+    url: /app/sites/science/kinds/does-not-exist
+    method: POST
+    body: {}
+    status: 404
+  - title: GET /app/sites/:siteName/collections/:collectionName
+    url: /app/sites/science/collections/does-not-exist
+    status: 404
+  - title: POST /app/sites/:siteName/collections/:collectionName
+    url: /app/sites/science/collections/does-not-exist
+    method: POST
+    body: {}
+    status: 404
+  - title: GET /app/sites/:siteName/tags
+    url: /app/sites/science/tags
+    status: 200
+  - title: GET /app/sites/:siteName/forms
+    url: /app/sites/science/forms
+    status: 302
+    location: /app
+  - title: POST /app/sites/:siteName/forms
+    url: /app/sites/science/forms
+    method: POST
+    body: {}
+    status: 302
+    location: /app
+  - title: GET /app/sites/:siteName/forms/:formName
+    url: /app/sites/science/forms/does-not-exist
+    status: 302
+    location: /app
+  - title: POST /app/sites/:siteName/forms/:formName
+    url: /app/sites/science/forms/does-not-exist
+    method: POST
+    body: {}
+    status: 302
+    location: /app
+  - title: GET /app/sites/:siteName/doi
+    url: /app/sites/science/doi
+    status: 302
+    location: /app
+  - title: GET /app/sites/:siteName/submissions/
+    url: /app/sites/science/submissions
+    status: 200
+  - title: GET /app/sites/:siteName/submissions/:submissionId/timeline
+    url: /app/sites/science/submissions/does-not-exist/timeline
+    status: 404
+  - title: GET /app/sites/:siteName/submissions/:submissionId/doi-status
+    url: /app/sites/science/submissions/does-not-exist/doi-status
+    status: 403
+  - title: GET /app/sites/:siteName/submissions/:submissionId/seo-images
+    url: /app/sites/science/submissions/does-not-exist/seo-images
+    status: 400
+  - title: POST /app/sites/:siteName/submissions/:submissionId/seo-images
+    url: /app/sites/science/submissions/does-not-exist/seo-images
+    method: POST
+    body: {}
+    status: 404
+  - title: GET /app/sites/:siteName/submissions/:submissionId/
+    url: /app/sites/science/submissions/does-not-exist
+    status: 404
+  - title: POST /app/sites/:siteName/submissions/:submissionId/
+    url: /app/sites/science/submissions/does-not-exist
+    method: POST
+    body: {}
+    status: 405
+  - title: GET /app/sites/:siteName/submissions/:submissionId/versions
+    url: /app/sites/science/submissions/does-not-exist/versions
+    status: 404
+  - title: GET /app/sites/:siteName/submissions/:submissionId/seo
+    url: /app/sites/science/submissions/does-not-exist/seo
+    status: 404
+  - title: GET /app/sites/:siteName/analytics
+    url: /app/sites/science/analytics
+    status: 200

@@ -1,3 +1,4 @@
+// eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, test, expect, beforeAll } from 'vitest';
 import { users, getToken, expectSuccess, expectStatus, expectWork } from './helpers';
 
@@ -51,9 +52,8 @@ describe('my', () => {
       expect(item).toMatchObject({
         id: expect.any(String),
         date_created: expect.any(String),
-        date_last_activity: expect.any(String),
-        kind: 'Original',
-        kind_id: expect.any(String),
+        last_activity: expect.anything(),
+        kind: expect.objectContaining({ id: expect.any(String), name: 'Original' }),
         site_name: expect.stringMatching(/science|private/),
         submitted_by: {
           id: expect.any(String),

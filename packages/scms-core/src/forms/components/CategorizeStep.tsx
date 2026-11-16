@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import * as ui from '../../components/ui/index.js';
+import { cn } from '../../utils/index.js';
 import {
   categorizeLabel,
   categorizeOptions,
@@ -15,6 +17,47 @@ type CategorizeStepProps = {
   readOnly?: boolean;
 };
 
+const KIND_FIXED = 'border-foreground bg-foreground text-background';
+
+const KIND_CHECKED =
+  'has-[[data-state=checked]]:border-foreground has-[[data-state=checked]]:bg-foreground has-[[data-state=checked]]:text-background';
+
+const CHOICE_CHECKED =
+  'has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5';
+
+type ChoiceProps = {
+  id: string;
+  value: string;
+  label: string;
+};
+
+function CollectionCard({ id, value, label }: ChoiceProps) {
+  return (
+    <ui.Label
+      htmlFor={id}
+      className={cn('flex gap-3 items-center p-4 rounded-lg border cursor-pointer', CHOICE_CHECKED)}
+    >
+      <ui.RadioGroupItem value={value} id={id} />
+      <span className="text-base font-medium">{label}</span>
+    </ui.Label>
+  );
+}
+
+function KindPill({ id, value, label }: ChoiceProps) {
+  return (
+    <ui.Label
+      htmlFor={id}
+      className={cn(
+        'flex gap-2 items-center px-4 py-2 font-normal rounded-full border cursor-pointer',
+        KIND_CHECKED,
+      )}
+    >
+      <ui.RadioGroupItem value={value} id={id} />
+      {label}
+    </ui.Label>
+  );
+}
+
 type ReadOnlyCategorizeProps = Pick<CategorizeStepProps, 'collections' | 'siteKinds' | 'choice'>;
 
 function ReadOnlyCategorize({ collections, siteKinds, choice }: ReadOnlyCategorizeProps) {
@@ -22,16 +65,21 @@ function ReadOnlyCategorize({ collections, siteKinds, choice }: ReadOnlyCategori
   const kind = siteKinds.find((item) => item.id === choice.kindId);
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <p className="text-sm font-medium">Collection</p>
-        <p className="text-sm">{collection && categorizeLabel(collection)}</p>
-      </div>
-      <div className="flex flex-col gap-1">
-        <p className="text-sm font-medium">Submission kind</p>
-        <p className="text-sm">{kind && categorizeLabel(kind)}</p>
-      </div>
-    </div>
+    <p className="flex flex-wrap gap-2 items-center text-sm">
+      {collection && (
+        <span className="px-3 py-1 font-medium rounded-full bg-primary/10 text-primary">
+          <span className="sr-only">Collection: </span>
+          {categorizeLabel(collection)}
+        </span>
+      )}
+      {collection && kind && <ChevronRight className="w-4 h-4 text-muted-foreground" aria-hidden />}
+      {kind && (
+        <span className="px-3 py-1 font-medium rounded-full bg-foreground text-background">
+          <span className="sr-only">Submission kind: </span>
+          {categorizeLabel(kind)}
+        </span>
+      )}
+    </p>
   );
 }
 
@@ -45,29 +93,35 @@ export function CategorizeStep({ collections, siteKinds, choice, readOnly }: Cat
 
   return (
     <div className="flex flex-col gap-6">
-      <fieldset className="flex flex-col gap-3">
-        <legend className="mb-2 text-sm font-medium">Collection</legend>
+      <p className="text-sm text-muted-foreground">
+        Pick the collection your work goes into, then the kind of work it is.
+      </p>
+      <fieldset className="flex flex-col">
+        <legend className="mb-3 text-sm font-medium">Collection</legend>
         <ui.RadioGroup
           name="collectionId"
           value={options.collectionId ?? ''}
           onValueChange={(collectionId) => setCurrent({ collectionId, kindId: current.kindId })}
+          className="sm:grid-cols-3"
         >
           {options.collections.map((collection) => (
-            <div key={collection.id} className="flex items-center gap-2">
-              <ui.RadioGroupItem value={collection.id} id={`collection-${collection.id}`} />
-              <ui.Label htmlFor={`collection-${collection.id}`}>
-                {categorizeLabel(collection)}
-              </ui.Label>
-            </div>
+            <CollectionCard
+              key={collection.id}
+              id={`collection-${collection.id}`}
+              value={collection.id}
+              label={categorizeLabel(collection)}
+            />
           ))}
         </ui.RadioGroup>
       </fieldset>
       {options.collectionId && (
-        <fieldset className="flex flex-col gap-3">
-          <legend className="mb-2 text-sm font-medium">Submission kind</legend>
+        <fieldset className="flex flex-col">
+          <legend className="mb-3 text-sm font-medium">Submission kind</legend>
           {options.kindFixed ? (
             <>
-              <p className="text-sm">{categorizeLabel(options.kinds[0])}</p>
+              <p className={cn('self-start px-4 py-2 text-sm rounded-full border', KIND_FIXED)}>
+                {categorizeLabel(options.kinds[0])}
+              </p>
               <input type="hidden" name="kindId" value={options.kindId} />
             </>
           ) : (
@@ -75,12 +129,15 @@ export function CategorizeStep({ collections, siteKinds, choice, readOnly }: Cat
               name="kindId"
               value={options.kindId ?? ''}
               onValueChange={(kindId) => setCurrent({ ...current, kindId })}
+              className="flex flex-wrap gap-2"
             >
               {options.kinds.map((kind) => (
-                <div key={kind.id} className="flex items-center gap-2">
-                  <ui.RadioGroupItem value={kind.id} id={`kind-${kind.id}`} />
-                  <ui.Label htmlFor={`kind-${kind.id}`}>{categorizeLabel(kind)}</ui.Label>
-                </div>
+                <KindPill
+                  key={kind.id}
+                  id={`kind-${kind.id}`}
+                  value={kind.id}
+                  label={categorizeLabel(kind)}
+                />
               ))}
             </ui.RadioGroup>
           )}

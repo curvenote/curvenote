@@ -7,6 +7,7 @@ import { error401, error404 } from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../../../prisma.server.js';
 import { submissionVersionForSiteWorkSelect } from '../../../prisma.selects.server.js';
 import { resolveWorkVersionThumbnail } from '../../../thumbnail.server.js';
+import { readSubmissionAsset } from '../../../submission-assets.server.js';
 
 async function dbGetLatestSubmissionVersion(siteName: string, workIdOrSlug: string) {
   const prisma = await getPrismaClient();
@@ -69,6 +70,18 @@ export default async function loadSiteWorkThumbnail(
     if (!dbo) {
       console.warn('No work found', ctx.site.name, workIdOrSlug, { query: !!query });
       throw error404('Thumbnail - no work found');
+    }
+  }
+  // The submission's SEO thumbnail comes first; the work version's own is the fallback. It's
+  // a path under sub/<submissionId>/, read from the private copy, which always exists.
+  if (dbo.submission.thumbnail) {
+    try {
+      return await readSubmissionAsset(ctx, dbo.submission.thumbnail);
+    } catch (error) {
+      console.warn('loadWorkThumbnail - SEO thumbnail unavailable, falling back', {
+        thumbnail: dbo.submission.thumbnail,
+        error,
+      });
     }
   }
   if (!dbo.work_version.cdn || (!dbo.work_version.cdn_key && !dbo.work_version.thumbnail)) return;

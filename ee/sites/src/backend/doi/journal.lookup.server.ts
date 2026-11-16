@@ -3,13 +3,9 @@ import { doiPrefix, normalizeDoi } from '../crossref/doi.js';
 import { CrossrefError } from '../crossref/client.server.js';
 import { lookupJournal } from '../crossref/journal.server.js';
 import type { CrossrefWork } from '../crossref/journal.server.js';
-import { dbGetDoiConfig } from './db.server.js';
 import type { DoiConfigRow } from './db.server.js';
-import { DOI_ERRORS, STALE, journalDoiNotAJournal, journalDoiPrefixMismatch } from './errors.js';
-import { dbJournalDoiUsedByOtherSite } from './journal.db.server.js';
-import type { DoiDeps, DoiFailure, DoiResult, JournalField } from './types.js';
-
-export type LookupJournalInput = { siteId: string; doi: string };
+import { DOI_ERRORS, journalDoiNotAJournal, journalDoiPrefixMismatch } from './errors.js';
+import type { DoiDeps, DoiFailure, JournalField } from './types.js';
 
 export function invalidJournal(field: JournalField, error: string): DoiFailure {
   return { ok: false, status: 400, error, field };
@@ -56,39 +52,4 @@ export async function fetchCrossrefJournal(
     return invalidJournal('doi', journalDoiNotAJournal(found.type));
   }
   return found;
-}
-
-/** Reads a journal Crossref already has, so the admin can use its record as it is. */
-export async function lookupSiteJournal(
-  deps: DoiDeps,
-  input: LookupJournalInput,
-): Promise<DoiResult> {
-  const config = await dbGetDoiConfig(deps.prisma, input.siteId);
-  if (!config) {
-    return STALE;
-  }
-  const doi = parseJournalDoi(input.doi, config);
-  if (typeof doi !== 'string') {
-    return doi;
-  }
-  if (await dbJournalDoiUsedByOtherSite(deps.prisma, input.siteId, doi)) {
-    return invalidJournal('doi', DOI_ERRORS.journalDoiTaken);
-  }
-  const found = await fetchCrossrefJournal(deps, doi);
-  if (found === null) {
-    return { ok: true, config: null, found: null };
-  }
-  if ('ok' in found) {
-    return found;
-  }
-  return {
-    ok: true,
-    config: null,
-    found: {
-      title: found.title,
-      doi,
-      issnElectronic: found.issnElectronic,
-      issnPrint: found.issnPrint,
-    },
-  };
 }

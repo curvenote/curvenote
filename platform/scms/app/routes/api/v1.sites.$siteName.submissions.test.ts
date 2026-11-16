@@ -23,8 +23,13 @@ vi.mock('@curvenote/scms-server', async (importOriginal) => {
     ...actual,
     withSecureSiteContext: vi.fn(async () => ({
       site: { name: 'lab-site', external: false },
+      user: { id: 'user-1', system_role: null, site_roles: [], work_roles: [], roles: [] },
       $config: { app: { extensions: {} } },
     })),
+    findWorkByVersion: vi.fn(async () => ({ id: 'work-1' })),
+    dbGetUserWorkRoles: vi.fn(async () => [
+      { id: 'wu-1', work_id: 'work-1', user_id: 'user-1', role: 'OWNER' },
+    ]),
     ensureJsonBodyFromMethod: vi.fn(async () => requestBody),
     sites: {
       collections: {

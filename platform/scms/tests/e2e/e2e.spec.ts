@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { load } from 'js-yaml';
 import { createTestUser, generateTestToken, loadTestConfig } from './helpers';
+import { logRouteRequest } from '../route-coverage/route-log';
 import type { UserDBO } from '@curvenote/scms-server';
 import { SystemRole, SiteRole, WorkRole } from '@curvenote/scms-db';
 
@@ -154,6 +155,8 @@ type TestGroup = {
 
 type TestFile = {
   title: string;
+  /** The extension whose routes the suite tests; the suite runs only when it is enabled. */
+  extension?: string;
   url?: string;
   method?: string;
   status?: number;
@@ -174,20 +177,49 @@ type TestCase = {
   location?: string;
   followRedirects?: boolean;
   body?: Record<string, any>;
+  /** Sent as a urlencoded form, as a browser form or fetcher would; use it for an action's intent. */
+  form?: Record<string, string | number | boolean>;
   response?: Record<string, any>;
   responseContains?: string;
   headers?: Record<string, string>;
 };
 
-// Get all YAML files in the suites directory
-const suitesDir = path.join(__dirname, 'suites');
-const files = fs
-  .readdirSync(suitesDir)
-  .filter((file) => file.endsWith('.yml'))
-  .filter(
-    (file) => !TEST_CONFIG.filterFiles || TEST_CONFIG.filesToRun.includes(file.replace('.yml', '')),
-  )
-  .map((file) => path.join(suitesDir, file));
+// Suites live with the code they test: core SCMS here, and each extension (ee/sites and every
+// package under extensions) in its own `tests/e2e/suites`. They all run in this one
+// sweep, against one server and test database, with the same personas.
+const CURVENOTE_ROOT = path.join(__dirname, '../../../..');
+function extensionSuiteDirs(): string[] {
+  const dirs = [path.join(CURVENOTE_ROOT, 'ee/sites/tests/e2e/suites')];
+  const extensionsRoot = path.join(CURVENOTE_ROOT, 'extensions');
+  for (const ext of fs.existsSync(extensionsRoot) ? fs.readdirSync(extensionsRoot) : []) {
+    const packagesDir = path.join(extensionsRoot, ext, 'packages');
+    if (!fs.existsSync(packagesDir)) continue;
+    for (const pkg of fs.readdirSync(packagesDir)) {
+      dirs.push(path.join(packagesDir, pkg, 'tests/e2e/suites'));
+    }
+  }
+  return dirs.filter((dir) => fs.existsSync(dir));
+}
+const suiteDirs = [path.join(__dirname, 'suites'), ...extensionSuiteDirs()];
+const files = suiteDirs.flatMap((dir) =>
+  fs
+    .readdirSync(dir)
+    .filter((file) => file.endsWith('.yml'))
+    .filter(
+      (file) =>
+        !TEST_CONFIG.filterFiles || TEST_CONFIG.filesToRun.includes(file.replace('.yml', '')),
+    )
+    .map((file) => path.join(dir, file)),
+);
+
+// A suite that names its extension runs only when the test config enables that extension.
+const testAppConfig = (await loadTestConfig(
+  process.env.NODE_ENV !== 'production' ? process.env.NODE_ENV : undefined,
+)) as { fullConfig: { app?: { extensions?: Record<string, { enabled?: boolean } | undefined> } } };
+function extensionEnabled(id: string): boolean {
+  const ext = testAppConfig.fullConfig.app?.extensions?.[id];
+  return !!ext && ext.enabled !== false;
+}
 
 // Helper function to format error message
 function formatError(
@@ -255,6 +287,13 @@ const casesList = files
     const tests = load(file.data) as TestFile;
     tests.title = `${file.filename} - ${tests.title ?? 'Tests'}`;
     return tests;
+  })
+  .filter((tests) => {
+    if (!tests.extension || extensionEnabled(tests.extension)) return true;
+    console.log(
+      `⏭️  ${tests.title}: extension "${tests.extension}" is not enabled in the test config`,
+    );
+    return false;
   });
 
 // Helper function to validate response structure
@@ -465,6 +504,7 @@ function runTestCases(tests: TestFile[]) {
                   location: caseLocation,
                   followRedirects,
                   body,
+                  form,
                   response,
                   responseContains,
                   headers,
@@ -483,7 +523,13 @@ function runTestCases(tests: TestFile[]) {
                   throw Error(`Test case "${testTitle}" does not define ${missing.join(', ')}`);
                 }
                 if (url.startsWith('/')) url = url.slice(1);
-                const requestBody = body ? JSON.stringify(body) : undefined;
+                const requestBody = form
+                  ? new URLSearchParams(
+                      Object.entries(form).map(([key, value]) => [key, String(value)]),
+                    ).toString()
+                  : body
+                    ? JSON.stringify(body)
+                    : undefined;
 
                 // Process headers and replace token placeholder
                 const processedHeaders: Record<string, string> = {};
@@ -503,6 +549,15 @@ function runTestCases(tests: TestFile[]) {
                   }
                   processedHeaders[key] = processedValue;
                 }
+
+                if (form) processedHeaders['Content-Type'] = 'application/x-www-form-urlencoded';
+
+                logRouteRequest({
+                  source: 'persona',
+                  method,
+                  url: `/${url}`,
+                  intent: form?.intent !== undefined ? String(form.intent) : body?.intent,
+                });
 
                 const resp = await fetch(`http://localhost:${PORT}/${url}`, {
                   method,
@@ -567,6 +622,7 @@ function runTestCases(tests: TestFile[]) {
               location: caseLocation,
               followRedirects,
               body,
+              form,
               response,
               responseContains,
               headers,
@@ -585,7 +641,13 @@ function runTestCases(tests: TestFile[]) {
               throw Error(`Test case "${testCase.title}" does not define ${missing.join(', ')}`);
             }
             if (url.startsWith('/')) url = url.slice(1);
-            const requestBody = body ? JSON.stringify(body) : undefined;
+            const requestBody = form
+              ? new URLSearchParams(
+                  Object.entries(form).map(([key, value]) => [key, String(value)]),
+                ).toString()
+              : body
+                ? JSON.stringify(body)
+                : undefined;
 
             // Process headers and replace token placeholder
             const processedHeaders: Record<string, string> = {};
@@ -605,6 +667,15 @@ function runTestCases(tests: TestFile[]) {
               }
               processedHeaders[key] = processedValue;
             }
+
+            if (form) processedHeaders['Content-Type'] = 'application/x-www-form-urlencoded';
+
+            logRouteRequest({
+              source: 'persona',
+              method,
+              url: `/${url}`,
+              intent: form?.intent !== undefined ? String(form.intent) : body?.intent,
+            });
 
             const resp = await fetch(`http://localhost:${PORT}/${url}`, {
               method,

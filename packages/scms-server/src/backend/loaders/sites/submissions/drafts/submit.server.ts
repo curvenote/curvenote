@@ -6,6 +6,7 @@ import {
   type CategorizeCheck,
   type CategorizeChoice,
   type ClientExtension,
+  type SiteSubmitScopeExtension,
 } from '@curvenote/scms-core/server';
 import { uuidv7 } from 'uuidv7';
 import { getPrismaClient } from '../../../../prisma.server.js';
@@ -111,7 +112,7 @@ async function submitFirstDraft(
 
 export async function submit(
   ctx: SiteContext,
-  extensions: ClientExtension[],
+  extensions: Array<ClientExtension & SiteSubmitScopeExtension>,
   submissionVersionId: string,
 ): Promise<CategorizeCheck> {
   const user = ctx.user;
@@ -119,7 +120,7 @@ export async function submit(
     throw error401();
   }
   const draft = await getOwnedFormDraft(ctx, submissionVersionId);
-  if (!userCanSubmitToSite(user, ctx.site)) {
+  if (!userCanSubmitToSite(user, ctx.site, extensions)) {
     throw error403('You can no longer submit to this site');
   }
   if (draft.revision) {

@@ -47,7 +47,7 @@ export async function dbCreateNewSubmission(
   // means it will be created in the same transaction
   const date_created = formatDate();
   const prisma = await getPrismaClient();
-  const workVersion = await prisma.workVersion.findUnique({
+  const workVersion = await (txIn ?? prisma).workVersion.findUnique({
     where: {
       id: workVersionId,
     },
@@ -287,7 +287,6 @@ export default async function create(
   tags?: string[],
 ) {
   // TODO - check does site allow anonymous submissions?
-  // TODO - check does site allow submissions from this user?
   // TODO - rate limit the user?
   const submission = await createSubmissionRecord({
     ctx,

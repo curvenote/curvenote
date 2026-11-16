@@ -9,7 +9,7 @@ import {
   workVersionsTimelineUrl,
   submissionVersionsTimelineUrl,
 } from '@curvenote/scms-core';
-import { ExternalLink, Timeline } from 'lucide-react';
+import { Archive, ExternalLink, Timeline } from 'lucide-react';
 import type { dbGetWorksAndSubmissionVersions } from './db.server';
 import type { WorkListCheckService } from './WorkCheckSummaries';
 import { WorkCheckSummaries } from './WorkCheckSummaries';
@@ -21,11 +21,13 @@ export function WorkListItem({
   workflows,
   checkServices,
   hasChecksFeature,
+  hasArchiveFeature,
 }: {
   work: WorkCardDBO;
   workflows: Record<string, any>;
   checkServices: WorkListCheckService[];
   hasChecksFeature: boolean;
+  hasArchiveFeature: boolean;
 }) {
   const lastActivity = [
     work.activity?.[0],
@@ -73,6 +75,12 @@ export function WorkListItem({
                 {latestVersion?.title || latestWorkVersion?.title || 'Untitled Work'}
               </Link>
             </h3>
+            {hasArchiveFeature && work.archived ? (
+              <span className="mt-0.5 text-muted-foreground" title="Archived">
+                <Archive className="w-4 h-4" aria-hidden />
+                <span className="sr-only">Archived</span>
+              </span>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap gap-1 text-sm text-gray-600 dark:text-gray-400">

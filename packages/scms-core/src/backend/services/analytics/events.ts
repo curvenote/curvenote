@@ -36,6 +36,8 @@ export enum TrackEvent {
   WORK_VIEWED = 'Work Viewed',
   WORK_ROLE_GRANTED = 'Work Role Granted',
   WORK_ROLE_REVOKED = 'Work Role Revoked',
+  WORK_ARCHIVED = 'Work Archived',
+  WORK_UNARCHIVED = 'Work Unarchived',
 
   // File events
   FILES_UPLOADED = 'Files Uploaded',
@@ -137,6 +139,8 @@ export const TrackEventDescriptions: Record<TrackEvent, string> = {
   [TrackEvent.WORK_VIEWED]: 'Work details page viewed',
   [TrackEvent.WORK_ROLE_GRANTED]: 'User role granted on a work',
   [TrackEvent.WORK_ROLE_REVOKED]: 'User role revoked from a work',
+  [TrackEvent.WORK_ARCHIVED]: 'Work archived',
+  [TrackEvent.WORK_UNARCHIVED]: 'Work unarchived',
 
   // File events
   [TrackEvent.FILES_UPLOADED]: 'Files uploaded to a work',

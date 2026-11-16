@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fakeFetch } from '../doi/testing.js';
 import { CrossrefError } from './client.server.js';
-import { lookupJournal } from './journal.server.js';
+import { lookupJournal, searchJournals } from './journal.server.js';
 
 const fixture = (name: string) =>
   readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
@@ -70,6 +70,67 @@ describe('lookupJournal', () => {
     ).rejects.toBeInstanceOf(CrossrefError);
     await expect(
       lookupJournal('10.69761/EM', { fetch: fakeFetch({ status: 200, body: '{}' }) }),
+    ).rejects.toBeInstanceOf(CrossrefError);
+  });
+});
+
+describe('searchJournals', () => {
+  it('reads every journal Crossref matches', async () => {
+    const f = fakeFetch({ status: 200, body: fixture('works.200-journal-search.json') });
+    expect(await searchJournals('OpenNotes Journal', '10.62329', { fetch: f })).toEqual([
+      {
+        doi: '10.62329/fxdg3668',
+        title: 'OpenNotes',
+        issnElectronic: null,
+        issnPrint: null,
+      },
+      {
+        doi: '10.62329/ntcn7423',
+        title: 'OpenNotes: Journal of Small Open Research Notes',
+        issnElectronic: null,
+        issnPrint: null,
+      },
+    ]);
+  });
+
+  it('searches journal records under one prefix', async () => {
+    const f = fakeFetch({ status: 200, body: fixture('works.200-journal-search.json') });
+    await searchJournals('OpenNotes & co', '10.62329', { fetch: f });
+    expect(String(f.mock.calls[0][0])).toBe(
+      'https://api.crossref.org/works?query.bibliographic=OpenNotes%20%26%20co&filter=type%3Ajournal%2Cprefix%3A10.62329&rows=10&select=DOI%2Ctitle%2CISSN%2Cissn-type%2Ctype',
+    );
+  });
+
+  it('reads the ISSNs and an empty title of a match', async () => {
+    const body = JSON.stringify({
+      message: {
+        items: [
+          {
+            DOI: '10.5555/jex',
+            type: 'journal',
+            ISSN: ['2049-3630'],
+            'issn-type': [{ type: 'print', value: '2049-3630' }],
+          },
+        ],
+      },
+    });
+    const f = fakeFetch({ status: 200, body });
+    expect(await searchJournals('jex', '10.5555', { fetch: f })).toEqual([
+      {
+        doi: '10.5555/jex',
+        title: '',
+        issnElectronic: null,
+        issnPrint: '2049-3630',
+      },
+    ]);
+  });
+
+  it('throws CrossrefError on a 503 or an unexpected body', async () => {
+    await expect(
+      searchJournals('jex', '10.5555', { fetch: fakeFetch({ status: 503, body: '' }) }),
+    ).rejects.toBeInstanceOf(CrossrefError);
+    await expect(
+      searchJournals('jex', '10.5555', { fetch: fakeFetch({ status: 200, body: '{}' }) }),
     ).rejects.toBeInstanceOf(CrossrefError);
   });
 });

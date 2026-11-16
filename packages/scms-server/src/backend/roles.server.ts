@@ -187,6 +187,7 @@ const WORK_ROLES: Record<WorkRole, Set<string>> = {
   [WorkRole.OWNER]: new Set([
     work.id.read,
     work.id.update,
+    work.id.archive,
     work.id.submissions.list,
     work.id.submissions.read,
     work.id.submissions.create,

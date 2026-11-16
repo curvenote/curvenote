@@ -3,8 +3,21 @@ import { formatDate, normalizeExplicitTags } from '@curvenote/common';
 import type { Context } from '../../../context.server.js';
 import type { CreateWorkVersion } from '../../../db.types.js';
 import { getPrismaClient } from '../../../prisma.server.js';
-import { error401, error404, isMystCdnContentSource, site } from '@curvenote/scms-core/server';
-import { dbGetWorkForUser, formatWorkDTO, getWorkFromSubmission } from '../get.server.js';
+import {
+  error401,
+  error403,
+  error404,
+  isMystCdnContentSource,
+  site,
+  work as workScopes,
+} from '@curvenote/scms-core/server';
+import {
+  dbGetUserWorkRoles,
+  dbGetWorkForUser,
+  formatWorkDTO,
+  getWorkFromSubmission,
+} from '../get.server.js';
+import { userHasWorkScope } from '../../../scopes.helpers.server.js';
 import { getCreateWorkVersionDataFromMyst } from '../create.server.js';
 import { mergeWorkContains, resolveVersionContains } from '../contains.server.js';
 import { ActivityType } from '@curvenote/scms-db';
@@ -99,17 +112,29 @@ export default async function (
   submissionId?: string,
 ) {
   if (!ctx.user) throw error401();
-  let existingWork = await dbGetWorkForUser(ctx.user, workId);
+  const memberWork = await dbGetWorkForUser(ctx.user, workId);
+  let existingWork: typeof memberWork = null;
+  if (memberWork) {
+    // Owners and Contributors can add versions; Viewers cannot
+    const workRoles = await dbGetUserWorkRoles(ctx.user.id, workId);
+    const user = { ...ctx.user, work_roles: workRoles };
+    if (userHasWorkScope(user, workScopes.id.update, workId)) existingWork = memberWork;
+  }
   if (!existingWork && submissionId) {
     // Get existing work via submission permissions; throw if access denied
-    ({ work: existingWork } = await getWorkFromSubmission(
-      ctx,
-      workId,
-      submissionId,
-      site.submissions.versions.create,
-    ));
+    try {
+      ({ work: existingWork } = await getWorkFromSubmission(
+        ctx,
+        workId,
+        submissionId,
+        site.submissions.versions.create,
+      ));
+    } catch (e) {
+      // A member who can't add versions gets 403, not the submission path's 404
+      if (!memberWork || (e as Response).status !== 404) throw e;
+    }
   }
-  if (!existingWork) throw error404();
+  if (!existingWork) throw memberWork ? error403() : error404();
 
   let mergedData = data;
   const cdn = data.cdn;

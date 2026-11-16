@@ -135,11 +135,22 @@ export type DoiRegistrationView =
       retried: boolean;
     }
   | { status: 'FAILED'; doi: string; reason: DoiFailureReason }
-  | { status: 'REGISTERED'; doi: string; warning?: string };
+  | {
+      status: 'REGISTERED';
+      doi: string;
+      warning?: string;
+      /** doi.org doesn't resolve the DOI yet, so the row links to the article instead. */
+      doiOrgPending: boolean;
+    };
 
 /** What the DOI row shows. The loader picks exactly one, so the row never weighs one against another. */
 export type DoiRowState =
-  | { kind: 'registration'; registration: DoiRegistrationView }
+  | {
+      kind: 'registration';
+      registration: DoiRegistrationView;
+      /** Failed only: whether Retry must first ask for author types. Streamed like `register`. */
+      retryReadiness?: Promise<DoiReadiness>;
+    }
   | { kind: 'doi'; doi: string }
   /** Streamed, not awaited: the readiness check reads the CDN. */
   | { kind: 'register'; readiness: Promise<DoiReadiness> }

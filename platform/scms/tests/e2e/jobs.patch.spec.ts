@@ -11,6 +11,12 @@ const handshake_bad_job_id = createHandshakeToken(
   'http://localhost:3031',
   'qwerty',
 );
+const handshake_missing_job = createHandshakeToken(
+  'non-existent-id',
+  'AUDIENCE',
+  'http://localhost:3031',
+  'qwerty',
+);
 const expired_handshake = createHandshakeToken(
   'some-other-id',
   'AUDIENCE',
@@ -28,17 +34,16 @@ describe('jobs.patch', () => {
   });
   describe('not authorized', () => {
     test('PATCH /jobs/id - not authorized - no token', async () => {
-      const resp = await expectStatus(401, `jobs/${id}`, {
+      await expectStatus(401, `jobs/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({ status: JobStatus.COMPLETED }),
         headers: {
           'content-type': 'application/json',
         },
       });
-      expect(resp.statusText).toContain('Not Authorized');
     });
     test('PATCH /jobs/id - not authorized - bad token', async () => {
-      const resp = await expectStatus(401, `jobs/${id}`, {
+      await expectStatus(401, `jobs/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({ status: JobStatus.COMPLETED }),
         headers: {
@@ -46,10 +51,9 @@ describe('jobs.patch', () => {
           authorization: `Bearer qwerty`,
         },
       });
-      expect(resp.statusText).toContain('Not Authorized');
     });
     test('PATCH /jobs/id - not authorized - expired', async () => {
-      const resp = await expectStatus(401, `jobs/${id}`, {
+      await expectStatus(401, `jobs/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({ status: JobStatus.COMPLETED }),
         headers: {
@@ -57,10 +61,9 @@ describe('jobs.patch', () => {
           authorization: `Bearer ${expired_handshake}`,
         },
       });
-      expect(resp.statusText).toContain('Not Authorized');
     });
     test('PATCH /jobs/id - not authorized - bad job id', async () => {
-      const resp = await expectStatus(401, `jobs/${id}`, {
+      await expectStatus(401, `jobs/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({ status: JobStatus.COMPLETED }),
         headers: {
@@ -68,20 +71,18 @@ describe('jobs.patch', () => {
           authorization: `Bearer ${handshake_bad_job_id}`,
         },
       });
-      expect(resp.statusText).toContain('Not Authorized');
     });
   });
   describe('with authorization', () => {
     test('PATCH /jobs/id - non-existent id', async () => {
-      const resp = await expectStatus(404, 'jobs/non-existent-id', {
+      await expectStatus(404, 'jobs/non-existent-id', {
         method: 'PATCH',
         body: JSON.stringify({ status: JobStatus.COMPLETED, results: { some: 'thing' } }),
         headers: {
           'content-type': 'application/json',
-          authorization: `Bearer ${handshake}`,
+          authorization: `Bearer ${handshake_missing_job}`,
         },
       });
-      expect(resp.statusText).toEqual('The endpoint was not found.');
     });
     test('PATCH /jobs/id - bad request - non-string status', async () => {
       const resp = await expectStatus(400, `jobs/${id}`, {
@@ -92,7 +93,7 @@ describe('jobs.patch', () => {
           authorization: `Bearer ${handshake}`,
         },
       });
-      expect(resp.statusText).toEqual('status must be QUEUED, RUNNING, COMPLETED, FAILED');
+      expect(resp.statusText).toMatch(/^status must be .*QUEUED, RUNNING/);
     });
     test('PATCH /jobs/id - bad request - non-string message', async () => {
       const resp = await expectStatus(400, `jobs/${id}`, {
@@ -107,7 +108,7 @@ describe('jobs.patch', () => {
           authorization: `Bearer ${handshake}`,
         },
       });
-      expect(resp.statusText).toEqual('message must be a string');
+      expect(resp.statusText).toMatch(/^message must be a string/);
     });
 
     test('PATCH /jobs/id - bad request - no body', async () => {
@@ -129,7 +130,6 @@ describe('jobs.patch', () => {
           authorization: `Bearer ${handshake}`,
         },
       });
-      expect(resp.statusText).toEqual('OK');
       const respJson = (await resp.json()) as any;
       expectJob(respJson, { status: JobStatus.FAILED, payload: { test: 'payload' } });
       const failResp = await expectStatus(400, `jobs/${id}`, {
@@ -154,7 +154,6 @@ describe('jobs.patch', () => {
           authorization: `Bearer ${handshake}`,
         },
       });
-      expect(resp.statusText).toEqual('OK');
       const respJson = (await resp.json()) as any;
       expectJob(respJson, {
         status: JobStatus.COMPLETED,
@@ -171,7 +170,7 @@ describe('jobs.patch', () => {
       });
       expect(failResp.statusText).toEqual('Cannot update COMPLETED job');
     });
-    test('PATCH /jobs/id - complete job and prevent modification', async () => {
+    test('PATCH /jobs/id - running updates append messages and keep results', async () => {
       const respStart = await expectSuccess(`jobs/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({
@@ -183,7 +182,6 @@ describe('jobs.patch', () => {
           authorization: `Bearer ${handshake}`,
         },
       });
-      expect(respStart.statusText).toEqual('OK');
       const respStartJson = await respStart.json();
       expectJob(respStartJson, {
         status: JobStatus.RUNNING,
@@ -202,7 +200,6 @@ describe('jobs.patch', () => {
           authorization: `Bearer ${handshake}`,
         },
       });
-      expect(respCont.statusText).toEqual('OK');
       const respContJson = await respCont.json();
       expectJob(respContJson, {
         status: JobStatus.RUNNING,

@@ -22,6 +22,7 @@ import { $updateSubmissionVersion } from '../../db.server.js';
 import { SlackEventType } from '../../services/slack.server.js';
 import { createSiteRootUrl } from '../../domains.server.js';
 import { getPrismaClient } from '../../prisma.server.js';
+import { copySubmissionAssetsToPublic } from '../../submission-assets.server.js';
 import type { TemplatedResendEmail } from '../../services/emails/resend.server.js';
 
 /**
@@ -166,6 +167,29 @@ export async function publishHandler(
         message,
         results,
       });
+      throw httpError(422, message, { message, error });
+    }
+  }
+
+  // The submission's own assets (sub/<submissionId>/) go public with it, before the status
+  // changes, so a published submission never points at images that aren't there.
+  if (storageBackend) {
+    const prisma = await getPrismaClient();
+    const { submission_id } = await prisma.submissionVersion.findUniqueOrThrow({
+      where: { id: submission_version_id },
+      select: { submission_id: true },
+    });
+    try {
+      const copied = await copySubmissionAssetsToPublic(storageBackend, submission_id);
+      results = { ...results, submission_assets_published: copied };
+    } catch (error) {
+      const message = 'Error copying the submission’s assets';
+      console.warn('[publishHandler] submission assets copy failed', {
+        job_id: data.id,
+        submission_id,
+        error,
+      });
+      await dbUpdateJob(jobId, { status: JobStatus.FAILED, message, results });
       throw httpError(422, message, { message, error });
     }
   }

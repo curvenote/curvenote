@@ -1,5 +1,9 @@
 import type { Route } from './+types/route';
-import { withAppPlatformAdminContext, getPrismaClient } from '@curvenote/scms-server';
+import {
+  withAppPlatformAdminContext,
+  withValidFormData,
+  getPrismaClient,
+} from '@curvenote/scms-server';
 import {
   PageFrame,
   ui,
@@ -13,11 +17,17 @@ import { z } from 'zod';
 import { zfd } from 'zod-form-data';
 import { ExtensionAdminTabContent } from './ExtensionAdminTabContent';
 import { ExternalSitesTab } from './ExternalSitesTab';
+import { INSTALL_SITE_INTENT } from './ExtensionSitesPanel';
+import { installExtensionSite, loadExtensionSites } from './extensionSites.server';
 
 const EXTERNAL_SITES_TAB = 'external-sites';
 
 const extensionActionSchema = zfd.formData({
   intent: zfd.text(z.string().min(1, 'Intent is required')),
+});
+
+const installSiteSchema = zfd.formData({
+  siteName: zfd.text(z.string().min(1, 'Site name is required')),
 });
 
 export async function loader(args: Route.LoaderArgs) {
@@ -52,7 +62,9 @@ export async function loader(args: Route.LoaderArgs) {
     }
   }
 
-  return { sites, extensionAdminConfigs };
+  const extensionSites = await loadExtensionSites(ctx, serverExtensions);
+
+  return { sites, extensionAdminConfigs, extensionSites };
 }
 
 export async function action(args: Route.ActionArgs) {
@@ -67,6 +79,15 @@ export async function action(args: Route.ActionArgs) {
     return data({ error: { type: 'general', message } }, { status: 400 });
   }
   const { intent } = parsed.data;
+
+  if (intent === INSTALL_SITE_INTENT) {
+    return withValidFormData(
+      installSiteSchema,
+      formData,
+      ({ siteName }) => installExtensionSite(ctx, serverExtensions, siteName),
+      { errorFields: { type: 'general' } },
+    );
+  }
 
   const actionHandlers = serverExtensions.flatMap(
     (e) => e.getExtensionAdminActionHandlers?.() ?? [],
@@ -84,7 +105,7 @@ function getExtensionTabLabel(extensionId: string): string {
 }
 
 export default function ExtensionsPage({ loaderData }: Route.ComponentProps) {
-  const { sites, extensionAdminConfigs } = loaderData;
+  const { sites, extensionAdminConfigs, extensionSites } = loaderData;
 
   const deploymentConfig = useDeploymentConfig();
   const extensionsConfig = deploymentConfig.extensions ?? {};
@@ -97,7 +118,7 @@ export default function ExtensionsPage({ loaderData }: Route.ComponentProps) {
       subtitle="Manage extension configuration and external publishing sites"
     >
       <ui.Tabs defaultValue={defaultTab} className="space-y-2">
-        <ui.TabsList>
+        <ui.TabsList className="flex-wrap justify-start h-auto">
           {extensionEntries.map(([extensionId]) => (
             <ui.TabsTrigger key={extensionId} value={extensionId}>
               {getExtensionTabLabel(extensionId)}
@@ -113,6 +134,7 @@ export default function ExtensionsPage({ loaderData }: Route.ComponentProps) {
               extension={extension}
               safeConfig={extensionAdminConfigs?.[extensionId]}
               clientExtensions={extensions}
+              sites={extensionSites[extensionId]}
             />
           </ui.TabsContent>
         ))}

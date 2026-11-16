@@ -7,7 +7,7 @@ import { doiRowRefreshKey } from '../$siteName.submissions.$submissionId/doiRowR
 import type { DoiStatusResponse } from '../$siteName.submissions.$submissionId/doiRowRefresh.js';
 
 /**
- * JSON-only resource route polled by the DOI row while a registration is in progress:
+ * JSON-only resource route polled by the DOI row while it can still change on its own:
  *   GET /app/sites/:siteName/submissions/:submissionId/doi-status -> { key }
  * `redirect: false` so a scope or site-access refusal answers 403/404, not a 302 to /app that
  * `fetch` would follow and try to parse as JSON.

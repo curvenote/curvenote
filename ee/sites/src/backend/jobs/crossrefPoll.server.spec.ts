@@ -176,6 +176,19 @@ describe('crossrefPollHandler', () => {
     expect(mocks.failDeposit).not.toHaveBeenCalled();
   });
 
+  it('logs a poll Crossref did not answer as an error, so an outage shows before the horizon', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const unanswered = new CrossrefError('Crossref result answered 503', 503);
+    mocks.fetchDepositResult.mockRejectedValue(unanswered);
+    await crossrefPollHandler(ctx, job());
+    expect(error).toHaveBeenCalledWith(
+      '[doi-job]',
+      'job-p',
+      'deposit dep-1: poll error, retrying',
+      unanswered,
+    );
+  });
+
   it('retries a storage failure after a completed result instead of failing the registration', async () => {
     mocks.fetchDepositResult.mockResolvedValue(completed);
     mocks.writePrivateXml.mockRejectedValue(new Error('storage down'));
@@ -233,6 +246,17 @@ describe('crossrefPollHandler', () => {
       config: ctx.$config,
     });
     expect(mocks.insertJobRow).not.toHaveBeenCalled();
+  });
+
+  it('logs a failed attempt as an error, so it shows in error-level logs', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.fetchDepositResult.mockResolvedValue({ state: 'unauthorized' });
+    await crossrefPollHandler(ctx, job());
+    expect(error).toHaveBeenCalledWith(
+      '[doi-job]',
+      'job-p',
+      'deposit dep-1: unauthorized; attempt failed',
+    );
   });
 
   it('fails the attempt without polling when the site is no longer ACTIVE', async () => {

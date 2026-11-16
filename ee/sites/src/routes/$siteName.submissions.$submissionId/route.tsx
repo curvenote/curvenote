@@ -48,7 +48,6 @@ import { MagicLinks } from './MagicLinks.js';
 import { SubmissionSummaryCard } from './SubmissionSummaryCard.js';
 import { HeaderRegisterDoi } from './HeaderRegisterDoi.js';
 import { RegisterDoiToast } from './RegisterDoiFetcher.js';
-import { SubmissionMediaSection } from './SubmissionMediaSection.js';
 import { SubmissionVersionTimeline } from './SubmissionVersionTimeline.js';
 import { useSitesCrumb } from '../../sitesCrumb.js';
 
@@ -186,7 +185,6 @@ export default function SubmissionDetailRoute({
     poll,
     activeVersion,
     checkServiceRunsByWorkVersionId,
-    mediaThumbnailUrl,
     unpublishLocked,
     liveDoi,
     canRegisterDoi,
@@ -239,7 +237,6 @@ export default function SubmissionDetailRoute({
             />
           }
         />
-        <SubmissionMediaSection thumbnailUrl={mediaThumbnailUrl} title={title} />
         <SubmissionDetails baseUrl={baseUrl} />
         <MagicLinks />
         <SubmissionVersionTimeline

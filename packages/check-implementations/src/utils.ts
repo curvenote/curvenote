@@ -29,16 +29,14 @@ export function checkStoreHasWarning(check: CheckDefinition): CheckInterface {
   return { ...check, validate };
 }
 
-type CheckResultOpts = Omit<CheckResult, 'status' | 'message'>;
+export { pass, fail, error } from '@curvenote/check-definitions';
 
-export function pass(message: string, opts?: Omit<CheckResultOpts, 'cause'>): CheckResult {
-  return { status: CheckStatus.pass, message, ...opts };
-}
-
-export function fail(message: string, opts?: CheckResultOpts): CheckResult {
-  return { status: CheckStatus.fail, message, ...opts };
-}
-
-export function error(message: string, opts?: CheckResultOpts): CheckResult {
-  return { status: CheckStatus.error, message, ...opts };
+export function withFile(
+  results: CheckResult | CheckResult[],
+  file: string,
+): CheckResult | CheckResult[] {
+  if (Array.isArray(results)) {
+    return results.map((result) => ({ ...result, file }));
+  }
+  return { ...results, file };
 }

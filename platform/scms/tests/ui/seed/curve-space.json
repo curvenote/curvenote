@@ -1,0 +1,231 @@
+{
+  "url": "https://explore.curve.space",
+  "private": false,
+  "site": {
+    "id": "600a60c1-6a18-46a9-9072-5741fe1ee2c6",
+    "name": "curve-space",
+    "default_workflow": "SIMPLE",
+    "title": "Curve Space",
+    "description": "UI smoke test site: made-up works, no real people.",
+    "restricted": false,
+    "kinds": [
+      {
+        "name": "article",
+        "content": {
+          "title": "Article",
+          "description": "A research article"
+        },
+        "default": true
+      }
+    ]
+  },
+  "works": [
+    {
+      "id": "bfa46b69-005b-48e2-a32f-630bdb78fcae",
+      "key": "3f548465-83ef-4f33-9ef6-7569892bbbc5",
+      "title": "UI Smoke Two Versions",
+      "description": "A made-up work with a published and a pending version.",
+      "authors": ["Ada Placeholder", "Ben Example"],
+      "date": "2026-01-15T00:00:00.000Z",
+      "kind": "article",
+      "collection": "articles",
+      "submit_all_versions": true,
+      "versions": [
+        {
+          "id": "8a45b31a-032f-4d59-9344-aabffbedbb5c",
+          "title": "UI Smoke Two Versions",
+          "cdn_key": "f097200c-a273-4f25-95fe-9e5c8227efaf",
+          "cdn": "http://127.0.0.1:9000/cdn-pub-curvenote-dev-1/",
+          "date_created": "2026-01-15T00:00:00.000Z",
+          "canonical": false,
+          "status": "PUBLISHED"
+        },
+        {
+          "id": "a1f27a38-0ea1-4de5-adcb-434d1d32164c",
+          "title": "UI Smoke Two Versions",
+          "cdn_key": "4cb2a0db-1a52-4028-9dfb-564e10bd4db7",
+          "cdn": "http://127.0.0.1:9000/cdn-pub-curvenote-dev-1/",
+          "date_created": "2026-02-01T00:00:00.000Z",
+          "canonical": true,
+          "status": "PENDING"
+        }
+      ]
+    },
+    {
+      "id": "c1ed933b-8d87-4730-b5e5-1214ffbc783e",
+      "key": "82d640ba-e9fd-473d-b71f-43d1828cbe49",
+      "title": "UI Smoke Text Only",
+      "description": "A made-up work with one pending version.",
+      "authors": ["Cy Sample"],
+      "date": "2026-03-01T00:00:00.000Z",
+      "kind": "article",
+      "collection": "articles",
+      "versions": [
+        {
+          "id": "046155a4-0cfc-4d7f-ac8a-97bcc0ca8383",
+          "title": "UI Smoke Text Only",
+          "cdn_key": "5e9cb892-f49c-4f29-9176-c97e702ce130",
+          "cdn": "http://127.0.0.1:9000/cdn-pub-curvenote-dev-1/",
+          "date_created": "2026-03-01T00:00:00.000Z",
+          "canonical": true,
+          "status": "PENDING"
+        }
+      ]
+    },
+    {
+      "id": "5ca48531-82c1-4036-bb0b-765e96d1270d",
+      "key": "6dacc104-81b6-4bd8-9010-d5c7ffc959e6",
+      "title": "Text-Only Lorem Ipsum",
+      "description": "A simple MyST markdown article with no figures or media (examples/textonly-article).",
+      "authors": ["Dee Filler"],
+      "date": "2026-04-01T00:00:00.000Z",
+      "kind": "article",
+      "collection": "articles",
+      "versions": [
+        {
+          "id": "371fe756-b3b9-49da-aa0b-d05bf6aa20f7",
+          "title": "Text-Only Lorem Ipsum",
+          "cdn_key": "77724fb9-bc22-4bf2-8933-ee8937c92524",
+          "cdn": "http://127.0.0.1:9000/cdn-pub-curvenote-dev-1/",
+          "date_created": "2026-04-01T00:00:00.000Z",
+          "canonical": true,
+          "status": "REJECTED"
+        }
+      ]
+    },
+    {
+      "id": "7aa84399-8650-48c9-a0e0-8c6bf5725e9d",
+      "key": "cd6f0b0d-c421-4732-ab7b-8bffd3f4a89f",
+      "title": "Welcome to Curvenote!",
+      "description": "Host your scientific site on curve.space (examples/basic-article).",
+      "authors": ["Eve Stand-In"],
+      "date": "2026-04-15T00:00:00.000Z",
+      "kind": "article",
+      "collection": "articles",
+      "versions": [
+        {
+          "id": "83c11228-9264-4897-8289-21282571e639",
+          "title": "Welcome to Curvenote!",
+          "cdn_key": "6e46a37f-16c8-4d6c-a98c-c5b88debcd15",
+          "cdn": "http://127.0.0.1:9000/cdn-pub-curvenote-dev-1/",
+          "date_created": "2026-04-15T00:00:00.000Z",
+          "canonical": true,
+          "status": "PUBLISHED"
+        }
+      ]
+    },
+    {
+      "id": "1c503224-9523-4ace-966b-a17d3038e3d3",
+      "key": "cd6e096b-b0ac-4ee0-a9a9-f843b7fcc703",
+      "title": "UI Seed Unpublished",
+      "description": "A made-up work that was published, then unpublished.",
+      "authors": ["Fay Dummy"],
+      "date": "2026-05-01T00:00:00.000Z",
+      "kind": "article",
+      "collection": "articles",
+      "versions": [
+        {
+          "id": "ef2a9d77-27d8-45dd-a92c-25bd37a24ca2",
+          "title": "UI Seed Unpublished",
+          "cdn_key": "5ef46c1d-c425-4f0a-b677-47052c5b7806",
+          "cdn": "http://127.0.0.1:9000/cdn-pub-curvenote-dev-1/",
+          "date_created": "2026-05-01T00:00:00.000Z",
+          "canonical": true,
+          "status": "UNPUBLISHED"
+        }
+      ]
+    },
+    {
+      "id": "d014b67a-bb82-4b44-8c49-c0291d361f57",
+      "key": "7453253e-d9b9-4d1b-ab6f-59afb51ec941",
+      "title": "UI Seed Retracted",
+      "description": "A made-up work that was published, then retracted.",
+      "authors": ["Gus Mock"],
+      "date": "2026-05-15T00:00:00.000Z",
+      "kind": "article",
+      "collection": "articles",
+      "versions": [
+        {
+          "id": "11736293-7878-499d-9ba2-e25ad4b2c89c",
+          "title": "UI Seed Retracted",
+          "cdn_key": "4102ff64-84c2-4bd7-8974-66aa8640a7aa",
+          "cdn": "http://127.0.0.1:9000/cdn-pub-curvenote-dev-1/",
+          "date_created": "2026-05-15T00:00:00.000Z",
+          "canonical": true,
+          "status": "RETRACTED"
+        }
+      ]
+    },
+    {
+      "id": "6882f1d3-2207-4bfe-8497-e1da4ff9c187",
+      "key": "19238941-5905-476d-86e6-af445d99138f",
+      "title": "UI Seed Workflow",
+      "description": "A made-up pending work the workflow tests reject and reset.",
+      "authors": ["Hal Proxy"],
+      "date": "2026-06-01T00:00:00.000Z",
+      "kind": "article",
+      "collection": "articles",
+      "versions": [
+        {
+          "id": "affec804-3962-4aa2-ac99-c0f2a6b076fc",
+          "title": "UI Seed Workflow",
+          "cdn_key": "489bd5a5-b247-4c59-b980-6bba49ceb2e1",
+          "cdn": "http://127.0.0.1:9000/cdn-pub-curvenote-dev-1/",
+          "date_created": "2026-06-01T00:00:00.000Z",
+          "canonical": true,
+          "status": "PENDING"
+        }
+      ]
+    },
+    {
+      "id": "e25e0616-fda9-4304-88c2-0830a5ffacb7",
+      "key": "601726a4-c448-475e-9150-6a6ba4c9e23b",
+      "title": "UI Seed Share",
+      "description": "A made-up work the sharing tests share and unshare.",
+      "authors": ["Hal Proxy"],
+      "date": "2026-06-05T00:00:00.000Z",
+      "kind": "article",
+      "collection": "articles",
+      "versions": [
+        {
+          "id": "2c4b5466-4a8b-47f0-bb44-1ffc1ec1be40",
+          "title": "UI Seed Share",
+          "cdn_key": "0fdce545-61b3-45d6-922c-1ab78f05fc56",
+          "cdn": "http://127.0.0.1:9000/cdn-pub-curvenote-dev-1/",
+          "date_created": "2026-06-05T00:00:00.000Z",
+          "canonical": true,
+          "status": "PENDING"
+        }
+      ]
+    },
+    {
+      "id": "0dfced23-21ae-47f3-8fcd-63e70a926e35",
+      "key": "6a56abbc-54ff-4bbe-9be6-763066fd5409",
+      "title": "UI Seed Archive",
+      "description": "A made-up work the archive tests archive and restore.",
+      "authors": ["Hal Proxy"],
+      "date": "2026-06-10T00:00:00.000Z",
+      "kind": "article",
+      "collection": "articles",
+      "versions": [
+        {
+          "id": "6c50dc3d-19e8-4e75-ad4b-1b7b3a5962b7",
+          "title": "UI Seed Archive",
+          "cdn_key": "af9013df-a4a2-46fb-a634-bf3b4ab6a626",
+          "cdn": "http://127.0.0.1:9000/cdn-pub-curvenote-dev-1/",
+          "date_created": "2026-06-10T00:00:00.000Z",
+          "canonical": true,
+          "status": "PENDING"
+        }
+      ]
+    }
+  ],
+  "forms": [
+    {
+      "id": "fe3ef80e-2cd0-4c34-864f-9520f391c286",
+      "name": "article",
+      "title": "Submit an Article",
+      "description": "A made-up public form for the UI tests."
+    }
+  ]
+}

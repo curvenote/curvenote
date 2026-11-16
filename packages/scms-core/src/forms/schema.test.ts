@@ -58,7 +58,35 @@ describe('formTemplateSchema', () => {
   });
 
   it('rejects an unknown step type', () => {
-    const template = { ...curvenoteArticle, steps: [{ type: 'checks', title: 'Checks' }] };
+    const template = { ...curvenoteArticle, steps: [{ type: 'payment', title: 'Payment' }] };
+    expect(formTemplateSchema.safeParse(template).success).toBe(false);
+  });
+
+  it('accepts a Checks step', () => {
+    const template = {
+      ...curvenoteArticle,
+      steps: [{ type: 'checks', title: 'Checks' }, ...curvenoteArticle.steps],
+    };
+    expect(formTemplateSchema.safeParse(template).success).toBe(true);
+  });
+
+  it('accepts a Checks step with the licenses and statements it offers', () => {
+    const checks = {
+      type: 'checks',
+      title: 'Checks',
+      licenses: [{ id: 'CC-BY-4.0', label: 'CC BY 4.0' }],
+      noFunding: 'Unfunded.',
+      noCompetingInterests: 'Nothing to declare.',
+    };
+    const template = { ...curvenoteArticle, steps: [checks, ...curvenoteArticle.steps] };
+    expect(formTemplateSchema.safeParse(template).success).toBe(true);
+  });
+
+  it('rejects a Checks step with an empty license list', () => {
+    const template = {
+      ...curvenoteArticle,
+      steps: [{ type: 'checks', title: 'Checks', licenses: [] }, ...curvenoteArticle.steps],
+    };
     expect(formTemplateSchema.safeParse(template).success).toBe(false);
   });
 
@@ -120,6 +148,16 @@ describe('formTemplateSchema', () => {
       const options = [
         { id: 'review', label: 'Review' },
         { id: 'review', label: 'Narrative review' },
+      ];
+      const question = { ...questions.questions[0], options };
+      const template = withSteps({ ...questions, questions: [question] });
+      expect(formTemplateSchema.safeParse(template).success).toBe(false);
+    });
+
+    it('refuses an empty stop message', () => {
+      const options = [
+        { id: 'lab', label: 'Lab study' },
+        { id: 'review', label: 'Review', stop: '' },
       ];
       const question = { ...questions.questions[0], options };
       const template = withSteps({ ...questions, questions: [question] });

@@ -76,6 +76,9 @@ export async function action(args: ActionFunctionArgs) {
   const ctx = await withContext(args);
 
   if (!ctx.user) throw redirect('/login');
+  // The loader's checks: only a user still signing up can change their sign-up steps.
+  if (!ctx.user.pending) throw redirect('/app');
+  if (ctx.user.ready_for_approval) throw redirect('/awaiting-approval');
 
   const formData = await args.request.formData();
   const intent = formData.get('intent') as string;

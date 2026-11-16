@@ -56,6 +56,7 @@ model Site {
   doiConfig           SiteDoiConfig?
   doiContainer        SiteDoiContainer?
   doiRegistrations    DoiRegistration[]
+  doiAuthors          SiteDoiAuthor[]
 }
 
 model Domain {

@@ -1,8 +1,12 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const server = vi.hoisted(() => ({ prisma: { doiRegistration: { findFirst: vi.fn() } } }));
+const server = vi.hoisted(() => ({
+  prisma: { doiRegistration: { findFirst: vi.fn() } },
+  doiOrgHasDoi: vi.fn(),
+}));
 vi.mock('@curvenote/scms-server', () => ({ getPrismaClient: async () => server.prisma }));
+vi.mock('../../backend/doi/doiOrg.server.js', () => ({ doiOrgHasDoi: server.doiOrgHasDoi }));
 
 import { describeDoiFailure } from '../../backend/registration/failure.js';
 import {
@@ -17,8 +21,16 @@ import type { DoiRegistrationView, DoiRowState } from './types.js';
 type Attempt = { status: string; error: string | null; warning: string | null };
 
 function registration(status: string, attempts: Attempt[], failedAttempts = 0) {
-  return { status, doi: 'd', attempts, _count: { attempts: failedAttempts } };
+  return {
+    status,
+    doi: 'd',
+    registered_at: null as string | null,
+    attempts,
+    _count: { attempts: failedAttempts },
+  };
 }
+
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 const attempt = (status: string, extra: Partial<Attempt> = {}): Attempt => ({
   status,
@@ -97,6 +109,7 @@ describe('loadDoiRegistrationView', () => {
       status: 'REGISTERED',
       doi: 'd',
       warning: 'Added with conflict',
+      doiOrgPending: false,
     });
   });
 
@@ -107,6 +120,40 @@ describe('loadDoiRegistrationView', () => {
     expect(await loadDoiRegistrationView('site-a', 'sub-1')).toEqual({
       status: 'REGISTERED',
       doi: 'd',
+      doiOrgPending: false,
+    });
+    expect(server.doiOrgHasDoi).not.toHaveBeenCalled();
+  });
+
+  describe('within 30 minutes of Crossref confirming it', () => {
+    const registeredAt = (minutes: number) => ({
+      ...registration('REGISTERED', [attempt('SUCCEEDED')]),
+      registered_at: minutesAgo(minutes),
+    });
+
+    it('is pending while doi.org does not know the DOI', async () => {
+      server.prisma.doiRegistration.findFirst.mockResolvedValue(registeredAt(29));
+      server.doiOrgHasDoi.mockResolvedValue(false);
+      expect(await loadDoiRegistrationView('site-a', 'sub-1')).toMatchObject({
+        doiOrgPending: true,
+      });
+      expect(server.doiOrgHasDoi).toHaveBeenCalledWith('d');
+    });
+
+    it('is not pending once doi.org knows the DOI', async () => {
+      server.prisma.doiRegistration.findFirst.mockResolvedValue(registeredAt(29));
+      server.doiOrgHasDoi.mockResolvedValue(true);
+      expect(await loadDoiRegistrationView('site-a', 'sub-1')).toMatchObject({
+        doiOrgPending: false,
+      });
+    });
+
+    it('stops asking doi.org after 30 minutes', async () => {
+      server.prisma.doiRegistration.findFirst.mockResolvedValue(registeredAt(31));
+      expect(await loadDoiRegistrationView('site-a', 'sub-1')).toMatchObject({
+        doiOrgPending: false,
+      });
+      expect(server.doiOrgHasDoi).not.toHaveBeenCalled();
     });
   });
 
@@ -137,8 +184,18 @@ describe('doiRowState', () => {
     });
   });
 
-  it('shows a failed registration when no DOI resolves', () => {
-    expect(doiRowState({ doi: undefined, registration: failed, startReadiness })).toEqual({
+  it('shows a failed registration when no DOI resolves, with the check Retry needs', () => {
+    const state = doiRowState({ doi: undefined, registration: failed, startReadiness });
+    expect(state).toEqual({
+      kind: 'registration',
+      registration: failed,
+      retryReadiness: expect.any(Promise),
+    });
+    expect(startReadiness).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a failed registration without a check for someone who is not offered Register', () => {
+    expect(doiRowState({ doi: undefined, registration: failed, startReadiness: null })).toEqual({
       kind: 'registration',
       registration: failed,
     });

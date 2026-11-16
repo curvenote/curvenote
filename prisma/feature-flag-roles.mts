@@ -19,6 +19,12 @@ export const FEATURE_FLAG_ROLES = [
     scopes: ['app:works:checks:feature'],
   },
   {
+    name: 'work-archive-preview',
+    title: 'Work Archive Preview',
+    description: 'Archive and unarchive works, and see which works are archived',
+    scopes: ['app:works:archive:feature'],
+  },
+  {
     name: 'doi-preview',
     title: 'DOI Preview',
     description: 'Access to preview DOI registration for sites',

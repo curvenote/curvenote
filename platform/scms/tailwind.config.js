@@ -8,6 +8,8 @@ export default {
     '../../packages/**/*.{ts,tsx}',
     '../../ee/**/*.{ts,tsx}',
     '../../extensions/**/*.{ts,tsx}',
+    // The image editor (@curvenote/image-editor), used for submission thumbnails and banners.
+    '../../packages/image-editor/src/**/*.{ts,tsx}',
     './node_modules/@curvenote/check-ui/{src,dist}/**/*.{ts,tsx,jsx,js}',
   ],
   presets: [preset],

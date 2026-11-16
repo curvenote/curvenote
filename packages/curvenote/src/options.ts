@@ -151,15 +151,28 @@ export function makeLookupKeyOption() {
     .default('id');
 }
 
+export function parseCommaList(value: string, previous?: string[]): string[] {
+  const items = value
+    .split(',')
+    .map((t) => t.trim())
+    .filter((t) => t.length > 0);
+  return [...(previous ?? []), ...items];
+}
+
 export function makeTagsOption() {
   return new Option(
     '--tags <tags>',
     'Comma-separated list of tags applied to the new submission version (e.g. "v1,preprint"). Repeat the flag to append.',
-  ).argParser((value, previous?: string[]) => {
-    const items = value
-      .split(',')
-      .map((t) => t.trim())
-      .filter((t) => t.length > 0);
-    return [...(previous ?? []), ...items];
-  });
+  ).argParser(parseCommaList);
+}
+
+export function makeSubmissionTagsOption() {
+  return new Option(
+    '--submission-tags <tags>',
+    'Comma-separated submission tags (e.g. "Blog Post,Tutorial"). Replaces the submission\'s tags; "" removes them all. Repeat the flag to append. Site admins only.',
+  ).argParser(parseCommaList);
+}
+
+export function makeSubmissionTagFilterOption() {
+  return new Option('--submission-tag <tag>', 'Only list submissions with this submission tag');
 }

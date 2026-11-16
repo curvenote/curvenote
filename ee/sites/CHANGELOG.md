@@ -1,5 +1,40 @@
 # @curvenote/scms-sites-ext
 
+## 0.35.0
+
+### Minor Changes
+
+- Thanks [@rowanc1](https://github.com/rowanc1)! - `@curvenote/image-editor` is now in `packages/` (private until its first npm publish): it no longer needs `@curvenote/ui` (its tooltip and `cn` are its own), takes React 18 or 19, and asks for an image from another origin with CORS so it can be reframed. The submission SEO page uses it for the thumbnail (16:9) and banner (3:1): click or drop an image, frame it, and it uploads to the site's public folder. "Reset to submitted" shows the submitted image in its place while it's hovered, and the "Set here" badges are gone.
+
+- Thanks [@rowanc1](https://github.com/rowanc1)! - A submission in a site opens under a menu of its own, in the site menu's place, with a way back to All Submissions: Overview (the page as it was), Versions (the versions listing on a page of its own) and SEO. The SEO page sets the description, thumbnail and banner that search, cards and shares show, each with a reset back to what the work was submitted with. The thumbnail and banner are the submission's own assets: always in the private bucket under `sub/<submissionId>/`, and copied to the public bucket while one of its versions is published (the publish and unpublish jobs move them, like a work version's files). Adds `Submission.description`, `thumbnail` and `banner` (migration `20261031120000_add_submission_description_thumbnail_banner`; the image columns hold storage paths), which the public site works API uses ahead of the work's own, plus `links.banner`. `SecondaryNav` takes `back` and `to`, and the submission version timeline JSON moved from `/versions` to `/timeline`.
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A DOI registration that fails or is rescheduled now logs an error, so a stuck deposit or a Crossref outage shows in the error logs before the 72-hour horizon. When a failed job settles its deposit, the job message carries the failed job's last message as the cause, and network failures name their system error code. A refused cron tick logs whether `api.cron.secret` is unset or the Bearer secret doesn't match.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The journal setup dialog in DOI Registration finds the Site's Crossref journal by name or DOI, starting with the Site's title, so an admin no longer has to look up the journal DOI on Crossref. Each result shows its title, journal DOI and ISSNs, and a journal another Site uses shows disabled. "My journal isn't on Crossref yet" opens the form for a new journal.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The Register DOI dialog asks whether each author without an ORCID is a person or an organization, and Register stays disabled until every highlighted author has an answer. Organizations go to Crossref as organization contributors. The site remembers each answer by the author's name, so the next submission with that author is already set and folded with the other settled authors. A name that differs only in capitals, spaces or punctuation is still asked, with the earlier answer shown as a hint. Retry on a failed registration opens the dialog first when an author still needs an answer. An author marked `collaboration: true` in the MyST source is always an organization. This replaces the warning that asked admins to edit the MyST source for a one-name author. Adds the `SiteDoiAuthor` table and `DOI_AUTHOR_TYPE` to `@curvenote/scms-core`.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A newly registered DOI shows as a disabled link until doi.org resolves it, with a hover saying the DOI isn't available yet and can take a few minutes after registration. The row then switches to the doi.org link without a page reload. A DOI registered more than 30 minutes ago always shows the doi.org link.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The site menu's header and the submission menu's site mark show the site's favicon, which fits their small square, instead of cropping a wide logo into it. A site without a favicon still shows its logo.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - A site's submission transitions now act only on that site's submissions: a transition naming a submission version from another site is treated as not found. A site can no longer move another site's submissions through its actions.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - A site's domains page now acts only on that site's domains: the site comes from the page's URL, not a hidden form field, and deleting a domain or making it the default refuses a domain that belongs to another site with a 404.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Remove the classic collections page (`/app/sites/:siteName/collections-classic`) and its link from Collections, and the classic kinds page (`/app/sites/:siteName/kinds-classic`). The collections page set every collection on a private site to the `PRIVATE` workflow when saved.
+
+- Updated dependencies:
+  - @curvenote/scms-core@0.35.0
+  - @curvenote/check-definitions@0.19.0
+  - @curvenote/common@0.12.0
+  - @curvenote/scms-server@0.35.0
+  - @curvenote/scms-db@0.35.0
+  - @curvenote/image-editor@0.2.0
+  - @curvenote/cdn@0.12.0
+
 ## 0.34.0
 
 ### Patch Changes

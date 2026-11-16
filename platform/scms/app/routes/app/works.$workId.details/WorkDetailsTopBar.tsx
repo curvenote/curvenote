@@ -1,7 +1,7 @@
 import { Link, useNavigate, useFetcher } from 'react-router';
 import { ui } from '@curvenote/scms-core';
 import { Upload, Plus } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 
 type WorkUser = {
   id: string;
@@ -33,10 +33,13 @@ export function WorkDetailsTopBar({
   workId,
   users,
   uploadProps,
+  actions,
 }: {
   workId: string;
   users: WorkUser[];
   uploadProps: WorkDetailsUploadProps;
+  /** Rendered after the upload button, e.g. the work's "more actions" menu. */
+  actions?: ReactNode;
 }) {
   const { canUpload, workBasePath, canResumeDraft, resumeDraftVersionId, resumeDraftUploadPath } =
     uploadProps;
@@ -109,7 +112,7 @@ export function WorkDetailsTopBar({
         </span>
         <span className="text-sm font-medium text-muted-foreground">Invite</span>
       </Link>
-      <div>
+      <div className="flex gap-2 items-center">
         {canUpload ? (
           <ui.Button
             type="button"
@@ -123,6 +126,7 @@ export function WorkDetailsTopBar({
             {uploadButtonLabel}
           </ui.Button>
         ) : null}
+        {actions}
       </div>
     </div>
   );

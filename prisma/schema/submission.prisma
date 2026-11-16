@@ -181,6 +181,13 @@ model Submission {
   /// Not unique: existing work DOIs may move here later (D2), and today the same
   /// DOI can be published on more than one site (resolution picks the latest).
   doi             String?
+  /// The submission's own description, thumbnail and banner, set on its SEO page, for search,
+  /// cards and shares. Null: use what the work submitted (the active version's). Thumbnail and
+  /// banner are public URLs of images in the public bucket, under the site's static folder
+  /// beside its logos.
+  description     String?
+  thumbnail       String?
+  banner          String?
 
   @@index([site_id])
   /// Backs lookups and deletes keyed by work (`Submission.work_id` FK has no

@@ -1,6 +1,7 @@
 /* eslint-disable import/no-extraneous-dependencies */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ScmsCore from '@curvenote/scms-core';
+import type * as ScmsServer from '@curvenote/scms-server';
 
 const {
   createDraft,
@@ -30,6 +31,7 @@ const {
   executeRaw,
   mockServerExtensions,
   createReturningVersion,
+  setArchived,
 } = vi.hoisted(() => ({
   createDraft: vi.fn(),
   versionsCreate: vi.fn(),
@@ -60,6 +62,7 @@ const {
     Pick<ScmsCore.ServerExtension, 'id'> & Partial<ScmsCore.ServerExtension>
   >,
   createReturningVersion: vi.fn(),
+  setArchived: vi.fn(),
 }));
 
 const articleForm: ScmsCore.FormTemplate = {
@@ -144,6 +147,7 @@ vi.mock('@curvenote/scms-server', () => ({
     },
   },
   works: {
+    setArchived,
     formatWorkDTO: vi.fn((_ctx, _work, version) => ({
       id: 'work-1',
       title: version.title,
@@ -193,6 +197,7 @@ vi.mock('@curvenote/scms-core', async () => {
         works: {
           upload: 'app:works:upload',
           submitToSite: 'app:works:submit-to-site',
+          archive: { feature: 'app:works:archive:feature' },
         },
       },
       site: {
@@ -203,10 +208,13 @@ vi.mock('@curvenote/scms-core', async () => {
       work: {
         id: {
           read: 'work:id:read',
+          update: 'work:update',
+          archive: 'work:archive',
           users: {
             read: 'work:users:read',
           },
           submissions: {
+            create: 'work:submissions:create',
             submit: 'work:submissions:submit',
           },
           checks: {
@@ -258,7 +266,6 @@ vi.mock('./db.server', () => ({
       submissionVersions: [],
     },
   ]),
-  dbDeleteDraftVersionOnWork: vi.fn(),
   dbGetSubmitToSites,
 }));
 
@@ -398,6 +405,24 @@ describe('work submit-to-site route', () => {
     expect(createDraft).not.toHaveBeenCalled();
   });
 
+  it("refuses a work's viewer, who can't create submissions, without opening a draft", async () => {
+    userHasWorkScope.mockImplementation((_user, scope) => scope === 'work:id:read');
+    const response = await action({
+      request: createSubmitToSiteRequest(),
+      params: { workId: 'work-1' },
+    } as never);
+    const status = 'init' in response ? response.init?.status : 200;
+    const body = 'data' in response ? response.data : response;
+
+    expect(status).toBe(403);
+    expect(body).toMatchObject({
+      success: false,
+      intent: 'submit-to-site',
+      error: 'You do not have permission to submit this work',
+    });
+    expect(createDraft).not.toHaveBeenCalled();
+  });
+
   it('tells a contributor that only an owner can submit, without opening a draft', async () => {
     userHasWorkScope.mockImplementation((_user, scope) => scope !== 'work:submissions:submit');
     findUniqueSite.mockResolvedValue(submitSite('public-site'));
@@ -434,7 +459,113 @@ describe('work submit-to-site route', () => {
     );
   });
 
-  it('allows submissions to public external sites', async () => {
+  describe('with the real submit gate', () => {
+    const gatedExtension: ScmsCore.ServerExtension = {
+      id: 'test-ext',
+      name: 'Test',
+      description: 'Operates test-site',
+      registerNavigation: () => [],
+      getOperatedSites: () => ['test-site'],
+      getSiteSubmitScope: () => 'ext:test-ext:feature',
+    };
+
+    async function submitAs(user: Record<string, unknown>, site: ReturnType<typeof submitSite>) {
+      withSecureWorkContext.mockResolvedValue({
+        ...(await withSecureWorkContext.getMockImplementation()?.()),
+        user: { id: 'user-1', system_scopes: ['app:works:submit-to-site'], roles: [], ...user },
+      });
+      findUniqueSite.mockResolvedValue(site);
+      const response = await action({
+        request: createSubmitToSiteRequest(site.name),
+        params: { workId: 'work-1' },
+      } as never);
+      return {
+        status: 'init' in response ? response.init?.status : 200,
+        body: 'data' in response ? response.data : response,
+      };
+    }
+
+    beforeEach(async () => {
+      const actual = await vi.importActual<typeof ScmsServer>('@curvenote/scms-server');
+      userCanSubmitToSite.mockImplementation(actual.userCanSubmitToSite);
+      mockServerExtensions.push(gatedExtension);
+    });
+
+    it("refuses an external site to a user without its extension's submit scope", async () => {
+      const { status, body } = await submitAs(
+        { site_roles: [] },
+        submitSite('test-site', { external: true }),
+      );
+
+      expect(status).toBe(403);
+      expect(body).toMatchObject({
+        success: false,
+        error: 'You do not have permission to submit to this site',
+      });
+      expect(createDraft).not.toHaveBeenCalled();
+    });
+
+    it('refuses an external site to a user who has only a site role on it', async () => {
+      const { status } = await submitAs(
+        { site_roles: [{ site: { name: 'test-site' }, role: 'SUBMITTER' }] },
+        submitSite('test-site', { private: true, external: true }),
+      );
+
+      expect(status).toBe(403);
+      expect(createDraft).not.toHaveBeenCalled();
+    });
+
+    it("submits to an external site for a user with its extension's submit scope", async () => {
+      const { body } = await submitAs(
+        { site_roles: [], roles: [{ role: { scopes: ['ext:test-ext:feature'] } }] },
+        submitSite('test-site', { external: true }),
+      );
+
+      expect(body).toMatchObject({ success: true, siteName: 'test-site' });
+      expect(createDraft).toHaveBeenCalled();
+    });
+
+    it("lists an external site under Submit to only for users with its extension's scope", async () => {
+      const sites = ['test-site', 'public-site'].map((name) => ({
+        ...submitSite(name, { external: name === 'test-site' }),
+        description: null,
+        metadata: {},
+      }));
+      dbGetSubmitToSites.mockResolvedValue(sites);
+      const offeredTo = async (user: Record<string, unknown>) => {
+        withSecureWorkContext.mockResolvedValue({
+          ...(await withSecureWorkContext.getMockImplementation()?.()),
+          user: { id: 'user-1', system_scopes: ['app:works:submit-to-site'], roles: [], ...user },
+        });
+        const result = expectLoaderData(
+          await loader({
+            request: new Request('http://localhost/app/works/work-1/details'),
+            params: { workId: 'work-1' },
+          } as never),
+        );
+        return result.submitToVenue.sites.map((site) => site.name);
+      };
+
+      expect(await offeredTo({ roles: [{ role: { scopes: ['ext:test-ext:feature'] } }] })).toEqual([
+        'test-site',
+        'public-site',
+      ]);
+      expect(
+        await offeredTo({ site_roles: [{ site: { name: 'test-site' }, role: 'SUBMITTER' }] }),
+      ).toEqual(['public-site']);
+    });
+
+    it("still lets a site role open a private site that isn't external", async () => {
+      const { body } = await submitAs(
+        { site_roles: [{ site: { name: 'private-site' }, role: 'SUBMITTER' }] },
+        submitSite('private-site', { private: true }),
+      );
+
+      expect(body).toMatchObject({ success: true, siteName: 'private-site' });
+    });
+  });
+
+  it('submits to an external site once the submit gate lets the user through', async () => {
     findUniqueSite.mockResolvedValue(submitSite('external-site', { external: true }));
 
     const response = await action({
@@ -871,5 +1002,48 @@ describe('work create-new-version route', () => {
         seedMetadataFromSource: expect.any(Function),
       }),
     );
+  });
+});
+
+describe('work archive route', () => {
+  const archiveRequest = (intent: 'archive' | 'unarchive') => {
+    const formData = new FormData();
+    formData.set('intent', intent);
+    return action({
+      request: new Request('http://localhost/app/works/work-1', {
+        method: 'POST',
+        body: formData,
+      }),
+      params: { workId: 'work-1' },
+    } as never);
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    withSecureWorkContext.mockResolvedValue({
+      user: { id: 'user-1', system_scopes: [], site_roles: [] },
+      work: { id: 'work-1', archived: false, versions: [] },
+      $config: { app: { extensions: {} } },
+      trackEvent: vi.fn(),
+    });
+    setArchived.mockResolvedValue(true);
+  });
+
+  it('refuses to archive without the archive feature, and changes nothing', async () => {
+    userHasScope.mockReturnValue(false);
+    const response = await archiveRequest('archive');
+    expect(response).toMatchObject({
+      init: { status: 403 },
+      data: { success: false, intent: 'archive' },
+    });
+    expect(setArchived).not.toHaveBeenCalled();
+  });
+
+  it('archives and unarchives with the archive feature', async () => {
+    userHasScope.mockImplementation((_user, scope) => scope === 'app:works:archive:feature');
+    await expect(archiveRequest('archive')).resolves.toMatchObject({ success: true });
+    await expect(archiveRequest('unarchive')).resolves.toMatchObject({ success: true });
+    expect(setArchived).toHaveBeenNthCalledWith(1, expect.anything(), 'work-1', true);
+    expect(setArchived).toHaveBeenNthCalledWith(2, expect.anything(), 'work-1', false);
   });
 });

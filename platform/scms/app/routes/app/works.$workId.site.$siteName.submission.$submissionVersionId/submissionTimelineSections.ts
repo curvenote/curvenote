@@ -1,6 +1,5 @@
-import type { Workflow } from '@curvenote/scms-core';
-import type { CheckServiceRunRow } from '../works.$workId/checkServiceRun.shared';
-import { isCheckServiceRunSupersededByRetry } from '../works.$workId/checkServiceRun.shared';
+import type { Workflow, CheckServiceRunRow } from '@curvenote/scms-core';
+import { isCheckServiceRunSupersededByRetry } from '@curvenote/scms-core';
 import { compareTimelineEntries } from '../works.$workId.details/timelineEntrySort';
 
 export type SubmissionActivity = {

@@ -1,7 +1,11 @@
 import type { FetcherWithComponents } from 'react-router';
-import { normalizeDoi, sameDoi } from '../../backend/crossref/doi.js';
-import { journalNotAtCrossref } from '../../backend/doi/errors.js';
-import type { CrossrefJournalDTO, JournalField, SiteJournalDTO } from '../../backend/doi/types.js';
+import { sameDoi } from '../../backend/crossref/doi.js';
+import type {
+  CrossrefJournalDTO,
+  JournalField,
+  JournalMatchDTO,
+  SiteJournalDTO,
+} from '../../backend/doi/types.js';
 import type { DoiActionData } from './doi.utils.js';
 
 export type JournalPath = 'registered' | 'new';
@@ -25,68 +29,51 @@ export function isJournalDraftDirty(journal: SiteJournalDTO | null, draft: Journ
   );
 }
 
-/** A journal saved from Crossref's record, shown again as the lookup's answer. */
-export function savedAsFound(journal: SiteJournalDTO | null): CrossrefJournalDTO | null {
-  if (!journal?.crossrefKnown) {
-    return null;
-  }
-  const { title, doi, issnElectronic, issnPrint } = journal;
-  return { title, doi, issnElectronic, issnPrint };
-}
-
-export function initialJournalPath(journal: SiteJournalDTO | null): JournalPath {
-  return journal && !journal.crossrefKnown ? 'new' : 'registered';
-}
-
-/** The found journal only while the DOI field still names it. */
-export function foundForField(
-  found: CrossrefJournalDTO | null,
-  doiField: string,
-): CrossrefJournalDTO | null {
-  const typed = normalizeDoi(doiField);
-  return found && typed && sameDoi(typed, found.doi) ? found : null;
-}
-
-export type LookupStatus =
+export type SearchStatus =
   | { kind: 'idle' }
   | { kind: 'loading' }
-  | { kind: 'found'; journal: CrossrefJournalDTO }
-  | { kind: 'missing'; message: string }
-  | { kind: 'invalid'; message: string }
-  | { kind: 'unavailable'; message: string };
+  | { kind: 'results'; matches: JournalMatchDTO[] }
+  | { kind: 'invalid' | 'unavailable'; message: string };
 
-/** `submitted` is the DOI field as it was sent; an answer about another DOI is not shown. */
-export function lookupStatus({
+export function searchStatus({
   busy,
   data,
-  submitted,
-  doiField,
-  journal,
 }: {
   busy: boolean;
   data: DoiActionData | undefined;
-  submitted: string | null;
-  doiField: string;
-  journal: SiteJournalDTO | null;
-}): LookupStatus {
+}): SearchStatus {
   if (busy) {
     return { kind: 'loading' };
   }
-  if (!data || (!data.error && data.found === undefined)) {
-    const saved = foundForField(savedAsFound(journal), doiField);
-    return saved ? { kind: 'found', journal: saved } : { kind: 'idle' };
-  }
-  if (data.found) {
-    const found = foundForField(data.found, doiField);
-    return found ? { kind: 'found', journal: found } : { kind: 'idle' };
-  }
-  if (submitted?.trim() !== doiField.trim()) {
-    return { kind: 'idle' };
-  }
-  if (data.error) {
+  if (data?.error) {
     return { kind: data.field ? 'invalid' : 'unavailable', message: data.error };
   }
-  return { kind: 'missing', message: journalNotAtCrossref(normalizeDoi(doiField) ?? doiField) };
+  if (data?.matches) {
+    return { kind: 'results', matches: data.matches };
+  }
+  return { kind: 'idle' };
+}
+
+export function withSavedJournal(
+  matches: JournalMatchDTO[],
+  journal: SiteJournalDTO | null,
+): JournalMatchDTO[] {
+  if (!journal?.crossrefKnown || matches.some((m) => sameDoi(m.doi, journal.doi))) {
+    return matches;
+  }
+  const { title, doi, issnElectronic, issnPrint } = journal;
+  return [{ title, doi, issnElectronic, issnPrint, takenByOtherSite: false }, ...matches];
+}
+
+export function issnSummary(journal: Pick<CrossrefJournalDTO, 'issnElectronic' | 'issnPrint'>) {
+  const issns = [
+    journal.issnElectronic && `${journal.issnElectronic} (electronic)`,
+    journal.issnPrint && `${journal.issnPrint} (print)`,
+  ].filter(Boolean);
+  if (issns.length === 0) {
+    return 'No ISSN on Crossref';
+  }
+  return `ISSN ${issns.join(' · ')}`;
 }
 
 /** Resetting a fetcher in flight aborts its request on the client, losing its result. */

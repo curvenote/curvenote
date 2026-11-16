@@ -59,6 +59,10 @@ function row() {
           issn_electronic: null,
           issn_print: '0317-8471',
         },
+        doiAuthors: [
+          { name: 'n.orth', normalized_name: 'north', type: 'ORGANIZATION' },
+          { name: 'Old Value', normalized_name: 'oldvalue', type: 'COLLECTIVE' },
+        ],
       },
     },
   };
@@ -197,6 +201,14 @@ describe('loadDepositSource', () => {
       issnPrint: '0317-8471',
     });
     expect(source.siteUrl).toBe('https://www.elementalmicroscopy.org');
+  });
+
+  it("reads the Site's saved author types, skipping a type this build does not know", async () => {
+    server.prisma.submissionVersion.findUnique.mockResolvedValue(row());
+    const source = await loadDepositSource(ctx, 'sv-1');
+    expect(source.savedAuthors).toEqual([
+      { name: 'n.orth', normalizedName: 'north', type: 'ORGANIZATION' },
+    ]);
   });
 
   it('has no journal and no Site URL when the Site has neither', async () => {

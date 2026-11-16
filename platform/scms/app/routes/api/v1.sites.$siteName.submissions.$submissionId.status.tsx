@@ -6,6 +6,9 @@ import {
   SlackEventType,
   withAPISubmissionContext,
   sites,
+  StorageBackend,
+  KnownBuckets,
+  syncSubmissionAssets,
 } from '@curvenote/scms-server';
 import { type ActionFunctionArgs } from 'react-router';
 import { z } from 'zod';
@@ -61,6 +64,13 @@ export async function action(args: ActionFunctionArgs) {
     transition: undefined, // clear the transition
     jobId, // record the job.id for posterity (later this should be stashed on the activity)
   });
+
+  // A job can publish or unpublish here without the PUBLISH/UNPUBLISH handlers, so bring the
+  // public copy of the submission's assets in line with its versions' statuses.
+  await syncSubmissionAssets(
+    new StorageBackend(ctx, [KnownBuckets.prv, KnownBuckets.pub]),
+    ctx.submission.id,
+  );
 
   const submissionUrl = asSiteSubmissionUrl(ctx.asBaseUrl, ctx.site.name, ctx.submission.id);
   await ctx.sendSlackNotification({

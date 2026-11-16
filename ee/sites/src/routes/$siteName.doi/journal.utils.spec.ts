@@ -2,12 +2,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   draftFromJournal,
-  foundForField,
-  initialJournalPath,
   isJournalDraftDirty,
-  lookupStatus,
+  issnSummary,
+  withSavedJournal,
   resetWhenIdle,
-  savedAsFound,
+  searchStatus,
 } from './journal.utils.js';
 
 const journal = {
@@ -38,115 +37,6 @@ describe('journal draft', () => {
   });
 });
 
-describe('journal setup helpers', () => {
-  it('shows a journal saved from Crossref as found', () => {
-    expect(savedAsFound({ ...journal, crossrefKnown: true })).toEqual({
-      title: 'Elemental Microscopy',
-      doi: '10.69761/EM',
-      issnElectronic: null,
-      issnPrint: null,
-    });
-    expect(savedAsFound({ ...journal, crossrefKnown: false })).toBeNull();
-    expect(savedAsFound(null)).toBeNull();
-  });
-});
-
-describe('opening path', () => {
-  it('opens a new modal on "registered", a saved one on the path it was saved with', () => {
-    expect(initialJournalPath(null)).toBe('registered');
-    expect(initialJournalPath({ ...journal, crossrefKnown: true })).toBe('registered');
-    expect(initialJournalPath({ ...journal, crossrefKnown: false })).toBe('new');
-  });
-});
-
-describe('foundForField', () => {
-  const found = {
-    title: 'Elemental Microscopy',
-    doi: '10.69761/em',
-    issnElectronic: null,
-    issnPrint: null,
-  };
-
-  it('keeps the found journal while the field names the same DOI', () => {
-    expect(foundForField(found, '10.69761/em')).toBe(found);
-    expect(foundForField(found, 'https://doi.org/10.69761/EM')).toBe(found);
-  });
-
-  it('drops it once the field names another DOI, or none', () => {
-    expect(foundForField(found, '10.69761/other')).toBeNull();
-    expect(foundForField(found, '10.69761')).toBeNull();
-    expect(foundForField(found, '')).toBeNull();
-  });
-
-  it('has nothing to keep without a found journal', () => {
-    expect(foundForField(null, '10.69761/em')).toBeNull();
-  });
-});
-
-describe('lookupStatus', () => {
-  const found = {
-    title: 'Elemental Microscopy',
-    doi: '10.69761/EM',
-    issnElectronic: null,
-    issnPrint: null,
-  };
-  const base = {
-    busy: false,
-    data: undefined,
-    submitted: '10.69761/EM',
-    doiField: '10.69761/EM',
-    journal: null,
-  };
-
-  it('is loading while the lookup runs', () => {
-    expect(lookupStatus({ ...base, busy: true, data: { found } })).toEqual({ kind: 'loading' });
-  });
-
-  it('answers the found journal while the field names it', () => {
-    expect(lookupStatus({ ...base, data: { found } })).toEqual({ kind: 'found', journal: found });
-    expect(lookupStatus({ ...base, data: { found }, doiField: '10.69761/other' })).toEqual({
-      kind: 'idle',
-    });
-  });
-
-  it('says Crossref has no journal at the DOI looked up', () => {
-    expect(lookupStatus({ ...base, data: { found: null } })).toEqual({
-      kind: 'missing',
-      message: 'Crossref has no journal at 10.69761/EM.',
-    });
-  });
-
-  it('marks a DOI error as invalid, and any other error as unchecked', () => {
-    expect(lookupStatus({ ...base, data: { error: 'Bad DOI.', field: 'doi' } })).toEqual({
-      kind: 'invalid',
-      message: 'Bad DOI.',
-    });
-    expect(lookupStatus({ ...base, data: { error: 'Crossref is unavailable.' } })).toEqual({
-      kind: 'unavailable',
-      message: 'Crossref is unavailable.',
-    });
-  });
-
-  it('forgets a miss or an error once the field names another DOI', () => {
-    const edited = { ...base, doiField: '10.69761/EMX' };
-    expect(lookupStatus({ ...edited, data: { found: null } })).toEqual({ kind: 'idle' });
-    expect(lookupStatus({ ...edited, data: { error: 'Bad DOI.', field: 'doi' } })).toEqual({
-      kind: 'idle',
-    });
-  });
-
-  it('shows a journal saved from Crossref as found before any lookup', () => {
-    const saved = { ...found, abbrevTitle: '', crossrefKnown: true };
-    expect(lookupStatus({ ...base, submitted: null, journal: saved })).toEqual({
-      kind: 'found',
-      journal: found,
-    });
-    expect(
-      lookupStatus({ ...base, submitted: null, journal: { ...saved, crossrefKnown: false } }),
-    ).toEqual({ kind: 'idle' });
-  });
-});
-
 describe('resetWhenIdle', () => {
   it('clears the old result of an idle fetcher', () => {
     const fetcher = { state: 'idle' as const, reset: vi.fn() };
@@ -162,4 +52,86 @@ describe('resetWhenIdle', () => {
       expect(fetcher.reset).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('searchStatus', () => {
+  const match = {
+    title: 'OpenNotes: Journal of Small Open Research Notes',
+    doi: '10.62329/ntcn7423',
+    issnElectronic: null,
+    issnPrint: null,
+    takenByOtherSite: false,
+  };
+
+  it('is loading while the search runs', () => {
+    expect(searchStatus({ busy: true, data: { matches: [match] } })).toEqual({ kind: 'loading' });
+  });
+
+  it('is idle before any answer', () => {
+    expect(searchStatus({ busy: false, data: undefined })).toEqual({ kind: 'idle' });
+  });
+
+  it('lists the matches Crossref answered', () => {
+    expect(searchStatus({ busy: false, data: { matches: [match] } })).toEqual({
+      kind: 'results',
+      matches: [match],
+    });
+  });
+
+  it('reads an error about the typed DOI as invalid', () => {
+    const data = { error: 'The journal DOI must use your prefix 10.62329.', field: 'doi' as const };
+    expect(searchStatus({ busy: false, data })).toEqual({ kind: 'invalid', message: data.error });
+  });
+
+  it('reads any other error as Crossref unavailable', () => {
+    const data = { error: 'Crossref is unavailable, try again later. Nothing was saved.' };
+    expect(searchStatus({ busy: false, data })).toEqual({
+      kind: 'unavailable',
+      message: data.error,
+    });
+  });
+});
+
+describe('issnSummary', () => {
+  it('says Crossref has no ISSN', () => {
+    expect(issnSummary({ issnElectronic: null, issnPrint: null })).toBe('No ISSN on Crossref');
+  });
+
+  it('names both ISSNs', () => {
+    expect(issnSummary({ issnElectronic: '2049-3630', issnPrint: '0317-8471' })).toBe(
+      'ISSN 2049-3630 (electronic) · 0317-8471 (print)',
+    );
+  });
+
+  it('names the only ISSN', () => {
+    expect(issnSummary({ issnElectronic: null, issnPrint: '0317-8471' })).toBe(
+      'ISSN 0317-8471 (print)',
+    );
+  });
+});
+
+describe('withSavedJournal', () => {
+  const crossrefJournal = { ...journal, crossrefKnown: true };
+  const saved = {
+    title: 'Elemental Microscopy',
+    doi: '10.69761/EM',
+    issnElectronic: null,
+    issnPrint: null,
+    takenByOtherSite: false,
+  };
+  const other = { ...saved, title: 'Elemental Microscopy Letters', doi: '10.69761/eml' };
+
+  it('lists a journal saved from Crossref first when the search did not return it', () => {
+    expect(withSavedJournal([other], crossrefJournal)).toEqual([saved, other]);
+  });
+
+  it('keeps the search result when it is the saved journal, whatever the DOI case', () => {
+    const found = { ...saved, doi: '10.69761/em' };
+    expect(withSavedJournal([found], crossrefJournal)).toEqual([found]);
+  });
+
+  it('adds nothing for a journal saved without Crossref', () => {
+    expect(withSavedJournal([other], journal)).toEqual([other]);
+    expect(withSavedJournal([other], null)).toEqual([other]);
+  });
 });

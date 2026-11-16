@@ -14,6 +14,9 @@ const submissionVersionForPreviewSelect = {
       collection: true,
       slugs: true,
       work: true,
+      description: true,
+      thumbnail: true,
+      banner: true,
       site: {
         include: {
           submissionKinds: true,

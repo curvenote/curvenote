@@ -3,6 +3,7 @@
  * logic. Never log or persist response headers, and never put credentials in error messages.
  */
 import { z } from 'zod';
+import { fetchFailureName } from '../fetchFailure.js';
 import { PREFIX_RE } from './prefix.js';
 
 const PREFIXES_API = 'https://api.crossref.org/prefixes';
@@ -73,7 +74,7 @@ type CrossrefRequest = {
 
 /**
  * Every Crossref request goes out through here. A request that never got an answer is reported
- * by the error's name only: the request carries the password, and the original error can repeat
+ * by `fetchFailureName` only: the request carries the password, and the original error can repeat
  * the URL or the body.
  */
 export async function crossrefFetch(req: CrossrefRequest, opts?: FetchOpts): Promise<Response> {
@@ -82,8 +83,7 @@ export async function crossrefFetch(req: CrossrefRequest, opts?: FetchOpts): Pro
   try {
     resp = await doFetch(req.url, { ...req.init, signal: AbortSignal.timeout(req.timeoutMs) });
   } catch (e) {
-    const name = e instanceof Error ? e.name : 'network error';
-    throw new CrossrefError(`${req.label} request failed: ${name}`);
+    throw new CrossrefError(`${req.label} request failed: ${fetchFailureName(e)}`);
   }
   if (!resp.ok && !req.expect?.includes(resp.status)) {
     throw new CrossrefError(`${req.label} answered ${resp.status}`, resp.status);
@@ -130,12 +130,14 @@ export async function lookupPrefix(prefix: string, opts?: LookupOpts) {
   return { prefix, ownerName: name, memberUrl: member };
 }
 
+export const CROSSREF_CONFIG_PATH = 'app.extensions.sites.crossref';
+
 /** Errors name the invalid fields only; zod issues never carry the input, so no password leaks. */
 export function crossrefCredentialsFromConfig(config: AppConfig): CrossrefCredentials {
   const parsed = CredentialsSchema.safeParse(config.app?.extensions?.sites?.crossref);
   if (!parsed.success) {
     const fields = parsed.error.issues.map((issue) => {
-      const field = ['app.extensions.sites.crossref', ...issue.path].join('.');
+      const field = [CROSSREF_CONFIG_PATH, ...issue.path].join('.');
       return issue.code === 'custom' ? `${field} (${issue.message})` : field;
     });
     throw new Error(`Crossref config is missing or invalid: ${fields.join(', ')}`);

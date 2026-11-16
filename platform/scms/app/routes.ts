@@ -152,6 +152,7 @@ export default [
       ...getRoutesForMountPoint('app/works'),
       index('routes/app/works._index/route.tsx'),
       route('new', 'routes/app/works.new/route.tsx'),
+      route('new/site/:siteName', 'routes/app/works.new.site.$siteName/route.tsx'),
       route('drafts', 'routes/app/works.drafts/route.tsx'),
       route(':workId/versions', 'routes/app/works.$workId.versions/route.ts'),
       route(
@@ -169,6 +170,10 @@ export default [
           route(
             ':siteName/submission/:submissionVersionId',
             'routes/app/works.$workId.site.$siteName.submission.$submissionVersionId/route.tsx',
+          ),
+          route(
+            ':siteName/resume/:workVersionId',
+            'routes/app/works.$workId.site.$siteName.resume.$workVersionId/route.tsx',
           ),
         ]),
       ]),
@@ -236,6 +241,7 @@ export default [
               ],
             ),
             route('publish', 'routes/api/v1.sites.$siteName.submissions.$submissionId.publish.tsx'),
+            route('tags', 'routes/api/v1.sites.$siteName.submissions.$submissionId.tags.tsx'),
             route('status', 'routes/api/v1.sites.$siteName.submissions.$submissionId.status.tsx'),
           ]),
           route('key/:keyName', 'routes/api/v1.sites.$siteName.submissions.key.$keyName.tsx'),

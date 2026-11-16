@@ -13,7 +13,7 @@ type DoiRowProps = {
   resolvesTo: string;
   siteTitle: string;
   setupUrl?: string;
-  /** Polled while a registration is in progress; reloads the page whenever the row would change. */
+  /** Polled while the row can still change on its own; reloads the page whenever it would change. */
   statusUrl: string;
   empty: ReactNode;
 };
@@ -41,6 +41,7 @@ export function DoiRow({
           registration={state.registration}
           canRegister={canRegister}
           fetcher={fetcher}
+          retry={{ readiness: state.retryReadiness, resolvesTo, siteTitle, setupUrl }}
         />
       );
     case 'doi':

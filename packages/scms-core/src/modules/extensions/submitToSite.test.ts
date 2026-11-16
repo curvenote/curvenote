@@ -1,6 +1,6 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, it } from 'vitest';
-import { resolveSubmitToSiteExtension } from './submitToSite.js';
+import { resolveSiteSubmitScope, resolveSubmitToSiteExtension } from './submitToSite.js';
 import type { ServerExtension } from './types.js';
 
 function extension(partial: Partial<ServerExtension>): ServerExtension {
@@ -111,5 +111,47 @@ describe('resolveSubmitToSiteExtension', () => {
     });
 
     expect(resolveSubmitToSiteExtension([first, second], 'deposit-site')).toBe(first);
+  });
+});
+
+describe('resolveSiteSubmitScope', () => {
+  it('returns the scope the operating extension names for the site', () => {
+    const extensions = [
+      extension({ id: 'other-ext', getOperatedSites: () => ['other-site'] }),
+      extension({
+        id: 'test-ext',
+        getOperatedSites: () => ['test-site'],
+        getSiteSubmitScope: (siteName) => `ext:test-ext:feature:${siteName}`,
+      }),
+    ];
+
+    expect(resolveSiteSubmitScope(extensions, 'test-site')).toBe('ext:test-ext:feature:test-site');
+  });
+
+  it('returns undefined when no extension operates the site', () => {
+    const extensions = [
+      extension({
+        id: 'other-ext',
+        getOperatedSites: () => ['other-site'],
+        getSiteSubmitScope: () => 'ext:other-ext:feature',
+      }),
+    ];
+
+    expect(resolveSiteSubmitScope(extensions, 'test-site')).toBeUndefined();
+  });
+
+  it('returns undefined when the operating extension names no scope', () => {
+    const extensions = [extension({ id: 'test-ext', getOperatedSites: () => ['test-site'] })];
+
+    expect(resolveSiteSubmitScope(extensions, 'test-site')).toBeUndefined();
+  });
+
+  it('ignores a scope from an extension that does not operate the site', () => {
+    const extensions = [
+      extension({ id: 'test-ext', getOperatedSites: () => ['test-site'] }),
+      extension({ id: 'other-ext', getSiteSubmitScope: () => 'ext:other-ext:feature' }),
+    ];
+
+    expect(resolveSiteSubmitScope(extensions, 'test-site')).toBeUndefined();
   });
 });

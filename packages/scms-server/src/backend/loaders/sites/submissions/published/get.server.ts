@@ -9,6 +9,7 @@ import type {
   submissionVersionForSiteWorkSelect,
 } from '../../../../prisma.selects.server.js';
 import { signPrivateUrls } from '../../../../sign.private.server.js';
+import { submissionAssetUrl } from '../../../../submission-assets.server.js';
 import { formatCollectionSummaryDTO } from '../../get.server.js';
 import { formatSubmissionKindSummaryDTO } from '../../kinds/get.server.js';
 import { createArticleUrl } from '../../../../domains.server.js';
@@ -38,6 +39,8 @@ export type SiteWorkDtoInput = Prisma.SubmissionVersionGetPayload<{
 
 type ModifiedSiteWorkLinksDTO = Omit<SiteWorkDTO['links'], 'thumbnail' | 'social' | 'config'> & {
   thumbnail?: string;
+  /** The submission's SEO banner, when a site admin set one. */
+  banner?: string;
   social?: string;
   config?: string;
   html?: string;
@@ -145,6 +148,13 @@ export function formatSiteWorkDTO(
     config = configUrl;
   }
 
+  // The submission's own thumbnail and banner (paths under sub/<submissionId>/) come first:
+  // the public CDN for a published version, the signed private CDN for any other.
+  const assetUrl = (path: string | null) =>
+    path
+      ? submissionAssetUrl(ctx, dbo.submission.id, path, { published: dbo.status === 'PUBLISHED' })
+      : undefined;
+
   // Get primary domain for HTML link
   const htmlUrl = createArticleUrl(ctx.site, work_id);
 
@@ -159,7 +169,8 @@ export function formatSiteWorkDTO(
     key: dbo.submission.work?.key ?? undefined,
     cdn_query: host?.query,
     title: title ?? '',
-    description: description || undefined,
+    // SEO set on the submission comes first; the work's own is the fallback.
+    description: dbo.submission.description || description || undefined,
     subject: opts?.subject,
     authors: authors.map((a) => ({ name: a })),
     canonical: canonical ? true : false,
@@ -181,7 +192,8 @@ export function formatSiteWorkDTO(
       submission: ctx.asApiUrl(`/sites/${ctx.site.name}/submissions/${dbo.submission.id}`),
       versions: ctx.asApiUrl(`/sites/${ctx.site.name}/submissions/${dbo.submission.id}/versions`),
       html: htmlUrl,
-      thumbnail,
+      thumbnail: assetUrl(dbo.submission.thumbnail) ?? thumbnail,
+      banner: assetUrl(dbo.submission.banner),
       social,
       config,
       doi: doi ? `https://doi.org/${doi}` : undefined,

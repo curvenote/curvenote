@@ -11,6 +11,7 @@ const fetcher = vi.hoisted(() => ({
   state: 'idle',
   data: undefined as unknown,
   reset: vi.fn(),
+  submit: vi.fn(),
   Form: ({ children, ...props }: { children?: ReactNode }) => <form {...props}>{children}</form>,
 }));
 
@@ -37,8 +38,7 @@ const setup = (overrides: Partial<Props> = {}) => (
     journal={null}
     locked={false}
     prefix="10.69761"
-    owner="Microscopy Society of America"
-    onCurvenotePrefix={false}
+    siteTitle="Elemental Microscopy Journal"
     fetcher={fetcher as never}
     onCancel={() => {}}
     {...overrides}
@@ -48,50 +48,34 @@ const setup = (overrides: Partial<Props> = {}) => (
 const render = (overrides: Partial<Props> = {}) => renderToStaticMarkup(setup(overrides));
 
 describe('JournalSetup', () => {
-  it('says a locked journal is registered under Curvenote’s prefix', () => {
-    const html = render({ journal, locked: true, onCurvenotePrefix: true, prefix: '10.62329' });
-    expect(html).toContain('This journal is registered under Curvenote&#x27;s Crossref prefix.');
-    expect(html).not.toContain('will be registered under');
-  });
-
-  it('starts a new setup on the lookup', () => {
+  it('starts a new setup on the search, with the Site title', () => {
     const html = render();
-    expect(html).toContain('name="intent" value="lookup-journal"');
+    expect(html).toMatch(/id="doi-journal-search"[^>]*value="Elemental Microscopy Journal"/);
     expect(html).not.toContain('name="title"');
-    expect(html).toContain('Is this journal already registered with Crossref?');
-    expect(html).toMatch(/data-state="checked"[^>]*value="registered"/);
   });
 
-  it('reopens a journal saved without Crossref on the form', () => {
+  it('reopens a journal saved without Crossref on the search, not-on-Crossref picked', () => {
     const html = render({ journal });
-    expect(html).toMatch(/name="title"[^>]*value="Elemental Microscopy"/);
-    expect(html).not.toContain('value="lookup-journal"');
+    expect(html).toMatch(/id="doi-journal-search"[^>]*value="Elemental Microscopy"/);
     expect(html).toMatch(/data-state="checked"[^>]*value="new"/);
   });
 
-  it('reopens a journal saved from Crossref on the found panel', () => {
+  it('reopens a journal saved from Crossref on the search, with its title', () => {
     const html = render({ journal: { ...journal, crossrefKnown: true } });
-    expect(html).toContain('We found this journal at Crossref:');
-    expect(html).toMatch(/data-state="checked"[^>]*value="registered"/);
+    expect(html).toMatch(/id="doi-journal-search"[^>]*value="Elemental Microscopy"/);
   });
 
-  it('offers no path choice once locked, only the locked form', () => {
+  it('offers no search once locked, only the locked form', () => {
     const html = render({ journal: { ...journal, crossrefKnown: true }, locked: true });
-    expect(html).not.toContain('Is this journal already registered with Crossref?');
-    expect(html).not.toContain('value="lookup-journal"');
+    expect(html).not.toContain('id="doi-journal-search"');
     expect(html).toContain(
       'These journal details are locked to keep future registrations consistent with Crossref.',
     );
     expect(html).toMatch(/name="title"[^>]*value="Elemental Microscopy"/);
   });
 
-  it('offers the lookup on Curvenote’s prefix too, warning about a later move', () => {
-    const html = render({ onCurvenotePrefix: true, prefix: '10.62329' });
-    expect(html).toContain('Is this journal already registered with Crossref?');
-    expect(html).toContain('value="lookup-journal"');
-    expect(html).toContain('registered under Curvenote&#x27;s Crossref prefix');
-    expect(html).toContain('Crossref support has to transfer the journal');
-    expect(render()).not.toContain('Curvenote&#x27;s Crossref prefix');
+  it('offers the search on Curvenote’s prefix too', () => {
+    expect(render({ prefix: '10.62329' })).toContain('id="doi-journal-search"');
   });
 });
 
@@ -101,6 +85,11 @@ describe('JournalSetup, open', () => {
 
   beforeAll(() => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
   });
 
   beforeEach(() => {
@@ -123,45 +112,54 @@ describe('JournalSetup, open', () => {
     input.dispatchEvent(new Event('input', { bubbles: true }));
   };
 
+  const continueWithoutJournal = () => {
+    act(() => container.querySelector<HTMLButtonElement>('button[value="new"]')?.click());
+    const next = [...container.querySelectorAll('button')].find(
+      (el) => el.textContent === 'Continue without a journal',
+    );
+    act(() => next?.click());
+  };
+
   it('sets up a journal Crossref does not have as new, keeping its DOI', () => {
     mount();
-    const doi = container.querySelector<HTMLInputElement>('#doi-journal-lookup');
-    act(() => typeInto(doi!, '10.69761/EM'));
-    act(() => {
-      doi!.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    });
-    fetcher.data = { found: null };
-    mount();
-    expect(container.textContent).toContain('Crossref has no journal at 10.69761/EM.');
-    const setUpNew = [...container.querySelectorAll('button')].find(
-      (el) => el.textContent === 'Set it up as a new journal',
-    );
-    act(() => setUpNew?.click());
-    fetcher.data = undefined;
-    expect(container.innerHTML).toMatch(/data-state="checked"[^>]*value="new"/);
+    const search = container.querySelector<HTMLInputElement>('#doi-journal-search');
+    act(() => typeInto(search!, '10.69761/EM'));
+    continueWithoutJournal();
+    expect(container.querySelector('#doi-journal-search')).toBeNull();
     expect(container.querySelector<HTMLInputElement>('#doi-journal-doi')?.value).toBe(
       '10.69761/EM',
     );
   });
 
-  it('clears an old save result when the admin changes path', () => {
+  it('clears an old save result when the admin continues without a journal', () => {
     fetcher.reset.mockClear();
     mount();
-    act(() => container.querySelector<HTMLButtonElement>('button[value="new"]')?.click());
+    continueWithoutJournal();
     expect(container.querySelector('input[name="title"]')).not.toBeNull();
     expect(fetcher.reset).toHaveBeenCalledOnce();
   });
 
-  it('keeps a save in flight when the admin changes path', () => {
+  it('keeps a save in flight when the admin continues without a journal', () => {
     fetcher.reset.mockClear();
     fetcher.state = 'submitting';
     try {
       mount();
-      act(() => container.querySelector<HTMLButtonElement>('button[value="new"]')?.click());
+      continueWithoutJournal();
       expect(container.querySelector('input[name="title"]')).not.toBeNull();
       expect(fetcher.reset).not.toHaveBeenCalled();
     } finally {
       fetcher.state = 'idle';
     }
+  });
+
+  it('reopens a journal saved without Crossref on its form after continuing', () => {
+    mount({ journal });
+    const next = [...container.querySelectorAll('button')].find(
+      (el) => el.textContent === 'Continue without a journal',
+    );
+    act(() => next?.click());
+    expect(container.querySelector<HTMLInputElement>('#doi-journal-doi')?.value).toBe(
+      '10.69761/EM',
+    );
   });
 });

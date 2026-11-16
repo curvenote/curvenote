@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 // eslint-disable-next-line import/no-extraneous-dependencies
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { QuestionsStepConfig } from '../schema.js';
 import { QuestionsStep } from './QuestionsStep.js';
-import { postedForm } from './test/postedForm.js';
+import { postedForm, renderedForm } from './test/postedForm.js';
+
+const OUT_OF_SCOPE = 'Test Site only takes biological research.';
 
 const step: QuestionsStepConfig = {
   type: 'questions',
@@ -17,6 +19,7 @@ const step: QuestionsStepConfig = {
         { id: 'lab', label: 'Lab study' },
         { id: 'field', label: 'Field trial' },
         { id: 'review', label: 'Review' },
+        { id: 'epidemiology', label: 'Epidemiological research', stop: OUT_OF_SCOPE },
       ],
     },
     {
@@ -102,5 +105,61 @@ describe('QuestionsStep', () => {
     expect(html).toContain('Not answered');
     expect(html).not.toContain('Lab study');
     expect(html).not.toContain('<input');
+  });
+
+  it('shows the stop message once the author picks an answer that stops the form', async () => {
+    const before = render();
+    expect(before).not.toContain(OUT_OF_SCOPE);
+    const { form } = await renderedForm(
+      <QuestionsStep step={step} answers={saved} />,
+      'Epidemiological research',
+    );
+    expect(form.querySelector('[role="alert"]')?.textContent).toBe(OUT_OF_SCOPE);
+  });
+
+  it('tells the page when the picked answers stop the form, and when they no longer do', async () => {
+    const onStopChange = vi.fn();
+    await renderedForm(
+      <QuestionsStep step={step} answers={saved} onStopChange={onStopChange} />,
+      'Epidemiological research',
+    );
+    expect(onStopChange).toHaveBeenLastCalledWith(true);
+    await renderedForm(
+      <QuestionsStep
+        step={step}
+        answers={{ research: 'epidemiology' }}
+        onStopChange={onStopChange}
+      />,
+      'Field trial',
+    );
+    expect(onStopChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('shows the stop message for a saved answer that stops the form', () => {
+    expect(render({ answers: { research: 'epidemiology' } })).toContain(OUT_OF_SCOPE);
+  });
+
+  it('posts the saved answer of a dropdown question', async () => {
+    const subjects: QuestionsStepConfig = {
+      type: 'questions',
+      title: 'Categorize',
+      questions: [
+        {
+          id: 'subject',
+          title: 'Subject area',
+          display: 'select',
+          options: [
+            { id: 'biochemistry', label: 'Biochemistry' },
+            { id: 'bioinformatics', label: 'Bioinformatics' },
+          ],
+        },
+      ],
+    };
+    const { posted, form } = await renderedForm(
+      <QuestionsStep step={subjects} answers={{ subject: 'bioinformatics' }} />,
+    );
+    expect([...posted.entries()]).toEqual([['answer:subject', 'bioinformatics']]);
+    const combobox = form.querySelector('[role="combobox"][aria-label="Subject area"]');
+    expect(combobox?.textContent).toBe('Bioinformatics');
   });
 });

@@ -42,6 +42,7 @@ import { addSourceToLogs } from '../logs/index.js';
 import { checkVenueExists, ensureVenue } from '../sites/utils.js';
 import { resolveExistingWork } from '../works/resolveExistingWork.js';
 import { getFromJournals } from '../utils/api.js';
+import { applySubmissionTags } from './tags.js';
 
 export async function submit(session: ISession, venue: string, opts?: SubmitOpts) {
   const submitLog: SubmitLog = {
@@ -353,5 +354,12 @@ export async function submit(session: ISession, venue: string, opts?: SubmitOpts
     session.log.info('📨 Please contact support@curvenote.com');
     writeJsonLogs(session, 'curvenote.submit.json', submitLog);
     process.exit(1);
+  }
+  if (opts?.submissionTags !== undefined && submitLog.submission?.id) {
+    await applySubmissionTags(session, {
+      venue,
+      submissionId: submitLog.submission.id,
+      tags: opts.submissionTags,
+    });
   }
 }

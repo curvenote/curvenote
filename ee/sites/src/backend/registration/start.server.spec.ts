@@ -126,6 +126,7 @@ beforeEach(() => {
     ready: true,
     xml: '<doi_batch/>',
     target: { contentType: 'PREPRINT' },
+    summary: { authors: [] },
     issues: [],
     doi: DOI,
   });
@@ -277,6 +278,32 @@ describe('startRegistration: reads', () => {
       code: 'deposit_not_ready',
       error: 'The deposit is not ready.',
       issues,
+    });
+    expectNothingWritten();
+  });
+
+  it('refuses while an author still needs a person or organization answer, and writes nothing', async () => {
+    mocks.assembleDeposit.mockResolvedValue({
+      ready: true,
+      xml: '<doi_batch/>',
+      target: { contentType: 'PREPRINT' },
+      summary: {
+        authors: [
+          { name: 'Steve Purves', type: 'PERSON', decidedBy: 'orcid' },
+          { name: 'n.orth', type: null, decidedBy: null },
+          { name: 'n orth', type: 'ORGANIZATION', decidedBy: 'similar', savedAs: 'n.orth' },
+        ],
+      },
+      issues: [],
+      doi: DOI,
+    });
+
+    expect(await run()).toEqual({
+      ok: false,
+      status: 400,
+      code: 'author_type_needed',
+      error:
+        'Choose whether each author is a person or an organization before registering: n.orth, n orth.',
     });
     expectNothingWritten();
   });
@@ -453,6 +480,7 @@ describe('startRegistration: write', () => {
     );
     mocks.assembleDeposit.mockResolvedValue({
       ready: true,
+      summary: { authors: [] },
       xml: '<doi_batch/>',
       target: { contentType: 'JOURNAL_ARTICLE', journal: EM },
       issues: [],
@@ -474,6 +502,7 @@ describe('startRegistration: write', () => {
     );
     mocks.assembleDeposit.mockResolvedValue({
       ready: true,
+      summary: { authors: [] },
       xml: '<doi_batch/>',
       target: { contentType: 'JOURNAL_ARTICLE', journal: EM },
       issues: [],
@@ -611,6 +640,7 @@ describe('startRegistration: kind eligibility', () => {
   it('refuses when the kind maps to another type than the assembled deposit', async () => {
     mocks.assembleDeposit.mockResolvedValue({
       ready: true,
+      summary: { authors: [] },
       xml: '<doi_batch/>',
       target: { contentType: 'JOURNAL_ARTICLE', journal: EM },
       issues: [],
@@ -699,6 +729,7 @@ describe('startRegistration: journal', () => {
     );
     mocks.assembleDeposit.mockResolvedValue({
       ready: true,
+      summary: { authors: [] },
       xml: '<doi_batch/>',
       target: { contentType: 'JOURNAL_ARTICLE', journal: EM },
       issues: [],
@@ -739,6 +770,7 @@ describe('startRegistration: journal', () => {
     );
     mocks.assembleDeposit.mockResolvedValue({
       ready: true,
+      summary: { authors: [] },
       xml: '<doi_batch/>',
       target: { contentType: 'PREPRINT' },
       issues: [],

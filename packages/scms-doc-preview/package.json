@@ -1,7 +1,7 @@
 {
   "name": "@curvenote/scms-doc-preview",
   "private": true,
-  "version": "0.34.0",
+  "version": "0.35.0",
   "description": "Document preview, metadata extraction, and thumbnail helpers for Curvenote SCMS",
   "author": "Rowan Cockett <rowan@curvenote.com>",
   "homepage": "https://github.com/curvenote/curvenote",
@@ -39,17 +39,17 @@
     "url": "https://github.com/curvenote/curvenote/issues"
   },
   "dependencies": {
-    "@curvenote/common": "^0.11.1",
-    "@curvenote/scms-core": "^0.34.0",
-    "@curvenote/scms-db": "^0.34.0",
-    "@curvenote/scms-server": "^0.34.0",
+    "@curvenote/common": "^0.12.0",
+    "@curvenote/scms-core": "^0.35.0",
+    "@curvenote/scms-db": "^0.35.0",
+    "@curvenote/scms-server": "^0.35.0",
     "@napi-rs/canvas": "^1.0.13",
     "bmp-js": "^0.1.0",
     "officeparser": "^6.0.4",
     "p-limit": "^3.1.0",
     "pdfjs-dist": "6.2.108",
     "sharp": "^0.35.1",
-    "zod": "^4.1.12"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",

@@ -46,6 +46,7 @@ vi.mock('@curvenote/scms-core', async (importOriginal) => {
   };
 });
 vi.mock('../../../extensions/client', () => ({ extensions: [] }));
+vi.mock('../../../extensions/server', () => ({ extensions: [] }));
 
 import { action, loader } from './route';
 import { draftAction } from './draft.server';

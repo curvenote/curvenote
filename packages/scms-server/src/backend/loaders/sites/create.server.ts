@@ -24,6 +24,7 @@ export type KindConfig = {
   name: string;
   title?: string;
   description?: string;
+  content?: { title?: string; description?: string };
   default: boolean;
   checks: Check[];
 };
@@ -104,8 +105,6 @@ export async function dbCreateSite(ctx: Context, siteData: CreateSiteData) {
     }
   }
 
-  siteConfig.default_workflow = siteConfig.private ? 'PRIVATE' : siteConfig.default_workflow;
-
   const kindsToCreate =
     kinds && kinds.length > 0
       ? kinds
@@ -156,9 +155,6 @@ export async function dbCreateSite(ctx: Context, siteData: CreateSiteData) {
 
   // Validate collections and kinds
   const kindNames = new Set(kindsToCreate.map((k) => k.name));
-  collectionsToCreate.forEach((c) => {
-    c.workflow = siteConfig.private ? 'PRIVATE' : c.workflow;
-  });
 
   // Validate that all referenced kinds exist
   for (const collection of collectionsToCreate) {
@@ -205,6 +201,7 @@ export async function dbCreateSite(ctx: Context, siteData: CreateSiteData) {
     default_workflow: siteConfig.default_workflow,
     title: siteConfig.title,
     private: siteConfig.private,
+    restricted: siteConfig.restricted ?? true,
     external: siteConfig.external,
     description: siteConfig.description,
     metadata: siteConfig as any,
@@ -222,8 +219,8 @@ export async function dbCreateSite(ctx: Context, siteData: CreateSiteData) {
           date_created: dateNow,
           date_modified: dateNow,
           content: {
-            title: kind.title ?? kind.name,
-            description: kind.description,
+            title: kind.title ?? kind.content?.title ?? kind.name,
+            description: kind.description ?? kind.content?.description,
           },
           default: shouldBeDefault || (kind.default ?? false),
           checks: kind.checks ?? [],

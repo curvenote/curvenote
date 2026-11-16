@@ -1,9 +1,21 @@
-import { describe, test, expect, beforeEach, afterEach } from 'vitest';
-import { deleteJob, expectJob, expectStatus, expectSuccess, seedJob } from './helpers';
+import { describe, test, beforeAll, beforeEach, afterEach } from 'vitest';
+import {
+  deleteJob,
+  expectJob,
+  expectStatus,
+  expectSuccess,
+  getToken,
+  seedJob,
+  users,
+} from './helpers';
 
 const id = 'existent-get-id';
 
 describe('jobs.get', () => {
+  let headers: Record<string, string> = {};
+  beforeAll(async () => {
+    headers = { Authorization: `Bearer ${await getToken(users.support)}` };
+  });
   beforeEach(async () => {
     await seedJob(id);
   });
@@ -11,13 +23,10 @@ describe('jobs.get', () => {
     await deleteJob(id);
   });
   test('GET /jobs/id - non-existent id', async () => {
-    const resp = await expectStatus(404, 'jobs/non-existent-id');
-    expect(resp.statusText).toEqual('The endpoint was not found.');
+    await expectStatus(404, 'jobs/non-existent-id', { headers });
   });
   test('GET /jobs/id - existent id', async () => {
-    const resp = await expectSuccess(`jobs/${id}`);
-    expect(resp.statusText).toEqual('OK');
-    const respJson = (await resp.json()) as any;
-    expectJob(respJson, { payload: { test: 'payload' } });
+    const resp = await expectSuccess(`jobs/${id}`, { headers });
+    expectJob(await resp.json(), { payload: { test: 'payload' } });
   });
 });

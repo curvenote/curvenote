@@ -49,10 +49,10 @@ export default async function () {
 
   console.log('Starting test server...');
   const server = startSomeProcess('bun', ['run', 'test:start-server']);
-  
+
   // Give the process a moment to start or fail
-  await new Promise(resolve => setTimeout(resolve, 1000));
-  
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+
   // Check if the process is still running
   if (server.killed || server.exitCode !== null) {
     throw new Error('Server process failed to start or exited immediately');
@@ -75,10 +75,10 @@ export default async function () {
   let ready = false;
   let tries = 0;
   const maxTries = 60;
-  
+
   // Helper function to delay
-  const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-  
+  const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
   while (!ready && tries < maxTries) {
     await delay(2000); // Wait 2 seconds
 
@@ -89,22 +89,24 @@ export default async function () {
         console.log('Server ready!!!');
       } else {
         tries++;
-        console.log(`Waiting for server to start... (attempt ${tries}/${maxTries}, status: ${res.status})`);
+        console.log(
+          `Waiting for server to start... (attempt ${tries}/${maxTries}, status: ${res.status})`,
+        );
       }
     } catch (error) {
       tries++;
       console.log(`Waiting for server to start... (attempt ${tries}/${maxTries})`);
     }
   }
-  
+
   if (!ready) {
     throw new Error(`Server failed to start after ${maxTries} attempts (${maxTries * 2} seconds)`);
   }
 
+  // Stop the server and let vitest exit with its own code: forcing exit(0) here hid every failure.
   return () =>
     stopServer(server, (err, msg) => {
       if (err) console.error(err, msg);
       else console.log(msg);
-      process.exit(0);
     });
 }

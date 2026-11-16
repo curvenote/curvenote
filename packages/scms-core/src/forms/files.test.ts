@@ -1,7 +1,14 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, it } from 'vitest';
 import type { FileMetadataSectionItem } from '../backend/uploads/schema.js';
-import { checkFilesAnswers, filesRows, labelErrors, type FilesField } from './files.js';
+import {
+  checkFilesAnswers,
+  fileKind,
+  filesRows,
+  includedFilesCount,
+  labelErrors,
+  type FilesField,
+} from './files.js';
 import { LEAVE_OUT_SLOT, type FilesStepConfig } from './schema.js';
 
 const step: FilesStepConfig = {
@@ -62,6 +69,11 @@ describe('filesRows', () => {
     expect(rows.find((row) => row.path === figure.path)?.label).toBe('fig1');
   });
 
+  it("carries each file's size and type, for the table", () => {
+    const png = workFile('figures/fig2.png', 'figures', { size: 14_680_064, type: 'image/png' });
+    expect(filesRows(step, [png])[0]).toMatchObject({ size: 14_680_064, type: 'image/png' });
+  });
+
   it('prefers what the author saved', () => {
     const saved = {
       certified: false,
@@ -71,6 +83,26 @@ describe('filesRows', () => {
       slot: 'supplementary',
       label: 'Raw data',
     });
+  });
+
+  it('leaves a file unassigned when its saved slot is no longer on the step', () => {
+    const saved = {
+      certified: false,
+      files: { [rawData.path]: { slot: 'tables', label: 'S1' } },
+    };
+    expect(filesRows(step, v3, saved).find((row) => row.path === rawData.path)).toMatchObject({
+      slot: undefined,
+      label: 'S1',
+    });
+  });
+
+  it('keeps a file the author left out', () => {
+    const saved = {
+      certified: false,
+      files: { [rawData.path]: { slot: LEAVE_OUT_SLOT, label: '' } },
+    };
+    const row = filesRows(step, v3, saved).find(({ path }) => path === rawData.path);
+    expect(row?.slot).toBe(LEAVE_OUT_SLOT);
   });
 });
 
@@ -185,5 +217,25 @@ describe('labelErrors', () => {
   it('flags an empty label in a slot', () => {
     const rows = [{ path: 'figures/fig1.png', slot: 'figures', label: ' ' }];
     expect(labelErrors(rows).get('figures/fig1.png')).toBe('Label cannot be empty.');
+  });
+});
+
+describe('fileKind', () => {
+  it.each([
+    ['image/tiff', 'image'],
+    ['video/mp4', 'video'],
+    ['text/csv', 'table'],
+    ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'table'],
+    ['application/pdf', 'file'],
+    [undefined, 'file'],
+  ])('reads %s as a %s', (type, kind) => {
+    expect(fileKind(type)).toBe(kind);
+  });
+});
+
+describe('includedFilesCount', () => {
+  it('counts the files with a slot, leaving out those left out or without one', () => {
+    const rows = [{ slot: 'manuscript' }, { slot: 'figures' }, { slot: LEAVE_OUT_SLOT }, {}];
+    expect(includedFilesCount(rows)).toBe(2);
   });
 });

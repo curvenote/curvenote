@@ -24,20 +24,12 @@ export async function registerRoutes(appConfig: AppConfig): Promise<RouteRegistr
             route(':siteName', resolveRoutePath(import.meta.url, 'routes/$siteName/route.tsx'), [
               // ...getRoutesForMountPoint('app/sites/:siteName'),
               index(resolveRoutePath(import.meta.url, 'routes/$siteName._index.tsx')),
-              route(
-                'kinds-classic',
-                resolveRoutePath(import.meta.url, 'routes/$siteName.kinds-classic/route.tsx'),
-              ),
               route('kinds', resolveRoutePath(import.meta.url, 'routes/$siteName.kinds/route.tsx')),
               route(
                 'kinds/:kindName',
                 resolveRoutePath(import.meta.url, 'routes/$siteName.kinds.$kindName/route.tsx'),
               ),
               route('users', resolveRoutePath(import.meta.url, 'routes/$siteName.users/route.tsx')),
-              route(
-                'collections-classic',
-                resolveRoutePath(import.meta.url, 'routes/$siteName.collections-classic/route.tsx'),
-              ),
               route(
                 'collections',
                 resolveRoutePath(import.meta.url, 'routes/$siteName.collections/route.tsx'),
@@ -68,10 +60,10 @@ export async function registerRoutes(appConfig: AppConfig): Promise<RouteRegistr
                     ),
                   ),
                   route(
-                    ':submissionId/versions',
+                    ':submissionId/timeline',
                     resolveRoutePath(
                       import.meta.url,
-                      'routes/$siteName.submissions.$submissionId.versions/route.ts',
+                      'routes/$siteName.submissions.$submissionId.timeline/route.ts',
                     ),
                   ),
                   route(
@@ -82,11 +74,41 @@ export async function registerRoutes(appConfig: AppConfig): Promise<RouteRegistr
                     ),
                   ),
                   route(
+                    ':submissionId/seo-images',
+                    resolveRoutePath(
+                      import.meta.url,
+                      'routes/$siteName.submissions.$submissionId.seo-images/route.ts',
+                    ),
+                  ),
+                  // A submission's pages, under its own menu in the site menu's place.
+                  route(
                     ':submissionId',
                     resolveRoutePath(
                       import.meta.url,
-                      'routes/$siteName.submissions.$submissionId/route.tsx',
+                      'routes/$siteName.submissions.$submissionId.layout/route.tsx',
                     ),
+                    [
+                      index(
+                        resolveRoutePath(
+                          import.meta.url,
+                          'routes/$siteName.submissions.$submissionId/route.tsx',
+                        ),
+                      ),
+                      route(
+                        'versions',
+                        resolveRoutePath(
+                          import.meta.url,
+                          'routes/$siteName.submissions.$submissionId.versions/route.tsx',
+                        ),
+                      ),
+                      route(
+                        'seo',
+                        resolveRoutePath(
+                          import.meta.url,
+                          'routes/$siteName.submissions.$submissionId.seo/route.tsx',
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

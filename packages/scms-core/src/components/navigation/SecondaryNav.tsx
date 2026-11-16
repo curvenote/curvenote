@@ -31,6 +31,8 @@ export function SecondaryNav({
   title,
   subtitle,
   icon,
+  to,
+  back,
   extensions,
 }: {
   contents: ServerSideMenuContents | MenuContents;
@@ -46,6 +48,13 @@ export function SecondaryNav({
   subtitle?: string;
   /** The menu's icon, by name (as items' are): `site`, `settings`, `platform`, …, or its own node. */
   icon?: ReactNode;
+  /** Where the title goes, such as a submission's overview. */
+  to?: string;
+  /**
+   * The page this menu is nested under, as a heading with a back arrow above its items: a
+   * submission's menu takes the site's place and goes back to "All Submissions".
+   */
+  back?: { label: string; url: string };
   extensions?: ClientExtension[];
 }) {
   // Relative menu links (`submissions`) are under the route the menu is drawn in, as a
@@ -56,6 +65,9 @@ export function SecondaryNav({
     label: sectionName,
     items: menus.map((menu) => toItem(menu, base, extensions)),
   }));
+  if (back) {
+    sections.unshift({ id: 'back', label: back.label, to: absolute(back.url, base), items: [] });
+  }
 
   // Branding without a site to link to is the menu's own mark: its logo, or else its badge,
   // takes the title's icon (a site's menu keeps the site icon, its logo in `SiteHeader`).
@@ -102,6 +114,7 @@ export function SecondaryNav({
     <SideNav
       title={title ?? 'Menu'}
       icon={TitleIcon}
+      to={to && absolute(to, base)}
       header={header}
       sections={sections}
       storageKey="scms-submenu"

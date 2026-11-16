@@ -55,6 +55,12 @@ describe('work role scope mapping', () => {
     expect(hasWorkScope(WorkRole.VIEWER, work.id.users.update)).toBe(false);
   });
 
+  test('only OWNER may archive a work', () => {
+    expect(hasWorkScope(WorkRole.OWNER, work.id.archive)).toBe(true);
+    expect(hasWorkScope(WorkRole.CONTRIBUTOR, work.id.archive)).toBe(false);
+    expect(hasWorkScope(WorkRole.VIEWER, work.id.archive)).toBe(false);
+  });
+
   test('OWNER & CONTRIBUTOR may dispatch checks; all roles may read', () => {
     expect(hasWorkScope(WorkRole.OWNER, work.id.checks.dispatch)).toBe(true);
     expect(hasWorkScope(WorkRole.CONTRIBUTOR, work.id.checks.dispatch)).toBe(true);
@@ -92,6 +98,7 @@ describe('work role scope mapping', () => {
         'work:submissions:delete',
         'work:users:update',
         'work:submissions:submit',
+        'work:archive',
       ].sort(),
     );
   });

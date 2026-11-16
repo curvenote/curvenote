@@ -14,6 +14,7 @@ export type SubmitOpts = BaseOpts & {
   skipRebuild?: boolean;
   execute?: boolean;
   tags?: string[];
+  submissionTags?: string[];
 };
 
 export type JobResponse = {

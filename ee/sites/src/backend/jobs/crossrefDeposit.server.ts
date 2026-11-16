@@ -7,7 +7,14 @@ import { readPrivateXml } from '../deposit/storage.server.js';
 import type { DoiDeps } from '../doi/types.js';
 import { failDeposit } from '../registration/result.server.js';
 import { pastHorizon, pollScheduledAt, scheduledAtAfter } from './backoff.js';
-import { complete, fail, loadDeposit, parsePayload } from './handler.server.js';
+import {
+  complete,
+  completeFailedAttempt,
+  completeRescheduled,
+  fail,
+  loadDeposit,
+  parsePayload,
+} from './handler.server.js';
 import type { DoiJobPayload, JobDepositRow } from './handler.server.js';
 import { insertJobRow } from './schedule.server.js';
 import { loadJobSite } from './site.server.js';
@@ -112,7 +119,7 @@ async function postDeposit(
       userId,
       config: ctx.$config,
     });
-    return complete(jobId, `deposit ${row.id}: site is not ACTIVE, attempt failed`);
+    return completeFailedAttempt(jobId, { depositId: row.id, reason: 'site is not ACTIVE' });
   }
   const role = site.role ?? creds.role;
   const xml = await readPrivateXml(ctx, row.xml_path);
@@ -125,7 +132,7 @@ async function postDeposit(
         userId,
         config: ctx.$config,
       });
-      return complete(jobId, `deposit ${row.id}: unauthorized, attempt failed`);
+      return completeFailedAttempt(jobId, { depositId: row.id, reason: 'unauthorized' });
     }
     if (!(await markQueuedAndSchedulePoll(prisma, row, payload))) {
       return complete(
@@ -146,13 +153,13 @@ async function postDeposit(
         userId,
         config: ctx.$config,
       });
-      return complete(jobId, `deposit ${row.id}: ${error.message}; attempt failed`);
+      return completeFailedAttempt(jobId, { depositId: row.id, reason: error.message });
     }
     if (pastHorizon(row, new Date())) {
       // A retryable error (5xx/429/timeout) that never resolved within the horizon: without this,
       // an endpoint that keeps answering 5xx/429 would reschedule hourly forever.
       await failDeposit(prisma, { deposit: row, error: NO_DEPOSIT, userId, config: ctx.$config });
-      return complete(jobId, `deposit ${row.id}: ${NO_DEPOSIT}`);
+      return completeFailedAttempt(jobId, { depositId: row.id, reason: NO_DEPOSIT });
     }
     const { scheduledAt, requeued } = await rescheduleDeposit(prisma, row, payload);
     if (!requeued) {
@@ -161,7 +168,11 @@ async function postDeposit(
         `deposit ${row.id}: ${error.message}; already advanced by another delivery, not rescheduled`,
       );
     }
-    return complete(jobId, `deposit ${row.id}: ${error.message}; rescheduled for ${scheduledAt}`);
+    return completeRescheduled(jobId, {
+      subject: `deposit ${row.id}`,
+      reason: error.message,
+      scheduledAt,
+    });
   }
 }
 

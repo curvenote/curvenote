@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SubmissionsListItemDTO, SubmissionVersionSummaryDTO } from '@curvenote/common';
 import type { ISession } from '../session/types.js';
 import { getFromJournals } from '../utils/api.js';
@@ -51,6 +51,16 @@ async function output(submission: SubmissionsListItemDTO) {
   return lines.join('\n').replace(ANSI, '');
 }
 
+function session() {
+  const lines: string[] = [];
+  const log = { info: (line: string) => lines.push(line), error: vi.fn() };
+  return {
+    session: { isAnon: false, log } as unknown as ISession,
+    log,
+    text: () => lines.join('\n').replace(ANSI, ''),
+  };
+}
+
 describe('list', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -89,5 +99,59 @@ describe('list', () => {
     expect(text).toMatch(/Published\?\s+Yes/);
     expect(text).not.toContain('Publication Date');
     expect(text).toMatch(/Published Version Submitted\s+\d{2} \w{3}, \d{4}/);
+  });
+});
+
+describe('list --venue', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('checks the venue, then asks the server for its submissions only', async () => {
+    const { session: s, text } = session();
+    vi.mocked(getFromJournals)
+      .mockResolvedValueOnce({ name: 'scipy' })
+      .mockResolvedValueOnce({ items: [], links: { self: '' } });
+    await list(s, { venue: 'scipy' });
+    expect(vi.mocked(getFromJournals).mock.calls.map(([, path]) => path)).toEqual([
+      '/sites/scipy',
+      '/my/submissions/?site=scipy',
+    ]);
+    expect(text()).toContain('You have made 0 submissions to "scipy".');
+  });
+
+  it('URL-encodes the venue in the list request', async () => {
+    const { session: s } = session();
+    vi.mocked(getFromJournals)
+      .mockResolvedValueOnce({ name: 'a&b' })
+      .mockResolvedValueOnce({ items: [], links: { self: '' } });
+    await list(s, { venue: 'a&b' });
+    expect(getFromJournals).toHaveBeenLastCalledWith(s, '/my/submissions/?site=a%26b');
+  });
+
+  it('reports an unknown venue and makes no list request', async () => {
+    const { session: s, log } = session();
+    vi.mocked(getFromJournals).mockRejectedValueOnce(new Error('404'));
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('exit');
+    });
+    await expect(list(s, { venue: 'nope' })).rejects.toThrow('exit');
+    expect(process.exit).toHaveBeenCalledWith(1);
+    expect(log.error.mock.calls[0][0].replace(ANSI, '')).toContain('venue "nope" not found.');
+    expect(getFromJournals).toHaveBeenCalledTimes(1);
+    expect(getFromJournals).toHaveBeenCalledWith(s, '/sites/nope');
+  });
+
+  it('lists every submission without a site filter when no venue is given', async () => {
+    const { session: s, text } = session();
+    vi.mocked(getFromJournals).mockResolvedValueOnce({ items: [], links: { self: '' } });
+    await list(s, {});
+    expect(getFromJournals).toHaveBeenCalledTimes(1);
+    expect(getFromJournals).toHaveBeenCalledWith(s, '/my/submissions/');
+    expect(text()).toContain('You have no submissions.');
   });
 });

@@ -44,6 +44,8 @@ import {
   UserKey,
   Clock,
   Tags,
+  FileStack,
+  SearchCheck,
   type LucideIcon,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
@@ -185,8 +187,15 @@ function builtInIcon(name: string): LucideIcon {
       return UserPlus;
     case 'platform.pending-approval':
       return UserCheck;
+    case 'submission.overview':
     case 'layout-dashboard':
       return LayoutDashboard;
+    case 'submission.versions':
+    case 'file-stack':
+      return FileStack;
+    case 'submission.seo':
+    case 'search-check':
+      return SearchCheck;
     case 'square-library':
       return SquareLibrary;
     case 'admin.jobs':

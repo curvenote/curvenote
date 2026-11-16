@@ -9,7 +9,7 @@ vi.mock('react-router', async (importOriginal) => ({
   useLocation: () => ({ pathname: '/app/sites/north/submissions/sub-1', search: '', hash: '' }),
 }));
 
-import { DoiRegistrationState } from './DoiRegistrationState.js';
+import { DoiRegistrationState, RetryWithReadiness } from './DoiRegistrationState.js';
 import type { RegisterDoiFetcher } from './RegisterDoiFetcher.js';
 import type { DoiRegistrationView } from './types.js';
 
@@ -26,11 +26,62 @@ function render(registration: DoiRegistrationView, canRegister = true) {
       registration={registration}
       canRegister={canRegister}
       fetcher={fetcher}
+      retry={{ resolvesTo: 'https://north.example/dev-note', siteTitle: 'n.orth' }}
     />,
   );
 }
 
 const doi = '10.62329/abcd1234';
+
+describe('RetryWithReadiness', () => {
+  const summary = {
+    contentType: 'PREPRINT' as const,
+    title: 'A draft note',
+    date: '2026-10-01',
+    authors: [{ name: 'Count All Pebbles', type: null, decidedBy: null }],
+    hasAbstract: true,
+    citationCount: 0,
+  };
+  const details = { resolvesTo: 'https://north.example/dev-note', siteTitle: 'n.orth' };
+
+  it('opens the Register DOI dialog when an author still needs an answer', () => {
+    const html = renderToStaticMarkup(
+      <RetryWithReadiness
+        readiness={{
+          kind: 'ready',
+          prefix: '10.62329',
+          warnings: [],
+          summary,
+        }}
+        fetcher={fetcher}
+        {...details}
+      />,
+    );
+    expect(html).toContain('aria-haspopup="dialog"');
+    expect(html).toContain('Retry');
+    expect(html).not.toContain('name="formAction"');
+  });
+
+  it('retries in one click when nothing needs an answer', () => {
+    const html = renderToStaticMarkup(
+      <RetryWithReadiness
+        readiness={{
+          kind: 'ready',
+          prefix: '10.62329',
+          warnings: [],
+          summary: {
+            ...summary,
+            authors: [{ name: 'Count All Pebbles', type: 'ORGANIZATION', decidedBy: 'site' }],
+          },
+        }}
+        fetcher={fetcher}
+        {...details}
+      />,
+    );
+    expect(html).toContain('name="formAction"');
+    expect(html).not.toContain('aria-haspopup="dialog"');
+  });
+});
 
 describe('DoiRegistrationState', () => {
   it('shows a first attempt being sent', () => {
@@ -67,6 +118,27 @@ describe('DoiRegistrationState', () => {
     expect(html).toContain('value="register-doi"');
     expect(html).not.toContain('<details');
     expect(html).not.toContain('mailto:');
+  });
+
+  it('keeps Retry disabled while it is still checking whether an author needs an answer', () => {
+    const html = renderToStaticMarkup(
+      <DoiRegistrationState
+        registration={{
+          status: 'FAILED',
+          doi,
+          reason: { heading: 'Registration unsuccessful', summary: ['Try again.'] },
+        }}
+        canRegister
+        fetcher={fetcher}
+        retry={{
+          resolvesTo: 'https://north.example/dev-note',
+          siteTitle: 'n.orth',
+          readiness: new Promise(() => {}),
+        }}
+      />,
+    );
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>.*Retry<\/button>/);
+    expect(html).not.toContain('name="formAction"');
   });
 
   it('folds Crossref message under the summary', () => {
@@ -146,15 +218,39 @@ describe('DoiRegistrationState', () => {
   });
 
   it('shows a registered DOI as a link with no badge', () => {
-    const html = render({ status: 'REGISTERED', doi });
+    const html = render({ status: 'REGISTERED', doi, doiOrgPending: false });
     expect(html).toContain(`href="https://doi.org/${doi}"`);
     expect(html).not.toContain('Registered with a warning');
   });
 
   it('shows Crossref warning next to a registered DOI', () => {
-    const html = render({ status: 'REGISTERED', doi, warning: 'Added with conflict' });
+    const html = render({
+      status: 'REGISTERED',
+      doi,
+      warning: 'Added with conflict',
+      doiOrgPending: false,
+    });
     expect(html).toContain(`href="https://doi.org/${doi}"`);
     expect(html).toContain('Registered with a warning');
     expect(html).toContain('Crossref registered the DOI but reported: Added with conflict');
+  });
+
+  it('shows a disabled DOI link until doi.org knows it', () => {
+    const html = render({ status: 'REGISTERED', doi, doiOrgPending: true });
+    expect(html).toContain(doi);
+    expect(html).toContain('aria-disabled="true"');
+    expect(html).not.toContain('href=');
+  });
+
+  it('keeps Crossref warning while doi.org does not know the DOI yet', () => {
+    const html = render({
+      status: 'REGISTERED',
+      doi,
+      warning: 'Added with conflict',
+      doiOrgPending: true,
+    });
+    expect(html).toContain('aria-disabled="true"');
+    expect(html).not.toContain('href=');
+    expect(html).toContain('Registered with a warning');
   });
 });

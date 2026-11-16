@@ -19,7 +19,14 @@ export async function action(args: Route.ActionArgs) {
   const secret = appConfig.api.cron?.secret ?? '';
   const authHeader = args.request.headers.get('Authorization');
 
-  if (!secret || !verifyBearerSecret(authHeader, secret)) {
+  if (!secret) {
+    console.error('[cron/tick] refused: api.cron.secret is not set, so no scheduled job runs');
+    return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  if (!verifyBearerSecret(authHeader, secret)) {
+    console.error(
+      '[cron/tick] refused: the Bearer secret does not match api.cron.secret. If pg_cron sent it, use "Push secret from app-config" on System › Cron',
+    );
     return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

@@ -23,6 +23,7 @@ import { draftUploadVersionContains, mergeWorkContains } from './loaders/works/c
 import { uuidv7 } from 'uuidv7';
 import { KnownBuckets } from './storage/constants.server.js';
 import { Folder, StorageBackend } from './storage/index.js';
+import { deleteSubmissionAssets } from './submission-assets.server.js';
 import { getUserById, type SecureContext } from './context.server.js';
 
 export async function listAllSites(): Promise<SiteDBO[]> {
@@ -407,6 +408,7 @@ export async function dbCreateDraftWork(
   authors: string[],
   contains: WorkContents[],
   metadata?: Record<string, any>,
+  transaction?: Prisma.TransactionClient,
 ) {
   const date_created = new Date().toISOString();
   const prisma = await getPrismaClient();
@@ -417,7 +419,7 @@ export async function dbCreateDraftWork(
 
   const cdnKey = uuidv7();
 
-  return prisma.$transaction(async (tx) => {
+  const write = async (tx: Prisma.TransactionClient) => {
     // Create the work with files content type
     const newWork = await tx.work.create({
       data: {
@@ -491,6 +493,22 @@ export async function dbCreateDraftWork(
     });
 
     return newWork;
+  };
+  if (transaction) {
+    return write(transaction);
+  }
+  return prisma.$transaction(write);
+}
+
+type CreatedWork = { id: string; contains: string[]; versions: { id: string }[] };
+
+export async function trackWorkCreated(ctx: SecureContext, work: CreatedWork, source: string) {
+  await ctx.trackEvent(TrackEvent.WORK_CREATED, {
+    workId: work.id,
+    workVersionId: work.versions[0].id,
+    contains: work.contains,
+    isDraft: true,
+    source,
   });
 }
 
@@ -504,6 +522,7 @@ export async function dbCreateDraftFileWork(
   source: string = 'unknown',
   authors: string[] = [],
   versionMetadata: Record<string, any> = { checks: {} },
+  transaction?: Prisma.TransactionClient,
 ) {
   const newWork = await dbCreateDraftWork(
     ctx,
@@ -512,15 +531,12 @@ export async function dbCreateDraftFileWork(
     authors,
     [WorkContents.FILES], // This is a files work
     versionMetadata,
+    transaction,
   );
 
-  await ctx.trackEvent(TrackEvent.WORK_CREATED, {
-    workId: newWork.id,
-    workVersionId: newWork.versions[0].id,
-    contains: newWork.contains,
-    isDraft: true,
-    source,
-  });
+  if (!transaction) {
+    await trackWorkCreated(ctx, newWork, source);
+  }
 
   return newWork;
 }
@@ -945,6 +961,9 @@ export async function dangerouslyHardDeleteDraftSubmissionVersions(
     throw new Error('No draft versions found to delete');
   }
 
+  // Submissions left with no versions are deleted below; their own assets go after the commit.
+  let deletedSubmissionIds: string[] = [];
+
   // Delete in the correct order to handle foreign key constraints
   await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     // Delete draft submission versions first
@@ -955,15 +974,17 @@ export async function dangerouslyHardDeleteDraftSubmissionVersions(
       });
     }
 
-    await tx.submission.deleteMany({
-      where: {
-        work_id: workId,
-        site: { name: siteName },
-        versions: {
-          none: {}, // This checks if the submission has no versions
-        },
+    const emptySubmissions = {
+      work_id: workId,
+      site: { name: siteName },
+      versions: {
+        none: {}, // This checks if the submission has no versions
       },
-    });
+    } satisfies Prisma.SubmissionWhereInput;
+    deletedSubmissionIds = (
+      await tx.submission.findMany({ where: emptySubmissions, select: { id: true } })
+    ).map(({ id }) => id);
+    await tx.submission.deleteMany({ where: emptySubmissions });
 
     if (opts.deleteDraftWorkVersions) {
       // Delete draft work versions only if they are not referenced by any other submission versions
@@ -1002,5 +1023,16 @@ export async function dangerouslyHardDeleteDraftSubmissionVersions(
     // Delete files from CDN storage for draft work versions if requested
     // AND if the database transaction was successful
     await dangerouslyDeleteAllWorkVersionFiles(ctx, draftWorkVersions);
+  }
+
+  if (deletedSubmissionIds.length > 0) {
+    const backend = new StorageBackend(ctx, [KnownBuckets.prv, KnownBuckets.pub]);
+    for (const submissionId of deletedSubmissionIds) {
+      try {
+        await deleteSubmissionAssets(backend, submissionId);
+      } catch (error) {
+        console.error(`Error deleting the assets of submission ${submissionId}:`, error);
+      }
+    }
   }
 }

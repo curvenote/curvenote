@@ -9,7 +9,7 @@ import {
   type WorkVersionMetadata,
   type ChecksMetadataSection,
 } from '@curvenote/scms-server';
-import type { FileMetadataSection } from '@curvenote/scms-core';
+import type { FileMetadataSection, ServiceRunEntry } from '@curvenote/scms-core';
 import { GitBranch } from 'lucide-react';
 import {
   PageFrame,
@@ -30,13 +30,10 @@ import {
   ExtensionChecksAnalyticsEventKey,
   collectUniqueExtensionAnalyticsEventNames,
   filterExtensionsWithChecksEnabled,
+  getCheckRunSummaryByKind,
 } from '@curvenote/scms-core';
 import { dbGetLatestNonDraftWorkVersion, formatWorkVersionDTO } from './db.server';
 import { dbGetCheckServiceRunsByWorkVersionIds } from '../works.$workId/db.server';
-import {
-  getCheckRunSummaryByKind,
-  type ServiceRunEntry,
-} from '../works.$workId/checkServiceRunSummaries';
 import { extensions } from '../../../extensions/client';
 import { useClientCheckServices } from '../works.$workId/useClientCheckServices';
 import { extensions as serverExtensions } from '../../../extensions/server';

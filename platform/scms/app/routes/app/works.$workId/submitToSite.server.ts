@@ -5,6 +5,7 @@ import {
   isFormDraft,
   isUnfinishedVersionStatus,
   type FormTemplate,
+  type SiteSubmitScopeExtension,
 } from '@curvenote/scms-core';
 
 type UserWithScopes = Parameters<typeof userHasScope>[0];
@@ -232,6 +233,8 @@ export function canSiteAcceptNewSubmission(site: CategorizeSite): boolean {
 }
 
 export type SubmitToOffer = {
+  /** Extensions that may gate an external site through `getSiteSubmitScope`. */
+  extensions: SiteSubmitScopeExtension[];
   workSubmittedSiteIds: ReadonlySet<string>;
   refusesCentralSubmit: (siteName: string) => boolean;
   submitsThroughExtension: (siteName: string) => boolean;
@@ -242,7 +245,7 @@ export function isSiteAvailableForWorkSubmit(
   site: SubmitSiteWithCollections,
   offer: SubmitToOffer,
 ): boolean {
-  if (!userCanSubmitToSite(user, site)) {
+  if (!userCanSubmitToSite(user, site, offer.extensions)) {
     return false;
   }
   if (offer.refusesCentralSubmit(site.name) && !offer.submitsThroughExtension(site.name)) {

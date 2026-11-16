@@ -5,3 +5,6 @@ export * from './categorize.server.js';
 export * from './files.server.js';
 export * from './stepEntries.server.js';
 export * from './submit.server.js';
+export * from './workChecks.server.js';
+export * from './workFields.server.js';
+export * from './resume.server.js';

@@ -63,7 +63,9 @@ describe('toDeposit', () => {
       title: 'La Palma Seismicity 2021',
       subtitle: 'An analysis of earthquake swarms',
       date: '2022-10-11',
-      authors: expect.arrayContaining([{ name: 'Steve Purves', orcid: '0000-0002-0760-5497' }]),
+      authors: expect.arrayContaining([
+        { name: 'Steve Purves', orcid: '0000-0002-0760-5497', type: 'PERSON', decidedBy: 'orcid' },
+      ]),
       license: 'https://creativecommons.org/licenses/by-sa/4.0/',
       hasAbstract: true,
       citationCount: 1,
@@ -165,7 +167,7 @@ describe('toDeposit', () => {
     ]);
   });
 
-  it('registers a single-name person with a warning', () => {
+  it('builds the deposit, leaving an author the site has not answered untyped', () => {
     const { preprint, summary, issues } = mapPreprint(
       lapalmaSource({
         frontmatter: { ...lapalmaSource().frontmatter, authors: [{ name: 'NorthLabs' }] },
@@ -173,9 +175,23 @@ describe('toDeposit', () => {
       lapalmaOptions,
     );
     expect(preprint).toBeDefined();
-    expect(summary?.authors).toEqual([{ name: 'NorthLabs', orcid: undefined }]);
+    expect(summary?.authors).toEqual([
+      { name: 'NorthLabs', orcid: undefined, type: null, decidedBy: null },
+    ]);
     expect(issues.filter((i) => i.severity === 'blocking')).toEqual([]);
-    expect(issues.map((i) => i.code)).toContain('author_single_name');
+  });
+
+  it("uses the site's saved author types", () => {
+    const { summary } = mapPreprint(
+      lapalmaSource({
+        frontmatter: { ...lapalmaSource().frontmatter, authors: [{ name: 'NorthLabs' }] },
+        savedAuthors: [{ name: 'NorthLabs', normalizedName: 'northlabs', type: 'ORGANIZATION' }],
+      }),
+      lapalmaOptions,
+    );
+    expect(summary?.authors).toEqual([
+      { name: 'NorthLabs', type: 'ORGANIZATION', decidedBy: 'site' },
+    ]);
   });
 
   it('omits citations when there are none', () => {

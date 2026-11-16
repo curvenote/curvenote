@@ -617,6 +617,175 @@ describe('deleteSiteTag', () => {
   });
 });
 
+describe('submission listings', () => {
+  let testData: TestData;
+
+  beforeEach(async () => {
+    testData = await createTestData('ADMIN' as SiteRole);
+    await publishExistingSubmission(testData);
+  });
+
+  test('each item carries its submission tags, ordered by label', async () => {
+    for (const label of ['Tutorial', 'Blog Post']) {
+      await sites.tags.assignTagToSubmission({
+        siteId: testData.siteId,
+        submissionId: testData.submissionId,
+        userId: testData.userId,
+        input: { label },
+      });
+    }
+
+    const listing = await sites.submissions.list(testData.context as never, []);
+
+    expect(listing.items[0].submission_tags).toEqual([
+      { name: 'blog-post', label: 'Blog Post' },
+      { name: 'tutorial', label: 'Tutorial' },
+    ]);
+  });
+
+  test('an untagged submission has an empty list', async () => {
+    const listing = await sites.submissions.list(testData.context as never, []);
+
+    expect(listing.items[0].submission_tags).toEqual([]);
+  });
+});
+
+describe('setSubmissionTags', () => {
+  let testData: TestData;
+
+  beforeEach(async () => {
+    testData = await createTestData('ADMIN' as SiteRole);
+  });
+
+  function setTags(labels: string[]) {
+    return sites.tags.setSubmissionTags({
+      siteId: testData.siteId,
+      submissionId: testData.submissionId,
+      userId: testData.userId,
+      labels,
+    });
+  }
+
+  async function countTagActivity() {
+    const prisma = await getPrismaClient();
+    return prisma.activity.count({
+      where: { submission_id: testData.submissionId, activity_type: 'SUBMISSION_TAGS_CHANGE' },
+    });
+  }
+
+  test('assigns an existing catalog tag and creates a missing one', async () => {
+    await sites.tags.createSiteTag({ siteId: testData.siteId, label: 'Blog Post' });
+
+    const { tags, changes } = await setTags(['Blog Post', 'Tutorial']);
+
+    expect(tags.map((t) => t.name)).toEqual(['blog-post', 'tutorial']);
+    expect(changes).toHaveLength(2);
+    expect((await sites.tags.dbListSiteTags(testData.siteId)).map((t) => t.name)).toEqual([
+      'blog-post',
+      'tutorial',
+    ]);
+    expect(await countTagActivity()).toBe(2);
+  });
+
+  test('replaces the list, matching labels by derived name', async () => {
+    await setTags(['Blog Post', 'Tutorial']);
+
+    const { tags, changes } = await setTags(['tutorial']);
+
+    expect(tags).toMatchObject([{ name: 'tutorial', label: 'Tutorial' }]);
+    expect(changes).toMatchObject([{ action: 'removed', tag: { name: 'blog-post' } }]);
+  });
+
+  test('two labels with the same derived name assign one tag', async () => {
+    const { tags, changes } = await setTags(['Tutorial', 'tutorial']);
+
+    expect(tags).toMatchObject([{ name: 'tutorial', label: 'Tutorial' }]);
+    expect(changes).toHaveLength(1);
+  });
+
+  test('an empty list removes every tag', async () => {
+    await setTags(['Blog Post', 'Tutorial']);
+
+    const { tags } = await setTags([]);
+
+    expect(tags).toEqual([]);
+  });
+
+  test('the same list again changes nothing and writes no activity', async () => {
+    await setTags(['Blog Post']);
+
+    const { changes } = await setTags(['Blog Post']);
+
+    expect(changes).toEqual([]);
+    expect(await countTagActivity()).toBe(1);
+  });
+
+  test('each change is one activity naming the tag and the action', async () => {
+    await setTags(['Blog Post']);
+
+    await setTags(['Tutorial']);
+
+    const prisma = await getPrismaClient();
+    const activities = await prisma.activity.findMany({
+      where: { submission_id: testData.submissionId, activity_type: 'SUBMISSION_TAGS_CHANGE' },
+      select: { data: true },
+    });
+    expect(activities.map((a) => a.data)).toEqual(
+      expect.arrayContaining([
+        { action: 'added', tag: expect.objectContaining({ name: 'blog-post' }) },
+        { action: 'added', tag: expect.objectContaining({ name: 'tutorial' }) },
+        { action: 'removed', tag: expect.objectContaining({ name: 'blog-post' }) },
+      ]),
+    );
+    expect(activities).toHaveLength(3);
+  });
+
+  test('two concurrent runs with the same new label assign it once', async () => {
+    await Promise.all([setTags(['Tutorial']), setTags(['Tutorial'])]);
+
+    const assigned = await sites.tags.dbListTagsForSubmission(testData.submissionId);
+    expect(assigned.map((t) => t.name)).toEqual(['tutorial']);
+    expect(await countTagActivity()).toBe(1);
+  });
+
+  test('two concurrent runs dropping the same tag write one removal', async () => {
+    await setTags(['Blog Post', 'Tutorial']);
+
+    await Promise.all([setTags(['Tutorial']), setTags(['Tutorial'])]);
+
+    const assigned = await sites.tags.dbListTagsForSubmission(testData.submissionId);
+    expect(assigned.map((t) => t.name)).toEqual(['tutorial']);
+    expect(await countTagActivity()).toBe(3);
+  });
+
+  test('the same list again leaves the submission date_modified as it was', async () => {
+    await setTags(['Blog Post']);
+    const prisma = await getPrismaClient();
+    const read = () =>
+      prisma.submission.findUniqueOrThrow({
+        where: { id: testData.submissionId },
+        select: { date_modified: true },
+      });
+    const before = await read();
+
+    await setTags(['Blog Post']);
+
+    expect(await read()).toEqual(before);
+  });
+
+  test('an invalid label rejects before any tag changes', async () => {
+    await setTags(['Blog Post']);
+
+    await expect(setTags(['Tutorial', 'ab'])).rejects.toMatchObject({
+      status: 400,
+      statusText: 'tag "ab" is too short: a tag needs at least 3 letters or digits',
+    });
+
+    const assigned = await sites.tags.dbListTagsForSubmission(testData.submissionId);
+    expect(assigned.map((t) => t.name)).toEqual(['blog-post']);
+  });
+});
+
 async function publishExistingSubmission(testData: TestData, svTags: string[] = []): Promise<void> {
   const prisma = await getPrismaClient();
   const now = new Date().toISOString();

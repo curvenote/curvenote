@@ -140,7 +140,9 @@ function generateWorkVersions(
   return { versions, submissionVersionEntries };
 }
 
-type SeedSubmissionVersionStatus = 'DRAFT' | 'PENDING' | 'PUBLISHED';
+// A state of the site's workflow (SIMPLE: PENDING, REJECTED, PUBLISHED, UNPUBLISHED, RETRACTED),
+// or DRAFT for a submission not yet sent.
+type SeedSubmissionVersionStatus = string;
 
 function resolveExplicitSubmissionVersions(
   work: {
@@ -615,6 +617,41 @@ export async function seedBySites(
         },
       });
       console.log(`   ✓ Created form "Article" for scipy`);
+    }
+
+    // Forms the site file declares next to its works: { name, title, description, kind?, collections? }.
+    for (const form of item.forms ?? []) {
+      const kind =
+        siteData.submissionKinds.find((k: { name: string }) => k.name === form.kind) ??
+        siteData.submissionKinds.find((k: { default: boolean }) => k.default) ??
+        siteData.submissionKinds[0];
+      const formId = form.id ?? uuid();
+      await prisma.submissionForm.create({
+        data: {
+          id: formId,
+          date_created: startDateString,
+          date_modified: startDateString,
+          name: form.name,
+          site_id: siteData.id,
+          kind_id: kind.id,
+          data: { title: form.title, description: form.description },
+        },
+      });
+      // A form with no collections named goes in the site's first; a site with none links none.
+      const formCollections = form.collections
+        ? collections.filter((c) => form.collections.includes(c.name))
+        : collections.slice(0, 1);
+      if (formCollections.length > 0)
+        await prisma.collectionsInForms.createMany({
+          data: formCollections.map((c) => ({
+            id: uuid(),
+            date_created: startDateString,
+            date_modified: startDateString,
+            collection_id: c.id,
+            form_id: formId,
+          })),
+        });
+      console.log(`   ✓ Created form "${form.name}"`);
     }
 
     console.log(`   📝 Creating submissions and activities...`);

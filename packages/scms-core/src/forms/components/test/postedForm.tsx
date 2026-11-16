@@ -9,15 +9,22 @@ class NoResizeObserver {
   disconnect() {}
 }
 
-function labelReading(form: HTMLFormElement, text: string): HTMLLabelElement {
-  const label = [...form.querySelectorAll('label')].find((item) => item.textContent === text);
+function clickTarget(form: HTMLFormElement, text: string): HTMLElement {
+  const label = [...form.querySelectorAll<HTMLElement>('label, button')].find(
+    (item) => item.textContent === text,
+  );
   if (!label) {
-    throw new Error(`No label reads "${text}"`);
+    throw new Error(`No label or button reads "${text}"`);
   }
   return label;
 }
 
-export async function postedForm(element: ReactElement, clickLabel?: string): Promise<FormData> {
+type RenderedForm = { posted: FormData; form: HTMLFormElement };
+
+export async function renderedForm(
+  element: ReactElement,
+  clickLabel?: string,
+): Promise<RenderedForm> {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('ResizeObserver', NoResizeObserver);
   const form = document.createElement('form');
@@ -26,12 +33,17 @@ export async function postedForm(element: ReactElement, clickLabel?: string): Pr
   try {
     await act(async () => root.render(element));
     if (clickLabel) {
-      await act(async () => labelReading(form, clickLabel).click());
+      await act(async () => clickTarget(form, clickLabel).click());
     }
-    return new FormData(form);
+    return { posted: new FormData(form), form: form.cloneNode(true) as HTMLFormElement };
   } finally {
     act(() => root.unmount());
     form.remove();
     vi.unstubAllGlobals();
   }
+}
+
+export async function postedForm(element: ReactElement, clickLabel?: string): Promise<FormData> {
+  const { posted } = await renderedForm(element, clickLabel);
+  return posted;
 }

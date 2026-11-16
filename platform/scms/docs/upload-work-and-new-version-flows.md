@@ -155,9 +155,6 @@ sequenceDiagram
 6. **Activity**  
    `dbCreateDraftWorkVersion` creates one activity with `ActivityType.WORK_VERSION_ADDED` in the same transaction.
 
-7. **Delete draft (from dialog)**  
-   If the user deletes the draft from the dialog, the action handles `delete-draft` (or `delete-all-drafts` with same intent) and calls [`dbDeleteDraftVersionOnWork`](../app/routes/app/works.$workId/db.server.ts), which removes the latest version only if it is a draft with no submission versions, and deletes its storage files.
-
 ---
 
 ## Code locations reference
@@ -184,8 +181,8 @@ Paths are relative to the repository root.
 | Purpose | Location |
 |--------|----------|
 | Work details page, "Create new version" button, resume dialog wiring | [works.$workId.details/route.tsx](../app/routes/app/works.$workId.details/route.tsx) |
-| Work route action: get-drafts-for-work, create-new-version, delete-draft | [works.$workId/route.tsx](../app/routes/app/works.$workId/route.tsx) |
-| Get versions for work; delete draft version on work | [works.$workId/db.server.ts](../app/routes/app/works.$workId/db.server.ts) |
+| Work route action: get-drafts-for-work, create-new-version | [works.$workId/route.tsx](../app/routes/app/works.$workId/route.tsx) |
+| Get versions for work | [works.$workId/db.server.ts](../app/routes/app/works.$workId/db.server.ts) |
 | Create new draft version on existing work | [scms-server db.server.ts](../../../packages/scms-server/src/backend/db.server.ts) (`dbCreateDraftWorkVersion`) |
 
 ### Shared
@@ -204,4 +201,3 @@ Paths are relative to the repository root.
 | `delete-draft` | `POST /app/works` | Delete a draft work (My Works). |
 | `get-drafts-for-work` | `POST /app/works/:workId` | List draft versions for this work (at most latest). |
 | `create-new-version` | `POST /app/works/:workId` | Create new draft version on this work. |
-| `delete-draft` | `POST /app/works/:workId` | Delete latest draft version on this work (Work Details dialog). |

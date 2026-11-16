@@ -1,5 +1,18 @@
 # @curvenote/check-implementations
 
+## 0.19.0
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - `@curvenote/check-definitions` defines five more checks a venue's kind can list: `title-exists`, `authors-corresponding-phone`, `funding-exists`, `license-exists` and `competing-interests-exist`. It exports plain-field validators for them and for `abstract-exists` (`validateTitleExists`, `validateAbstractExists`, `validateFundingExists`, `validateLicenseExists`, `validateCompetingInterestsExist`, `validateCorrespondingAuthorPhone`), plus `correspondingAuthor`, which picks the author marked corresponding, else the first author with an email. `authors-corresponding` now fails when the author marked corresponding has no email, instead of passing on another author's email.
+
+  `@curvenote/check-implementations` runs the five new checks in `curvenote check` from the project's MyST frontmatter; `competing-interests-exist` also finds a `competing_interests` part in the document, the way `abstract-exists` finds the abstract.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - `@curvenote/check-definitions` exports `validateAuthorsExist`, `validateCorrespondingAuthor` and `validateAuthorsHaveAffiliations`, which run the three author checks on a list of authors without a MyST session, so the server can run the same checks the CLI runs. It also exports the `pass`, `fail` and `error` result helpers. `curvenote check` runs its author checks through these validators, with the same results as before.
+
+- Updated dependencies:
+  - @curvenote/check-definitions@0.19.0
+
 ## 0.18.2
 
 ### Patch Changes

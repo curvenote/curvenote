@@ -6,7 +6,7 @@ import { scopes } from '@curvenote/scms-core';
 import { crossrefCredentialsFromConfig } from '../../backend/crossref/client.server.js';
 import { getSiteWithAppData } from '../../backend/db.server.js';
 import { configureCustom } from '../../backend/doi/configure.server.js';
-import { lookupSiteJournal } from '../../backend/doi/journal.lookup.server.js';
+import { searchSiteJournals } from '../../backend/doi/journal.search.server.js';
 import { removeJournal, updateJournal } from '../../backend/doi/journal.server.js';
 import { updateKindMapping } from '../../backend/doi/kinds.server.js';
 import { bindRole } from '../../backend/doi/role.server.js';
@@ -31,7 +31,7 @@ vi.mock('../../backend/doi/journal.server.js', () => ({
   updateJournal: vi.fn(),
   removeJournal: vi.fn(),
 }));
-vi.mock('../../backend/doi/journal.lookup.server.js', () => ({ lookupSiteJournal: vi.fn() }));
+vi.mock('../../backend/doi/journal.search.server.js', () => ({ searchSiteJournals: vi.fn() }));
 vi.mock('../../backend/doi/role.server.js', () => ({
   bindRole: vi.fn(),
   unlinkRole: vi.fn(),
@@ -205,26 +205,23 @@ describe('runDoiIntent', () => {
     expect(result.data).toEqual({ error: 'Enter the journal title.', field: 'title' });
   });
 
-  it('answers a lookup with the journal Crossref has', async () => {
-    const found = {
-      title: 'Elemental Microscopy',
-      doi: '10.69761/EM',
-      issnElectronic: null,
-      issnPrint: null,
-    };
-    vi.mocked(lookupSiteJournal).mockResolvedValue({ ok: true, config: null, found });
-    const result = await runDoiIntent(ctx, form({ intent: 'lookup-journal', doi: '10.69761/EM' }));
-    expect(result).toEqual({ found });
-    expect(vi.mocked(lookupSiteJournal).mock.calls[0][1]).toEqual({
+  it('answers a search with the journals Crossref matches', async () => {
+    const matches = [
+      {
+        title: 'OpenNotes: Journal of Small Open Research Notes',
+        doi: '10.62329/ntcn7423',
+        issnElectronic: null,
+        issnPrint: null,
+        takenByOtherSite: false,
+      },
+    ];
+    vi.mocked(searchSiteJournals).mockResolvedValue({ ok: true, config: null, matches });
+    const result = await runDoiIntent(ctx, form({ intent: 'search-journal', query: 'OpenNotes' }));
+    expect(result).toEqual({ matches });
+    expect(vi.mocked(searchSiteJournals).mock.calls[0][1]).toEqual({
       siteId: ctx.site.id,
-      doi: '10.69761/EM',
+      query: 'OpenNotes',
     });
-  });
-
-  it('answers a lookup Crossref has no journal for', async () => {
-    vi.mocked(lookupSiteJournal).mockResolvedValue({ ok: true, config: null, found: null });
-    const result = await runDoiIntent(ctx, form({ intent: 'lookup-journal', doi: '10.69761/EM' }));
-    expect(result).toEqual({ found: null });
   });
 
   it('removes the journal', async () => {

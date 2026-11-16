@@ -33,8 +33,9 @@ console.log('🌱 Starting database seed...\n');
 
 async function main() {
   console.log('📂 Loading seed data files...');
+  // SEED_DATA_DIR: another folder of site overlays, such as the UI smoke test's (tests/ui/seed).
   const data: { site: any; works: any[] }[] = await loadAllJsonFilesFromDir(
-    path.join(__dirname, 'data'),
+    process.env.SEED_DATA_DIR ?? path.join(__dirname, 'data'),
   );
   console.log(`   ✓ Loaded ${data.length} site data file(s)\n`);
 

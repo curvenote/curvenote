@@ -52,6 +52,15 @@ describe('addDoiRecord', () => {
     });
   });
 
+  it("names the network failure's system code when the host can't be reached", async () => {
+    const cause = { code: 'ENOTFOUND' };
+    const fetch = fakeFetch(new TypeError('fetch failed', { cause }));
+    expect(await addDoiRecord(service, record, { fetch })).toEqual({
+      state: 'retry',
+      reason: 'DOI service request failed: TypeError (ENOTFOUND)',
+    });
+  });
+
   it.each([400, 404])('answers rejected on a %s', async (status) => {
     const fetch = fakeFetch({ status, body: 'nope' });
     expect(await addDoiRecord(service, record, { fetch })).toEqual({

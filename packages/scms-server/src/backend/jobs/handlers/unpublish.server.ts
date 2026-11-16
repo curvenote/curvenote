@@ -12,6 +12,10 @@ import type { Context } from '../../context.server.js';
 import { $updateSubmissionVersion } from '../../db.server.js';
 import { SlackEventType } from '../../services/slack.server.js';
 import { getPrismaClient } from '../../prisma.server.js';
+import {
+  removeSubmissionAssetsFromPublic,
+  submissionHasPublishedVersion,
+} from '../../submission-assets.server.js';
 import { createFolder } from '../../storage/folder.server.js';
 import { assertLiveDoiAllowsUnpublish } from '../liveDoi.server.js';
 
@@ -198,6 +202,32 @@ export async function unpublishHandler(
     throw httpError(422, message, { message, error, submission_version_id });
   }
   const prisma = await getPrismaClient();
+
+  // The submission's assets (sub/<submissionId>/) leave the public bucket with its last
+  // published version. Counting after this version's status is written means that of two
+  // unpublished at once, whichever finishes last sees none left.
+  const { submission_id } = await prisma.submissionVersion.findUniqueOrThrow({
+    where: { id: submission_version_id },
+    select: { submission_id: true },
+  });
+  if (!(await submissionHasPublishedVersion(submission_id))) {
+    try {
+      const removed = await removeSubmissionAssetsFromPublic(storageBackend, submission_id);
+      results = { ...results, submission_assets_removed: removed };
+    } catch (error) {
+      console.warn('[unpublishHandler] removing submission assets from pub failed', {
+        job_id: data.id,
+        submission_id,
+        error,
+      });
+      return dbUpdateJob(jobId, {
+        status: JobStatus.FAILED,
+        message: 'Error removing the submission’s assets from the public bucket',
+        results,
+      });
+    }
+  }
+
   const sv = await prisma.submissionVersion.findFirst({
     where: { id: submission_version_id },
     select: {

@@ -31,11 +31,13 @@ const filesStepSchema = z.strictObject({
 const questionOptionSchema = z.strictObject({
   id: z.string().min(1),
   label: z.string().min(1),
+  stop: z.string().min(1).optional(),
 });
 
 const questionSchema = z.strictObject({
   id: z.string().min(1),
   title: z.string().min(1),
+  display: z.enum(['radio', 'select']).optional(),
   options: z
     .array(questionOptionSchema)
     .min(2)
@@ -50,6 +52,17 @@ const questionsStepSchema = z.strictObject({
   questions: z.array(questionSchema).min(1),
 });
 
+const checksStepSchema = z.strictObject({
+  type: z.literal('checks'),
+  title: z.string().min(1),
+  licenses: z
+    .array(questionOptionSchema.omit({ stop: true }))
+    .min(1)
+    .optional(),
+  noFunding: z.string().min(1).optional(),
+  noCompetingInterests: z.string().min(1).optional(),
+});
+
 const statementsStepSchema = z.strictObject({
   type: z.literal('statements'),
   title: z.string().min(1),
@@ -61,6 +74,7 @@ const formStepSchema = z.discriminatedUnion('type', [
   filesStepSchema,
   questionsStepSchema,
   statementsStepSchema,
+  checksStepSchema,
   previewStepSchema,
 ]);
 
@@ -105,6 +119,13 @@ export type FilesStepConfig = Extract<FormStep, { type: 'files' }>;
 export type QuestionsStepConfig = Extract<FormStep, { type: 'questions' }>;
 
 export type StatementsStepConfig = Extract<FormStep, { type: 'statements' }>;
+
+type ChecksStepConfig = Extract<FormStep, { type: 'checks' }>;
+
+export type ChecksChoices = Pick<
+  ChecksStepConfig,
+  'licenses' | 'noFunding' | 'noCompetingInterests'
+>;
 
 export type FormTemplateRegistration = {
   templates: FormTemplate[];

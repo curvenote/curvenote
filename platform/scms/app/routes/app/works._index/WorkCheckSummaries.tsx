@@ -1,8 +1,7 @@
 import { Link } from 'react-router';
 import type { ComponentType } from 'react';
-import type { ClientExtensionCheckService } from '@curvenote/scms-core';
+import type { ClientExtensionCheckService, ServiceRunEntry } from '@curvenote/scms-core';
 import { formatDate, getCheckServiceRunServiceData, ui } from '@curvenote/scms-core';
-import type { ServiceRunEntry } from '../works.$workId/checkServiceRunSummaries';
 
 type WorkListSummaryComponentProps = {
   metadata: any;

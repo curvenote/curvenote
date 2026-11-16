@@ -65,6 +65,7 @@ export const loader = async (args: LoaderFunctionArgs) => {
     const canUpload = userHasScope(ctx.user, scopes.app.works.upload);
     const userScopes = Array.from(getUserScopesSet(ctx.user));
     const hasChecksFeature = userScopes.includes(scopes.app.works.checks.feature);
+    const hasArchiveFeature = userHasScope(ctx.user, scopes.app.works.archive.feature);
     const extensionConfigs = Object.fromEntries(
       Object.entries(getEnabledExtensionConfigs(ctx.$config)).map(([key, value]) => [
         key,
@@ -80,6 +81,7 @@ export const loader = async (args: LoaderFunctionArgs) => {
       workflows,
       canUpload,
       hasChecksFeature,
+      hasArchiveFeature,
       createWorkOptions,
       stringReplacements,
     };
@@ -242,6 +244,7 @@ export default function MyWorks({ loaderData }: Route.ComponentProps) {
     error,
     canUpload,
     hasChecksFeature,
+    hasArchiveFeature,
     createWorkOptions,
     stringReplacements,
   } = loaderData;
@@ -266,6 +269,7 @@ export default function MyWorks({ loaderData }: Route.ComponentProps) {
           workflows={workflows}
           checkServices={checkServices}
           hasChecksFeature={hasChecksFeature ?? false}
+          hasArchiveFeature={hasArchiveFeature ?? false}
         />
       )}
     </div>

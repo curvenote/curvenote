@@ -1,5 +1,24 @@
 # curvenote
 
+## 0.19.0
+
+### Minor Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - `curvenote submit` and `curvenote works register` take `--submission-tags "Blog Post,Tutorial"` to set a submission's tags (site admins only), and `curvenote submission list` shows them and filters with `--submission-tag blog-post`. The API gains `PUT /sites/:site/submissions/:id/tags`, and submission listings return `submission_tags`. `--tags` still sets the version tags.
+
+### Patch Changes
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Drop the unused `@google-cloud/storage` dependency, which pulled node-forge in through google-p12-pem.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - `curvenote submission list --venue <site>` asks the server for that venue's submissions only, instead of downloading all of your submissions and filtering them in the CLI.
+
+- Updated dependencies:
+  - @curvenote/check-definitions@0.19.0
+  - @curvenote/check-implementations@0.19.0
+  - @curvenote/common@0.12.0
+  - @curvenote/ext-template@0.9.1
+  - @curvenote/cli-plugin@0.19.0
+
 ## 0.18.2
 
 ### Patch Changes

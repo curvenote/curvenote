@@ -46,16 +46,17 @@ function render() {
 }
 
 describe('PreviewStep', () => {
-  it('shows the work version being submitted, numbered among the finished versions', () => {
+  it('opens with the title and authors of the work version being submitted', () => {
     useRouteLoaderData.mockReturnValue({ versions });
     const html = render();
-    expect(html).toContain('Work · v2');
     expect(html).toContain('A careful note-taking strategy for small garden projects');
+    expect(html).toContain('María López');
+    expect(html).not.toContain('Work · v');
   });
 
-  it('shows no work card outside the work layout', () => {
+  it('shows no work title outside the work layout', () => {
     useRouteLoaderData.mockReturnValue(undefined);
-    expect(render()).not.toContain('Work · v');
+    expect(render()).not.toContain('A careful note-taking strategy');
   });
 
   it('shows each earlier step with a link to edit it', () => {

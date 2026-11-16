@@ -122,3 +122,22 @@ model SiteDoiContainer {
   issn_print      String?
   crossref_known  Boolean @default(false)
 }
+
+/// How a Site registers an author without an ORCID, answered in the Register DOI dialog and saved
+/// under the name as written. One row per spelling; `normalized_name` groups spellings that differ
+/// only in case, spaces or punctuation ("n.orth", "n orth"). A source `collaboration: true` wins.
+model SiteDoiAuthor {
+  id              String @id
+  date_created    String
+  date_modified   String
+  site            Site   @relation(fields: [site_id], references: [id])
+  site_id         String
+  name            String
+  /// The name lowercased, letters and digits only.
+  normalized_name String
+  /// PERSON | ORGANIZATION (constants in scms-core)
+  type            String
+
+  @@unique([site_id, name])
+  @@index([site_id, normalized_name])
+}

@@ -9,8 +9,9 @@ export async function dbGetDomains(siteId: string): Promise<Domain[]> {
   return prisma.domain.findMany({ where: { site_id: siteId } });
 }
 
+/** Adds a domain to the site, unsetting the site's current default first when this one is the default. */
 export async function dbCreateDomain(
-  site_name: string,
+  siteId: string,
   hostname: string,
   is_default: boolean,
 ): Promise<void> {
@@ -20,7 +21,7 @@ export async function dbCreateDomain(
     if (is_default) {
       await tx.domain.updateMany({
         where: {
-          site: { name: site_name },
+          site_id: siteId,
           default: true,
         },
         data: {
@@ -34,7 +35,7 @@ export async function dbCreateDomain(
       data: {
         id: uuidv7(),
         hostname,
-        site: { connect: { name: site_name } },
+        site: { connect: { id: siteId } },
         default: is_default,
         date_created: timestamp,
         date_modified: timestamp,
@@ -44,36 +45,37 @@ export async function dbCreateDomain(
   });
 }
 
-export async function dbDeleteDomain(domainId: string): Promise<void> {
+/** Deletes one of the site's domains. Returns false when the site has no domain with that id. */
+export async function dbDeleteDomain(siteId: string, domainId: string): Promise<boolean> {
   const prisma = await getPrismaClient();
 
-  // First check if the domain is set as default
-  const domain = await prisma.domain.findUnique({
-    where: { id: domainId },
+  const domain = await prisma.domain.findFirst({
+    where: { id: domainId, site_id: siteId },
   });
+  if (!domain) return false;
 
-  if (domain?.default) {
+  if (domain.default) {
     throw new Error('Cannot delete default domain');
   }
 
   await prisma.domain.delete({
-    where: { id: domainId },
+    where: { id: domain.id },
     select: { id: true },
   });
+  return true;
 }
 
-export async function dbSetDefaultDomain(domainId: string): Promise<void> {
+/** Makes one of the site's domains its default. Returns false when the site has no domain with that id. */
+export async function dbSetDefaultDomain(siteId: string, domainId: string): Promise<boolean> {
   const prisma = await getPrismaClient();
 
-  await prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async (tx) => {
     // Get the domain we're setting as default
-    const domain = await tx.domain.findUnique({
-      where: { id: domainId },
+    const domain = await tx.domain.findFirst({
+      where: { id: domainId, site_id: siteId },
     });
 
-    if (!domain) {
-      throw new Error('Domain not found');
-    }
+    if (!domain) return false;
 
     // Unset any existing default domain for this site
     await tx.domain.updateMany({
@@ -88,9 +90,10 @@ export async function dbSetDefaultDomain(domainId: string): Promise<void> {
 
     // Set the new default domain
     await tx.domain.update({
-      where: { id: domainId },
+      where: { id: domain.id },
       data: { default: true, date_modified: new Date().toISOString() },
       select: { id: true },
     });
+    return true;
   });
 }

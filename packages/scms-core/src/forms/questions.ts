@@ -21,6 +21,12 @@ export function postedQuestionAnswers(step: QuestionsStepConfig, form: FormData)
   return answers;
 }
 
+export function stoppedQuestion(step: QuestionsStepConfig, answers: QuestionAnswers) {
+  return step.questions.find(({ id, options }) =>
+    options.some((option) => option.id === answers[id] && option.stop),
+  );
+}
+
 export function checkQuestionAnswers(
   step: QuestionsStepConfig,
   posted: QuestionAnswers,
@@ -31,6 +37,10 @@ export function checkQuestionAnswers(
   );
   if (unknown) {
     return { ok: false, message: `Unknown answer for "${unknown.title}"` };
+  }
+  const stopped = stoppedQuestion(step, posted);
+  if (complete && stopped) {
+    return { ok: false, message: `Change your answer to "${stopped.title}" to continue` };
   }
   const unanswered = step.questions.find(({ id }) => !posted[id]);
   if (complete && unanswered) {

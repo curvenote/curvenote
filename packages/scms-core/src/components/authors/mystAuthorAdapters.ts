@@ -3,6 +3,8 @@ import type { Affiliation, Author } from './types.js';
 
 type MystRecord = Record<string, unknown>;
 
+export const AUTHOR_METADATA_FIELD = 'authorMetadata';
+
 export type AuthorFieldMetadata = {
   authors: Author[];
   affiliations: Affiliation[];

@@ -212,6 +212,12 @@ export async function action(args: Route.ActionArgs) {
   siteConfig.private = secure;
   siteConfig.external = external;
   siteConfig.restricted = true;
+  if (secure) {
+    siteConfig.default_workflow = 'PRIVATE';
+    collections?.forEach((collection) => {
+      collection.workflow = 'PRIVATE';
+    });
+  }
 
   const response = await sites.dbCreateSite(ctx, {
     hostname,

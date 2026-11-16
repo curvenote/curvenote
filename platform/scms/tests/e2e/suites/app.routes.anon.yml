@@ -1,0 +1,170 @@
+# App routes with no other sweep case, as: Anonymous. Generated from a probe of each route, then reviewed.
+# 500s from an empty-body POST and the MyST package's external fetch are left out.
+title: App routes with no other sweep case (Anonymous)
+system_role: ANON
+cases:
+  - title: GET /app/resources/csp-report
+    url: /app/resources/csp-report
+    status: 405
+  - title: GET /*
+    url: /x-unknown-path
+    status: 200
+  - title: POST /*
+    url: /x-unknown-path
+    method: POST
+    body: {}
+    status: 404
+  - title: GET /awaiting-approval
+    url: /awaiting-approval
+    status: 302
+    location: /login
+  - title: GET /login/
+    url: /login
+    status: 200
+  - title: GET /auth
+    url: /auth
+    status: 302
+    location: /404
+  - title: GET /new-account/pending
+    url: /new-account/pending
+    status: 302
+    location: /login
+  - title: POST /new-account/pending
+    url: /new-account/pending
+    method: POST
+    body: {}
+    status: 302
+    location: /login
+  - title: GET /new-account/check-accounts-linked
+    url: /new-account/check-accounts-linked
+    status: 302
+    location: /login
+  - title: GET /unsubscribe
+    url: /unsubscribe
+    status: 200
+  - title: GET /app/search/users
+    url: /app/search/users
+    status: 405
+  - title: POST /app/search/users
+    url: /app/search/users
+    method: POST
+    body: {}
+    status: 302
+    location: /login
+  - title: GET /app/system/services
+    url: /app/system/services
+    status: 302
+    location: /login
+  - title: POST /app/system/services
+    url: /app/system/services
+    method: POST
+    body: {}
+    status: 302
+    location: /login
+  - title: GET /app/system/jobs
+    url: /app/system/jobs
+    status: 302
+    location: /login
+  - title: POST /app/system/jobs
+    url: /app/system/jobs
+    method: POST
+    body: {}
+    status: 302
+    location: /login
+  - title: GET /app/system/cron
+    url: /app/system/cron
+    status: 302
+    location: /login
+  - title: POST /app/system/cron
+    url: /app/system/cron
+    method: POST
+    body: {}
+    status: 302
+    location: /login
+  - title: GET /app/system/analytics-dashboards
+    url: /app/system/analytics-dashboards
+    status: 302
+    location: /login
+  - title: POST /app/system/analytics-dashboards
+    url: /app/system/analytics-dashboards
+    method: POST
+    body: {}
+    status: 302
+    location: /login
+  - title: GET /app/system/csp-reports
+    url: /app/system/csp-reports
+    status: 302
+    location: /login
+  - title: POST /app/system/csp-reports
+    url: /app/system/csp-reports
+    method: POST
+    body: {}
+    status: 302
+    location: /login
+  - title: GET /app/platform/analytics
+    url: /app/platform/analytics
+    status: 302
+    location: /login
+  - title: GET /app/works/new
+    url: /app/works/new
+    status: 302
+    location: /login
+  - title: GET /app/works/new/site/:siteName
+    url: /app/works/new/site/science
+    status: 302
+    location: /login
+  - title: POST /app/works/new/site/:siteName
+    url: /app/works/new/site/science
+    method: POST
+    body: {}
+    status: 302
+    location: /login
+  - title: GET /app/works/drafts
+    url: /app/works/drafts
+    status: 302
+    location: /login
+  - title: GET /app/works/:workId/versions
+    url: /app/works/9235b6bf-ccea-4a3d-9bd0-ef27730eb20a/versions
+    status: 401
+  - title: GET /app/works/:workId/versions/:workVersionId/myst-package
+    url: /app/works/9235b6bf-ccea-4a3d-9bd0-ef27730eb20a/versions/c29ed7d3-53e5-4b98-ba16-752f16fd9eac/myst-package
+    status: 401
+  - title: GET /app/works/:workId/upload/:workVersionId
+    url: /app/works/9235b6bf-ccea-4a3d-9bd0-ef27730eb20a/upload/c29ed7d3-53e5-4b98-ba16-752f16fd9eac
+    status: 302
+    location: /login
+  - title: POST /app/works/:workId/upload/:workVersionId
+    url: /app/works/9235b6bf-ccea-4a3d-9bd0-ef27730eb20a/upload/c29ed7d3-53e5-4b98-ba16-752f16fd9eac
+    method: POST
+    body: {}
+    status: 302
+    location: /login
+  - title: GET /app/works/:workId/checks
+    url: /app/works/9235b6bf-ccea-4a3d-9bd0-ef27730eb20a/checks
+    status: 302
+    location: /login
+  - title: POST /app/works/:workId/checks
+    url: /app/works/9235b6bf-ccea-4a3d-9bd0-ef27730eb20a/checks
+    method: POST
+    body: {}
+    status: 401
+  - title: GET /app/works/:workId/site
+    url: /app/works/9235b6bf-ccea-4a3d-9bd0-ef27730eb20a/site
+    status: 302
+    location: /login
+  - title: GET /app/works/:workId/site/:siteName/resume/:workVersionId
+    url: /app/works/9235b6bf-ccea-4a3d-9bd0-ef27730eb20a/site/science/resume/c29ed7d3-53e5-4b98-ba16-752f16fd9eac
+    status: 401
+  - title: GET /app/request-help
+    url: /app/request-help
+    status: 405
+  - title: POST /app/request-help
+    url: /app/request-help
+    method: POST
+    body: {}
+    status: 302
+    location: /login
+  - title: GET /app/*
+    url: /app/x-unknown-path
+    status: 302
+    location: /login

@@ -1,5 +1,6 @@
-/** Reasons carry an HTTP status or an error name only: the request carries the service token. */
+/** Reasons carry an HTTP status or a `fetchFailureName` only: the request carries the service token. */
 import { z } from 'zod';
+import { fetchFailureName } from '../fetchFailure.js';
 import type { DoiServiceConfig } from './config.server.js';
 
 const TIMEOUT_MS = 10_000;
@@ -28,7 +29,7 @@ async function send(
     return { resp };
   } catch (e) {
     return {
-      reason: `DOI service request failed: ${e instanceof Error ? e.name : 'network error'}`,
+      reason: `DOI service request failed: ${fetchFailureName(e)}`,
     };
   }
 }

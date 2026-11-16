@@ -371,7 +371,9 @@ cases:
           tags: array
           links: object
 
+      # checks.curvenote.com answers 429 (Vercel bot challenge) to server fetches
       - title: Check docs endpoint returns public documentation (no auth required)
+        skip: true
         url: /v1/checks/authors-exist/docs
         status: 200
         response:

@@ -148,21 +148,57 @@ describe('userHasScopes', () => {
 });
 
 describe('userCanSubmitToSite', () => {
-  const neuroLetters = { name: 'neuro-letters', private: false, restricted: false };
+  const neuroLetters = {
+    name: 'neuro-letters',
+    private: false,
+    restricted: false,
+    external: false,
+  };
+  const testExtension = {
+    getOperatedSites: () => ['test-site'],
+    getSiteSubmitScope: () => 'ext:test-ext:feature',
+  };
+  const testSite = { name: 'test-site', private: false, restricted: false, external: true };
 
   test('anyone signed in can submit to a public site with open submissions', () => {
-    expect(userCanSubmitToSite(createUser(), neuroLetters)).toBe(true);
+    expect(userCanSubmitToSite(createUser(), neuroLetters, [])).toBe(true);
   });
 
   test('a restricted site needs the submissions create scope', () => {
     const restricted = { ...neuroLetters, restricted: true };
-    expect(userCanSubmitToSite(createUser(), restricted)).toBe(false);
+    expect(userCanSubmitToSite(createUser(), restricted, [])).toBe(false);
     const submitter = createUser({ site_roles: [siteRole('neuro-letters', SiteRole.SUBMITTER)] });
-    expect(userCanSubmitToSite(submitter, restricted)).toBe(true);
+    expect(userCanSubmitToSite(submitter, restricted, [])).toBe(true);
   });
 
   test('a private site needs it too', () => {
-    expect(userCanSubmitToSite(createUser(), { ...neuroLetters, private: true })).toBe(false);
+    expect(userCanSubmitToSite(createUser(), { ...neuroLetters, private: true }, [])).toBe(false);
+  });
+
+  test("a site that isn't external ignores an extension's submit scope", () => {
+    const restricted = { ...neuroLetters, name: 'test-site', restricted: true };
+    const featureUser = createUser({ roles: [roleWithScopes(['ext:test-ext:feature'])] });
+    expect(userCanSubmitToSite(featureUser, restricted, [testExtension])).toBe(false);
+    expect(userCanSubmitToSite(createUser(), { ...restricted, restricted: false }, [])).toBe(true);
+  });
+
+  test("an external site needs its extension's submit scope, even when it is public", () => {
+    const featureUser = createUser({ roles: [roleWithScopes(['ext:test-ext:feature'])] });
+    expect(userCanSubmitToSite(featureUser, testSite, [testExtension])).toBe(true);
+    expect(userCanSubmitToSite(createUser(), testSite, [testExtension])).toBe(false);
+  });
+
+  test('a site role gives no access to an external site', () => {
+    const submitter = createUser({ site_roles: [siteRole('test-site', SiteRole.SUBMITTER)] });
+    const restricted = { ...testSite, restricted: true };
+    expect(userCanSubmitToSite(submitter, restricted, [testExtension])).toBe(false);
+  });
+
+  test('an external site whose extension names no submit scope is closed to everyone', () => {
+    const featureUser = createUser({ roles: [roleWithScopes(['ext:test-ext:feature'])] });
+    const ungated = { getOperatedSites: () => ['test-site'] };
+    expect(userCanSubmitToSite(featureUser, testSite, [ungated])).toBe(false);
+    expect(userCanSubmitToSite(featureUser, testSite, [])).toBe(false);
   });
 });
 

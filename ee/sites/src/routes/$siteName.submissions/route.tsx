@@ -53,7 +53,8 @@ export const action = async (args: ActionFunctionArgs) => {
     const submissionVersion = await sites.submissions.versions.dbGetSubmissionVersionForTransition({
       id: submissionVersionId,
     });
-    if (!submissionVersion) {
+    // The id comes from the form, so it can name another site's submission: treat that as not found.
+    if (!submissionVersion || submissionVersion.submission.site_id !== ctx.site.id) {
       return data(
         {
           error: {

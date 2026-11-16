@@ -1,5 +1,5 @@
 # Node.js 22.x (bookworm — bullseye security packages 404 on current Debian mirrors)
-FROM node:22-bookworm-slim
+FROM node:22.23.5-bookworm-slim
 
 # System deps: pandoc, unoconv, LibreOffice (writer) for unoconv, typst
 RUN apt-get update && apt-get install -y --no-install-recommends \

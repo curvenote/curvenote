@@ -3,7 +3,6 @@ import { data } from 'react-router';
 import { PageFrame, getBrandingFromMetaMatches, joinPageTitle, scopes } from '@curvenote/scms-core';
 import { withAppSiteContext } from '@curvenote/scms-server';
 import { CollectionCard } from './CollectionCard.js';
-import { ClassicCollectionsRedirect } from './ClassicCollectionsRedirect.js';
 import { CreateCollectionForm } from './CreateCollectionForm.js';
 import { dbListCollections } from './db.server.js';
 import { $actionSimpleCollectionCreate, $actionDeleteCollection } from './actionHelpers.server.js';
@@ -70,7 +69,6 @@ export default function Collections({ loaderData }: { loaderData: LoaderData }) 
           ))}
         </div>
       </div>
-      <ClassicCollectionsRedirect siteName={siteName} />
     </PageFrame>
   );
 }

@@ -7,6 +7,7 @@ import {
 } from '@curvenote/scms-core';
 import type { Context } from '@curvenote/scms-server';
 import { assembleDeposit } from '../deposit/assemble.server.js';
+import { needsAnswer } from '../deposit/authorTypes.js';
 import { depositXmlKey, writePrivateXml } from '../deposit/storage.server.js';
 import type { DoiDeps } from '../doi/types.js';
 import { fail } from '../jobs/handler.server.js';
@@ -189,6 +190,15 @@ async function runStart(
       code: 'deposit_not_ready',
       error: 'The deposit is not ready.',
       issues: assembled.issues,
+    };
+  }
+  const unanswered = assembled.summary.authors.filter(needsAnswer);
+  if (unanswered.length > 0) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'author_type_needed',
+      error: `Choose whether each author is a person or an organization before registering: ${unanswered.map((author) => author.name).join(', ')}.`,
     };
   }
   const xmlPath = depositXmlKey(`${depositId}.xml`);

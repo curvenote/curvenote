@@ -58,6 +58,14 @@ describe('lookupPrefix', () => {
     expect(err.status).toBeUndefined();
   });
 
+  test("names a network failure's system code, never its message", async () => {
+    const cause = { code: 'ENOTFOUND', hostname: 'crossref.example.com' };
+    const err = await lookupPrefix('10.62329', {
+      fetch: rejectingFetch(new TypeError('fetch failed s3cret', { cause })),
+    }).catch((e) => e);
+    expect(err.message).toBe('Crossref prefix lookup request failed: TypeError (ENOTFOUND)');
+  });
+
   test('throws on a 200 with a non-JSON body', async () => {
     const err = await lookupPrefix('10.62329', {
       fetch: fakeFetch(200, '<html>maintenance</html>'),

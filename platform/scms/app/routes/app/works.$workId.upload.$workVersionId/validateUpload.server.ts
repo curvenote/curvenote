@@ -1,6 +1,11 @@
 import { works } from '@curvenote/scms-server';
-import { WORK_UPLOAD_CONFIGURATION } from './uploadConfig.server';
 import type { FileUploadConfig } from '@curvenote/scms-core';
+
+export type WorkUploadTarget = {
+  workId: string;
+  workVersionId: string;
+  uploadConfig: Record<string, FileUploadConfig>;
+};
 
 type WorkAndVersionsDBO = NonNullable<Awaited<ReturnType<typeof works.dbGetWork>>>;
 type WorkVersionDBO = NonNullable<WorkAndVersionsDBO['versions']>[number];
@@ -28,16 +33,15 @@ export type ValidationResult = ValidationError | ValidationSuccess;
  * Validates work, work version, and upload configuration for upload actions.
  * Returns either an error object or the validated data.
  *
- * @param workId - The work ID
- * @param workVersionId - The work version ID
+ * @param target - The work, work version and upload configuration
  * @param slot - The upload slot name
  * @returns Either an error object or a success object with validated data
  */
 export async function validateUploadParams(
-  workId: string,
-  workVersionId: string,
+  target: WorkUploadTarget,
   slot: string,
 ): Promise<ValidationResult> {
+  const { workId, workVersionId, uploadConfig: uploadConfigs } = target;
   // Get the full work with versions
   const work = await works.dbGetWork(workId);
 
@@ -79,7 +83,7 @@ export async function validateUploadParams(
     };
   }
 
-  const uploadConfig = WORK_UPLOAD_CONFIGURATION[slot];
+  const uploadConfig = uploadConfigs[slot];
   if (!uploadConfig) {
     return {
       error: {
@@ -87,7 +91,7 @@ export async function validateUploadParams(
         message: `Invalid slot ${slot} provided`,
         details: {
           slot,
-          configuredSlots: Object.keys(WORK_UPLOAD_CONFIGURATION),
+          configuredSlots: Object.keys(uploadConfigs),
         },
       },
       status: 400,

@@ -77,6 +77,7 @@ describe('WebVersionCreatedTimelineItem', () => {
           previewSignature="tok"
           available
           showConversionJobs
+          canRetry
           linkedJobsByWorkVersionIdPromise={linkedJobs}
         />
       </DeploymentProvider>,
@@ -101,7 +102,11 @@ describe('WebVersionCreatedTimelineItem', () => {
     ],
   };
 
-  function renderWithJobs(opts: { available: boolean; showConversionJobs: boolean }) {
+  function renderWithJobs(opts: {
+    available: boolean;
+    showConversionJobs: boolean;
+    canRetry?: boolean;
+  }) {
     return renderHtml(
       <DeploymentProvider config={deploymentConfig}>
         <WebVersionCreatedTimelineItem
@@ -112,6 +117,7 @@ describe('WebVersionCreatedTimelineItem', () => {
           previewSignature={opts.available ? 'tok' : undefined}
           available={opts.available}
           showConversionJobs={opts.showConversionJobs}
+          canRetry={opts.canRetry ?? true}
           linkedJobsByWorkVersionIdPromise={Promise.resolve(failedJob)}
         />
       </DeploymentProvider>,
@@ -123,6 +129,17 @@ describe('WebVersionCreatedTimelineItem', () => {
 
     expect(html).toContain('failed');
     expect(html).toContain('Retry');
+  });
+
+  it("shows a failed conversion without Retry to a user who can't update the work", async () => {
+    const html = await renderWithJobs({
+      available: false,
+      showConversionJobs: true,
+      canRetry: false,
+    });
+
+    expect(html).toContain('failed');
+    expect(html).not.toContain('Retry');
   });
 
   it('hides a failed conversion when only previewing and the site is not ready', async () => {

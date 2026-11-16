@@ -66,7 +66,9 @@ export default defineConfig(async ({ mode }) => {
       watch: {
         // Polling watches every file under fs.allow and can hit EMFILE on large monorepos.
         usePolling: false,
-        ignored: ['**/node_modules/**'],
+        // Playwright writes traces and reports under tests/ui while the UI tests run; watching them
+        // reloads every open page mid-test.
+        ignored: ['**/node_modules/**', '**/tests/ui/results/**', '**/tests/ui/report/**'],
         interval: 100,
       },
       fs: {

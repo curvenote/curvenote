@@ -2,6 +2,7 @@
 import { expect } from 'vitest';
 import jwt from 'jsonwebtoken';
 import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
 import type { SiteRole } from '@curvenote/scms-db';
 import { JobStatus, SystemRole, getLowLevelPrismaClient } from '@curvenote/scms-db';
 import { createSessionToken } from '@curvenote/scms-server';
@@ -124,10 +125,15 @@ function signCurvenoteToken(
   return jwtToken;
 }
 
-export function getPrivateSiteToken(siteName: string, key: string) {
+/** A private site's token as its theme would sign it, with the test config's shared key and subject. */
+export async function getPrivateSiteToken(siteName: string) {
+  const { api } = (await loadTestConfig('test')).fullConfig as {
+    api: { propertyPublicKey: string; privateSiteClaimSubject: string };
+  };
+  const key = api.propertyPublicKey;
   const expiry = Date.now() / 1000 + 60 * 30;
   const payload = {
-    sub: 'curvenote.private.site',
+    sub: api.privateSiteClaimSubject,
     iss: siteName,
     aud: 'test.suite',
     exp: expiry,
@@ -150,11 +156,12 @@ export function expectSubmissionVersion(version: any) {
       name: expect.any(String),
     },
 
-    work_version: {
+    kind: expect.objectContaining({ id: expect.any(String), name: expect.any(String) }),
+    site_work: expect.objectContaining({
       id: expect.any(String),
       version_id: expect.any(String),
       title: expect.any(String),
-      date: expect.any(String),
+      // date is left out when the work version has none.
       authors: expect.arrayContaining([
         {
           name: expect.any(String),
@@ -162,12 +169,11 @@ export function expectSubmissionVersion(version: any) {
       ]),
       canonical: expect.any(Boolean),
       cdn: expect.stringContaining('https://'),
-      key: expect.any(String),
+      cdn_key: expect.any(String),
       date_created: expect.any(String),
       description: expect.any(String),
       links: expect.any(Object),
-      kind: expect.stringMatching(/Original/),
-    },
+    }),
     links: expect.any(Object),
   });
 }
@@ -176,9 +182,8 @@ export function expectSubmission(submission: any) {
   expect(submission).toMatchObject({
     id: expect.any(String),
     date_created: expect.any(String),
-    kind: expect.any(String),
+    kind: expect.objectContaining({ id: expect.any(String), name: expect.any(String) }),
     site_name: expect.stringMatching(/science|private|newscience/),
-    kind_id: expect.any(String),
     submitted_by: {
       id: expect.any(String),
       name: expect.any(String),
@@ -188,7 +193,6 @@ export function expectSubmission(submission: any) {
       site: expect.stringMatching(/http:\/\/.*/),
       versions: expect.stringMatching(/http:\/\/.*/),
     },
-    versions: expect.any(Array),
     activity: expect.arrayContaining([
       expect.objectContaining({
         id: expect.any(String),
@@ -214,30 +218,31 @@ export function expectSubmission(submission: any) {
     ]),
   });
 
-  submission.versions.forEach((v: any) => {
-    expectSubmissionVersion(v);
-  });
+  // The submission DTO links to its versions (links.versions) rather than embedding them.
 }
 
 export function expectWork(workId: string, work: any) {
+  // Every work has these. A work made from a title alone has no CDN content yet, so no
+  // authors, date, description or content links; those are checked only when present.
   expect(work).toMatchObject({
-    authors: expect.arrayContaining([{ name: expect.any(String) }]),
-    canonical: expect.any(Boolean),
-    cdn: expect.stringContaining('https://'),
-    key: expect.any(String),
-    date: expect.any(String),
+    authors: expect.any(Array),
     date_created: expect.any(String),
-    description: expect.any(String),
     id: workId,
-    links: expect.objectContaining({
-      self: expect.stringMatching('http[s]*://'),
-      social: expect.stringMatching('http[s]*://'),
-      thumbnail: expect.stringMatching('http[s]*://'),
-      config: expect.stringMatching('http[s]*://'),
-    }),
+    links: expect.objectContaining({ self: expect.stringMatching('http[s]*://') }),
     title: expect.any(String),
     version_id: expect.any(String),
   });
+  for (const author of work.authors) expect(author).toMatchObject({ name: expect.any(String) });
+  if ('canonical' in work) expect(work.canonical).toEqual(expect.any(Boolean));
+  if (work.cdn) {
+    expect(work.cdn).toEqual(expect.stringContaining('https://'));
+    expect(work.links).toMatchObject({
+      thumbnail: expect.stringMatching('http[s]*://'),
+      config: expect.stringMatching('http[s]*://'),
+    });
+  }
+  // A work's key is optional and left out of the DTO when unset.
+  if ('key' in work) expect(work.key).toEqual(expect.any(String));
   if (work.links.doi) expect(work.links.doi).toEqual(expect.stringMatching('https://doi.org/'));
 }
 
@@ -329,10 +334,12 @@ export async function createTestUser(
   console.log('Prisma Client Config:', prisma.$connect);
 
   try {
+    // Spec files run in parallel, so a timestamp alone can collide.
+    const unique = `${Date.now()}-${randomUUID().slice(0, 8)}`;
     const user = await prisma.user.create({
       data: {
-        id: `test-user-${Date.now()}`,
-        email: `test-${Date.now()}@example.com`,
+        id: `test-user-${unique}`,
+        email: `test-${unique}@example.com`,
         display_name: `Test User ${role}`,
         system_role: role,
         date_created: new Date().toISOString(),
@@ -451,6 +458,25 @@ export async function createTestUserWithPlatformAdminRole(
   return createTestUser(SystemRole.USER, {
     ...options,
     roles: ['platform-admin'],
+  });
+}
+
+/** A signed-in user with no system admin role and no role on any site. */
+export async function createUserWithoutSiteRoles(): Promise<TestUser> {
+  const user = await createTestUser(SystemRole.USER);
+  return {
+    id: user.id,
+    email: user.email ?? `${user.id}@example.com`,
+    email_verified: true,
+    display_name: user.display_name ?? 'Test User',
+  };
+}
+
+/** A seeded submission version on the site, as preview and submission tests need real ids. */
+export async function findSubmissionVersion(siteName: string) {
+  return prisma.submissionVersion.findFirstOrThrow({
+    where: { submission: { site: { name: siteName } } },
+    select: { id: true, submission_id: true },
   });
 }
 

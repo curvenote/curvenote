@@ -40,10 +40,25 @@ describe('DoiRow', () => {
   it('shows the registration state it is given', () => {
     const html = render({
       kind: 'registration',
-      registration: { status: 'REGISTERED', doi, warning: 'Added with conflict' },
+      registration: {
+        status: 'REGISTERED',
+        doi,
+        warning: 'Added with conflict',
+        doiOrgPending: false,
+      },
     });
     expect(html).toContain('Registered with a warning');
     expect(html).toContain(`href="https://doi.org/${doi}"`);
+  });
+
+  it('shows a disabled DOI link while doi.org does not know it', () => {
+    const html = render({
+      kind: 'registration',
+      registration: { status: 'REGISTERED', doi, doiOrgPending: true },
+    });
+    expect(html).toContain(doi);
+    expect(html).toContain('aria-disabled="true"');
+    expect(html).not.toContain('href=');
   });
 
   it('shows a DOI as a link', () => {

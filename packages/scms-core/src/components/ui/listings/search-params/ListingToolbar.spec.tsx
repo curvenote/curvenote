@@ -6,10 +6,10 @@ import { ListingToolbar } from './ListingToolbar.js';
 
 const FILTERS = { keys: ['q', 'statuses'] };
 
-function renderAt(url: string) {
+function renderAt(url: string, search?: React.ReactNode) {
   return renderToStaticMarkup(
     <MemoryRouter initialEntries={[url]}>
-      <ListingToolbar total={3} filters={FILTERS}>
+      <ListingToolbar total={3} filters={FILTERS} search={search}>
         <button type="button">Status</button>
       </ListingToolbar>
     </MemoryRouter>,
@@ -19,6 +19,19 @@ function renderAt(url: string) {
 describe('ListingToolbar', () => {
   it('lays out the controls it is given', () => {
     expect(renderAt('/')).toContain('<button type="button">Status</button>');
+  });
+
+  it('puts the search on its own row above the controls', () => {
+    const html = renderAt('/', <input type="search" />);
+    expect(html.indexOf('<input type="search"/>')).toBeGreaterThan(-1);
+    expect(html.indexOf('<input type="search"/>')).toBeLessThan(
+      html.indexOf('<button type="button">Status</button>'),
+    );
+    expect(html).toContain('border-b');
+  });
+
+  it('leaves the search row out without a search', () => {
+    expect(renderAt('/')).not.toContain('border-b');
   });
 
   it('shows the results summary while a filter is active', () => {

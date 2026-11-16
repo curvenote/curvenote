@@ -31,7 +31,7 @@ const base = {
   locked: false,
   onCurvenotePrefix: false,
   prefix: '10.69761',
-  owner: 'Microscopy Society of America' as string | null,
+  siteTitle: 'Elemental Microscopy Journal',
   journalKinds: [] as string[],
 };
 
@@ -62,7 +62,7 @@ describe('DoiSiteTypeCard', () => {
     );
     expect(html).toContain('Publish journal articles and preprints. Requires journal details.');
     expect(html).toContain('The Site type can&#x27;t be changed');
-    expect(html).not.toContain('Edit journal');
+    expect(html).not.toContain('Edit Crossref journal');
   });
 
   it('summarizes the saved journal', () => {
@@ -71,7 +71,7 @@ describe('DoiSiteTypeCard', () => {
     expect(html).toContain('(EM)');
     expect(html).toContain('2049-3630');
     expect(html).not.toContain('Matches Crossref record');
-    expect(html).toMatch(/<button[^>]*>Edit journal<\/button>/);
+    expect(html).toMatch(/<button[^>]*>Edit Crossref journal<\/button>/);
     expect(html).not.toContain('View / edit journal');
   });
 
@@ -121,6 +121,11 @@ describe('DoiSiteTypeCard, opening the journal modal', () => {
 
   beforeAll(() => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
   });
 
   beforeEach(() => {
@@ -143,17 +148,28 @@ describe('DoiSiteTypeCard, opening the journal modal', () => {
   it('clears an old save result when the admin chooses Journal', () => {
     act(() => root.render(<DoiSiteTypeCard {...base} journal={null} />));
     act(() => button('button#doi-site-type-journal')?.click());
-    expect(document.body.textContent).toContain('Set up journal');
-    expect(document.body.textContent).toContain('Add one journal to this Site.');
+    expect(document.body.querySelector('[role="dialog"] h2')?.textContent).toBe(
+      'Connect your Crossref journal',
+    );
+    expect(document.body.textContent).toContain(
+      'Elemental Microscopy Journal publishes as a journal on Crossref. Find it, and new articles will be registered under it.',
+    );
     expect(fetcher.reset).toHaveBeenCalledOnce();
+  });
+
+  it('says in the journal modal that the journal sits under Curvenote’s prefix', () => {
+    act(() => root.render(<DoiSiteTypeCard {...base} journal={null} onCurvenotePrefix />));
+    act(() => button('button#doi-site-type-journal')?.click());
+    expect(document.body.textContent).toContain(
+      "Elemental Microscopy Journal publishes as a journal on Crossref, under Curvenote's Crossref prefix. Find it, and new articles will be registered under it.",
+    );
   });
 
   it('clears an old save result when the admin opens the saved journal', () => {
     act(() => root.render(<DoiSiteTypeCard {...base} journal={journal} />));
-    act(() => button('button', 'Edit journal')?.click());
-    expect(document.body.querySelector('[role="dialog"] h2')?.textContent).toBe('Edit journal');
-    expect(document.body.querySelector('[role="dialog"]')?.textContent).not.toContain(
-      'Add one journal to this Site.',
+    act(() => button('button', 'Edit Crossref journal')?.click());
+    expect(document.body.querySelector('[role="dialog"] h2')?.textContent).toBe(
+      'Edit Crossref journal',
     );
     expect(fetcher.reset).toHaveBeenCalledOnce();
   });

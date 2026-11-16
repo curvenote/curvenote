@@ -13,6 +13,7 @@ export * from './run/processJobMessage.server.js';
 export * from './run/runHandler.server.js';
 export * from './run/onJobTerminal.server.js';
 export * from './run/handleTransportFailure.server.js';
+export { lastJobMessage } from './run/jobMessages.server.js';
 export * from './workerJobUrl.server.js';
 export { canOverrideLiveDoiLock } from './liveDoi.server.js';
 export {

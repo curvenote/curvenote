@@ -7,8 +7,8 @@ vi.mock('@curvenote/scms-db', () => ({
 
 import { DOI_ERRORS } from './errors.js';
 import { fakeFetch, makeDeps, row, wroteNothing } from './testing.js';
-import { lookupSiteJournal } from './journal.lookup.server.js';
 import { removeJournal, updateJournal } from './journal.server.js';
+import { searchSiteJournals } from './journal.search.server.js';
 import type { UpdateJournalInput } from './journal.server.js';
 
 const admin = { userId: 'user-1', isSystemAdmin: false };
@@ -345,23 +345,24 @@ describe('updateJournal', () => {
     });
   });
 
-  test('saves what the lookup found, end to end', async () => {
+  test('saves what a DOI search found, end to end', async () => {
     const body = issnBody([
       { type: 'electronic', value: '20493630' },
       { type: 'print', value: '0317-8471' },
     ]);
     const { deps, prisma } = setup({ status: 200, body }, { status: 200, body });
-    const looked = await lookupSiteJournal(deps, { siteId: 'site-a', doi: '10.69761/EM' });
-    if (!looked.ok || !looked.found) {
-      throw new Error('lookup did not find the journal');
+    const searched = await searchSiteJournals(deps, { siteId: 'site-a', query: '10.69761/EM' });
+    const match = searched.ok ? searched.matches?.[0] : undefined;
+    if (!match) {
+      throw new Error('search did not find the journal');
     }
     const result = await updateJournal(
       deps,
       input({
-        title: looked.found.title,
-        doi: looked.found.doi,
-        issnElectronic: looked.found.issnElectronic ?? '',
-        issnPrint: looked.found.issnPrint ?? '',
+        title: match.title,
+        doi: match.doi,
+        issnElectronic: match.issnElectronic ?? '',
+        issnPrint: match.issnPrint ?? '',
       }),
     );
     expect(result).toMatchObject({ ok: true, info: 'Journal saved.' });

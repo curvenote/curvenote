@@ -59,7 +59,7 @@ export function WorkTitleForm({
         <label htmlFor="article-title" className="inline-block text-sm font-medium">
           Article Title
         </label>
-        <fetcher.Form className="relative">
+        <div className="relative">
           <ui.Textarea
             id="article-title"
             value={title}
@@ -71,7 +71,7 @@ export function WorkTitleForm({
             rows={3}
           />
           <InlineSaveIndicator saveState={saveState} className="absolute bottom-1 right-[6px]" />
-        </fetcher.Form>
+        </div>
       </div>
     </div>
   );

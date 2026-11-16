@@ -22,7 +22,14 @@ const rows: FilesRow[] = [
     slot: 'manuscript',
     label: 'Main text',
   },
-  { path: 'figures/fig1.png', name: 'fig1.png', slot: 'figures', label: 'Figure 1' },
+  {
+    path: 'figures/fig1.png',
+    name: 'fig1.png',
+    slot: 'figures',
+    label: 'Figure 1',
+    size: 14_680_064,
+    type: 'image/png',
+  },
   { path: 'data/raw.csv', name: 'raw.csv', slot: undefined, label: 'raw' },
 ];
 
@@ -49,6 +56,18 @@ describe('FilesStep', () => {
     expect(render()).toContain('Choose a slot');
   });
 
+  it("shows each file's size", () => {
+    expect(render()).toContain('14 MB');
+  });
+
+  it('ends the table with the upload row it is given', () => {
+    const html = render({ uploadRow: <button type="button">Upload another file</button> });
+    expect(html.indexOf('Upload another file')).toBeGreaterThan(html.indexOf('raw.csv'));
+    expect(html.indexOf('Upload another file')).toBeLessThan(
+      html.indexOf('I confirm these are the files'),
+    );
+  });
+
   it('shows the certification', () => {
     expect(render()).toContain('I confirm these are the files to send to Deposit Site.');
   });
@@ -72,9 +91,25 @@ describe('FilesStep', () => {
     expect(render({ rows: leftOut })).toMatch(/<input type="hidden" name="label" value=""/);
   });
 
-  it('lists the files by slot, without inputs, when read-only', () => {
+  it('shows each file with its slot and label, in slot order, without inputs, when read-only', () => {
     const html = render({ readOnly: true, certified: true });
-    expect(html).toContain('Manuscript · nutrition.docx');
+    const order = [
+      'nutrition.docx',
+      'Manuscript · Main text',
+      'fig1.png',
+      'Figures · Figure 1',
+    ].map((text) => html.indexOf(text));
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(html).not.toContain('<input');
+  });
+
+  it('marks a file left out, after the others, when read-only', () => {
+    const leftOut = rows.map((row) =>
+      row.path === 'data/raw.csv' ? { ...row, slot: LEAVE_OUT_SLOT } : row,
+    );
+    const html = render({ rows: leftOut, readOnly: true });
+    expect(html).toContain('Left out');
+    expect(html.indexOf('raw.csv')).toBeGreaterThan(html.indexOf('fig1.png'));
   });
 });
