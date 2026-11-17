@@ -38,6 +38,11 @@ function render(props: Partial<Parameters<typeof FilesStep>[0]> = {}) {
 }
 
 describe('FilesStep', () => {
+  it('draws the files table and the confirmation on white panels', () => {
+    const panels = render().match(/class="[^"]*rounded-md border[^"]*bg-background/g) ?? [];
+    expect(panels).toHaveLength(2);
+  });
+
   it('posts every file with its slot and label, in row order', () => {
     const html = render();
     expect(html.match(/name="path" value="([^"]*)"/g)).toEqual([
@@ -102,6 +107,10 @@ describe('FilesStep', () => {
     expect(order).not.toContain(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(html).not.toContain('<input');
+  });
+
+  it('lists the files as lines, without tiles, when read-only', () => {
+    expect(render({ readOnly: true, certified: true })).not.toContain('h-20');
   });
 
   it('marks a file left out, after the others, when read-only', () => {

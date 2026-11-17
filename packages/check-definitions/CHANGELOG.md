@@ -1,5 +1,7 @@
 # @curvenote/check-definitions
 
+## 0.19.1
+
 ## 0.19.0
 
 ### Patch Changes

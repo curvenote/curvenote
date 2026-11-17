@@ -52,7 +52,7 @@ async function dropStartMarker(workVersionId: string, markerKey: string) {
 }
 
 const DetailsFieldsSchema = zfd.formData({
-  intent: zfd.text(z.enum(['next', 'save', 'finish-later'])),
+  intent: zfd.text(z.enum(['next', 'save', 'finish-later', 'leave'])),
   authorMetadata: zfd.text(z.string().optional()),
   thumbnail: zfd.text(z.string().optional()),
 });

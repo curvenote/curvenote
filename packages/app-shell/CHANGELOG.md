@@ -1,5 +1,13 @@
 # @curvenote/app-shell
 
+## 0.1.1
+
+### Patch Changes
+
+- Thanks [@rowanc1](https://github.com/rowanc1)! - Pages and menus scroll before the scripts load (Radix's scroll area only turned its overflow on once mounted). The side menu fades in a shadow (dark slate in dark mode) at its top or bottom while there's more to scroll that way, replacing the fade, and it now follows the list drawn after hydration.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The submission draft lists its steps in a Submission menu beside the main one, with the site, a Draft badge, the work version and a row back to the work. Finished steps are ticked, later ones are shown but not clickable, and Checks says how many items are missing. The form sits on the page without a card, each block in its own panel; on Checks each missing item opens in place with its own Save, and the Summary is one panel with a row per step. App shell menu items can be shown but not clickable (`disabled`).
+
 ## 0.1.0
 
 ### Minor Changes

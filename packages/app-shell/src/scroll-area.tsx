@@ -17,7 +17,12 @@ export const ScrollArea = React.forwardRef<
   >
     <ScrollAreaPrimitive.Viewport
       ref={viewportRef}
-      className={cn('h-full w-full rounded-[inherit] [&>div]:!block', viewportClassName)}
+      // Scrollable from the server's HTML on: Radix only turns its overflow on once its
+      // scrollbar has mounted, so until the scripts load the page wouldn't scroll.
+      className={cn(
+        'h-full w-full rounded-[inherit] !overflow-y-auto [&>div]:!block',
+        viewportClassName,
+      )}
     >
       {children}
     </ScrollAreaPrimitive.Viewport>

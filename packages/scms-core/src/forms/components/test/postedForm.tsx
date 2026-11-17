@@ -23,7 +23,7 @@ type RenderedForm = { posted: FormData; form: HTMLFormElement };
 
 export async function renderedForm(
   element: ReactElement,
-  clickLabel?: string,
+  clickLabels?: string | string[],
 ): Promise<RenderedForm> {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('ResizeObserver', NoResizeObserver);
@@ -32,8 +32,8 @@ export async function renderedForm(
   const root = createRoot(form);
   try {
     await act(async () => root.render(element));
-    if (clickLabel) {
-      await act(async () => clickTarget(form, clickLabel).click());
+    for (const label of [clickLabels ?? []].flat()) {
+      await act(async () => clickTarget(form, label).click());
     }
     return { posted: new FormData(form), form: form.cloneNode(true) as HTMLFormElement };
   } finally {

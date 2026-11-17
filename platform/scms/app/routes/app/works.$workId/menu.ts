@@ -1,14 +1,37 @@
-import type { MenuContents } from '@curvenote/scms-core';
-import type { SubmissionWithVersionsAndSite } from './types';
+import type { MenuContents, MenuSubItem } from '@curvenote/scms-core';
+import type { OpenFormDraft, SubmissionWithVersionsAndSite } from './types';
 import { scopes, siteLogosFromMetadata } from '@curvenote/scms-core';
 
-export function buildMenu(
+export type WorkMenu = {
+  baseUrl: string;
+  drafting: boolean;
+  submissions: SubmissionWithVersionsAndSite[];
+  openDrafts: OpenFormDraft[];
+  userScopes: string[];
+  canReadUsers: boolean;
+};
+
+function siteSubmissionItem(
   baseUrl: string,
-  drafting: boolean,
-  submissions: SubmissionWithVersionsAndSite[],
-  userScopes: string[],
-  canReadUsers: boolean,
-) {
+  site: OpenFormDraft['site'],
+  submissionVersionId: string,
+): MenuSubItem {
+  return {
+    label: site.title,
+    url: `${baseUrl}/site/${site.name}/submission/${submissionVersionId}`,
+    logo: siteLogosFromMetadata(site.metadata).logo,
+    siteName: site.name,
+  };
+}
+
+export function buildMenu({
+  baseUrl,
+  drafting,
+  submissions,
+  openDrafts,
+  userScopes,
+  canReadUsers,
+}: WorkMenu) {
   const contents: MenuContents = [
     {
       sectionName: 'Article',
@@ -40,18 +63,16 @@ export function buildMenu(
     }
   }
 
-  const submissionMenus = submissions.flatMap((submission) => {
+  const submittedMenus = submissions.flatMap((submission) => {
     const latestVersionId = submission.versions[0]?.id;
     if (!latestVersionId) return [];
-    return [
-      {
-        label: submission.site.title,
-        url: `${baseUrl}/site/${submission.site.name}/submission/${latestVersionId}`,
-        logo: siteLogosFromMetadata(submission.site.metadata).logo,
-        siteName: submission.site.name,
-      },
-    ];
+    return [siteSubmissionItem(baseUrl, submission.site, latestVersionId)];
   });
+  const draftMenus = openDrafts.map(({ site, submissionVersionId }) => ({
+    ...siteSubmissionItem(baseUrl, site, submissionVersionId),
+    badge: 'Draft',
+  }));
+  const submissionMenus = [...submittedMenus, ...draftMenus];
 
   if (submissionMenus.length > 0) {
     menus.push({

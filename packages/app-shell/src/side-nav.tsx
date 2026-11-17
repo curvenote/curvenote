@@ -48,6 +48,8 @@ export interface SideNavItem {
   isNew?: boolean;
   /** A "Beta" tag after the label. */
   isBeta?: boolean;
+  /** Shown but not a link, and never active: a step not reached yet, say. */
+  disabled?: boolean;
   /** Items under this one, indented. Shown while this or one of them is active, or `open`. */
   children?: SideNavItem[];
   open?: boolean;
@@ -260,7 +262,9 @@ export function SideNav({
   };
   const navRef = useRef<HTMLElement>(null);
   useOverlay(overlay, () => setOverlayOpen(false), closeOverlays, navRef, location.key);
-  const viewport = useRef<HTMLDivElement>(null);
+  // The list's scroller, followed as it changes: before hydration both the rail and the open
+  // menu are drawn, and the one kept afterwards is a new element.
+  const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
   const { above, below } = useScrollEdges(viewport);
   const style = { '--side-nav-accent': accent } as CSSProperties;
 
@@ -312,37 +316,29 @@ export function SideNav({
 
       {header}
 
-      <ScrollArea
-        viewportRef={viewport}
-        className="min-h-0 flex-1"
-        // More above or below: that edge fades out (a mask, so it's still there to click).
-        viewportClassName={cn(
-          above &&
-            below &&
-            '[mask-image:linear-gradient(to_bottom,transparent,black_3rem,black_calc(100%-3rem),transparent)]',
-          above && !below && '[mask-image:linear-gradient(to_bottom,transparent,black_3rem)]',
-          !above &&
-            below &&
-            '[mask-image:linear-gradient(to_bottom,black_calc(100%-3rem),transparent)]',
-        )}
-      >
-        <div className="pb-4">
-          {sections.map((s) => {
-            const open = openSections[s.id] ?? s.defaultOpen ?? true;
-            const setOpen = (o: boolean) => setOpenSections((m) => ({ ...m, [s.id]: o }));
-            return (
-              <Section
-                key={s.id}
-                section={s}
-                open={open}
-                onOpen={setOpen}
-                folded={f}
-                location={location}
-              />
-            );
-          })}
-        </div>
-      </ScrollArea>
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <ScrollArea viewportRef={setViewport} className="min-h-0 flex-1">
+          <div className="pb-4">
+            {sections.map((s) => {
+              const open = openSections[s.id] ?? s.defaultOpen ?? true;
+              const setOpen = (o: boolean) => setOpenSections((m) => ({ ...m, [s.id]: o }));
+              return (
+                <Section
+                  key={s.id}
+                  section={s}
+                  open={open}
+                  onOpen={setOpen}
+                  folded={f}
+                  location={location}
+                />
+              );
+            })}
+          </div>
+        </ScrollArea>
+        {/* More above or below: the list fades out along that edge. */}
+        <EdgeShadow edge="top" shown={above} />
+        <EdgeShadow edge="bottom" shown={below} />
+      </div>
 
       {children != null && children !== false && <div className="pb-3">{children}</div>}
 
@@ -537,6 +533,7 @@ function Item({
     active
       ? 'border-(--side-nav-accent) bg-muted font-semibold text-foreground'
       : 'border-transparent text-muted-foreground hover:bg-muted/70 hover:text-foreground',
+    item.disabled && 'pointer-events-none opacity-60',
   );
   const pad = folded ? undefined : { paddingLeft: `${0.8 + depth * 1.25}rem` };
   const content = (
@@ -564,7 +561,11 @@ function Item({
       )}
     </>
   );
-  const link = external ? (
+  const link = item.disabled ? (
+    <span aria-disabled="true" className={row} style={pad}>
+      {content}
+    </span>
+  ) : external ? (
     <a href={to} target="_blank" rel="noreferrer" className={row} style={pad}>
       {content}
     </a>
@@ -608,6 +609,9 @@ export function Tip({ label, children }: { label: string; children: ReactNode })
 
 /** Is this item the page you're on? Links to part of a page (`#…`) never are. */
 export function isActive(item: SideNavItem, location: Location): boolean {
+  if (item.disabled) {
+    return false;
+  }
   if (item.active !== undefined) return item.active;
   if (!item.to || item.external) return false;
   const url = new URL(item.to, 'http://x');
@@ -626,11 +630,28 @@ function within(item: SideNavItem, location: Location): boolean {
   return isActive(item, location) || !!item.children?.some((c) => within(c, location));
 }
 
+/**
+ * The top or bottom of the menu's list fading out while there's more past it: a fade from the
+ * menu's own background (`bg-background`, white or black), so the items look like they run on
+ * under it rather than under a shadow.
+ */
+function EdgeShadow({ edge, shown }: { edge: 'top' | 'bottom'; shown: boolean }) {
+  return (
+    <div
+      aria-hidden
+      className={cn(
+        'pointer-events-none absolute inset-x-0 z-10 h-8 from-background to-transparent transition-opacity duration-150',
+        edge === 'top' ? 'top-0 bg-gradient-to-b' : 'bottom-0 bg-gradient-to-t',
+        shown ? 'opacity-100' : 'opacity-0',
+      )}
+    />
+  );
+}
+
 /** Is there more to scroll to above, and below? Checked as it scrolls, and as it or its content resizes. */
-function useScrollEdges(ref: RefObject<HTMLDivElement | null>): { above: boolean; below: boolean } {
+function useScrollEdges(el: HTMLDivElement | null): { above: boolean; below: boolean } {
   const [edges, setEdges] = useState({ above: false, below: false });
   useEffect(() => {
-    const el = ref.current;
     if (!el) return;
     const check = () => {
       const above = el.scrollTop > 1;
@@ -646,7 +667,7 @@ function useScrollEdges(ref: RefObject<HTMLDivElement | null>): { above: boolean
       el.removeEventListener('scroll', check);
       observer.disconnect();
     };
-  }, [ref]);
+  }, [el]);
   return edges;
 }
 

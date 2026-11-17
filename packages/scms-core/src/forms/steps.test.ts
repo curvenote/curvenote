@@ -1,7 +1,7 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, it, expect } from 'vitest';
 import type { FormTemplate } from './schema.js';
-import { hasOwnHeading, isLastStep, parseStepIndex, stepSearch } from './steps.js';
+import { hasOwnHeading, isLastStep, parseStepIndex, resumeStepIndex, stepSearch } from './steps.js';
 
 const template: FormTemplate = {
   id: 'curvenote-article',
@@ -23,6 +23,29 @@ describe('parseStepIndex', () => {
     'has no step for %j',
     (query) => {
       expect(parseStepIndex(template, new URLSearchParams(query))).toBeUndefined();
+    },
+  );
+});
+
+describe('resumeStepIndex', () => {
+  const stamp = { template: 'curvenote-article', version: 1 };
+
+  function savedAt(index: number, version: number) {
+    return { form: { ...stamp, resumeStep: { index, version } } };
+  }
+
+  it('resumes at the step the draft saved with this version of the form', () => {
+    expect(resumeStepIndex(template, savedAt(1, 1))).toBe(1);
+  });
+
+  it('starts over when the form changed version since the step was saved', () => {
+    expect(resumeStepIndex(template, savedAt(1, 2))).toBeUndefined();
+  });
+
+  it.each([[{ form: stamp }], [savedAt(2, 1)], [null]])(
+    'has no step to resume at for %j',
+    (metadata) => {
+      expect(resumeStepIndex(template, metadata)).toBeUndefined();
     },
   );
 });

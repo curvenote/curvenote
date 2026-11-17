@@ -125,3 +125,11 @@ export function checksRows(work: WorkFields, checks: Check[]): ChecksRow[] {
     return [{ id, label, value: value(work), issues }];
   });
 }
+
+export function missingChecks(rows: ChecksRow[]): ChecksRow[] {
+  return rows.filter(({ issues }) => issues.length > 0);
+}
+
+export function passedChecks(rows: ChecksRow[]): ChecksRow[] {
+  return rows.filter(({ issues }) => issues.length === 0);
+}

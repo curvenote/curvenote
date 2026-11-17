@@ -40,6 +40,24 @@ function render(props: Partial<Parameters<typeof QuestionsStep>[0]> = {}) {
 }
 
 describe('QuestionsStep', () => {
+  it('puts the answers in one bordered panel, a row per option', () => {
+    expect(render()).toMatch(
+      /<div role="radiogroup"[^>]*class="[^"]*rounded-md border divide-y[^"]*bg-background/,
+    );
+  });
+
+  it('tints the picked answer', () => {
+    expect(render()).toMatch(/<div class="[^"]*bg-primary\/5[^"]*">(?:(?!<\/div>).)*Field trial/);
+  });
+
+  it('shows a stopping answer as a red notice under its question', () => {
+    const html = render({ answers: { research: 'epidemiology' } });
+    expect(html).toMatch(
+      /role="alert"(?:(?!<\/fieldset>).)*<strong>This submission can’t continue\.<\/strong> Test Site only takes/,
+    );
+    expect(html).toContain('bg-red-50');
+  });
+
   it('shows every question with its options', () => {
     const html = render();
     for (const text of ['What type of article is it?', 'Lab study', 'Review', 'Note']) {
@@ -114,7 +132,9 @@ describe('QuestionsStep', () => {
       <QuestionsStep step={step} answers={saved} />,
       'Epidemiological research',
     );
-    expect(form.querySelector('[role="alert"]')?.textContent).toBe(OUT_OF_SCOPE);
+    expect(form.querySelector('[role="alert"]')?.textContent).toBe(
+      `This submission can’t continue. ${OUT_OF_SCOPE}`,
+    );
   });
 
   it('tells the page when the picked answers stop the form, and when they no longer do', async () => {

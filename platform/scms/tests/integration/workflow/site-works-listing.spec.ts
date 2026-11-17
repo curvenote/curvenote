@@ -47,6 +47,7 @@ const ITEM_KEYS = [
   'authors',
   'canonical',
   'tags',
+  'submission_tags',
   'date_created',
   'date',
   'date_published',

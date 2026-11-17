@@ -2,7 +2,9 @@ import { Link } from 'react-router';
 // components
 import { useMyUser } from '../../providers/MyUserProvider.js';
 import { Caption } from '../primitives/Caption.js';
-import { CircleUserRound, User, Link2, KeyRound, Mail, LogOut } from 'lucide-react';
+import { User, Link2, KeyRound, Mail, LogOut } from 'lucide-react';
+import { cn } from '../../utils/cn.js';
+import { UserAvatar } from '../ui/user-avatar.js';
 import { scopes as scopeIds } from '../../scopes.js';
 
 import {
@@ -101,6 +103,24 @@ function UserMenuPanel() {
   );
 }
 
+/**
+ * The signed-in user's photo, or their initials, as the user menu's icon. It keeps the icon's
+ * slot (`className` sizes it like the other rows' icons) and is centered on it, a little larger,
+ * so the name lines up with the labels above.
+ */
+function UserPicture({ className }: { className?: string }) {
+  const user = useMyUser();
+  if (!user) return null;
+  return (
+    <span className={cn(className, 'flex justify-center items-center')}>
+      <UserAvatar
+        user={{ id: user.id, name: user.display_name ?? user.email, photo: user.avatar }}
+        size={24}
+      />
+    </span>
+  );
+}
+
 export function UserMenu() {
   const user = useMyUser();
   if (!user) return null;
@@ -109,7 +129,7 @@ export function UserMenu() {
     <Menu>
       <NavRowTip label={label}>
         <MenuTrigger asChild>
-          <NavRow icon={CircleUserRound} label={label} detail={user.email ?? undefined} />
+          <NavRow icon={UserPicture} label={label} detail={user.email ?? undefined} />
         </MenuTrigger>
       </NavRowTip>
       <MenuContent className="z-30 w-64 p-0 mb-2" align="start" side="top">

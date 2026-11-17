@@ -66,4 +66,19 @@ describe('PreviewStep', () => {
     expect(html).toMatch(/<a [^>]*href="\/draft\?step=1"[^>]*>Edit<\/a>/);
     expect(html).toContain('<p>Special issue</p>');
   });
+
+  it('shows every step as a row of one bordered panel', () => {
+    useRouteLoaderData.mockReturnValue({ versions });
+    expect(render()).toMatch(
+      /<div class="[^"]*rounded-md border[^"]*divide-y[^"]*">(?:(?!<\/div><\/div>$).)*<h3[^>]*>Categorize<\/h3>/,
+    );
+  });
+
+  it('puts the label in its own column, left of the content', () => {
+    useRouteLoaderData.mockReturnValue({ versions });
+    const html = render();
+    expect(html).toMatch(/<h3 class="[^"]*basis-40[^"]*"[^>]*>Categorize<\/h3>/);
+    expect(html.indexOf('Categorize</h3>')).toBeLessThan(html.indexOf('Special issue'));
+    expect(html.indexOf('Special issue')).toBeLessThan(html.indexOf('>Edit<'));
+  });
 });

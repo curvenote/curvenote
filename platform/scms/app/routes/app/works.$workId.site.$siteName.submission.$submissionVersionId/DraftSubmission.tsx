@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowRight, Pencil } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { Form, Link, useActionData, useFetchers, useNavigation } from 'react-router';
 import {
   FormFrame,
@@ -11,14 +11,16 @@ import {
   type DraftFormStep,
   type QuestionAnswers,
 } from '@curvenote/scms-core';
-import { useWorkVersion } from '../works.$workId/useWorkVersion';
 import type { DraftLoaderData } from './draft.server';
 import { DraftStep } from './DraftStep';
 import { draftHref } from './draftHref';
-import { SubmissionSiteHeader } from './SubmissionSiteHeader';
-import { workVersionLabel } from './workVersionLabel';
+import { LeaveDraftDialog } from './LeaveDraftDialog';
+import { useSaveOnLeave } from './useSaveOnLeave';
+import { useUnsavedChangesWarning } from './useUnsavedChangesWarning';
 
 const WORK_FIELD_SAVE_INTENTS = ['update-title', 'update-author-metadata'];
+
+const WIDE_STEPS = new Set<DraftFormStep['type']>(['files', 'checks', 'preview']);
 
 function stopsTheForm(step: DraftFormStep, answers: QuestionAnswers): boolean {
   return step.type === 'questions' && stoppedQuestion(step, answers) !== undefined;
@@ -39,7 +41,6 @@ export function DraftSubmission({ data, workTitle }: DraftSubmissionProps) {
       fetcher.state !== 'idle' &&
       WORK_FIELD_SAVE_INTENTS.includes(String(fetcher.formData?.get('intent'))),
   );
-  const { workVersion, versionNumber } = useWorkVersion(data.workVersionId);
   const workBasePath = `/app/works/${data.workId}`;
   const stepHref = (index: number) => draftHref(data, index);
   const { steps } = data.template;
@@ -48,6 +49,9 @@ export function DraftSubmission({ data, workTitle }: DraftSubmissionProps) {
   const [stopped, setStopped] = useState(() =>
     stopsTheForm(steps[data.stepIndex], data.questionAnswers),
   );
+  const form = useRef<HTMLFormElement>(null);
+  const leaving = useSaveOnLeave(form, stepHref(data.stepIndex));
+  useUnsavedChangesWarning(form, data);
   const breadcrumbs = [
     { label: 'Works', href: '/app/works' },
     { label: workTitle, href: workBasePath },
@@ -56,33 +60,11 @@ export function DraftSubmission({ data, workTitle }: DraftSubmissionProps) {
 
   return (
     <PageFrame wide breadcrumbs={breadcrumbs} className="pr-0 max-w-none">
-      <Form method="post" action={stepHref(data.stepIndex)} className="mt-4">
+      <Form ref={form} method="post" action={stepHref(data.stepIndex)} className="mt-4">
         <FormFrame
-          title={data.template.title}
-          header={
-            <SubmissionSiteHeader
-              status={
-                <ui.Badge
-                  variant="outline"
-                  className="gap-1 text-amber-800 bg-amber-50 border-amber-400 border-dashed dark:text-amber-200 dark:bg-amber-950 dark:border-amber-700"
-                >
-                  <Pencil className="w-3 h-3" aria-hidden />
-                  Draft
-                </ui.Badge>
-              }
-              site={data.site}
-              domain={data.domain}
-              workVersionLabel={workVersionLabel({
-                draft: workVersion?.draft,
-                versionNumber,
-                date: workVersion?.date_created,
-              })}
-            />
-          }
-          steps={steps}
-          currentStep={data.stepIndex}
+          title={steps[data.stepIndex].title}
           titleHidden={hasOwnHeading(data.template.steps[data.stepIndex])}
-          stepHref={stepHref}
+          wide={WIDE_STEPS.has(steps[data.stepIndex].type)}
           footer={
             <>
               {submitUnavailable && (
@@ -133,6 +115,12 @@ export function DraftSubmission({ data, workTitle }: DraftSubmissionProps) {
           />
         </FormFrame>
       </Form>
+      <LeaveDraftDialog
+        stepTitle={steps[data.stepIndex].title}
+        error={leaving.error}
+        onStay={leaving.stay}
+        onLeave={leaving.leave}
+      />
     </PageFrame>
   );
 }

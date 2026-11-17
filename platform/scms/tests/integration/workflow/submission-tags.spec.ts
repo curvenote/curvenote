@@ -6,6 +6,8 @@ import { getPrismaClient, sites } from '@curvenote/scms-server';
 import { createTestData, type TestData } from '../helpers/mocks';
 import { uuidv7 } from 'uuidv7';
 
+import { listPublishedWorks } from '../../../app/routes/api/v1.sites.$siteName.works/db.server';
+
 describe('Submission tags schema', () => {
   let testData: TestData;
 
@@ -334,6 +336,78 @@ describe('HTTP-shaped tag contracts', () => {
     expect(dto!.submission_tags).toEqual([{ name: tag.name, label: tag.label }]);
     expect(dto!.tags).toEqual(['preprint']);
     expect(dto!.tags!.every((value) => typeof value === 'string')).toBe(true);
+  });
+});
+
+describe('public works listing', () => {
+  let testData: TestData;
+
+  beforeEach(async () => {
+    testData = await createTestData('ADMIN' as SiteRole);
+  });
+
+  test('each item carries its submission tags, ordered by label, apart from version tags', async () => {
+    await publishExistingSubmission(testData, ['preprint']);
+    for (const label of ['Tutorial', 'Blog Post']) {
+      await sites.tags.assignTagToSubmission({
+        siteId: testData.siteId,
+        submissionId: testData.submissionId,
+        userId: testData.userId,
+        input: { label },
+      });
+    }
+
+    const listing = await listPublishedWorks(testData.context, [], {}, { page: 0, limit: 10 });
+
+    expect(listing.items).toHaveLength(1);
+    expect(listing.items[0].submission_tags).toEqual([
+      { name: 'blog-post', label: 'Blog Post' },
+      { name: 'tutorial', label: 'Tutorial' },
+    ]);
+    expect(listing.items[0].tags).toEqual(['preprint']);
+  });
+
+  test('matches the submission tags of the published endpoint', async () => {
+    await publishExistingSubmission(testData);
+    await sites.tags.assignTagToSubmission({
+      siteId: testData.siteId,
+      submissionId: testData.submissionId,
+      userId: testData.userId,
+      input: { label: 'Blog Post' },
+    });
+
+    const listing = await listPublishedWorks(testData.context, [], {}, { page: 0, limit: 10 });
+    const published = await sites.submissions.published.get(testData.context, testData.workId);
+
+    expect(listing.items[0].submission_tags).toEqual(published!.submission_tags);
+  });
+
+  test('a removed tag no longer appears', async () => {
+    await publishExistingSubmission(testData);
+    const { tag } = await sites.tags.assignTagToSubmission({
+      siteId: testData.siteId,
+      submissionId: testData.submissionId,
+      userId: testData.userId,
+      input: { label: 'Blog Post' },
+    });
+    await sites.tags.removeTagFromSubmission({
+      siteId: testData.siteId,
+      submissionId: testData.submissionId,
+      userId: testData.userId,
+      tagId: tag.id,
+    });
+
+    const listing = await listPublishedWorks(testData.context, [], {}, { page: 0, limit: 10 });
+
+    expect(listing.items[0].submission_tags).toEqual([]);
+  });
+
+  test('an untagged submission has an empty list', async () => {
+    await publishExistingSubmission(testData);
+
+    const listing = await listPublishedWorks(testData.context, [], {}, { page: 0, limit: 10 });
+
+    expect(listing.items[0].submission_tags).toEqual([]);
   });
 });
 

@@ -8,6 +8,8 @@ import {
   buildClientNavigation,
   loadAndValidateSigninSignupConfig,
 } from '@curvenote/scms-server';
+import type { Context } from '@curvenote/scms-server';
+import { photoPathOf, profilePhotoUrl } from './lib/profile-photo.server';
 import {
   ui,
   cn,
@@ -492,7 +494,7 @@ export const loader = async (args: Route.LoaderArgs) => {
       }
       return redirect('/app');
     }
-    const user = formatMyUserDTO(ctx);
+    const user = { ...formatMyUserDTO(ctx), avatar: await signedInPhoto(ctx) };
     return { theme, user, scopes: ctx.scopes, clientSideConfig };
   }
 
@@ -503,6 +505,17 @@ export const loader = async (args: Route.LoaderArgs) => {
     clientSideConfig,
   };
 };
+
+/** The signed-in user's photo for the user menu; a storage problem never fails the page. */
+async function signedInPhoto(ctx: Context) {
+  if (!ctx.user) return null;
+  try {
+    return (await profilePhotoUrl(ctx, ctx.user.id, photoPathOf(ctx.user.data) ?? null)) ?? null;
+  } catch (error) {
+    console.warn('[root] the profile photo couldn’t be signed', error);
+    return null;
+  }
+}
 
 // Temporarily disabled middleware to work around Vercel deployment issue
 // export const middleware: Route.MiddlewareFunction[] = [analyticsMiddleware];

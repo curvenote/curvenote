@@ -1,5 +1,15 @@
 # @curvenote/common
 
+## 0.13.0
+
+### Minor Changes
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - `@curvenote/common` has the work relations vocabulary: Crossref's relation terms, each with its inverse, how it reads from either end of the edge ("Reviews" / "Reviewed by") and its DataCite equivalent, with helpers to store only the forward term and to normalize identifiers. A DOI goes through doi-utils, so it's found in a URL and rejected when it isn't one, then lowercased so the same DOI always matches.
+
+### Patch Changes
+
+- Thanks [@rowanc1](https://github.com/rowanc1)! - `SiteWorkDTO` has an optional `submission_tags` field: the submission's editorial tags, ordered by label, as the works listing and the published-work endpoint return them. Websites and themes reading those endpoints no longer need a cast.
+
 ## 0.12.0
 
 ### Minor Changes

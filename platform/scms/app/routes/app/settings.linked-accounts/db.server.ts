@@ -23,3 +23,12 @@ export async function dbDeleteLinkedAccount(userId: string, provider: string) {
     },
   });
 }
+
+/** Makes one of the user's linked accounts their primary sign-in. */
+export async function dbSetPrimaryProvider(userId: string, provider: string) {
+  const prisma = await getPrismaClient();
+  return prisma.user.update({
+    where: { id: userId },
+    data: { primaryProvider: provider, date_modified: new Date().toISOString() },
+  });
+}

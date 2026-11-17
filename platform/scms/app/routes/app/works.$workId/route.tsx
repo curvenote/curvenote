@@ -6,7 +6,7 @@ import {
   type LoaderFunctionArgs,
   type ShouldRevalidateFunctionArgs,
 } from 'react-router';
-import { Outlet } from 'react-router';
+import { Outlet, useMatches } from 'react-router';
 import {
   withSecureWorkContext,
   cloneDraftWorkVersionFromSource,
@@ -20,8 +20,10 @@ import {
   getPrismaClient,
   SiteContextWithUser,
   createWorkVersionPreviewToken,
+  sites,
 } from '@curvenote/scms-server';
 import { seedArticleDraftMetadataFromSource } from './seedArticleDraftMetadata.server';
+import { replacesWorkMenu } from './replacesWorkMenu';
 import { Prisma } from '@curvenote/scms-db';
 import {
   MainWrapper,
@@ -47,6 +49,7 @@ import {
   resolveExtensionTimelineDescriptors,
   getEnabledExtensionConfigs,
   getSiteFormTemplate,
+  isSubmissionPagePath,
 } from '@curvenote/scms-core';
 import { buildMenu } from './menu';
 import {
@@ -649,6 +652,11 @@ export const loader = async (args: LoaderFunctionArgs) => {
     }
   }
 
+  const canOpenDrafts = await sites.submissions.drafts.userCanChangeDraft(ctx.user, ctx.work.id);
+  const openDrafts = canOpenDrafts
+    ? await sites.submissions.drafts.dbGetUserFormDraftsOnWork(ctx.work.id, ctx.user.id)
+    : [];
+  const hidesWorkMenu = isOnUploadRoute && !isSubmissionPagePath(pathname, workId);
   const workOwnerName = await dbGetWorkOwnerName(ctx.work.id);
   const activities = await dbGetWorkActivities(ctx.work.id);
   const checkServiceRunsByWorkVersionId = await dbGetCheckServiceRunsByWorkVersionIds(versionIds);
@@ -698,6 +706,7 @@ export const loader = async (args: LoaderFunctionArgs) => {
     canRetryWebConversion,
     extensionTimelineDescriptors,
     submissions: submissions ?? [],
+    openDrafts,
     linkedJobsByWorkVersionId: dbGetLinkedJobsByWorkVersionIds(versionIds),
     workOwnerName,
     activities,
@@ -710,7 +719,7 @@ export const loader = async (args: LoaderFunctionArgs) => {
     users,
     canSubmitToSite,
     submitToVenue,
-    isOnUploadRoute,
+    isOnUploadRoute: hidesWorkMenu,
     maintenanceByServiceId,
   };
 };
@@ -745,6 +754,7 @@ export default function WorkLayout({ loaderData }: Route.ComponentProps) {
     work,
     versions,
     submissions,
+    openDrafts,
     userScopes,
     canReadUsers,
     isOnUploadRoute,
@@ -753,13 +763,23 @@ export default function WorkLayout({ loaderData }: Route.ComponentProps) {
 
   const isDrafting = versions.length > 0 && versions.every((v) => v.draft);
   const showSecondaryNav = !isDrafting && !isOnUploadRoute;
-  const menu = buildMenu(
-    `/app/works/${work.id}`,
-    isDrafting,
+  const pageDrawsItsOwnMenu = replacesWorkMenu(useMatches());
+  const menu = buildMenu({
+    baseUrl: `/app/works/${work.id}`,
+    drafting: isDrafting,
     submissions,
+    openDrafts,
     userScopes,
     canReadUsers,
-  );
+  });
+
+  if (pageDrawsItsOwnMenu) {
+    return (
+      <CheckMaintenanceProvider maintenanceByServiceId={maintenanceByServiceId}>
+        <Outlet />
+      </CheckMaintenanceProvider>
+    );
+  }
 
   return (
     <CheckMaintenanceProvider maintenanceByServiceId={maintenanceByServiceId}>

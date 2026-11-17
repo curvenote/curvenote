@@ -1,9 +1,18 @@
-import { AuthComponentMap, primitives, ui } from '@curvenote/scms-core';
+import { AuthComponentMap, ui } from '@curvenote/scms-core';
 import { useFetcher } from 'react-router';
 import type { ClientSideSafeAuthOptions } from '@curvenote/scms-core';
 import { useEffect, useState } from 'react';
+import { LogIn } from 'lucide-react';
+import { copyFor, logoHasName } from './providers';
 
-export function LinkAccount({ options }: { options: ClientSideSafeAuthOptions }) {
+/** One provider you could link: what it adds, and the button that starts its sign-in. */
+export function LinkAccount({
+  options,
+  name,
+}: {
+  options: ClientSideSafeAuthOptions;
+  name: string;
+}) {
   const fetcher = useFetcher();
   const [laggySubmitting, setLaggySubmitting] = useState(false);
 
@@ -17,7 +26,11 @@ export function LinkAccount({ options }: { options: ClientSideSafeAuthOptions })
     }
   }, [fetcher.state]);
 
-  const Badge = AuthComponentMap[options.provider]?.Badge;
+  // Unknown providers have no entry, whatever the map's type says.
+  const Badge = (
+    AuthComponentMap[options.provider] as (typeof AuthComponentMap)[string] | undefined
+  )?.Badge;
+  const { why } = copyFor(options.provider);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     // don't prevent default, this is additional to the form submission
@@ -28,25 +41,25 @@ export function LinkAccount({ options }: { options: ClientSideSafeAuthOptions })
   };
 
   return (
-    <primitives.Card key={`link-${options.provider}`} lift className="flex flex-col w-[260px]">
-      <div className="flex items-center p-6 grow">
-        <Badge showName className="scale-150" />
+    <li className="flex flex-col gap-3 p-5 bg-card sm:[&:last-child:nth-child(odd)]:col-span-2">
+      <div className="flex gap-3 items-center h-8">
+        {Badge ? <Badge size={20} /> : null}
+        {!(Badge && logoHasName(options.provider)) && <p className="text-sm font-medium">{name}</p>}
       </div>
-      <div className="flex justify-end border-t-[1px] border-gray-200 pt-[10px] pb-[2px] text-sm items-center">
-        <fetcher.Form method="POST" action={`/auth/${options.provider}`} onSubmit={handleSubmit}>
-          <input type="hidden" name="provider" value={options.provider} />
-          <input type="hidden" name="intent" value="link" />
-          <ui.StatefulButton
-            size="sm"
-            variant="outline"
-            type="submit"
-            busy={fetcher.state !== 'idle' || laggySubmitting}
-            busyMessage="Linking..."
-          >
-            Link Account
-          </ui.StatefulButton>
-        </fetcher.Form>
-      </div>
-    </primitives.Card>
+      <p className="flex-1 text-sm text-muted-foreground">{why}</p>
+      <fetcher.Form method="POST" action={`/auth/${options.provider}`} onSubmit={handleSubmit}>
+        <input type="hidden" name="provider" value={options.provider} />
+        <input type="hidden" name="intent" value="link" />
+        <ui.StatefulButton
+          size="sm"
+          variant="outline"
+          type="submit"
+          busy={fetcher.state !== 'idle' || laggySubmitting}
+          busyMessage={`Linking ${name}`}
+        >
+          <LogIn /> Link {name}
+        </ui.StatefulButton>
+      </fetcher.Form>
+    </li>
   );
 }

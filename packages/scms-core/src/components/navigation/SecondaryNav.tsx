@@ -11,6 +11,7 @@ import { LayoutList } from 'lucide-react';
 import { resolvePath, useResolvedPath } from 'react-router';
 import { cn } from '../../utils/cn.js';
 import { SiteLogo } from '../SiteLogo.js';
+import { Badge } from '../ui/badge.js';
 import { menuIconComponent } from './MenuIcon.js';
 import { NAV_ACCENT, NAV_CLASS_NAME } from './PrimaryNav.js';
 import type { MenuContents, MenuSubItem, ServerSideMenuContents } from './types.js';
@@ -163,11 +164,23 @@ function iconFor(icon: ReactNode, name: string | undefined, extensions?: ClientE
   return menuIconComponent((icon as string | undefined) ?? name ?? '', extensions);
 }
 
-function toSubItem({ label, url, logo, siteName }: MenuSubItem): SideNavItem {
+function subItemBadge(badge: string | undefined) {
+  if (!badge) {
+    return undefined;
+  }
+  return (
+    <Badge variant="warning" size="xs">
+      {badge}
+    </Badge>
+  );
+}
+
+function toSubItem({ label, url, logo, siteName, badge }: MenuSubItem): SideNavItem {
   return {
     id: url,
     label,
     to: url,
+    badge: subItemBadge(badge),
     icon: function SiteMark({ className }: { className?: string }) {
       if (logo) return <img src={logo} alt="" className={cn(className, 'object-contain')} />;
       return (

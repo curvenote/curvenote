@@ -97,7 +97,7 @@ export default function UnsubscribePage() {
 
           <div className="mt-3">
             <Link
-              to="/app/settings/emails"
+              to="/app/settings/account#emails"
               className="text-sm text-blue-600 hover:text-blue-800 hover:underline"
             >
               Manage Email Preferences
@@ -163,7 +163,7 @@ export default function UnsubscribePage() {
 
         <div className="mt-3">
           <Link
-            to="/app/settings/emails"
+            to="/app/settings/account#emails"
             className="text-sm text-blue-600 hover:text-blue-800 hover:underline"
           >
             Manage Email Preferences

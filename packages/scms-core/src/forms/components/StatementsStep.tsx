@@ -40,7 +40,7 @@ export function StatementsStep({ step, accepted, readOnly }: StatementsStepProps
   }
 
   return (
-    <div className="flex flex-col rounded-md border divide-y">
+    <div className="flex flex-col rounded-md border divide-y bg-background">
       {step.statements.map((statement) => (
         <div key={statement.id} className="flex gap-3 items-start p-4">
           <ui.Checkbox

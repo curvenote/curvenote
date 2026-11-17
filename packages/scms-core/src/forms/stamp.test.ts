@@ -8,8 +8,10 @@ import {
   readFilesAnswers,
   readFormDraft,
   readQuestionAnswers,
+  readResumeStep,
   withFilesAnswers,
   withFormAnswers,
+  withResumeStep,
   withStepEntries,
 } from './stamp.js';
 
@@ -232,4 +234,32 @@ describe('withStepEntries', () => {
     });
     expect(readQuestionAnswers(saved)).toEqual(answers);
   });
+});
+
+describe('withResumeStep', () => {
+  const files = { certified: true, files: {} };
+  const metadata = { checks: ['ok'], form: { template: 'deposit-form', version: 1, files } };
+  const onPolicies = { index: 2, version: 1 };
+
+  it('saves the step to resume at beside the answers and keeps the rest of the metadata', () => {
+    const saved = withResumeStep(metadata, onPolicies);
+    expect(saved).toEqual({
+      checks: ['ok'],
+      form: { template: 'deposit-form', version: 1, files, resumeStep: onPolicies },
+    });
+    expect(readResumeStep(saved)).toEqual(onPolicies);
+  });
+
+  it('reads no step from a draft that never saved one', () => {
+    expect(readResumeStep(metadata)).toBeUndefined();
+  });
+
+  it.each([[{ index: -1, version: 1 }], [{ index: 2 }], [2]])(
+    'reads no step from %j, and the draft keeps its stamp',
+    (resumeStep) => {
+      const malformed = { form: { ...metadata.form, resumeStep } };
+      expect(readResumeStep(malformed)).toBeUndefined();
+      expect(isFormDraft({ status: 'DRAFT', metadata: malformed })).toBe(true);
+    },
+  );
 });

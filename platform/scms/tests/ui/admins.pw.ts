@@ -67,16 +67,9 @@ test.describe('SYS, system admin', () => {
 test.describe('ALL, admin of everything', () => {
   test.use({ storageState: storageState('ALL') });
 
-  test('sees Platform, System and Editor as well', async ({ page }) => {
+  test('sees Platform and System as well', async ({ page }) => {
     await page.goto('/app/works');
-    for (const href of [
-      '/app/works',
-      '/app/sites',
-      '/app/settings',
-      '/app/platform',
-      '/app/system',
-      '/app/editor',
-    ]) {
+    for (const href of ['/app/works', '/app/sites', '/app/settings', '/app/platform', '/app/system']) {
       await expect(navLink(page, href)).toBeVisible();
     }
   });

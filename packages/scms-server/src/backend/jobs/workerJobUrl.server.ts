@@ -7,7 +7,7 @@ import type { Context } from '@curvenote/scms-core';
  * Prefers `api.tasksCallbackUrl` (local dev with workers in Docker, e.g.
  * host.docker.internal). Otherwise uses `api.url` from app-config — not the
  * incoming request origin, because queue handlers run under a synthetic
- * `http://localhost/internal/jobs/run` context.
+ * `/internal/jobs/run` request built from `app.adminUrl`.
  */
 export function workerJobUrl(ctx: Context, jobPath: string): string {
   const path = jobPath.startsWith('/') ? jobPath : `/${jobPath}`;

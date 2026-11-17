@@ -39,3 +39,8 @@ export type SubmissionWithVersionsAndSite =
   WorkVersionWithSubmissionVersions['submissionVersions'][number]['submission'] & {
     versions: WorkVersionWithSubmissionVersions['submissionVersions'];
   };
+
+export type OpenFormDraft = {
+  submissionVersionId: string;
+  site: { name: string; title: string; metadata: unknown };
+};

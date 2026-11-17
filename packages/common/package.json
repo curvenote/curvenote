@@ -1,7 +1,7 @@
 {
   "name": "@curvenote/common",
   "description": "Common types for curvenote journals",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "type": "module",
   "exports": {
     ".": {
@@ -32,6 +32,7 @@
   },
   "dependencies": {
     "@curvenote/blocks": "^1.6.3",
+    "doi-utils": "^2.0.5",
     "myst-common": "^1.10.0",
     "myst-config": "^1.10.0"
   },

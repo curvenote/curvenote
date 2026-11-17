@@ -45,7 +45,7 @@ export function FilesStep({ step, rows, certified, readOnly, uploadRow }: FilesS
         }
         uploadRow={uploadRow}
       />
-      <div className="flex gap-3 items-start p-4 rounded-md border">
+      <div className="flex gap-3 items-start p-4 rounded-md border bg-background">
         <ui.Checkbox
           id="files-certified"
           checked={checked}

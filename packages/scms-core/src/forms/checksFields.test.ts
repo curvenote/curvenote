@@ -32,6 +32,11 @@ function fundingForm(rows: [string, string][]): FormData {
 }
 
 describe('postedWorkFields', () => {
+  it('leaves out every field that was not posted', () => {
+    const form = formOf({ [CHECKS_FIELD.abstract]: 'Gardeners take notes.' });
+    expect(postedWorkFields(choices, form)).toEqual({ abstract: 'Gardeners take notes.' });
+  });
+
   it('reads each filled field and leaves out the empty ones', () => {
     const form = formOf({
       intent: 'save',

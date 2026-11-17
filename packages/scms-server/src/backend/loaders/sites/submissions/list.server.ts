@@ -16,7 +16,7 @@ import { formatAuthorDTO } from '../../../format.server.js';
 import { findImportantVersions } from './utils.server.js';
 import { formatSubmissionLinksDTO } from './get.server.js';
 import { formatSubmissionKindSummaryDTO } from '../kinds/get.server.js';
-import { formatTagRefDTO } from '../tags/format.server.js';
+import { formatTagRefDTO, submissionTagRefsSelect } from '../tags/format.server.js';
 import type { ClientExtension, WorkflowTransition } from '@curvenote/scms-core';
 
 export type DbListSubmissionsOpts = {
@@ -68,10 +68,7 @@ export async function dbListSubmissions(
       submitted_by: true,
       slugs: true,
       work: true,
-      tags: {
-        select: { tag: { select: { name: true, label: true } } },
-        orderBy: { tag: { label: 'asc' } },
-      },
+      tags: submissionTagRefsSelect,
       site: {
         include: {
           submissionKinds: true,

@@ -1,9 +1,11 @@
+// @vitest-environment jsdom
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ChecksRow } from '../checks.js';
 import type { ChecksEditing } from '../checksEditing.js';
 import { ChecksStep } from './ChecksStep.js';
+import { renderedForm } from './test/postedForm.js';
 
 const help = 'Add an affiliation to each author';
 
@@ -70,40 +72,6 @@ describe('ChecksStep', () => {
     expect(html.split(help)).toHaveLength(2);
   });
 
-  describe('when folded', () => {
-    const passing = rows.slice(0, 1);
-
-    it('shows a count instead of the rows when every row passes', () => {
-      const html = renderToStaticMarkup(<ChecksStep rows={passing} integrity={null} folded />);
-      expect(html).toContain('1 check passed');
-      expect(html).not.toContain('A careful note-taking strategy');
-    });
-
-    it('counts several passing rows in the plural', () => {
-      const html = renderToStaticMarkup(
-        <ChecksStep
-          rows={[...passing, { ...passing[0], id: 'abstract' }]}
-          integrity={null}
-          folded
-        />,
-      );
-      expect(html).toContain('2 checks passed');
-    });
-
-    it('keeps the rows open when one is missing', () => {
-      const html = renderToStaticMarkup(<ChecksStep rows={rows} integrity={null} folded />);
-      expect(html).toContain('Missing from your paper');
-      expect(html).not.toContain('checks passed');
-    });
-
-    it('keeps the integrity checks in view', () => {
-      const html = renderToStaticMarkup(
-        <ChecksStep rows={passing} integrity={<p>Integrity</p>} folded />,
-      );
-      expect(html).toContain('<p>Integrity</p>');
-    });
-  });
-
   describe('when the author can fill in the missing rows', () => {
     const editing: ChecksEditing = { authorMetadata: { authors: [], affiliations: [] } };
     const fillable: ChecksRow[] = [
@@ -119,6 +87,20 @@ describe('ChecksStep', () => {
       { id: 'license-exists', label: 'License', value: 'CC-BY-4.0', issues: [] },
     ];
 
+    const licensed: ChecksEditing = {
+      ...editing,
+      choices: { licenses: [{ id: 'CC-BY-4.0', label: 'CC BY 4.0' }] },
+    };
+    const twoMissing: ChecksRow[] = [
+      {
+        id: 'abstract-exists',
+        label: 'Abstract',
+        value: '',
+        issues: [{ message: 'No abstract found' }],
+      },
+      { id: 'license-exists', label: 'License', value: '', issues: [{ message: 'No license' }] },
+    ];
+
     function renderFillable(rowsToShow = fillable) {
       return renderToStaticMarkup(
         <ChecksStep
@@ -130,10 +112,47 @@ describe('ChecksStep', () => {
       );
     }
 
-    it('shows an input under a missing row and none under a passed one', () => {
+    it('shows each missing item closed, with its action', () => {
       const html = renderFillable();
-      expect(html).toContain('name="check:abstract"');
+      expect(html).toMatch(/<button[^>]*>Add abstract<\/button>/);
+      expect(html).not.toContain('name="check:abstract"');
       expect(html).not.toContain('name="check:title"');
+    });
+
+    it('offers no other item while one is open, so nothing typed is lost', async () => {
+      const { form } = await renderedForm(
+        <ChecksStep rows={twoMissing} integrity={null} editing={licensed} />,
+        'Add abstract',
+      );
+      const buttons = [...form.querySelectorAll('button')].map((button) => button.textContent);
+      expect(buttons).not.toContain('Choose a license');
+      expect(form.querySelector('[name="check:abstract"]')).not.toBeNull();
+    });
+
+    it('offers the other items again once the open one is cancelled', async () => {
+      const { form } = await renderedForm(
+        <ChecksStep rows={twoMissing} integrity={null} editing={licensed} />,
+        ['Add abstract', 'Cancel', 'Choose a license'],
+      );
+      expect(form.querySelector('[name="check:abstract"]')).toBeNull();
+      expect(form.querySelector('[role="radiogroup"]')).not.toBeNull();
+    });
+
+    it('saves only the open item', async () => {
+      const { form, posted } = await renderedForm(
+        <ChecksStep rows={twoMissing} integrity={null} editing={licensed} />,
+        'Add abstract',
+      );
+      expect(form.querySelectorAll('button[value="save"]')).toHaveLength(1);
+      expect([...posted.keys()]).toEqual(['check:abstract']);
+    });
+
+    it('closes an item again on Cancel', async () => {
+      const { form } = await renderedForm(
+        <ChecksStep rows={twoMissing} integrity={null} editing={licensed} />,
+        ['Add abstract', 'Cancel'],
+      );
+      expect(form.querySelector('[name="check:abstract"]')).toBeNull();
     });
 
     it('shows the author editor once, after the last author row', () => {
@@ -143,7 +162,7 @@ describe('ChecksStep', () => {
       expect(html.indexOf('Author editor')).toBeLessThan(html.indexOf('License'));
     });
 
-    it('shows the author editor beside a missing author row, not under one that passes', () => {
+    it('opens the author editor beside a missing author row, not under one that passes', async () => {
       const affiliationsMissing: ChecksRow[] = [
         { id: 'authors-exist', label: 'Authors', value: 'Wang', issues: [] },
         {
@@ -154,16 +173,31 @@ describe('ChecksStep', () => {
         },
         { id: 'authors-corresponding', label: 'Corresponding author', value: 'Wang', issues: [] },
       ];
-      const html = renderFillable(affiliationsMissing);
+      expect(renderFillable(affiliationsMissing)).not.toContain('Author editor');
+      const { form } = await renderedForm(
+        <ChecksStep
+          rows={affiliationsMissing}
+          integrity={null}
+          editing={editing}
+          authorEditor={<p>Author editor</p>}
+        />,
+        'Edit authors',
+      );
+      const html = form.innerHTML;
       expect(html.indexOf('Author editor')).toBeGreaterThan(html.indexOf('Affiliations'));
       expect(html.indexOf('Author editor')).toBeLessThan(html.indexOf('From your work'));
     });
 
-    it('offers to save while a row is missing, and not once every row passes', () => {
-      expect(renderFillable()).toContain('value="save"');
-      expect(renderFillable(fillable.filter(({ issues }) => issues.length === 0))).not.toContain(
-        'value="save"',
+    it('offers no action for an item it has no field for', () => {
+      const html = renderToStaticMarkup(
+        <ChecksStep rows={twoMissing} integrity={null} editing={editing} />,
       );
+      expect(html).toContain('Add abstract');
+      expect(html).not.toContain('Choose a license');
+    });
+
+    it('offers no save until an item is open', () => {
+      expect(renderFillable()).not.toContain('value="save"');
     });
 
     it('says that what the author fills in is saved to the work', () => {

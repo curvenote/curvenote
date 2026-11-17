@@ -11,6 +11,8 @@ export type MyUserWithAccountsDTO = MyUserDTO & {
     pending: boolean;
     date_linked: string | null;
   }>;
+  /** The profile photo's address, when they have one. */
+  avatar?: string | null;
   /** Roles assigned to the user on top of their system role. */
   roles?: Array<{
     name: string;
@@ -43,7 +45,7 @@ export function MyUserProvider({
     if (!user) return;
     setMyUser({
       ...user,
-      avatar: '', // we'll need to do something appropriate per-auth-provider to get images
+      avatar: user.avatar ?? '',
       scopes: scopes ?? [],
     });
   }, [user]);

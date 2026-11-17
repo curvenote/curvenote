@@ -1,58 +1,48 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router';
 import { FormFrame } from './FormFrame.js';
 
-const steps = [{ title: 'Categorize' }, { title: 'Preview & submit' }, { title: 'Policies' }];
+type RenderOptions = { titleHidden?: boolean; wide?: boolean };
 
-function renderOnStep(currentStep: number, header?: ReactNode, titleHidden?: boolean) {
+function renderFrame({ titleHidden, wide }: RenderOptions = {}) {
   return renderToStaticMarkup(
-    <MemoryRouter>
-      <FormFrame
-        title="Curvenote article"
-        header={header}
-        titleHidden={titleHidden}
-        steps={steps}
-        currentStep={currentStep}
-        stepHref={(index) => `/draft?step=${index + 1}`}
-        footer={null}
-      >
-        <p>body</p>
-      </FormFrame>
-    </MemoryRouter>,
+    <FormFrame
+      title="Policies"
+      titleHidden={titleHidden}
+      wide={wide}
+      footer={<button>Next</button>}
+    >
+      <p>body</p>
+    </FormFrame>,
   );
 }
 
 describe('FormFrame', () => {
-  it('links the steps before the current one', () => {
-    expect(renderOnStep(1)).toMatch(/<a [^>]*href="\/draft\?step=1"[^>]*>Categorize<\/a>/);
+  it('draws no card around the form', () => {
+    const html = renderFrame();
+    expect(html).not.toContain('shadow-md');
+    expect(html).not.toContain('rounded-lg');
   });
 
-  it('marks the current step', () => {
-    expect(renderOnStep(1)).toMatch(
-      /<li aria-current="step"[^>]*>(?:(?!<\/li>).)*Preview &amp; submit<\/li>/,
+  it('shows the step title as the heading', () => {
+    expect(renderFrame()).toMatch(/<h2 class="[^"]*text-2xl[^"]*"[^>]*>Policies<\/h2>/);
+  });
+
+  it('keeps the step title for screen readers when the step has its own heading', () => {
+    expect(renderFrame({ titleHidden: true })).toMatch(
+      /<h2 class="[^"]*sr-only[^"]*"[^>]*>Policies</,
     );
+    expect(renderFrame()).not.toMatch(/sr-only[^"]*"[^>]*>Policies</);
   });
 
-  it('does not link the steps after the current one', () => {
-    const html = renderOnStep(1);
-    expect(html).toContain('Policies');
-    expect(html).not.toContain('href="/draft?step=3"');
+  it('shows the footer after the form', () => {
+    const html = renderFrame();
+    expect(html.indexOf('body')).toBeLessThan(html.indexOf('Next'));
   });
 
-  it('shows the header above the steps', () => {
-    const html = renderOnStep(0, <p>Submitting to Deposit Site</p>);
-    expect(html).toContain('Submitting to Deposit Site');
-    expect(html.indexOf('Submitting to Deposit Site')).toBeLessThan(html.indexOf('<ol'));
-  });
-
-  it('marks the steps before the current one as done', () => {
-    expect(renderOnStep(1)).toMatch(/<li(?:(?!<\/li>).)*Done(?:(?!<\/li>).)*Categorize<\/a><\/li>/);
-  });
-  it('keeps the step title for screen readers only when the step leads with its own heading', () => {
-    expect(renderOnStep(2, null, true)).toMatch(/class="[^"]*sr-only[^"]*"[^>]*>Policies</);
-    expect(renderOnStep(2)).not.toMatch(/sr-only[^"]*"[^>]*>Policies</);
+  it('is narrower unless the step is wide', () => {
+    expect(renderFrame()).toContain('max-w-[720px]');
+    expect(renderFrame({ wide: true })).toContain('max-w-[880px]');
   });
 });

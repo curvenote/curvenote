@@ -76,10 +76,6 @@ function FundingField({ noFunding }: FundingFieldProps) {
   const [rows, setRows] = useState(1);
   return (
     <div className="flex flex-col gap-2">
-      <p className="flex gap-2 items-center text-sm text-muted-foreground">
-        <ui.Badge variant="warning">TODO</ui.Badge>
-        Funding fields are still to be confirmed
-      </p>
       {Array.from({ length: rows }, (_, row) => (
         <div key={row} className="grid gap-2 sm:grid-cols-2">
           <TextField label="Funder" name={CHECKS_FIELD.funder} />

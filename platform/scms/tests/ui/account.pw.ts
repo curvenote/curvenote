@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { email, storageState, uniqueName } from './personas.js';
+import { resetAccountSettings } from './db.js';
+import { PERSONAS, displayName, email, navLink, storageState, uniqueName } from './personas.js';
 
 test.describe('signed out', () => {
   test('/login/admin sends a signed-out visitor to /login', async ({ page }) => {
@@ -40,22 +41,107 @@ test.describe('U settings', () => {
     await expect(page.getByRole('heading', { name: 'My Things' })).toBeVisible();
     const second = await context.newPage();
     await second.goto('/app/settings/account');
-    await expect(second.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
+    await expect(second.getByRole('heading', { name: 'My Account', exact: true })).toBeVisible();
   });
 
-  test('Account shows the details read-only', async ({ page }) => {
+  test('My Account shows the name and username to edit, and the email address', async ({
+    page,
+  }) => {
     await page.goto('/app/settings/account');
     const main = page.getByRole('main');
-    for (const value of ['Local User', email('U'), 'local-user']) {
-      const box = main.getByRole('textbox').and(page.locator(`[value="${value}"]`));
-      await expect(box).toBeDisabled();
-    }
-    await expect(main.getByRole('button', { name: /save/i })).toHaveCount(0);
+    const name = main.getByRole('textbox', { name: 'Display name' });
+    await expect(name).toHaveValue('Local User');
+    await expect(name).toBeEnabled();
+    // The seeded local users have no username yet; the field is there to set one.
+    await expect(main.getByRole('textbox', { name: 'Username' })).toBeEnabled();
+    await expect(main.getByText(email('U'), { exact: true })).toBeVisible();
+    // The email address isn't a field: it can't be edited here.
+    await expect(
+      main.getByRole('textbox').and(page.locator(`[value="${email('U')}"]`)),
+    ).toHaveCount(0);
+    // Nothing to save until something changes; Discard puts it back.
+    const save = main.getByRole('button', { name: 'Save changes' });
+    await expect(save).toBeDisabled();
+    await expect(async () => {
+      await name.fill('Local User Edited');
+      await expect(main.getByText('Unsaved changes')).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
+    await expect(save).toBeEnabled();
+    await main.getByRole('button', { name: 'Discard' }).click();
+    await expect(name).toHaveValue('Local User');
+    await expect(save).toBeDisabled();
   });
 
-  test('an email preference persists across a reload', async ({ page }) => {
+  test('an invalid display name or username keeps Save off', async ({ page }) => {
+    await page.goto('/app/settings/account');
+    const main = page.getByRole('main');
+    const save = main.getByRole('button', { name: 'Save changes' });
+    const username = main.getByRole('textbox', { name: 'Username' });
+    await expect(async () => {
+      await username.fill('ab');
+      await expect(main.getByText('At least 3 characters.')).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
+    await expect(save).toBeDisabled();
+    await username.fill('-local-user');
+    await expect(
+      main.getByText('Lowercase letters, numbers and hyphens only', { exact: false }),
+    ).toBeVisible();
+    await expect(save).toBeDisabled();
+    await username.fill('local-user');
+    const name = main.getByRole('textbox', { name: 'Display name' });
+    await name.fill('');
+    await expect(main.getByText('Your name can’t be empty.')).toBeVisible();
+    await expect(save).toBeDisabled();
+  });
+
+  test('Email Preferences opens My Account at the email section', async ({ page }) => {
     await page.goto('/app/settings/emails');
-    const box = page.getByRole('checkbox', { name: 'Unsubscribe from notification emails' });
+    await expect(page).toHaveURL(/\/app\/settings\/account#emails$/);
+    await expect(page.getByRole('heading', { name: 'Email address' })).toBeInViewport();
+  });
+
+  test('the email address shows without confirming it', async ({ page }) => {
+    await page.goto('/app/settings/account');
+    const main = page.getByRole('main');
+    await expect(main.getByText(email('U'), { exact: true })).toBeVisible();
+    await expect(main.getByRole('button', { name: 'Confirm' })).toHaveCount(0);
+    await expect(main.getByText('Not confirmed')).toHaveCount(0);
+    await expect(main.getByText('Confirmed', { exact: true })).toHaveCount(0);
+  });
+
+  test('Email Preferences in the user menu scrolls My Account to its section', async ({ page }) => {
+    await page.goto('/app/settings/account');
+    await expect(page.getByRole('heading', { name: 'My Account', exact: true })).toBeVisible();
+    // It's a section of My Account, not an item of the Settings menu.
+    await expect(navLink(page, '/app/settings/emails')).toHaveCount(0);
+    const item = page.getByRole('menuitem', { name: 'Email Preferences' });
+    await expect(async () => {
+      await page.getByRole('button', { name: displayName('U'), exact: true }).click();
+      await expect(item).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
+    await item.click();
+    await expect(page).toHaveURL(/\/app\/settings\/account#emails$/);
+    await expect(page.getByRole('heading', { name: 'Email address' })).toBeInViewport();
+  });
+
+  test('a free username says so and can be saved', async ({ page }) => {
+    await page.goto('/app/settings/account');
+    const main = page.getByRole('main');
+    const username = main.getByRole('textbox', { name: 'Username' });
+    const save = main.getByRole('button', { name: 'Save changes' });
+    const free = `ui-free-${Date.now().toString(36)}`;
+    await expect(async () => {
+      await username.fill(free);
+      await expect(main.getByText('Available.')).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 20_000 });
+    await expect(save).toBeEnabled();
+    // Not saved: U's username stays as it was for the other tests.
+    await main.getByRole('button', { name: 'Discard' }).click();
+  });
+
+  test('the notifications switch persists across a reload', async ({ page }) => {
+    await page.goto('/app/settings/account#emails');
+    const box = page.getByRole('checkbox', { name: /Email me notifications/ });
     const before = await box.isChecked();
     await box.click();
     await expect(box).toBeChecked({ checked: !before });
@@ -72,9 +158,28 @@ test.describe('U settings', () => {
 
   test('Linked accounts lists the primary account and offers to link another', async ({ page }) => {
     await page.goto('/app/settings/linked-accounts');
-    await expect(page.getByRole('heading', { name: 'Linked Accounts' })).toBeVisible();
-    await expect(page.getByRole('main').getByText(email('U'))).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Link Account' })).toBeVisible();
+    const main = page.getByRole('main');
+    await expect(page.getByRole('heading', { name: 'Linked Accounts', level: 1 })).toBeVisible();
+    await expect(main.getByRole('heading', { name: 'Linked', exact: true })).toBeVisible();
+    await expect(main.getByText(email('U'))).toBeVisible();
+    await expect(main.getByRole('heading', { name: 'Add an account' })).toBeVisible();
+    await expect(main.getByRole('button', { name: /^Link / }).first()).toBeVisible();
+  });
+
+  test('the only sign-in can’t be unlinked, and the menu says why', async ({ page }) => {
+    await page.goto('/app/settings/linked-accounts');
+    const main = page.getByRole('main');
+    await expect(main.getByText('You have one way to sign in.')).toBeVisible();
+    const menu = page.getByRole('menu');
+    await expect(async () => {
+      await main
+        .getByRole('button', { name: /^Actions for / })
+        .first()
+        .click();
+      await expect(menu).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
+    await expect(menu.getByRole('menuitem', { name: 'Unlink account' })).toBeDisabled();
+    await expect(menu.getByText('Your only sign-in. Link another account first.')).toBeVisible();
   });
 
   test('create a token, use it, delete it', async ({ page, request }) => {
@@ -124,3 +229,140 @@ test.describe('U settings', () => {
     expect(after.status()).toBe(401);
   });
 });
+
+// ALL rather than U: other files find U by its display name while this runs.
+test.describe('ALL My Account', () => {
+  test.use({ storageState: storageState('ALL') });
+  // These tests change what the browser can't put back (the username, the primary sign-in):
+  // each starts from the seed, and the seed is restored for the files that run after.
+  test.beforeEach(() => resetAccountSettings(PERSONAS.ALL));
+  test.afterAll(() => resetAccountSettings(PERSONAS.ALL));
+
+  test('a new display name saves and survives a reload', async ({ page }) => {
+    const original = displayName('ALL');
+    const changed = uniqueName('UI name');
+    await page.goto('/app/settings/account');
+    const main = page.getByRole('main');
+    const name = main.getByRole('textbox', { name: 'Display name' });
+    const save = main.getByRole('button', { name: 'Save changes' });
+    try {
+      await expect(async () => {
+        await name.fill(changed);
+        await expect(save).toBeEnabled({ timeout: 2_000 });
+      }).toPass({ timeout: 15_000 });
+      await save.click();
+      await expect(page.getByText('Profile saved')).toBeVisible();
+      await expect(save).toBeDisabled();
+      await page.reload();
+      await expect(name).toHaveValue(changed);
+    } finally {
+      await page.goto('/app/settings/account');
+      await expect(async () => {
+        await name.fill(original);
+        await expect(save).toBeEnabled({ timeout: 2_000 });
+      }).toPass({ timeout: 15_000 });
+      await save.click();
+      // Saved once the page's loader has the new name: nothing is left to save.
+      await expect(save).toBeDisabled();
+      await page.reload();
+      await expect(name).toHaveValue(original);
+    }
+  });
+
+  test('a new username saves, and is then taken for anyone else', async ({ page, browser }) => {
+    const mine = `ui-all-${Date.now().toString(36)}`;
+    await page.goto('/app/settings/account');
+    const main = page.getByRole('main');
+    const username = main.getByRole('textbox', { name: 'Username' });
+    const save = main.getByRole('button', { name: 'Save changes' });
+    await expect(async () => {
+      await username.fill(mine);
+      await expect(main.getByText('Available.')).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 20_000 });
+    await save.click();
+    await expect(page.getByText('Profile saved')).toBeVisible();
+    await expect(save).toBeDisabled();
+    await page.reload();
+    await expect(username).toHaveValue(mine);
+
+    const other = await browser.newContext({ storageState: storageState('U') });
+    const u = await other.newPage();
+    await u.goto('/app/settings/account');
+    const uMain = u.getByRole('main');
+    await expect(async () => {
+      await uMain.getByRole('textbox', { name: 'Username' }).fill(mine);
+      await expect(uMain.getByText('That username is taken.')).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 20_000 });
+    await expect(uMain.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    await other.close();
+  });
+
+  test('a photo uploads, survives a reload, and can be removed', async ({ page }) => {
+    await page.goto('/app/settings/account');
+    const main = page.getByRole('main');
+    const picture = main.getByRole('button', { name: 'Change photo' });
+    const dialog = page.getByRole('dialog', { name: 'Your photo' });
+    await expect(async () => {
+      await picture.click();
+      await expect(dialog).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
+    await dialog.locator('input[type=file]').setInputFiles({
+      name: 'photo.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(RED_SQUARE_PNG, 'base64'),
+    });
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('Photo saved')).toBeVisible({ timeout: 30_000 });
+    await page.reload();
+    // Stored under the user's own profile prefix, and shown from there, here and in the user menu.
+    await expect(picture.locator('img')).toHaveAttribute('src', /\/users\/[^/]+\/profile\//);
+    const userMenu = page.getByRole('button', { name: displayName('ALL'), exact: true });
+    await expect(userMenu.locator('img')).toHaveAttribute('src', /\/users\/[^/]+\/profile\//);
+
+    await expect(async () => {
+      await picture.click();
+      await expect(dialog).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
+    await dialog.getByRole('button', { name: 'Remove photo' }).click();
+    await page
+      .getByRole('dialog', { name: 'Remove the photo?' })
+      .getByRole('button', { name: 'Remove' })
+      .click();
+    await expect(page.getByText('Photo removed')).toBeVisible();
+    await page.reload();
+    await expect(picture.locator('img')).toHaveCount(0);
+    // The user menu is back to the initials.
+    await expect(userMenu.locator('img')).toHaveCount(0);
+    await expect(userMenu).toContainText('LE');
+  });
+
+  test('another linked account can become the primary sign-in', async ({ page }) => {
+    await page.goto('/app/settings/linked-accounts');
+    const main = page.getByRole('main');
+    const menu = page.getByRole('menu');
+    const openMenu = async () =>
+      expect(async () => {
+        await main
+          .getByRole('button', { name: /^Actions for / })
+          .first()
+          .click();
+        await expect(menu).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 15_000 });
+    await openMenu();
+    const makePrimary = menu.getByRole('menuitem', { name: 'Make primary sign-in' });
+    // The seed records the primary sign-in as firebase-email, which isn't one of the user's
+    // linked accounts, so their one account can be made primary.
+    await expect(makePrimary).toBeEnabled();
+    await makePrimary.click();
+    await expect(page.getByText(/is your primary sign-in$/)).toBeVisible();
+    await page.reload();
+    await expect(main.getByText('Primary sign-in', { exact: true })).toBeVisible();
+    await openMenu();
+    await expect(makePrimary).toBeDisabled();
+    await expect(menu.getByRole('menuitem', { name: 'Unlink account' })).toBeDisabled();
+  });
+});
+
+/** A 64 px red square, as a PNG: a photo for the editor to frame. */
+const RED_SQUARE_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAS0lEQVR42u3PQQkAAAgAsetfWiP4FgYrsKZeS0BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEDgsqnc8OJg6Ln3AAAAAElFTkSuQmCC';

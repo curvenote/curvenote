@@ -1,6 +1,6 @@
 {
   "name": "@curvenote/app-shell",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "An app's frame: nested side menus that fold to icons (like the Google Cloud console), and the page beside them in a scroll area, under a sticky bar of breadcrumbs and title, over a thin footer.",
   "license": "MIT",
   "private": true,

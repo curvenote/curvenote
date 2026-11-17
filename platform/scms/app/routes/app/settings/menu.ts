@@ -31,13 +31,8 @@ export function buildMenu(basePath: string, userScopes: string[]): ServerSideMen
     });
   }
 
-  if (hasScope(scopes.app.settings.emails.read)) {
-    menus.push({
-      name: 'settings.emails',
-      label: 'Email Preferences',
-      url: `${basePath}/emails`,
-    });
-  }
+  // Email Preferences is a section of My Account now, not an item of its own here. Its old
+  // address, `${basePath}/emails`, redirects to that section.
 
   return [
     {

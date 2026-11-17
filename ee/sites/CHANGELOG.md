@@ -1,5 +1,17 @@
 # @curvenote/scms-sites-ext
 
+## 0.36.0
+
+### Patch Changes
+
+- Updated dependencies:
+  - @curvenote/scms-core@0.36.0
+  - @curvenote/scms-server@0.36.0
+  - @curvenote/common@0.13.0
+  - @curvenote/cdn@0.13.0
+  - @curvenote/check-definitions@0.19.1
+  - @curvenote/scms-db@0.36.0
+
 ## 0.35.0
 
 ### Minor Changes

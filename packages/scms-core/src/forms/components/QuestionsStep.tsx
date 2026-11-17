@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import * as ui from '../../components/ui/index.js';
+import { cn } from '../../utils/index.js';
 import { answerField, stoppedQuestion, type QuestionAnswers } from '../questions.js';
 import type { QuestionsStepConfig } from '../schema.js';
 
@@ -59,11 +60,25 @@ type AnswerInputProps = {
 function RadioAnswer({ question, picked, onPick }: AnswerInputProps) {
   const questionId = useId();
   return (
-    <ui.RadioGroup name={answerField(question.id)} defaultValue={picked} onValueChange={onPick}>
+    <ui.RadioGroup
+      name={answerField(question.id)}
+      defaultValue={picked}
+      onValueChange={onPick}
+      className="overflow-hidden gap-0 rounded-md border divide-y bg-background"
+    >
       {question.options.map((option) => (
-        <div key={option.id} className="flex items-center gap-2">
+        <div
+          key={option.id}
+          className={cn(
+            'flex gap-3 items-center px-4 py-3',
+            option.id === picked && 'bg-primary/5',
+          )}
+        >
           <ui.RadioGroupItem value={option.id} id={`${questionId}-${option.id}`} />
-          <ui.Label htmlFor={`${questionId}-${option.id}`} className="font-normal">
+          <ui.Label
+            htmlFor={`${questionId}-${option.id}`}
+            className="flex-1 font-normal leading-snug cursor-pointer"
+          >
             {option.label}
           </ui.Label>
         </div>
@@ -107,9 +122,16 @@ function QuestionFieldset({ question, picked, onPick }: AnswerInputProps) {
       <legend className="float-left mb-4 w-full text-lg font-semibold">{question.title}</legend>
       <AnswerInput question={question} picked={picked} onPick={onPick} />
       {stop && (
-        <p role="alert" className="mt-3 text-sm text-destructive">
-          {stop}
-        </p>
+        <ui.SimpleAlert
+          type="error"
+          size="compact"
+          className="mt-3"
+          message={
+            <>
+              <strong>This submission can’t continue.</strong> {stop}
+            </>
+          }
+        />
       )}
     </fieldset>
   );

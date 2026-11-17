@@ -1,7 +1,6 @@
 import { redirect } from 'react-router';
 import {
   answerAuthorLookup,
-  getPrimaryDomain,
   isAuthorLookupIntent,
   sites,
   SiteContextWithUser,
@@ -23,6 +22,7 @@ import {
   readFilesAnswers,
   readKindChecks,
   readQuestionAnswers,
+  resumeStepIndex,
   type DraftForm,
   type DraftFormStep,
   type StepCheck,
@@ -101,9 +101,8 @@ export async function loadDraft(ctx: Context, params: DraftParams, search: URLSe
       description: site.description,
       metadata: site.metadata,
     },
-    domain: getPrimaryDomain(site)?.hostname ?? null,
     template,
-    stepIndex: parseStepIndex(template, search) ?? 0,
+    stepIndex: parseStepIndex(template, search) ?? resumeStepIndex(template, draft.metadata) ?? 0,
     workVersionId: draft.work_version_id,
     collections,
     siteKinds,
@@ -122,7 +121,15 @@ export type DraftLoaderData = NonNullable<Awaited<ReturnType<typeof loadDraft>>>
 
 const DraftIntentSchema = zfd.formData({
   intent: zfd.text(
-    z.enum(['next', 'save', 'finish-later', 'submit', 'update-author-metadata', 'update-title']),
+    z.enum([
+      'next',
+      'save',
+      'finish-later',
+      'leave',
+      'submit',
+      'update-author-metadata',
+      'update-title',
+    ]),
   ),
 });
 
@@ -310,17 +317,26 @@ export async function draftAction(
     template.steps[stepIndex],
     params.submissionVersionId,
     form,
-    { validate: intent !== 'finish-later' },
+    { validate: intent !== 'finish-later' && intent !== 'leave' },
   );
   if (!saved.ok) {
     return { error: saved.message };
   }
-  if (intent === 'next') {
-    const next = nextStepIndex(ctx, draft, { step: template.steps[stepIndex], index: stepIndex });
-    return redirect(draftHref(params, next));
+  const resumeAt =
+    intent === 'next'
+      ? nextStepIndex(ctx, draft, { step: template.steps[stepIndex], index: stepIndex })
+      : stepIndex;
+  if (intent !== 'submit') {
+    await sites.submissions.drafts.saveResumeStep(siteCtx, params.submissionVersionId, {
+      index: resumeAt,
+      version: template.version,
+    });
   }
-  if (intent === 'save') {
-    return redirect(draftHref(params, stepIndex));
+  if (intent === 'next' || intent === 'save') {
+    return redirect(draftHref(params, resumeAt));
+  }
+  if (intent === 'leave') {
+    return { ok: true };
   }
   if (intent === 'finish-later' && draft.workVersionDraft) {
     return redirect('/app/works');

@@ -54,12 +54,6 @@ describe('ChecksFieldInput', () => {
     expect(posted.get('check:no-competing-interests')).toBe('on');
   });
 
-  it('marks the funding fields as TODO', () => {
-    const html = render('funding-exists');
-    expect(html).toContain('TODO');
-    expect(html).toContain('Funding fields are still to be confirmed');
-  });
-
   it('adds another funder row', async () => {
     const { form } = await renderedForm(
       <ChecksFieldInput rowId="funding-exists" editing={editing} />,

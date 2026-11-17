@@ -19,16 +19,9 @@ function FileTile({ row, option }: FileTileProps) {
   const Icon = FILE_ICONS[fileKind(row.type)];
   const leftOut = option.slot === LEAVE_OUT_SLOT;
   return (
-    <li className={cn('flex flex-col gap-2 min-w-0', leftOut && 'text-muted-foreground')}>
-      <div
-        className={cn(
-          'flex justify-center items-center h-20 rounded-md border bg-muted/40',
-          leftOut && 'border-dashed bg-transparent',
-        )}
-      >
-        <Icon className="w-6 h-6 text-muted-foreground" aria-hidden />
-      </div>
-      <div>
+    <li className={cn('flex gap-3 items-start min-w-0', leftOut && 'text-muted-foreground')}>
+      <Icon className="mt-0.5 w-4 h-4 shrink-0 text-muted-foreground" aria-hidden />
+      <div className="min-w-0">
         <p className="text-sm font-medium break-all">{row.name}</p>
         <p className="text-xs text-muted-foreground">{tileCaption(option, row)}</p>
       </div>
@@ -40,7 +33,7 @@ type FilesTilesProps = { options: SlotOption[]; rows: FilesRow[] };
 
 export function FilesTiles({ options, rows }: FilesTilesProps) {
   return (
-    <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
+    <ul className="flex flex-col gap-2">
       {options.flatMap((option) =>
         rows
           .filter((row) => row.slot === option.slot)

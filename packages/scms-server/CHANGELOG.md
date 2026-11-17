@@ -1,5 +1,20 @@
 # @curvenote/scms-server
 
+## 0.36.0
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A form draft saves the step its author was on (`readResumeStep`, `withResumeStep`, `resumeStepIndex`, `sites.submissions.drafts.saveResumeStep`), so reopening the draft without a `?step=` lands there.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A job run from the queue builds its links on the app's own address (`app.adminUrl`) instead of `http://localhost`: the unsubscribe and "Manage email preferences" links in emails a job sends, and the submission links in publish and unpublish Slack messages. When `app.adminUrl` is missing or not a URL the job still runs, logs a warning, and its links point at localhost as before.
+
+- Updated dependencies:
+  - @curvenote/scms-core@0.36.0
+  - @curvenote/common@0.13.0
+  - @curvenote/cdn@0.13.0
+  - @curvenote/check-definitions@0.19.1
+  - @curvenote/scms-db@0.36.0
+
 ## 0.35.0
 
 ### Minor Changes

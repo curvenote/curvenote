@@ -9,7 +9,9 @@ describe('remix server available for tests on localhost:3032', () => {
     const resp = await expectSuccess('/');
     expect((await resp.json()) as any).toMatchObject({
       version: 'v1',
-      message: '👋 Welcome to the Curvenote Journal API 👋',
+      name: 'Curvenote SCMS',
+      build_version: expect.any(String),
+      message: '👋 Welcome to the Curvenote SCMS API 👋',
     });
   });
 });

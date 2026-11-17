@@ -122,9 +122,146 @@ cases:
         url: /app/settings/linked-accounts
         status: 200
 
-      - title: Email Settings Endpoint
+      - title: Email Preferences Endpoint (Redirects to My Account's email section)
         url: /app/settings/emails
+        status: 302
+        location: /app/settings/account#emails
+
+  # My Account and Linked Accounts actions. Email Preferences has no action of its own now: its
+  # setting is My Account's notifications intent.
+  - title: User Settings Actions
+    method: POST
+    cases:
+      - title: My Account saves the display name
+        url: /app/settings/account
+        form:
+          intent: profile
+          displayName: E2E Display Name
         status: 200
+
+      - title: My Account refuses an empty display name
+        url: /app/settings/account
+        form:
+          intent: profile
+          displayName: ''
+        status: 400
+
+      - title: My Account switches notifications on
+        url: /app/settings/account
+        form:
+          intent: notifications
+          notifications: 'on'
+        status: 200
+
+      - title: My Account refuses a notifications value other than on or off
+        url: /app/settings/account
+        form:
+          intent: notifications
+          notifications: maybe
+        status: 400
+
+      - title: My Account refuses an unknown intent
+        url: /app/settings/account
+        form:
+          intent: nope
+        status: 400
+
+      - title: Email Preferences has no action
+        url: /app/settings/emails
+        form:
+          intent: notifications
+          notifications: 'off'
+        status: 405
+
+      - title: Linked Accounts reports a link result
+        url: /app/settings/linked-accounts
+        form:
+          intent: link-result
+          provider: firebase
+          kind: success
+        status: 200
+
+      - title: Linked Accounts refuses a provider that isn't configured
+        url: /app/settings/linked-accounts
+        form:
+          intent: link
+          provider: not-a-provider
+        status: 400
+
+      - title: Linked Accounts refuses to unlink the only sign-in
+        url: /app/settings/linked-accounts
+        form:
+          intent: unlink
+          provider: firebase
+        status: 400
+
+      - title: Linked Accounts refuses to make an unlinked account the primary sign-in
+        url: /app/settings/linked-accounts
+        form:
+          intent: make-primary
+          provider: firebase
+        status: 400
+
+      - title: My Account's username check says a free name is free
+        url: /app/settings/account-username?username=e2e-free-username
+        method: GET
+        status: 200
+        responseContains: '"problem":null'
+
+      - title: My Account's username check says why a name breaks the rules
+        url: /app/settings/account-username?username=-Not_Valid
+        method: GET
+        status: 200
+        responseContains: 'Lowercase letters'
+
+      - title: My Account's username check has no action
+        url: /app/settings/account-username
+        form:
+          username: e2e-free-username
+        status: 405
+
+      - title: My Account saves a new username
+        url: /app/settings/account
+        form:
+          intent: profile
+          displayName: E2E Display Name
+          username: e2e-admin-username
+        status: 200
+
+      - title: My Account refuses a username that breaks the rules
+        url: /app/settings/account
+        form:
+          intent: profile
+          displayName: E2E Display Name
+          username: -Not_Valid
+        status: 400
+
+      - title: Profile photo refuses an upload for another slot
+        url: /app/settings/account-photo
+        form:
+          intent: upload.stage
+          slot: submission-seo-thumbnail
+          files: '{"path":"photo.webp","md5":"d41d8cd98f00b204e9800998ecf8427e","size":10,"content_type":"image/webp"}'
+        status: 400
+
+      - title: Profile photo refuses a completion without the staged file
+        url: /app/settings/account-photo
+        form:
+          intent: upload.complete
+          slot: user-profile-photo
+        status: 400
+
+      - title: Profile photo removes the photo (none set)
+        url: /app/settings/account-photo
+        form:
+          intent: photo.remove
+        status: 200
+
+      - title: Profile photo refuses an unknown intent
+        url: /app/settings/account-photo
+        form:
+          intent: nope
+        status: 400
 
   # System Routes Group
   - title: System Administration Routes
@@ -186,13 +323,6 @@ cases:
       - title: Platform Analytics Events Endpoint
         url: /app/platform/analytics-events
         status: 200
-
-  # Editor Routes Group
-  - title: Editor Routes
-    cases:
-      - title: Editor Root Endpoint
-        url: /app/editor
-        status: 400
 
   # Works Routes Group
   - title: Work Management Routes

@@ -1,4 +1,5 @@
 import type { TagDTO, TagRefDTO } from '@curvenote/common';
+import type { Prisma } from '@curvenote/scms-db';
 
 /** Fields read by {@link formatTagDTO}. */
 export type TagRow = { id: string; name: string; label: string };
@@ -21,3 +22,13 @@ export function formatTagDTO(row: TagRow): TagDTO {
 export function formatTagRefDTO(row: Omit<TagRow, 'id'>): TagRefDTO {
   return { name: row.name, label: row.label };
 }
+
+/**
+ * A submission's editorial tags as {@link formatTagRefDTO} reads them, ordered by
+ * label. Every endpoint that returns `submission_tags` selects them with this, so
+ * they all return the same list.
+ */
+export const submissionTagRefsSelect = {
+  select: { tag: { select: { name: true, label: true } } },
+  orderBy: { tag: { label: 'asc' } },
+} satisfies Prisma.Submission$tagsArgs;

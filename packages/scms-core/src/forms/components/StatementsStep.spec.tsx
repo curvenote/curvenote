@@ -24,6 +24,10 @@ function render(props: Partial<Parameters<typeof StatementsStep>[0]> = {}) {
 }
 
 describe('StatementsStep', () => {
+  it('puts the statements in one white panel', () => {
+    expect(render()).toMatch(/class="[^"]*rounded-md border divide-y[^"]*bg-background/);
+  });
+
   it('shows every statement', () => {
     const html = render();
     expect(html).toContain('Every author approved this submission.');

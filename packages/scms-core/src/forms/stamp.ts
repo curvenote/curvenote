@@ -15,13 +15,21 @@ const formTemplateStampSchema = z.object({
   version: z.number().int().positive(),
 });
 
+const resumeStepSchema = z.object({
+  index: z.number().int().nonnegative(),
+  version: z.number().int().positive(),
+});
+
 const formMetadataSchema = formTemplateStampSchema.extend({
   files: filesAnswersSchema.optional().catch(undefined),
   questions: questionAnswersSchema.optional().catch(undefined),
   statements: acceptedStatementsSchema.optional().catch(undefined),
+  resumeStep: resumeStepSchema.optional().catch(undefined),
 });
 
 export type FormTemplateStamp = z.infer<typeof formTemplateStampSchema>;
+
+export type ResumeStep = z.infer<typeof resumeStepSchema>;
 
 type VersionWithMetadata = { status: string; metadata?: unknown };
 
@@ -53,13 +61,19 @@ export function isFormDraft(version: VersionWithMetadata): boolean {
   return readFormDraft(version) !== undefined;
 }
 
+type FormMetadataPatch = Partial<Omit<z.infer<typeof formMetadataSchema>, 'template' | 'version'>>;
+
+function withFormMetadata(metadata: unknown, patch: FormMetadataPatch): Prisma.InputJsonObject {
+  const current = (metadata ?? {}) as Prisma.InputJsonObject;
+  return { ...current, form: { ...(current.form as Prisma.InputJsonObject), ...patch } };
+}
+
 export function readFilesAnswers(metadata: unknown): FilesAnswers | undefined {
   return readFormMetadata(metadata)?.files;
 }
 
 export function withFilesAnswers(metadata: unknown, files: FilesAnswers): Prisma.InputJsonObject {
-  const current = (metadata ?? {}) as Prisma.InputJsonObject;
-  return { ...current, form: { ...(current.form as Prisma.InputJsonObject), files } };
+  return withFormMetadata(metadata, { files });
 }
 
 export function readQuestionAnswers(metadata: unknown): QuestionAnswers {
@@ -70,11 +84,18 @@ export function readAcceptedStatements(metadata: unknown): AcceptedStatements {
   return readFormMetadata(metadata)?.statements ?? {};
 }
 
+export function readResumeStep(metadata: unknown): ResumeStep | undefined {
+  return readFormMetadata(metadata)?.resumeStep;
+}
+
+export function withResumeStep(metadata: unknown, resumeStep: ResumeStep): Prisma.InputJsonObject {
+  return withFormMetadata(metadata, { resumeStep });
+}
+
 type FormAnswers = { questions?: QuestionAnswers; statements?: AcceptedStatements };
 
 export function withFormAnswers(metadata: unknown, entries: FormAnswers): Prisma.InputJsonObject {
-  const current = (metadata ?? {}) as Prisma.InputJsonObject;
-  return { ...current, form: { ...(current.form as Prisma.InputJsonObject), ...entries } };
+  return withFormMetadata(metadata, entries);
 }
 
 export function withStepEntries(

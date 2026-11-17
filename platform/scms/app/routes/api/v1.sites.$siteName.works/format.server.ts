@@ -4,12 +4,18 @@ import type {
   SiteWorkDTO,
   SiteWorkListingDTO,
   SubmissionKindSummaryDTO,
+  TagRefDTO,
 } from '@curvenote/common';
 import { concatSiteWorkTags, formatDate } from '@curvenote/common';
 import { coerceToObject, makePaginationLinks, resolveSiteWorkDoi } from '@curvenote/scms-core';
 // Value imports: called at runtime — must NOT be converted to `import type`
 // (doing so elides them and yields a `ReferenceError` at call time).
-import { createArticleUrl, signPrivateUrls, submissionAssetUrl } from '@curvenote/scms-server';
+import {
+  createArticleUrl,
+  signPrivateUrls,
+  sites,
+  submissionAssetUrl,
+} from '@curvenote/scms-server';
 import type { SiteContext } from '@curvenote/scms-server';
 import type { Prisma } from '@curvenote/scms-db';
 
@@ -55,6 +61,9 @@ export const siteWorkListingSelect = {
       description: true,
       thumbnail: true,
       banner: true,
+      // The submission's editorial tags, as `GET …/works/:workIdOrSlug/published`
+      // returns them. No `id`: external consumers key on the site-unique name.
+      tags: sites.tags.submissionTagRefsSelect,
     },
   },
 } satisfies Prisma.SubmissionVersionSelect;
@@ -83,6 +92,11 @@ export type ModifiedSiteWorkDTO = Omit<SiteWorkDTO, 'links' | 'cdn' | 'cdn_key'>
   links: ModifiedSiteWorkLinksDTO;
   cdn?: string;
   cdn_key?: string;
+  /**
+   * Editorial tags set on the submission, ordered by label. Separate from
+   * `tags`, which carries the submission version and work version tags.
+   */
+  submission_tags: TagRefDTO[];
 };
 
 function formatSubmissionKindSummaryDTO(
@@ -178,6 +192,7 @@ export function formatSiteWorkDTO(
     authors: authors.map((a) => ({ name: a })),
     canonical: canonical ? true : false,
     tags,
+    submission_tags: dbo.submission.tags.map((join) => sites.tags.formatTagRefDTO(join.tag)),
     date_created: formatDate(date_created),
     date: dbo.submission.date_published ?? undefined,
     date_published: dbo.submission.date_published ?? undefined,

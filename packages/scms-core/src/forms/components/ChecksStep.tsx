@@ -1,19 +1,10 @@
 import type { ReactNode } from 'react';
-import * as ui from '../../components/ui/index.js';
 import { cn } from '../../utils/index.js';
-import type { ChecksRow } from '../checks.js';
+import { missingChecks, passedChecks, type ChecksRow } from '../checks.js';
 import type { ChecksEditing } from '../checksEditing.js';
-import { ChecksFieldInput } from './ChecksFieldInput.js';
-import { ChecksSummary } from './ChecksSummary.js';
+import { ChecksMissingRows } from './ChecksMissingRows.js';
+import { AUTHOR_ROWS, ROW_COLUMNS, rowHelps } from './checksRow.js';
 import { StatusIcon } from './StatusIcon.js';
-
-const AUTHOR_ROWS = new Set([
-  'authors-exist',
-  'authors-have-affiliations',
-  'authors-corresponding',
-]);
-
-const ROW_COLUMNS = 'sm:grid sm:grid-cols-[14rem_minmax(0,1fr)] sm:gap-x-4 sm:items-start';
 
 type ChecksGroupProps = {
   title: string;
@@ -46,12 +37,10 @@ function checkStatus(passed: boolean): string {
 
 type ChecksRowItemProps = {
   row: ChecksRow;
-  editing?: ChecksEditing;
   children?: ReactNode;
 };
 
-function ChecksRowItem({ row, editing, children }: ChecksRowItemProps) {
-  const helps = [...new Set(row.issues.flatMap(({ help }) => (help ? [help] : [])))];
+function ChecksRowItem({ row, children }: ChecksRowItemProps) {
   const passed = row.issues.length === 0;
   return (
     <li className={cn('flex flex-col gap-2 px-4 py-3 text-sm', ROW_COLUMNS)}>
@@ -64,8 +53,7 @@ function ChecksRowItem({ row, editing, children }: ChecksRowItemProps) {
         {row.issues.map(({ message }) => (
           <span key={message}>{message}</span>
         ))}
-        {editing && !passed && <ChecksFieldInput rowId={row.id} editing={editing} />}
-        {helps.map((help) => (
+        {rowHelps(row).map((help) => (
           <span key={help} className="text-xs text-muted-foreground">
             {help}
           </span>
@@ -87,7 +75,7 @@ function ChecksRowList({ rows, editing, authorEditor, editorRow }: ChecksRowList
   return (
     <ul className="divide-y">
       {rows.map((row) => (
-        <ChecksRowItem key={row.id} row={row} editing={editing}>
+        <ChecksRowItem key={row.id} row={row}>
           {editing && row === editorRow && authorEditor}
         </ChecksRowItem>
       ))}
@@ -103,35 +91,24 @@ function authorEditorRow(rows: ChecksRow[], missingRows: ChecksRow[]): ChecksRow
   return rows.filter(({ id }) => AUTHOR_ROWS.has(id)).pop();
 }
 
-const TABLE = 'overflow-hidden rounded-md border divide-y empty:hidden';
+const TABLE = 'overflow-hidden rounded-md border divide-y empty:hidden bg-background';
 
 type ChecksStepProps = {
   rows: ChecksRow[];
   integrity: ReactNode;
   editing?: ChecksEditing;
   authorEditor?: ReactNode;
-  folded?: boolean;
 };
 
-export function ChecksStep({ rows, integrity, editing, authorEditor, folded }: ChecksStepProps) {
-  const missingRows = rows.filter(({ issues }) => issues.length > 0);
-  const passedRows = rows.filter(({ issues }) => issues.length === 0);
+export function ChecksStep({ rows, integrity, editing, authorEditor }: ChecksStepProps) {
+  const missingRows = missingChecks(rows);
+  const passedRows = passedChecks(rows);
   const list = { editing, authorEditor, editorRow: authorEditorRow(rows, missingRows) };
   const passedGroup = passedRows.length > 0 && (
     <ChecksGroup title="From your work">
       <ChecksRowList rows={passedRows} {...list} />
     </ChecksGroup>
   );
-  if (folded && missingRows.length === 0 && passedRows.length > 0) {
-    return (
-      <div className="flex flex-col gap-4">
-        <ChecksSummary count={passedRows.length}>
-          <div className={TABLE}>{passedGroup}</div>
-        </ChecksSummary>
-        <div className={TABLE}>{integrity}</div>
-      </div>
-    );
-  }
   return (
     <div className="flex flex-col gap-4">
       {editing && (
@@ -142,15 +119,10 @@ export function ChecksStep({ rows, integrity, editing, authorEditor, folded }: C
       <div className={TABLE}>
         {missingRows.length > 0 && (
           <ChecksGroup title="Missing from your paper" missing>
-            <ChecksRowList rows={missingRows} {...list} />
-            {editing && (
-              <div className={cn('px-4 pb-3', ROW_COLUMNS)}>
-                <div className="sm:col-start-2">
-                  <ui.Button type="submit" name="intent" value="save" variant="outline" size="sm">
-                    Save
-                  </ui.Button>
-                </div>
-              </div>
+            {editing ? (
+              <ChecksMissingRows rows={missingRows} editing={editing} authorEditor={authorEditor} />
+            ) : (
+              <ChecksRowList rows={missingRows} {...list} />
             )}
           </ChecksGroup>
         )}

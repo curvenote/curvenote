@@ -126,8 +126,58 @@ cases:
         status: 302
         location: /login
 
-      - title: Email Settings Endpoint
+      # The /app layout turns them away before the redirect to My Account runs.
+      - title: Email Preferences Endpoint
         url: /app/settings/emails
+        status: 302
+        location: /login
+
+  # My Account and Linked Accounts actions refuse signed-out visitors, as their pages do.
+  - title: User Settings Actions (Blocked)
+    method: POST
+    cases:
+      - title: My Account display name (Blocked)
+        url: /app/settings/account
+        form:
+          intent: profile
+          displayName: E2E Display Name
+        status: 302
+        location: /login
+
+      - title: My Account notifications (Blocked)
+        url: /app/settings/account
+        form:
+          intent: notifications
+          notifications: 'off'
+        status: 302
+        location: /login
+
+      - title: Linked Accounts unlink (Blocked)
+        url: /app/settings/linked-accounts
+        form:
+          intent: unlink
+          provider: firebase
+        status: 302
+        location: /login
+
+      - title: Linked Accounts make primary (Blocked)
+        url: /app/settings/linked-accounts
+        form:
+          intent: make-primary
+          provider: firebase
+        status: 302
+        location: /login
+
+      - title: My Account username check (Blocked)
+        url: /app/settings/account-username?username=e2e-free-username
+        method: GET
+        status: 302
+        location: /login
+
+      - title: Profile photo remove (Blocked)
+        url: /app/settings/account-photo
+        form:
+          intent: photo.remove
         status: 302
         location: /login
 
@@ -214,14 +264,6 @@ cases:
 
       - title: Platform Onboarding Endpoint
         url: /app/platform/onboarding
-        status: 302
-        location: /login
-
-  # Editor Routes Group
-  - title: Editor Routes
-    cases:
-      - title: Editor Root Endpoint
-        url: /app/editor
         status: 302
         location: /login
 

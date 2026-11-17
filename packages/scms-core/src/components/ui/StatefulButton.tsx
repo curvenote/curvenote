@@ -35,7 +35,9 @@ export function StatefulButton({
             <LoadingSpinner className="opacity-100 text-stone-900" />
           </span>
           {busy && (
-            <span className={cn({ 'opacity-40': overlayBusy })}>{busyMessage ?? children}</span>
+            <span className={cn('inline-flex items-center gap-1', { 'opacity-40': overlayBusy })}>
+              {busyMessage ?? children}
+            </span>
           )}
         </>
       )}

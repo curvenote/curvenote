@@ -1,6 +1,7 @@
 import type { Route } from './+types/route';
 import { getPrimaryDomain, getPrismaClient, withSecureWorkContext } from '@curvenote/scms-server';
 import {
+  MainWrapper,
   PageFrame,
   work as workScopes,
   getBrandingFromMetaMatches,
@@ -21,6 +22,8 @@ import {
 } from './db.server';
 import { extensions } from '../../../extensions/client';
 import type { loader as workLayoutLoader } from '../works.$workId/route';
+import type { ReplacesWorkMenuHandle } from '../works.$workId/replacesWorkMenu';
+import { WORK_ROUTE_CONTENT_CLASS } from '../works.$workId/workRouteLayout';
 import { useClientCheckServices } from '../works.$workId/useClientCheckServices';
 import { useWorkVersion } from '../works.$workId/useWorkVersion';
 import { getStatusChanges, getStatusTrackerStops } from './statusTrackerStops';
@@ -33,6 +36,7 @@ import { SubmissionChecksSummary } from './SubmissionChecksSummary';
 import { SubmissionStatusCard } from './SubmissionStatusCard';
 import { SubmissionTimeline } from './SubmissionTimeline';
 import { draftAction, loadDraft } from './draft.server';
+import { DraftStepsMenu } from './DraftStepsMenu';
 import { DraftSubmission } from './DraftSubmission';
 import { workVersionLabel } from './workVersionLabel';
 
@@ -172,14 +176,32 @@ export const meta: Route.MetaFunction = ({ matches, loaderData }) => {
   ];
 };
 
+function isDraftPage(loaderData: unknown): boolean {
+  return (
+    typeof loaderData === 'object' &&
+    loaderData !== null &&
+    'mode' in loaderData &&
+    loaderData.mode === 'draft'
+  );
+}
+
+export const handle: ReplacesWorkMenuHandle = { replacesWorkMenu: isDraftPage };
+
 export default function WorkSubmissionDetailRoute({ loaderData }: Route.ComponentProps) {
   if (loaderData.mode === 'draft') {
     return (
-      <DraftSubmission
-        key={loaderData.stepIndex}
-        data={loaderData}
-        workTitle={loaderData.workTitle ?? 'Untitled Work'}
-      />
+      <>
+        <DraftStepsMenu data={loaderData} />
+        <MainWrapper hasSecondaryNav>
+          <div className={WORK_ROUTE_CONTENT_CLASS}>
+            <DraftSubmission
+              key={loaderData.stepIndex}
+              data={loaderData}
+              workTitle={loaderData.workTitle || 'Untitled Work'}
+            />
+          </div>
+        </MainWrapper>
+      </>
     );
   }
   return <SubmissionDetail loaderData={loaderData} />;

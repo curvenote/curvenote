@@ -1,6 +1,6 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, it } from 'vitest';
-import { checksRows } from './checks.js';
+import { checksRows, missingChecks, passedChecks, type ChecksRow } from './checks.js';
 import type { WorkFields } from './workFields.js';
 
 const title = 'A careful note-taking strategy for small garden projects';
@@ -134,5 +134,21 @@ describe('checksRows', () => {
         { message: 'Li does not have an affiliation', help: 'Add an affiliation to each author' },
       ],
     });
+  });
+});
+
+describe('missingChecks and passedChecks', () => {
+  const rows: ChecksRow[] = [
+    { id: 'title', label: 'Title', value: title, issues: [] },
+    { id: 'abstract', label: 'Abstract', value: '', issues: [{ message: 'No abstract found' }] },
+    { id: 'license', label: 'License', value: '', issues: [{ message: 'No license found' }] },
+  ];
+
+  it('lists the rows that still have an issue', () => {
+    expect(missingChecks(rows).map(({ id }) => id)).toEqual(['abstract', 'license']);
+  });
+
+  it('lists the rows with no issue left', () => {
+    expect(passedChecks(rows).map(({ id }) => id)).toEqual(['title']);
   });
 });

@@ -1,6 +1,7 @@
 import type { JobRegistration } from '@curvenote/scms-core';
 import { KnownJobTypes } from '@curvenote/scms-core/server';
 import { JobStatus } from '@curvenote/scms-db';
+import { getConfig } from '../../../app-config.server.js';
 import type { Context } from '../../context.server.js';
 import { getUserById, withContext } from '../../context.server.js';
 import { createWorkActivity } from '../../db.server.js';
@@ -19,9 +20,29 @@ export type RunHandlerOptions = {
   extensionJobs?: JobRegistration[];
 };
 
+const QUEUE_RUN_PATH = '/internal/jobs/run';
+
+/**
+ * A queue job has no incoming request, so its context is built from a made-up one. It carries the
+ * app's own address (`app.adminUrl`) so the links a handler builds from the context open the app.
+ * A job still runs when that address is unusable: its links then point at localhost.
+ */
+async function queueRunUrl() {
+  try {
+    const config = await getConfig();
+    return new URL(QUEUE_RUN_PATH, config.app.adminUrl);
+  } catch {
+    console.warn(
+      '[runHandler] app.adminUrl is not a usable URL; links built in this job point at localhost',
+    );
+    return new URL(QUEUE_RUN_PATH, 'http://localhost');
+  }
+}
+
 async function resolveContext(options?: RunHandlerOptions): Promise<Context> {
   if (options?.ctx) return options.ctx;
-  const request = new Request('http://localhost/internal/jobs/run', { method: 'POST' });
+  const url = await queueRunUrl();
+  const request = new Request(url, { method: 'POST' });
   return withContext({ request, context: {}, params: {} } as any, { noTokens: true });
 }
 

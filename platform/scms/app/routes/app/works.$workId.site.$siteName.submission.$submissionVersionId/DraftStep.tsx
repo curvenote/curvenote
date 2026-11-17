@@ -1,5 +1,6 @@
 import {
   CategorizeStep,
+  ChecksDigest,
   ChecksStep,
   FilesStep,
   filesRows,
@@ -77,8 +78,12 @@ export function DraftStep({ step, data, readOnly, stepHref, onStopChange }: Draf
       return <StatementsStep step={step} accepted={data.acceptedStatements} readOnly={readOnly} />;
     case 'checks': {
       const integrity = <DraftIntegrityChecks workVersionId={data.workVersionId} />;
-      if (readOnly || !data.checksEditing) {
-        return <ChecksStep rows={data.checksRows} integrity={integrity} folded={readOnly} />;
+      if (readOnly) {
+        const fixHref = stepHref(data.template.steps.indexOf(step));
+        return <ChecksDigest rows={data.checksRows} integrity={integrity} fixHref={fixHref} />;
+      }
+      if (!data.checksEditing) {
+        return <ChecksStep rows={data.checksRows} integrity={integrity} />;
       }
       return (
         <ChecksStep

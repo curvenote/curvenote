@@ -104,6 +104,8 @@ export default [
     route('settings', 'routes/app/settings/route.tsx', [
       route('linked-accounts', 'routes/app/settings.linked-accounts/route.tsx'),
       route('account', 'routes/app/settings.account/route.tsx'),
+      route('account-photo', 'routes/app/settings.account-photo/route.ts'),
+      route('account-username', 'routes/app/settings.account-username/route.ts'),
       route('tokens', 'routes/app/settings.tokens/route.tsx'),
       route('emails', 'routes/app/settings.emails/route.tsx'),
     ]),
@@ -178,9 +180,6 @@ export default [
         ]),
       ]),
     ]),
-
-    // Editor Routes
-    route('editor', 'routes/app/editor/route.tsx'),
 
     // Help Request Route
     route('request-help', 'routes/app/request-help.tsx'),

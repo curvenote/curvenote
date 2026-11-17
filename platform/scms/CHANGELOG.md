@@ -1,5 +1,33 @@
 # @curvenote/scms
 
+## 0.36.0
+
+### Minor Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The submission draft lists its steps in a Submission menu beside the main one, with the site, a Draft badge, the work version and a row back to the work. Finished steps are ticked, later ones are shown but not clickable, and Checks says how many items are missing. The form sits on the page without a card, each block in its own panel; on Checks each missing item opens in place with its own Save, and the Summary is one panel with a row per step. App shell menu items can be shown but not clickable (`disabled`).
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - My Account and Linked Accounts from the profile demo. My Account edits the display name, the username (checked as it's typed and kept unique) and the profile photo, stored in the private bucket under `users/<userId>/profile/`. It also holds the email notifications setting: Email Preferences is a section of My Account now, and its old address and the user menu's item open that section. The user menu also shows the user's photo, or their initials. Linked Accounts can make another linked account the primary sign-in, and never unlinks the primary or the only one. Unsubscribe emails link to My Account's email section.
+
+- Thanks [@rowanc1](https://github.com/rowanc1)! - `GET /v1/sites/:siteName/works` returns `submission_tags` on each item: the submission's editorial tags (`name` and `label`, ordered by label), the same list `GET /v1/sites/:siteName/works/:workIdOrSlug/published` returns. `tags` is unchanged and still carries the version and work version tags.
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A submission draft shows its form beside the Submission steps menu again. The form was drawn one screen below the menu, so every step looked blank until you scrolled.
+
+- Thanks [@rowanc1](https://github.com/rowanc1)! - `GET /v1` names the API as Curvenote SCMS and reports the running build version. The response keeps `version: "v1"` and adds `name: "Curvenote SCMS"` and `build_version` (the same value the app shows as "Build Version" in the status bar and the "Powered by Curvenote" popover), so clients pointed at a custom SCMS endpoint can show which SCMS and version they are talking to.
+
+- Updated dependencies:
+  - @curvenote/app-shell@0.1.1
+  - @curvenote/scms-core@0.36.0
+  - @curvenote/scms-server@0.36.0
+  - @curvenote/common@0.13.0
+  - @curvenote/scms-sites-ext@0.36.0
+  - @curvenote/cdn@0.13.0
+  - @curvenote/scms-doc-preview@0.36.0
+  - @curvenote/check-ui@2.2.3
+  - @curvenote/check-definitions@0.19.1
+  - @curvenote/scms-db@0.36.0
+
 ## 0.35.0
 
 ### Minor Changes

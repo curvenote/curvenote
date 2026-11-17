@@ -1,5 +1,6 @@
 export * from './Accordion.js';
 export * from './avatar.js';
+export * from './user-avatar.js';
 export * from './badge.js';
 export * from './breadcrumb.js';
 export * from './button.js';

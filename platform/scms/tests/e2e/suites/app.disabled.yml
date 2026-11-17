@@ -126,8 +126,58 @@ cases:
         status: 302
         location: /
 
-      - title: Email Settings Endpoint (Blocked)
+      # The /app layout turns them away before the redirect to My Account runs.
+      - title: Email Preferences Endpoint (Blocked)
         url: /app/settings/emails
+        status: 302
+        location: /
+
+  # My Account and Linked Accounts actions refuse disabled users, as their pages do.
+  - title: User Settings Actions (Blocked)
+    method: POST
+    cases:
+      - title: My Account display name (Blocked)
+        url: /app/settings/account
+        form:
+          intent: profile
+          displayName: E2E Display Name
+        status: 302
+        location: /
+
+      - title: My Account notifications (Blocked)
+        url: /app/settings/account
+        form:
+          intent: notifications
+          notifications: 'off'
+        status: 302
+        location: /
+
+      - title: Linked Accounts unlink (Blocked)
+        url: /app/settings/linked-accounts
+        form:
+          intent: unlink
+          provider: firebase
+        status: 302
+        location: /
+
+      - title: Linked Accounts make primary (Blocked)
+        url: /app/settings/linked-accounts
+        form:
+          intent: make-primary
+          provider: firebase
+        status: 302
+        location: /
+
+      - title: My Account username check (Blocked)
+        url: /app/settings/account-username?username=e2e-free-username
+        method: GET
+        status: 302
+        location: /
+
+      - title: Profile photo remove (Blocked)
+        url: /app/settings/account-photo
+        form:
+          intent: photo.remove
         status: 302
         location: /
 
@@ -146,14 +196,6 @@ cases:
 
       - title: Platform Onboarding Endpoint (Blocked)
         url: /app/platform/onboarding
-        status: 302
-        location: /
-
-  # Editor Routes Group - These should be blocked for disabled users
-  - title: Editor Routes (Blocked for Disabled Users)
-    cases:
-      - title: Editor Root Endpoint (Blocked)
-        url: /app/editor
         status: 302
         location: /
 

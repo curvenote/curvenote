@@ -218,6 +218,26 @@
           "status": "PENDING"
         }
       ]
+    },
+    {
+      "id": "2b01258c-75b1-4b94-8bae-9457c4508f39",
+      "key": "1c878224-b71f-48f8-813e-497ae8e408e3",
+      "title": "UI Seed Draft",
+      "description": "A made-up work with no submission, which the draft tests submit to Curve Space.",
+      "authors": ["Hal Proxy"],
+      "date": "2026-06-12T00:00:00.000Z",
+      "kind": "article",
+      "collection": "articles",
+      "versions": [
+        {
+          "id": "8316d3b6-b26b-4506-9a39-a88eb5ba7020",
+          "title": "UI Seed Draft",
+          "cdn_key": "0fdce545-61b3-45d6-922c-1ab78f05fc56",
+          "cdn": "http://127.0.0.1:9000/cdn-pub-curvenote-dev-1/",
+          "date_created": "2026-06-12T00:00:00.000Z",
+          "canonical": false
+        }
+      ]
     }
   ],
   "forms": [

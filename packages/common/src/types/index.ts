@@ -198,6 +198,12 @@ export type SiteWorkDTO = Pick<SubmissionDTO, 'slug' | 'kind' | 'date_published'
      * second request; omitted by listing endpoints to avoid per-work fan-out.
      */
     versions?: SiteWorkVersionDTO[];
+    /**
+     * Editorial tags set on the submission, ordered by label. Returned by the works
+     * listing and the published-work endpoint. Separate from `tags`, which carries
+     * the submission version and work version tags.
+     */
+    submission_tags?: TagRefDTO[];
     links: {
       self: string;
       site: string;

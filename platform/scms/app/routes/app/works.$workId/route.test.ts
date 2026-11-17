@@ -32,6 +32,8 @@ const {
   mockServerExtensions,
   createReturningVersion,
   setArchived,
+  userCanChangeDraft,
+  dbGetUserFormDraftsOnWork,
 } = vi.hoisted(() => ({
   createDraft: vi.fn(),
   versionsCreate: vi.fn(),
@@ -63,6 +65,8 @@ const {
   >,
   createReturningVersion: vi.fn(),
   setArchived: vi.fn(),
+  userCanChangeDraft: vi.fn(),
+  dbGetUserFormDraftsOnWork: vi.fn(),
 }));
 
 const articleForm: ScmsCore.FormTemplate = {
@@ -137,6 +141,8 @@ vi.mock('@curvenote/scms-server', () => ({
         createOnSubmission: createDraftOnSubmission,
         reopen: reopenDraft,
         categorizeCollectionOrder: [],
+        userCanChangeDraft,
+        dbGetUserFormDraftsOnWork,
       },
       createReturningVersion,
       notifyNewSubmissionCreated,
@@ -685,6 +691,41 @@ describe('work submit-to-site route', () => {
     ]);
     expect(result.submitToVenue.sites[0]).not.toHaveProperty('private');
     expect(result.submitToVenue.sites[0]).not.toHaveProperty('restricted');
+  });
+
+  describe('open drafts for the work menu', () => {
+    const testSiteDraft = {
+      submissionVersionId: 'sv_draft',
+      site: { name: 'test-site', title: 'Test Site', metadata: {} },
+    };
+
+    async function loadDetails() {
+      return expectLoaderData(
+        await loader({
+          request: new Request('http://localhost/app/works/work-1/details'),
+          params: { workId: 'work-1' },
+        } as never),
+      );
+    }
+
+    beforeEach(() => {
+      dbGetSubmitToSites.mockResolvedValue([]);
+      dbGetUserFormDraftsOnWork.mockResolvedValue([testSiteDraft]);
+    });
+
+    it('lists the open drafts for a user who can change them', async () => {
+      userCanChangeDraft.mockResolvedValue(true);
+
+      expect((await loadDetails()).openDrafts).toEqual([testSiteDraft]);
+      expect(dbGetUserFormDraftsOnWork).toHaveBeenCalledWith('work-1', 'user-1');
+    });
+
+    it('lists none for a user the draft page would turn away', async () => {
+      userCanChangeDraft.mockResolvedValue(false);
+
+      expect((await loadDetails()).openDrafts).toEqual([]);
+      expect(dbGetUserFormDraftsOnWork).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps sites with an existing work submission even when collections are closed', async () => {

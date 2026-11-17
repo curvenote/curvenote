@@ -68,7 +68,9 @@ test('a new account completes sign-up', async ({ page }) => {
     await expect(navLink(page, href)).toHaveCount(0);
   }
   await page.goto('/app/settings/account');
-  await expect(page.getByRole('main').getByRole('textbox').first()).toHaveValue(name);
+  await expect(page.getByRole('main').getByRole('textbox', { name: 'Display name' })).toHaveValue(
+    name,
+  );
 });
 
 test('an empty display name is not accepted', async ({ page }) => {

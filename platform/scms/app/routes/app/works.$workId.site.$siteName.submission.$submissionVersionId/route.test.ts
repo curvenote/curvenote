@@ -48,7 +48,7 @@ vi.mock('@curvenote/scms-core', async (importOriginal) => {
 vi.mock('../../../extensions/client', () => ({ extensions: [] }));
 vi.mock('../../../extensions/server', () => ({ extensions: [] }));
 
-import { action, loader } from './route';
+import { action, handle, loader } from './route';
 import { draftAction } from './draft.server';
 
 const site = { id: 'site_nl', name: 'neuro-letters', title: 'Neuro Letters', metadata: {} };
@@ -143,5 +143,16 @@ describe('submission page action', () => {
     });
     expect(search.get('step')).toBe('2');
     expect(form.get('intent')).toBe('next');
+  });
+});
+
+describe('submission page handle', () => {
+  it('draws its own menu in place of the work menu for a draft', () => {
+    expect(handle.replacesWorkMenu({ mode: 'draft' })).toBe(true);
+  });
+
+  it('leaves the work menu for a submitted submission', () => {
+    expect(handle.replacesWorkMenu({ mode: 'submission' })).toBe(false);
+    expect(handle.replacesWorkMenu(undefined)).toBe(false);
   });
 });

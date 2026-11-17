@@ -1,5 +1,16 @@
 # curvenote
 
+## 0.19.1
+
+### Patch Changes
+
+- Updated dependencies:
+  - @curvenote/common@0.13.0
+  - @curvenote/ext-template@0.9.2
+  - @curvenote/cli-plugin@0.19.1
+  - @curvenote/check-definitions@0.19.1
+  - @curvenote/check-implementations@0.19.1
+
 ## 0.19.0
 
 ### Minor Changes

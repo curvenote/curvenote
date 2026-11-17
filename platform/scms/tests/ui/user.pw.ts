@@ -8,14 +8,14 @@ test('U sees My Works, My Sites and Settings, and no admin areas', async ({ page
   for (const href of ['/app/works', '/app/sites', '/app/settings']) {
     await expect(navLink(page, href)).toBeVisible();
   }
-  for (const href of ['/app/platform', '/app/system', '/app/editor']) {
+  for (const href of ['/app/platform', '/app/system']) {
     await expect(navLink(page, href)).toHaveCount(0);
   }
 });
 
+// Email Preferences is a section of My Account now: account.pw.ts follows its old address.
 const SETTINGS = [
-  ['account', 'Account'],
-  ['emails', 'Email Preferences'],
+  ['account', 'My Account'],
   ['linked-accounts', 'Linked Accounts'],
   ['tokens', 'API tokens'],
 ] as const;

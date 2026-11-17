@@ -1,4 +1,5 @@
-import type { Prisma } from '@curvenote/scms-db';
+import { Prisma } from '@curvenote/scms-db';
+import { isFormDraft } from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../../../../prisma.server.js';
 
 type DraftOnWorkVersion = { submissionVersionId: string };
@@ -41,4 +42,34 @@ export async function dbGetUserDraftsOnSite(
     workId: work_version.work_id,
     metadata: work_version.metadata,
   }));
+}
+
+type UserFormDraftOnWork = {
+  submissionVersionId: string;
+  site: { name: string; title: string; metadata: Prisma.JsonValue };
+};
+
+export async function dbGetUserFormDraftsOnWork(
+  workId: string,
+  userId: string,
+): Promise<UserFormDraftOnWork[]> {
+  const prisma = await getPrismaClient();
+  const versions = await prisma.submissionVersion.findMany({
+    where: {
+      status: 'DRAFT',
+      submitted_by_id: userId,
+      work_version: { work_id: workId },
+      metadata: { path: ['form', 'template'], not: Prisma.AnyNull },
+    },
+    orderBy: { date_created: 'desc' },
+    select: {
+      id: true,
+      status: true,
+      metadata: true,
+      submission: { select: { site: { select: { name: true, title: true, metadata: true } } } },
+    },
+  });
+  return versions
+    .filter(isFormDraft)
+    .map(({ id, submission }) => ({ submissionVersionId: id, site: submission.site }));
 }

@@ -72,6 +72,11 @@ export const ARCHIVE_WORK = {
   id: '0dfced23-21ae-47f3-8fcd-63e70a926e35',
   title: 'UI Seed Archive',
 };
+/** A made-up work in seed/curve-space.json with no submission: the draft tests submit it. */
+export const DRAFT_WORK = {
+  id: '2b01258c-75b1-4b94-8bae-9457c4508f39',
+  title: 'UI Seed Draft',
+};
 
 /** A made-up name no other test or run uses. */
 export const uniqueName = (prefix: string) =>

@@ -1,0 +1,202 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useFetcher, useRevalidator } from 'react-router';
+import { AtSign } from 'lucide-react';
+import { ImageEditor } from '@curvenote/image-editor';
+import { ui } from '@curvenote/scms-core';
+import { Field, Section, SectionHead } from './parts';
+import { postPhoto, uploadProfilePhoto } from './photo-upload';
+import { NAME_MAX, displayNameProblem, usernameProblem } from './profile';
+
+type Result = { ok?: boolean; intent?: string; error?: { message?: string } };
+type UsernameCheck = { username?: string; problem?: string | null; error?: { message?: string } };
+
+/** How long typing pauses before a new username is checked. */
+const CHECK_AFTER_MS = 350;
+
+/**
+ * Photo, display name and username. The photo saves as soon as it's framed; the names save
+ * together, on the server. A new username is checked as it's typed: Save stays off until the
+ * server says it's free, and the save checks again. The photo is stored on the server too
+ * (`photo.server.ts`): the editor uploads it on save, and removing it deletes it.
+ */
+export function PersonalInformation({
+  user,
+  photo,
+  canEdit,
+}: {
+  user: { id: string; display_name: string | null; username: string | null };
+  /** The photo's signed address, if there is one. */
+  photo: string | null;
+  canEdit: boolean;
+}) {
+  const revalidator = useRevalidator();
+  const fetcher = useFetcher<Result>();
+  const check = useFetcher<UsernameCheck>();
+  const savedName = user.display_name ?? '';
+  const savedUsername = user.username ?? '';
+  const [name, setName] = useState(savedName);
+  const [username, setUsername] = useState(savedUsername);
+
+  // Pick up what was saved once the page's data has it.
+  useEffect(() => setName(savedName), [savedName]);
+  useEffect(() => setUsername(savedUsername), [savedUsername]);
+
+  const nameError = displayNameProblem(name);
+  const usernameChanged = username !== savedUsername;
+  const formatError = usernameProblem(username, savedUsername);
+
+  // Ask the server whether a new, well-formed username is free, once typing pauses.
+  const loadCheck = check.load;
+  useEffect(() => {
+    if (!usernameChanged || formatError) return;
+    const timer = setTimeout(
+      () => loadCheck(`/app/settings/account-username?username=${encodeURIComponent(username)}`),
+      CHECK_AFTER_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [username, usernameChanged, formatError, loadCheck]);
+
+  const checked = check.state === 'idle' && check.data?.username === username;
+  const usernameError =
+    formatError ?? (checked ? (check.data?.problem ?? check.data?.error?.message ?? null) : null);
+  const usernameFree = !usernameChanged || (checked && !usernameError);
+  const usernameHint = !usernameChanged
+    ? 'Lowercase letters, numbers and hyphens.'
+    : formatError
+      ? undefined
+      : checked
+        ? 'Available.'
+        : 'Checking whether it’s free.';
+
+  const changed = name !== savedName || usernameChanged;
+  const invalid = !!nameError || !!usernameError || !usernameFree;
+  const saving = fetcher.state !== 'idle';
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!changed || invalid || saving) return;
+    fetcher.submit(
+      {
+        intent: 'profile',
+        displayName: name.trim(),
+        ...(usernameChanged && { username }),
+      },
+      { method: 'post' },
+    );
+  };
+
+  const handled = useRef<Result | undefined>(undefined);
+  useEffect(() => {
+    const result = fetcher.state === 'idle' ? fetcher.data : undefined;
+    if (!result || handled.current === result) return;
+    handled.current = result;
+    if (result.ok) ui.toastSuccess('Profile saved');
+    else ui.toastError('Couldn’t save your profile', { description: result.error?.message });
+  }, [fetcher.state, fetcher.data]);
+
+  return (
+    <Section>
+      <form onSubmit={submit} noValidate>
+        <SectionHead title="Personal information">Anyone can see these.</SectionHead>
+        <div className="p-5 space-y-6">
+          <div className="flex gap-4 items-center">
+            {canEdit ? (
+              <ImageEditor
+                src={photo}
+                upload={uploadProfilePhoto}
+                onChange={async (src) => {
+                  if (src) {
+                    ui.toastSuccess('Photo saved');
+                  } else {
+                    try {
+                      await postPhoto({ intent: 'photo.remove' });
+                      ui.toastSuccess('Photo removed');
+                    } catch (error) {
+                      ui.toastError('Couldn’t remove your photo', {
+                        description: (error as Error).message,
+                      });
+                    }
+                  }
+                  revalidator.revalidate();
+                }}
+                fallback={<ui.UserAvatar user={{ id: user.id, name: savedName }} size={80} />}
+                width={80}
+              />
+            ) : (
+              <ui.UserAvatar user={{ id: user.id, name: savedName, photo }} size={80} />
+            )}
+            <div className="min-w-0">
+              <p className="text-sm font-medium">Profile photo</p>
+              {canEdit && (
+                <p className="text-sm text-muted-foreground">
+                  Click your picture, or drop a photo on it, to change it.
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field
+              label="Display name"
+              count={[name.length, NAME_MAX]}
+              error={nameError}
+              hint="Your full name, or the one you publish under."
+            >
+              {(id, describedBy) => (
+                <ui.Input
+                  id={id}
+                  value={name}
+                  maxLength={NAME_MAX}
+                  disabled={!canEdit}
+                  aria-invalid={!!nameError || undefined}
+                  aria-describedby={describedBy}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              )}
+            </Field>
+            <Field label="Username" error={usernameError} hint={usernameHint}>
+              {(id, describedBy) => (
+                <div className="relative">
+                  <AtSign className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none size-4 text-muted-foreground" />
+                  <ui.Input
+                    id={id}
+                    value={username}
+                    maxLength={40}
+                    disabled={!canEdit}
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    aria-invalid={!!usernameError || undefined}
+                    aria-describedby={describedBy}
+                    onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, '-'))}
+                    className="pl-8"
+                  />
+                </div>
+              )}
+            </Field>
+          </div>
+        </div>
+        {canEdit && (
+          <div className="flex gap-2 justify-end items-center px-5 py-3 border-t border-stone-200 dark:border-stone-600 bg-muted/40">
+            {changed && (
+              <span className="mr-auto text-xs text-muted-foreground">Unsaved changes</span>
+            )}
+            <ui.Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!changed || saving}
+              onClick={() => {
+                setName(savedName);
+                setUsername(savedUsername);
+              }}
+            >
+              Discard
+            </ui.Button>
+            <ui.Button type="submit" size="sm" disabled={!changed || invalid || saving}>
+              {saving ? 'Saving' : 'Save changes'}
+            </ui.Button>
+          </div>
+        )}
+      </form>
+    </Section>
+  );
+}

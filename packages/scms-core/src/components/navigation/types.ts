@@ -15,6 +15,7 @@ export type MenuSubItem = {
   url: string;
   logo?: string;
   siteName?: string;
+  badge?: string;
 };
 
 export type MenuContents = {

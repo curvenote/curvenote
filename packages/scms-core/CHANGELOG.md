@@ -1,5 +1,28 @@
 # @curvenote/scms-core
 
+## 0.36.0
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The Checks step's funding fields no longer show authors a TODO note.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The submission draft lists its steps in a Submission menu beside the main one, with the site, a Draft badge, the work version and a row back to the work. Finished steps are ticked, later ones are shown but not clickable, and Checks says how many items are missing. The form sits on the page without a card, each block in its own panel; on Checks each missing item opens in place with its own Save, and the Summary is one panel with a row per step. App shell menu items can be shown but not clickable (`disabled`).
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - My Account and Linked Accounts from the profile demo. My Account edits the display name, the username (checked as it's typed and kept unique) and the profile photo, stored in the private bucket under `users/<userId>/profile/`. It also holds the email notifications setting: Email Preferences is a section of My Account now, and its old address and the user menu's item open that section. The user menu also shows the user's photo, or their initials. Linked Accounts can make another linked account the primary sign-in, and never unlinks the primary or the only one. Unsubscribe emails link to My Account's email section.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A form draft saves the step its author was on (`readResumeStep`, `withResumeStep`, `resumeStepIndex`, `sites.submissions.drafts.saveResumeStep`), so reopening the draft without a `?step=` lands there.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A busy `StatefulButton` keeps its label and icon on one line, as it does when it isn't busy.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A work menu's site item (`MenuSubItem`) can carry a `badge`, shown after its name, as SCMS does for a work's open submission drafts.
+
+- Updated dependencies:
+  - @curvenote/app-shell@0.1.1
+  - @curvenote/common@0.13.0
+  - @curvenote/cdn@0.13.0
+  - @curvenote/check-definitions@0.19.1
+  - @curvenote/scms-db@0.36.0
+
 ## 0.35.0
 
 ### Minor Changes

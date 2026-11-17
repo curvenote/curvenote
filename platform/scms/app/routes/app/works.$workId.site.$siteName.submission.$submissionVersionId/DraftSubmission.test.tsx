@@ -21,6 +21,8 @@ vi.mock('react-router', async (importOriginal) => {
     useActionData: () => undefined,
     useNavigation: () => ({ state: 'idle' }),
     useFetchers: () => fetchers,
+    useFetcher: () => ({ state: 'idle', submit: vi.fn() }),
+    useBlocker: () => ({ state: 'unblocked' }),
     useRouteLoaderData: () => layout,
   };
 });
@@ -58,7 +60,6 @@ function render(
     submissionVersionId: 'sv_81c2',
     siteTitle: 'Neuro Letters',
     site: { title: 'Neuro Letters', description: 'Letters in neuroscience', metadata: {} },
-    domain: 'neuro-letters.curve.space',
     template: {
       id: 'curvenote-article',
       version: 1,
@@ -75,7 +76,7 @@ function render(
     siteKinds: [],
     revision: false,
     choice: {},
-    checksRows,
+    checksRows: checksRows ?? [],
     workFiles: workFiles ?? [],
     questionAnswers: questionAnswers ?? {},
   } as unknown as DraftLoaderData;
@@ -129,14 +130,23 @@ describe('DraftSubmission', () => {
     expect(render(0)).toMatch(/value="finish-later"[^>]*>Save and close</);
   });
 
-  it('shows where the draft goes, under a Draft badge', () => {
+  it('no longer shows where the draft goes above the form', () => {
     const html = render(0);
-    expect(html).toContain('Draft');
-    expect(html).toContain('Submitting to');
-    expect(html).toContain('neuro-letters.curve.space');
+    expect(html).not.toContain('Submitting to');
+    expect(html).not.toContain('neuro-letters.curve.space');
   });
 
-  it('shows the Checks step, and in Preview folds its passing rows into a count', () => {
+  it('lays out a test-site form with three steps the same way', () => {
+    const steps: ScmsCore.FormStep[] = [
+      { type: 'kind-and-collection', title: 'Categorize' },
+      { type: 'checks', title: 'Checks' },
+      { type: 'preview', title: 'Preview & submit' },
+    ];
+    const html = render(1, { steps, checksRows: [] });
+    expect(html).toMatch(/<h2 [^>]*>Checks<\/h2>/);
+  });
+
+  it('shows the Checks step, and in the Summary sums it up in a line', () => {
     const steps: ScmsCore.FormStep[] = [
       { type: 'checks', title: 'Checks' },
       { type: 'preview', title: 'Preview & submit' },
@@ -145,7 +155,7 @@ describe('DraftSubmission', () => {
       { id: 'title', label: 'Title', value: 'A careful note-taking strategy', issues: [] },
     ];
     expect(render(0, { steps, checksRows })).toContain('From your work');
-    expect(render(1, { steps, checksRows })).toContain('1 check passed');
+    expect(render(1, { steps, checksRows })).toContain('1 found in your work: Title');
   });
 
   it.each(['update-title', 'update-author-metadata'])(
@@ -206,17 +216,4 @@ describe('DraftSubmission', () => {
     ];
     expect(render(1, { steps, workFiles })).toContain('Files · 1 included');
   });
-  it.each([
-    [true, 'Draft · Nov 04, 2026'],
-    [false, 'v1 · Nov 04, 2026'],
-  ])(
-    'labels the work version with its number, or Draft while it is a draft (%s)',
-    (draft, label) => {
-      layout = {
-        versions: [{ id: 'wv_v3', draft, date_created: '2026-11-04T10:00:00.000Z', authors: [] }],
-      };
-      expect(render(0)).toContain(label);
-      layout = undefined;
-    },
-  );
 });

@@ -25,7 +25,7 @@ export function UnsubscribeButton({
           </>
         )}
         <a
-          href={asBaseUrl('/app/settings/emails')}
+          href={asBaseUrl('/app/settings/account#emails')}
           className="inline-block px-4 py-2 text-sm text-gray-600 underline hover:text-gray-800"
           style={{ color: '#6b7280', textDecoration: 'underline' }}
         >

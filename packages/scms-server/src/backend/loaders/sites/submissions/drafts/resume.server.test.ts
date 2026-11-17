@@ -1,5 +1,6 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Prisma } from '@curvenote/scms-db';
 
 type Row = {
   id: string;
@@ -41,11 +42,13 @@ function findFirst({ where, orderBy }: Query) {
   return { id: first.id };
 }
 
+const findMany = vi.fn();
+
 vi.mock('../../../../prisma.server.js', () => ({
-  getPrismaClient: async () => ({ submissionVersion: { findFirst } }),
+  getPrismaClient: async () => ({ submissionVersion: { findFirst, findMany } }),
 }));
 
-import { dbGetDraftOnWorkVersion } from './resume.server.js';
+import { dbGetDraftOnWorkVersion, dbGetUserFormDraftsOnWork } from './resume.server.js';
 
 function row(change: Partial<Row>): Row {
   return {
@@ -80,5 +83,58 @@ describe('dbGetDraftOnWorkVersion', () => {
     );
     const draft = await dbGetDraftOnWorkVersion('site-test-site', 'wv-1');
     expect(draft).toBeNull();
+  });
+});
+
+describe('dbGetUserFormDraftsOnWork', () => {
+  const testSite = { name: 'test-site', title: 'Test Site', metadata: {} };
+
+  beforeEach(() => {
+    findMany.mockReset();
+  });
+
+  it("returns the work's form drafts with their site", async () => {
+    findMany.mockResolvedValue([
+      {
+        id: 'sv_draft',
+        status: 'DRAFT',
+        metadata: { form: { template: 'test-form', version: 1 } },
+        submission: { site: testSite },
+      },
+    ]);
+
+    expect(await dbGetUserFormDraftsOnWork('w_4f2a', 'u_ana')).toEqual([
+      { submissionVersionId: 'sv_draft', site: testSite },
+    ]);
+  });
+
+  it('leaves out a DRAFT whose form stamp does not parse', async () => {
+    findMany.mockResolvedValue([
+      {
+        id: 'sv_broken',
+        status: 'DRAFT',
+        metadata: { form: { template: 'test-form' } },
+        submission: { site: testSite },
+      },
+    ]);
+
+    expect(await dbGetUserFormDraftsOnWork('w_4f2a', 'u_ana')).toEqual([]);
+  });
+
+  it('asks the database only for drafts the user started on the work with a form template', async () => {
+    findMany.mockResolvedValue([]);
+
+    await dbGetUserFormDraftsOnWork('w_4f2a', 'u_ana');
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          status: 'DRAFT',
+          submitted_by_id: 'u_ana',
+          work_version: { work_id: 'w_4f2a' },
+          metadata: { path: ['form', 'template'], not: Prisma.AnyNull },
+        },
+      }),
+    );
   });
 });

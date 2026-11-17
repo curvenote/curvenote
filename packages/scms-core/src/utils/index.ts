@@ -39,3 +39,4 @@ export * from './workVersionMetadata.js';
 export * from './workVersionNumbers.js';
 
 export * from './http.js';
+export * from './userAvatar.js';

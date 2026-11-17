@@ -13,6 +13,7 @@ const {
   loadWorkUploadDetails,
   findWorkByVersion,
   submit,
+  saveResumeStep,
 } = vi.hoisted(() => ({
   saveWorkFields: vi.fn(),
   answerAuthorLookup: vi.fn(),
@@ -24,6 +25,7 @@ const {
   loadWorkUploadDetails: vi.fn(),
   findWorkByVersion: vi.fn(),
   submit: vi.fn(),
+  saveResumeStep: vi.fn(),
 }));
 
 vi.mock('@curvenote/scms-server', () => ({
@@ -58,6 +60,7 @@ vi.mock('@curvenote/scms-server', () => ({
         userCanChangeDraft: vi.fn(async () => true),
         saveWorkFields,
         submit,
+        saveResumeStep,
         dbGetCategorizeData: vi.fn(async () => ({ collections: [], siteKinds: [] })),
         dbGetDraftWorkFiles: vi.fn(async () => []),
       },
@@ -91,6 +94,7 @@ import { draftHref } from './draftHref';
 const params = { workId: 'w_4f2a', siteName: 'test-site', submissionVersionId: 'sv_81c2' };
 const ctx = { user: { id: 'u_wang' }, $config: {} } as never;
 const checksTemplate = {
+  version: 1,
   title: 'Submit to Test Site',
   steps: [
     { type: 'checks', title: 'Checks', licenses: [{ id: 'CC-BY-4.0', label: 'CC BY 4.0' }] },
@@ -136,6 +140,8 @@ beforeEach(() => {
   loadWorkUploadDetails.mockReset();
   findWorkByVersion.mockReset();
   findWorkByVersion.mockResolvedValue({ id: 'w_4f2a', version_id: 'wv_7d31' });
+  saveResumeStep.mockReset();
+  submit.mockReset();
 });
 
 function post(search: string, entries: Record<string, string>) {
@@ -261,7 +267,7 @@ describe('loadDraft', () => {
     expect((thrown as Response).headers.get('Location')).toBe('/app/works/w_4f2a');
   });
 
-  it("loads the site's header: title, description, logo and primary domain", async () => {
+  it("loads the site's header: title, description and logo, without its domain", async () => {
     getFormTemplate.mockReturnValue(newWorkTemplate);
     const loaded = await loadDraft(ctx, params, new URLSearchParams());
     expect(loaded?.site).toEqual({
@@ -269,7 +275,7 @@ describe('loadDraft', () => {
       description: 'Preprint server for the biological sciences',
       metadata: { logo: 'test-site.svg' },
     });
-    expect(loaded?.domain).toBe('test-site.curve.space');
+    expect(loaded).not.toHaveProperty('domain');
   });
 
   it("gives the Checks step's editor the licenses and statements the step offers", async () => {
@@ -289,6 +295,83 @@ describe('loadDraft', () => {
     expect(loaded?.uploadDetails).toBeUndefined();
     expect(loaded?.uploadConfig).toBeUndefined();
     expect(loadWorkUploadDetails).not.toHaveBeenCalled();
+  });
+});
+
+describe('the step a draft resumes at', () => {
+  const savedOnPreview = {
+    form: { template: 'test-form', version: 1, resumeStep: { index: 1, version: 1 } },
+  };
+
+  beforeEach(() => {
+    saveWorkFields.mockReset();
+    saveWorkFields.mockResolvedValue({ ok: true });
+    submit.mockResolvedValue({ ok: true });
+  });
+
+  it('opens a draft without a step in the address at the step it saved', async () => {
+    getFormTemplate.mockReturnValue(newWorkTemplate);
+    dbGetFormDraft.mockResolvedValue({ ...formDraft(false), metadata: savedOnPreview });
+    const loaded = await loadDraft(ctx, params, new URLSearchParams());
+    expect(loaded?.stepIndex).toBe(1);
+  });
+
+  it('opens the step in the address over the one the draft saved', async () => {
+    getFormTemplate.mockReturnValue(newWorkTemplate);
+    dbGetFormDraft.mockResolvedValue({ ...formDraft(false), metadata: savedOnPreview });
+    const loaded = await loadDraft(ctx, params, new URLSearchParams('step=1'));
+    expect(loaded?.stepIndex).toBe(0);
+  });
+
+  it.each(['save', 'finish-later'])('saves the current step on %s', async (intent) => {
+    await post('step=1', { intent });
+    expect(saveResumeStep).toHaveBeenCalledWith(expect.anything(), 'sv_81c2', {
+      index: 0,
+      version: 1,
+    });
+  });
+
+  it('saves the step Next goes to', async () => {
+    await post('step=1', { intent: 'next' });
+    expect(saveResumeStep).toHaveBeenCalledWith(expect.anything(), 'sv_81c2', {
+      index: 1,
+      version: 1,
+    });
+  });
+
+  it('saves the step and its answers when the author leaves, and stays on the page', async () => {
+    const response = await post('step=1', { intent: 'leave', [CHECKS_FIELD.license]: 'CC-BY-4.0' });
+    expect(saveWorkFields).toHaveBeenCalledWith(expect.anything(), {
+      submissionVersionId: 'sv_81c2',
+      change: { license: 'CC-BY-4.0' },
+    });
+    expect(saveResumeStep).toHaveBeenCalledWith(expect.anything(), 'sv_81c2', {
+      index: 0,
+      version: 1,
+    });
+    expect(response).toEqual({ ok: true });
+  });
+
+  it('tells the author why the step could not be saved when they leave', async () => {
+    const response = await post('step=1', {
+      intent: 'leave',
+      [CHECKS_FIELD.funder]: '',
+      [CHECKS_FIELD.award]: 'R01-GM123456',
+    });
+    expect(response).toEqual({ error: 'Add the funder of award R01-GM123456' });
+    expect(saveResumeStep).not.toHaveBeenCalled();
+  });
+
+  it('saves no step when the step itself is refused', async () => {
+    saveWorkFields.mockResolvedValue({ ok: false, message: 'Add a license' });
+    await post('step=1', { intent: 'next' });
+    expect(saveResumeStep).not.toHaveBeenCalled();
+  });
+
+  it('saves no step on submit, since the version is no longer a draft', async () => {
+    await post('step=2', { intent: 'submit' });
+    expect(submit).toHaveBeenCalled();
+    expect(saveResumeStep).not.toHaveBeenCalled();
   });
 });
 
@@ -409,6 +492,30 @@ describe("draftAction on a new work's Upload manuscript and Details", () => {
     expect((response as Response).headers.get('Location')).toBe(
       draftHref(params, stepAfterConfirm(newWorkTemplate as ScmsCore.FormTemplate)),
     );
+  });
+
+  it("saves the step after Files counted in the confirmed work's form, which drops Upload and Details", async () => {
+    dbGetDraftWorkVersion.mockResolvedValue(storedVersion(fgfrTitle, manuscriptFiles));
+    await post(DETAILS_STEP, { intent: 'next', thumbnail: '' });
+    const afterFiles = stepAfterConfirm(newWorkTemplate as ScmsCore.FormTemplate);
+    expect(saveResumeStep).toHaveBeenCalledWith(expect.anything(), 'sv_81c2', {
+      index: afterFiles,
+      version: 1,
+    });
+    expect(newWorkTemplate.steps[afterFiles].type).toBe('preview');
+  });
+
+  it('keeps a new work on Details when the author leaves, without confirming it', async () => {
+    const response = await post(DETAILS_STEP, {
+      intent: 'leave',
+      authorMetadata: JSON.stringify(wangAndZhu),
+    });
+    expect(response).toEqual({ ok: true });
+    expect(confirmWorkVersion).not.toHaveBeenCalled();
+    expect(saveResumeStep).toHaveBeenCalledWith(expect.anything(), 'sv_81c2', {
+      index: 2,
+      version: 1,
+    });
   });
 
   it('confirms with the authors on screen, not the last saved ones', async () => {

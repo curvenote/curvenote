@@ -61,3 +61,15 @@ export function draftSubmissionPath(
   const path = `/app/works/${workId}/site/${siteName}/submission/${submissionVersionId}`;
   return stepIndex === undefined ? path : `${path}${stepSearch(stepIndex)}`;
 }
+
+export function isSubmissionPagePath(pathname: string, workId: string): boolean {
+  const workSite = `/app/works/${workId}/site/`;
+  if (!pathname.startsWith(workSite)) {
+    return false;
+  }
+  const [siteName, page, submissionVersionId, ...rest] = pathname
+    .slice(workSite.length)
+    .split('/')
+    .filter(Boolean);
+  return !!siteName && page === 'submission' && !!submissionVersionId && rest.length === 0;
+}

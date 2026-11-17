@@ -1,24 +1,55 @@
 import type { Route } from './+types/route';
-import { withAppScopedContext } from '@curvenote/scms-server';
+import { data } from 'react-router';
+import { unsubscribe, userHasScope, withAppScopedContext } from '@curvenote/scms-server';
 import {
   PageFrame,
-  primitives,
-  ui,
-  useDeploymentConfig,
-  AuthComponentMap,
   getBrandingFromMetaMatches,
   joinPageTitle,
   scopes,
+  useDeploymentConfig,
 } from '@curvenote/scms-core';
-import { Link } from 'react-router';
+import { actionUpdateNotifications, actionUpdateProfile } from './actionHelpers.server';
+import { AccountFacts } from './AccountFacts';
+import { EmailAddress } from './EmailAddress';
+import { PersonalInformation } from './PersonalInformation';
+import { profilePhotoUrl } from '../../../lib/profile-photo.server';
 
 export async function loader(args: Route.LoaderArgs) {
-  const requiredScopes = [scopes.app.settings.account.read];
-  const ctx = await withAppScopedContext(args, requiredScopes, {
+  const ctx = await withAppScopedContext(args, [scopes.app.settings.account.read], {
     redirect: true,
     redirectTo: '/app',
   });
-  return { user: ctx.user };
+  const user = ctx.user;
+  // Email me notifications: what the Email Preferences page showed, for those who could see it.
+  const canSeeNotifications = !!user.email && userHasScope(user, scopes.app.settings.emails.read);
+  const notifications = canSeeNotifications
+    ? {
+        on: !(await unsubscribe.dbGetUnsubscribedEmail(user.email!)),
+        canChange: userHasScope(user, scopes.app.settings.emails.update),
+      }
+    : null;
+  return {
+    user: {
+      id: user.id,
+      display_name: user.display_name,
+      username: user.username,
+      email: user.email,
+      primaryProvider: user.primaryProvider,
+    },
+    photo: (await profilePhotoUrl(ctx, user.id)) ?? null,
+    canEdit: userHasScope(user, scopes.app.settings.account.update),
+    canSeeLinkedAccounts: userHasScope(user, scopes.app.settings.linkedAccounts.read),
+    notifications,
+  };
+}
+
+export async function action(args: Route.ActionArgs) {
+  const ctx = await withAppScopedContext(args, [scopes.app.settings.account.read]);
+  const formData = await args.request.formData();
+  const intent = formData.get('intent');
+  if (intent === 'profile') return actionUpdateProfile(ctx, formData);
+  if (intent === 'notifications') return actionUpdateNotifications(ctx, formData);
+  return data({ error: { type: 'general', message: 'Unknown intent' } }, { status: 400 });
 }
 
 export const meta: Route.MetaFunction = ({ matches }) => {
@@ -26,73 +57,28 @@ export const meta: Route.MetaFunction = ({ matches }) => {
   return [{ title: joinPageTitle('My Account', branding.title) }];
 };
 
-export default function Profile({ loaderData }: Route.ComponentProps) {
-  const { user } = loaderData;
+/**
+ * Settings › My Account: who you are (photo, name, username), your email address and a way to
+ * confirm it, whether we email you notifications, and the account's own facts. Email
+ * Preferences used to be a page of its own; it's the notifications setting here now, and its
+ * old address redirects to it (`settings.emails/route.tsx`).
+ */
+export default function MyAccount({ loaderData }: Route.ComponentProps) {
+  const { user, photo, canEdit, canSeeLinkedAccounts, notifications } = loaderData;
   const { branding } = useDeploymentConfig();
-  if (!user) return null;
-
-  const Badge = user.primaryProvider ? AuthComponentMap[user.primaryProvider]?.Badge : null;
-
   return (
-    <PageFrame title="Account" subtitle="Manage your account details">
-      <primitives.Card lift className="flex flex-col p-8 space-y-4">
-        <h2>Display Name</h2>
-        <p>Please enter your full name, or a display name you are comfortable with.</p>
-        <ui.Input
-          className="max-w-sm disabled:opacity-80"
-          disabled
-          value={user.display_name ?? '<none-set>'}
-        />
-      </primitives.Card>
-      <primitives.Card lift className="flex flex-col p-8 space-y-4">
-        <h2>Username</h2>
-        <p>This is your username within the {branding?.title ?? 'platform'}.</p>
-        <ui.Input
-          className="max-w-sm disabled:opacity-80"
-          disabled
-          value={user.username ?? '<none-set>'}
-        />
-      </primitives.Card>
-      <primitives.Card lift className="flex flex-col p-8 space-y-4">
-        <h2>Email</h2>
-        <p>
-          The email registered when your account was created and will be used for account-related
-          notifications.
-        </p>
-        <div className="flex flex-col space-y-2 sm:flex-row sm:items-center sm:space-x-4 sm:space-y-0">
-          <ui.Input
-            className="max-w-sm disabled:opacity-80"
-            disabled
-            value={user.email ?? 'none set'}
-          />
-          <Link
-            to="/app/settings/emails"
-            className="text-sm text-blue-600 whitespace-nowrap hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
-          >
-            Manage email preferences →
-          </Link>
-        </div>
-      </primitives.Card>
-      <primitives.Card lift className="flex flex-col p-8 space-y-4">
-        <h2>Account ID</h2>
-        <p>Your unique account identifer.</p>
-        <ui.Input className="max-w-sm disabled:opacity-80" disabled value={user.id} />
-      </primitives.Card>
-      <primitives.Card lift className="flex flex-col p-8 space-y-4">
-        <h2>Primary Auth Provider</h2>
-        <p>Your primary login method.</p>
-        <div>
-          {user.primaryProvider == null && <div className="opacity-80">None set.</div>}
-          {user.primaryProvider && (
-            <Link to="/app/settings/linked-accounts" className="cursor-pointer">
-              <div className="flex items-center p-1 px-2 space-x-4 w-max rounded-lg border border-gray-200 shadow-xs">
-                {Badge && <Badge showName />}
-                {!Badge && <div className="first-letter:uppercase">{user.primaryProvider}</div>}
-              </div>
-            </Link>
-          )}
-        </div>
-      </primitives.Card>
+    <PageFrame
+      title="My Account"
+      subtitle={`How you appear across ${branding?.title ?? 'the platform'}: on your works, your sites and to the people you work with.`}
+      containerClassName="space-y-8"
+    >
+      <PersonalInformation user={user} photo={photo} canEdit={canEdit} />
+      <EmailAddress userId={user.id} email={user.email} notifications={notifications} />
+      <AccountFacts
+        id={user.id}
+        primaryProvider={user.primaryProvider}
+        canSeeLinkedAccounts={canSeeLinkedAccounts}
+      />
     </PageFrame>
   );
 }

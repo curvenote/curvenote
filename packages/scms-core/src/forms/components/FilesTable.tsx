@@ -96,7 +96,7 @@ type FilesTableProps = {
 
 export function FilesTable({ rows, options, errors, onChange, uploadRow }: FilesTableProps) {
   return (
-    <div className="rounded-md border">
+    <div className="overflow-hidden rounded-md border bg-background">
       <div
         aria-hidden
         className={cn(
