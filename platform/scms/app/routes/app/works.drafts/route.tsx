@@ -9,9 +9,11 @@ import {
   joinPageTitle,
   resolveDraftResumePath,
   workCreateOptionsForResume,
+  ui,
 } from '@curvenote/scms-core';
 import type { LoaderFunctionArgs } from 'react-router';
-import { Link } from 'react-router';
+import { Link, useFetcher } from 'react-router';
+import { useEffect, useState } from 'react';
 import { dbGetDraftWorks } from './db.server';
 import type { DraftWorkItem } from './db.server';
 import { FileEdit } from 'lucide-react';
@@ -23,8 +25,9 @@ const DETAILS_WITH_DRAFTS = '?drafts=true';
 export const loader = async (args: LoaderFunctionArgs) => {
   const ctx = await withAppScopedContext(args, [scopes.work.list], { redirect: true });
   const resumeOptions = workCreateOptionsForResume(extensions);
+  const skip = Math.max(0, Number(new URL(args.request.url).searchParams.get('skip')) || 0);
   try {
-    const works = await dbGetDraftWorks(ctx.user.id);
+    const { items: works, nextSkip } = await dbGetDraftWorks(ctx.user.id, { skip });
     const items = await Promise.all(
       works.map(async (work) => {
         const version = work.versions[0];
@@ -44,9 +47,9 @@ export const loader = async (args: LoaderFunctionArgs) => {
         return { ...work, href };
       }),
     );
-    return { items };
+    return { items, nextSkip };
   } catch {
-    return { items: [] };
+    return { items: [], nextSkip: undefined };
   }
 };
 
@@ -74,7 +77,7 @@ function DraftWorkRow({ work }: { work: DraftWorkItem & { href: string } }) {
           {isWorkVersionDraft ? (
             <span>Draft work version — resume upload</span>
           ) : (
-            <span>Draft submission — 1 submission (DRAFT)</span>
+            <span>Incomplete submission — 1 submission (INCOMPLETE)</span>
           )}
         </div>
       </div>
@@ -88,8 +91,31 @@ function DraftWorkRow({ work }: { work: DraftWorkItem & { href: string } }) {
   );
 }
 
+function useDraftWorkBatches(loaderData: Route.ComponentProps['loaderData']) {
+  const fetcher = useFetcher<typeof loader>();
+  const [items, setItems] = useState(loaderData.items);
+  const [nextSkip, setNextSkip] = useState(loaderData.nextSkip);
+
+  useEffect(() => {
+    setItems(loaderData.items);
+    setNextSkip(loaderData.nextSkip);
+  }, [loaderData]);
+
+  useEffect(() => {
+    if (fetcher.state !== 'idle' || !fetcher.data) return;
+    const batch = fetcher.data;
+    setItems((current) => [...current, ...batch.items]);
+    setNextSkip(batch.nextSkip);
+  }, [fetcher.state, fetcher.data]);
+
+  const loadMore = () => {
+    if (nextSkip) fetcher.load(`/app/works/drafts?skip=${nextSkip}`);
+  };
+  return { items, hasMore: !!nextSkip, loadMore, loading: fetcher.state !== 'idle' };
+}
+
 export default function DraftWorksPage({ loaderData }: Route.ComponentProps) {
-  const { items } = loaderData;
+  const { items, hasMore, loadMore, loading } = useDraftWorkBatches(loaderData);
 
   return (
     <MainWrapper>
@@ -98,7 +124,7 @@ export default function DraftWorksPage({ loaderData }: Route.ComponentProps) {
         header={
           <FrameHeader
             title="Draft Works"
-            subtitle="Works excluded from My Works: draft work versions and works with only draft submissions."
+            subtitle="Works excluded from My Works: draft work versions and works with only an incomplete submission."
           />
         }
         hasSecondaryNav={false}
@@ -116,6 +142,19 @@ export default function DraftWorksPage({ loaderData }: Route.ComponentProps) {
             {items.map((work) => (
               <DraftWorkRow key={work.id} work={work} />
             ))}
+            {hasMore && (
+              <div className="flex justify-center px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+                <ui.StatefulButton
+                  variant="outline"
+                  size="sm"
+                  onClick={loadMore}
+                  busy={loading}
+                  busyMessage="Loading drafts"
+                >
+                  Load more
+                </ui.StatefulButton>
+              </div>
+            )}
             <div className="px-4 py-3 bg-gray-50 border-t border-gray-200 dark:border-gray-700 dark:bg-gray-800/50">
               <Link
                 to="/app/works"

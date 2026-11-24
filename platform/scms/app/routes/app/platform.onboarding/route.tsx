@@ -7,6 +7,7 @@ import {
   KnownResendEvents,
 } from '@curvenote/scms-core';
 import { withAppPlatformAdminContext, SlackEventType } from '@curvenote/scms-server';
+import { data } from 'react-router';
 import { dbCreateUserWithOrcidAccount, validateUserUniqueness } from './db.server';
 import { AddUserForm } from './AddUserForm';
 
@@ -30,13 +31,16 @@ export async function action(args: Route.ActionArgs) {
 
         // Basic validation - all fields required
         if (!username || !email || !displayName || !orcidId) {
-          return { error: 'All fields are required' };
+          return data({ error: 'All fields are required' }, { status: 400 });
         }
 
         // Validate ORCID ID format
         const orcidRegex = /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/;
         if (!orcidRegex.test(orcidId.trim())) {
-          return { error: 'Invalid ORCID ID format. Expected format: 0000-0000-0000-0000' };
+          return data(
+            { error: 'Invalid ORCID ID format. Expected format: 0000-0000-0000-0000' },
+            { status: 400 },
+          );
         }
 
         // Check for duplicates
@@ -47,7 +51,7 @@ export async function action(args: Route.ActionArgs) {
         });
 
         if (validationResult.error) {
-          return { error: validationResult.error };
+          return data({ error: validationResult.error }, { status: 400 });
         }
 
         try {
@@ -94,16 +98,16 @@ export async function action(args: Route.ActionArgs) {
           return { success: true, user: newUser };
         } catch (error: any) {
           console.error('Error creating user:', error);
-          return { error: `Failed to create user: ${error.message}` };
+          return data({ error: `Failed to create user: ${error.message}` }, { status: 500 });
         }
       }
       default: {
-        throw new Error('Invalid form action');
+        return data({ error: 'Invalid form action' }, { status: 400 });
       }
     }
   } catch (error: any) {
-    console.log('error', error);
-    return { error: error.message };
+    console.error('Platform onboarding action failed', error);
+    return data({ error: error.message }, { status: 500 });
   }
 }
 

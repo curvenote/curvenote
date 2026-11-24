@@ -168,3 +168,65 @@ describe('formatSiteDTO tags', () => {
     expect(dto.tags).toEqual([]);
   });
 });
+
+describe('formatSiteDTO compute hubs', () => {
+  const dbo = {
+    id: 'site1',
+    name: 'science',
+    title: 'Science',
+    metadata: {
+      theme_config: {
+        jupyter: { binderUrlOverride: 'https://old.example.com/', launchBinder: true },
+      },
+    },
+    collections: [],
+    domains: [],
+  };
+  const hub = {
+    kind: 'BINDERHUB',
+    url: 'https://binder.example.com/',
+    title: 'Example Binder',
+    description: null,
+    icon: null,
+    client_proxy_url: null,
+    git_puller_target_path: null,
+  };
+
+  test("patches the site's hub into its theme config", () => {
+    const dto = formatSiteDTO(createMockContext(), {
+      ...dbo,
+      computeHubs: [{ kind: null, compute_hub: hub }],
+    } as never);
+    expect(dto.theme_config?.jupyter).toEqual({
+      binderUrlOverride: 'https://binder.example.com/',
+      launchBinder: true,
+    });
+  });
+
+  test('sends the stored theme config when the hubs were not included', () => {
+    const dto = formatSiteDTO(createMockContext(), {
+      ...dbo,
+      computeHubs: [{ id: 'link1', compute_hub_id: 'hub1', kind_id: null }],
+    } as never);
+    expect(dto.theme_config).toEqual(dbo.metadata.theme_config);
+  });
+
+  test('switches compute off when no hub is on the site and no server is named', () => {
+    const dto = formatSiteDTO(createMockContext(), {
+      ...dbo,
+      metadata: { theme_config: { jupyter: { launchBinder: true } } },
+      computeHubs: [],
+      computeHubAccess: [],
+    } as never);
+    expect(dto.theme_config).toEqual({});
+  });
+
+  test('keeps a server named in the theme config when no hub is on the site', () => {
+    const dto = formatSiteDTO(createMockContext(), {
+      ...dbo,
+      computeHubs: [],
+      computeHubAccess: [],
+    } as never);
+    expect(dto.theme_config).toEqual(dbo.metadata.theme_config);
+  });
+});

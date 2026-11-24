@@ -237,6 +237,21 @@ cases:
           status: number
           message: string
 
+  # Private Site Routes Group (private-site reads ask for site:read, then a site token)
+  - title: Private Site Routes - User has no site role
+    cases:
+      - title: Private site collections endpoint refuses a user with no role on it
+        url: /v1/sites/private/collections
+        status: 401
+
+      - title: Private site kinds endpoint refuses a user with no role on it
+        url: /v1/sites/private/kinds
+        status: 401
+
+      - title: Private site works endpoint refuses a user with no role on it
+        url: /v1/sites/private/works
+        status: 401
+
   # Site Submissions Routes Group
   - title: Site Submissions Routes - User has no site role
     cases:
@@ -294,6 +309,35 @@ cases:
           message: string
 
   # Works Routes Group
+  - title: ETL and Relations Routes - User has no site role
+    cases:
+      - title: Register works requires a site admin of the site named in the body
+        url: /v1/etl/register-works
+        method: POST
+        status: 401
+        headers:
+          Content-Type: application/json
+        body:
+          site: science
+          dry_run: true
+          works:
+            - ref: a
+              key: test-work-0001
+              kind: Article
+              collection: articles
+              content_hash: sha256:test
+              title: A test work
+
+      - title: Relations endpoint answers a signed-in user as it does anyone
+        url: /v1/relations?doi=10.0000/none
+        status: 200
+        response:
+          exact:
+            doi: 10.0000/none
+            total: 0
+          items: array
+          links: object
+
   - title: Works Routes
     cases:
       - title: Works endpoint returns 405 method not allowed
@@ -319,6 +363,28 @@ cases:
         status: 405
         response:
           error: string
+
+      # A work attaches only a UUID key the caller could commit to
+      - title: Work create refuses a cdn_key that is not a UUID (a bare prefix)
+        url: /v1/works
+        method: POST
+        status: 400
+        headers:
+          Content-Type: application/json
+        body:
+          cdn: https://qwerty.com
+          cdn_key: sub
+          title: Claims every submission's assets
+      - title: Work create refuses a seeded work's key (not a UUID)
+        url: /v1/works
+        method: POST
+        status: 400
+        headers:
+          Content-Type: application/json
+        body:
+          cdn: https://cdn.curvenote.example/
+          cdn_key: tests/058beab0-a837-423b-90d4-db1353b50821
+          title: Claims the seeded science work's key
 
       - title: Work key returns false for non-existent key
         url: /v1/works/key/does-not-exist
@@ -353,6 +419,31 @@ cases:
           exact:
             message: invalid request body
 
+  # Signed-in-only API routes ask for a scope USER holds (work:list, work:create,
+  # app:uploads:create, app:routers:create, job:create:cli-check)
+  - title: Signed-in API Routes Ask For Scopes
+    headers:
+      Content-Type: application/json
+    cases:
+      - title: Work create from a title alone succeeds for a user
+        url: /v1/works
+        method: POST
+        status: 201
+        body:
+          title: A work from the persona sweep
+
+      - title: Work create with an empty body is a bad request for a user
+        url: /v1/works
+        method: POST
+        status: 400
+        body: {}
+
+      - title: Router create with an empty body is a bad request for a user
+        url: /v1/routers
+        method: POST
+        status: 400
+        body: {}
+
   # Preview Routes Group
   - title: Preview Routes
     cases:
@@ -371,15 +462,200 @@ cases:
         response:
           error: string
 
-      - title: Job by ID returns job details
+      # Over HTTP a user creates only CLI_CHECK jobs; every other
+      # type (CHECK is the default) is created in-process; a job id that exists is a 409
+      - title: Job create of a CLI_CHECK job succeeds for a user
+        url: /v1/jobs
+        method: POST
+        status: 201
+        headers:
+          Content-Type: application/json
+        body:
+          job_type: CLI_CHECK
+          payload: {}
+
+      - title: Job create of a CHECK job is refused to a user
+        url: /v1/jobs
+        method: POST
+        status: 403
+        headers:
+          Content-Type: application/json
+        body:
+          job_type: CHECK
+          payload: {}
+
+      - title: Job create without a job type (CHECK) is refused to a user
+        url: /v1/jobs
+        method: POST
+        status: 403
+        headers:
+          Content-Type: application/json
+        body:
+          payload: {}
+
+      - title: Job create with the id of an existing job is a conflict
+        url: /v1/jobs
+        method: POST
+        status: 409
+        headers:
+          Content-Type: application/json
+        body:
+          id: 018b9034-d660-7a20-9135-5794c1eb0bfc
+          job_type: CLI_CHECK
+          payload: {}
+
+      # The body is JSON only when the media type is application/json
+      - title: Job create with a text/plain content type naming application/json in a parameter is refused
+        url: /v1/jobs
+        method: POST
+        status: 400
+        headers:
+          Content-Type: text/plain; a=application/json
+        body:
+          job_type: CLI_CHECK
+          payload: {}
+
+      - title: Job create with application/json and a charset succeeds for a user
+        url: /v1/jobs
+        method: POST
+        status: 201
+        headers:
+          Content-Type: application/json; charset=utf-8
+        body:
+          job_type: CLI_CHECK
+          payload: {}
+
+      # The test config sets api.jobsApiLimits.payload.mode log, which records what
+      # enforce would refuse (here: nested deeper than 32) and lets it through
+      - title: Job create with a payload nested deeper than the cap succeeds in log mode
+        url: /v1/jobs
+        method: POST
+        status: 201
+        headers:
+          Content-Type: application/json
+        body:
+          job_type: CLI_CHECK
+          payload:
+            {
+              a:
+                {
+                  a:
+                    {
+                      a:
+                        {
+                          a:
+                            {
+                              a:
+                                {
+                                  a:
+                                    {
+                                      a:
+                                        {
+                                          a:
+                                            {
+                                              a:
+                                                {
+                                                  a:
+                                                    {
+                                                      a:
+                                                        {
+                                                          a:
+                                                            {
+                                                              a:
+                                                                {
+                                                                  a:
+                                                                    {
+                                                                      a:
+                                                                        {
+                                                                          a:
+                                                                            {
+                                                                              a:
+                                                                                {
+                                                                                  a:
+                                                                                    {
+                                                                                      a:
+                                                                                        {
+                                                                                          a:
+                                                                                            {
+                                                                                              a:
+                                                                                                {
+                                                                                                  a:
+                                                                                                    {
+                                                                                                      a:
+                                                                                                        {
+                                                                                                          a:
+                                                                                                            {
+                                                                                                              a:
+                                                                                                                {
+                                                                                                                  a:
+                                                                                                                    {
+                                                                                                                      a:
+                                                                                                                        {
+                                                                                                                          a:
+                                                                                                                            {
+                                                                                                                              a:
+                                                                                                                                {
+                                                                                                                                  a:
+                                                                                                                                    {
+                                                                                                                                      a:
+                                                                                                                                        {
+                                                                                                                                          a:
+                                                                                                                                            {
+                                                                                                                                              a:
+                                                                                                                                                {
+                                                                                                                                                  a:
+                                                                                                                                                    {
+                                                                                                                                                      a: 1,
+                                                                                                                                                    },
+                                                                                                                                                },
+                                                                                                                                            },
+                                                                                                                                        },
+                                                                                                                                    },
+                                                                                                                                },
+                                                                                                                            },
+                                                                                                                        },
+                                                                                                                    },
+                                                                                                                },
+                                                                                                            },
+                                                                                                        },
+                                                                                                    },
+                                                                                                },
+                                                                                            },
+                                                                                        },
+                                                                                    },
+                                                                                },
+                                                                            },
+                                                                        },
+                                                                    },
+                                                                },
+                                                            },
+                                                        },
+                                                    },
+                                                },
+                                            },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            }
+
+      # A signed-in user who is not the owner, a system admin or staff of the
+      # job's site can neither read nor update it (the seeded job has no owner)
+      - title: Job by ID is refused to a user with no right to the job
         url: /v1/jobs/018b9034-d660-7a20-9135-5794c1eb0bfc
-        status: 200
-        response:
-          id: string
-          status: string
-          job_type: string
-          messages: array
-          results: object
+        status: 403
+
+      - title: Job update by ID is refused to a user with no right to the job
+        url: /v1/jobs/018b9034-d660-7a20-9135-5794c1eb0bfc
+        method: PATCH
+        status: 403
+        headers:
+          Content-Type: application/json
+        body:
+          status: RUNNING
 
   # Check Routes Group
   - title: Check Routes
@@ -430,6 +706,8 @@ cases:
           domain: nottest.curve.space
           cdn: https://cdn.test.dev
           cdn_key: 9208e5ae-3adb-4de1-b380-3f810aaae08b
+      # cdn must be a bucket of .app-config.test.yml (every bucket's cdn is https://qwerty.com) and
+      # cdn_key a UUID no other user's work or router uses
       - title: Domain created
         url: /v1/routers
         method: POST
@@ -438,8 +716,28 @@ cases:
           Content-Type: application/json
         body:
           domain: test.curve.space
-          cdn: https://cdn.test.dev
+          cdn: https://qwerty.com
           cdn_key: 9208e5ae-3adb-4de1-b380-3f810aaae08b
+      - title: Router refused for a cdn that is not one of the deployment's buckets
+        url: /v1/routers
+        method: POST
+        status: 400
+        headers:
+          Content-Type: application/json
+        body:
+          domain: test.curve.space
+          cdn: https://cdn.test.dev
+          cdn_key: 0190c3a4-0000-7000-8000-0000000000e2
+      - title: Router refused for a cdn_key that is not a UUID
+        url: /v1/routers
+        method: POST
+        status: 400
+        headers:
+          Content-Type: application/json
+        body:
+          domain: test.curve.space
+          cdn: https://qwerty.com
+          cdn_key: sub
       - title: Domain found after creation
         url: /v1/routers/test.curve.space
         status: 200
@@ -448,3 +746,53 @@ cases:
           cdn: string
           cdn_key: string
           owner: string
+
+  - title: 'Intents and query params'
+    cases:
+      - title: My submissions filtered by key and work id is empty for a user with no works
+        url: /v1/my/submissions?key=e2e-no-such-key&work_id=9235b6bf-ccea-4a3d-9bd0-ef27730eb20a
+        status: 200
+      - title: My submissions filtered by site with drafts is empty for a user with no works
+        url: /v1/my/submissions?site=science&drafts=true
+        status: 200
+      - title: My submissions accepts site_name as an alias of site
+        url: /v1/my/submissions?site_name=science
+        status: 200
+      - title: My works filtered by key is empty for a user with no works
+        url: /v1/my/works?key=e2e-no-such-key
+        status: 200
+      - title: My works filtered by a seeded DOI is empty for a user who is not on the work
+        url: /v1/my/works?doi=10.5281/zenodo.5634114
+        status: 200
+      - title: Work with a submission query is not found for an unknown submission
+        url: /v1/works/9235b6bf-ccea-4a3d-9bd0-ef27730eb20a?submission=does-not-exist
+        status: 404
+      - title: Unknown work with a submission query is not found
+        url: /v1/works/does-not-exist?submission=does-not-exist
+        status: 404
+      - title: Publish refuses a GET from a user
+        url: /v1/sites/science/submissions/does-not-exist/publish
+        status: 405
+      - title: Unpublish refuses a GET from a user
+        url: /v1/sites/science/submissions/does-not-exist/unpublish
+        status: 405
+      - title: Submission tags refuses a GET from a user
+        url: /v1/sites/science/submissions/does-not-exist/tags
+        status: 405
+      - title: Create a submission version is not found for an unknown submission
+        headers:
+          Content-Type: application/json
+        url: /v1/sites/science/submissions/does-not-exist/versions
+        method: POST
+        body:
+          work_version_id: cdd87129-6ea8-4ed5-8c9f-14aa94a60a01
+        status: 404
+      - title: Collections filter open=false for a user
+        url: /v1/sites/science/collections?open=false
+        status: 200
+      - title: Sites lookup by a private site's hostname hides it from a user's session token
+        url: /v1/sites?hostname=private.curve.space
+        status: 200
+      - title: Site-less DOI lookup with a tag for a user
+        url: /v1/doi/10.5281/zenodo.5634114?tag=e2e-no-such-tag
+        status: 404

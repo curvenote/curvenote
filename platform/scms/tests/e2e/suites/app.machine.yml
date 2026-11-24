@@ -1,0 +1,51 @@
+# App routes called with a machine token.
+#
+# A legacy job handshake is refused with 401 on every app route (no app route opts in).
+# A queue stamp is refused with 401. A scoped job token is refused with 401 on every
+# route that has not opted in, so it never reaches POST /app/settings/tokens.
+title: App routes with a machine token
+cases:
+  - title: Legacy job handshake
+    headers:
+      Authorization: Bearer ${LEGACY_HANDSHAKE:CONVERTER_TASK}
+    cases:
+      - title: Create an API token
+        url: /app/settings/tokens
+        method: POST
+        headers:
+          Content-Type: application/x-www-form-urlencoded
+        status: 401
+
+      - title: User management
+        url: /app/system/users
+        status: 401
+
+  - title: Queue stamp
+    headers:
+      Authorization: Bearer ${QUEUE_STAMP:CONVERTER_TASK}
+    cases:
+      - title: Create an API token
+        url: /app/settings/tokens
+        method: POST
+        headers:
+          Content-Type: application/x-www-form-urlencoded
+        status: 401
+
+      - title: User management
+        url: /app/system/users
+        status: 401
+
+  - title: Scoped job token
+    headers:
+      Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK}
+    cases:
+      - title: Create an API token
+        url: /app/settings/tokens
+        method: POST
+        headers:
+          Content-Type: application/x-www-form-urlencoded
+        status: 401
+
+      - title: User management
+        url: /app/system/users
+        status: 401

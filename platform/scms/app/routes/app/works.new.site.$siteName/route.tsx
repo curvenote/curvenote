@@ -1,17 +1,20 @@
 import type { Route } from './+types/route';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { data, Link, replace, useFetcher } from 'react-router';
-import { withAppContext } from '@curvenote/scms-server';
-import { LoadingSpinner, MainWrapper, PageFrame } from '@curvenote/scms-core';
+import { requireScopes, withAppContext } from '@curvenote/scms-server';
+import { LoadingSpinner, MainWrapper, PageFrame, scopes } from '@curvenote/scms-core';
 import { startFromScratch } from './startFromScratch.server';
 
 export async function loader(args: Route.LoaderArgs) {
-  await withAppContext(args, { redirect: true });
+  const ctx = await withAppContext(args, { redirect: true });
+  // work:create, held by USER and SERVICE; startFromScratch makes its own checks
+  requireScopes(ctx.user, [scopes.work.create]);
   return null;
 }
 
 export async function action(args: Route.ActionArgs) {
   const ctx = await withAppContext(args);
+  requireScopes(ctx.user, [scopes.work.create]);
   const form = await args.request.formData();
   if (form.get('intent') !== 'start') {
     return data({ error: 'Invalid intent' }, { status: 400 });

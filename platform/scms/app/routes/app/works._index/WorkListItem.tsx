@@ -14,7 +14,9 @@ import type { dbGetWorksAndSubmissionVersions } from './db.server';
 import type { WorkListCheckService } from './WorkCheckSummaries';
 import { WorkCheckSummaries } from './WorkCheckSummaries';
 
-export type WorkCardDBO = Awaited<ReturnType<typeof dbGetWorksAndSubmissionVersions>>[0];
+export type WorkCardDBO = Awaited<
+  ReturnType<typeof dbGetWorksAndSubmissionVersions>
+>['items'][number];
 
 export function WorkListItem({
   work,

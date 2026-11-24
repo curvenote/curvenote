@@ -41,6 +41,8 @@ export interface Context {
     preview: boolean;
     curvenote: boolean;
     handshake: boolean;
+    /** A scoped job token verified on a route that opted in. Never sets `user`. */
+    job: boolean;
   };
   /** Token information */
   token: {
@@ -54,6 +56,8 @@ export interface Context {
     preview?: any;
     handshake?: any;
     curvenote?: any;
+    /** The verified job token's claims (`JobTokenClaims`), when `authorized.job`. */
+    job?: any;
   };
   /** Resend email client */
   resend: any; // Resend - using any to avoid circular dependency
@@ -71,7 +75,9 @@ export interface Context {
   /** Verify a Curvenote session token */
   verifyCurvenoteSessionToken(token: string): Promise<void>;
   /** Verify a handshake token */
-  verifyHandshakeToken(token: string): Promise<void>;
+  verifyHandshakeToken(token: string, opts?: { allowJobHandshake?: boolean }): Promise<void>;
+  /** Verify a scoped job token: 401 unless the route opted in and the token verifies */
+  verifyJobToken(token: string, opts: { allowJobToken: boolean }): Promise<void>;
   /** Verify a session from session storage */
   verifySession(session: any): Promise<void>; // Session - using any to avoid circular dependency
   /** Send a Slack notification */

@@ -5,11 +5,12 @@ import {
   ListBucketsCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { localMinioEndpoint } from './assets.shared.mts';
 
 async function main() {
   const client = new S3Client({
     region: 'us-east-1',
-    endpoint: 'http://127.0.0.1:9000',
+    endpoint: localMinioEndpoint(),
     forcePathStyle: true,
     credentials: { accessKeyId: 'curvenote', secretAccessKey: 'curvenote' },
   });

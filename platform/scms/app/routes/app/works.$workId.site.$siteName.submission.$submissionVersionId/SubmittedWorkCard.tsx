@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, ExternalLink, FileText, Package } from 'lucide-react';
-import { hasMystCdnPackage, isMystCdnContentSource, ui } from '@curvenote/scms-core';
+import { workContainsMyst, isMystCdnContentSource, ui } from '@curvenote/scms-core';
 import type { WorkVersionForDetailsClient } from '../works.$workId/types';
 import { getFileLabel, getVersionFiles } from '../works.$workId/versionFiles';
 import { MystPackageAccordion } from '../works.$workId/MystPackageAccordion';
@@ -29,7 +29,7 @@ export function SubmittedWorkCard({
   const files = Object.entries(getVersionFiles(workVersion));
   const isMyst = isMystCdnContentSource(workVersion.contains);
   const EmptyIcon = isMyst ? Package : FileText;
-  const showMystPackage = hasMystCdnPackage(workVersion);
+  const showMystPackage = workContainsMyst(workVersion);
   return (
     <ui.Card className="rounded-lg divide-y">
       <div className="flex gap-4 justify-between items-start p-5">

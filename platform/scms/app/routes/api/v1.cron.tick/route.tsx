@@ -1,5 +1,12 @@
-import { getConfig, runDueCronJobs, verifyBearerSecret } from '@curvenote/scms-server';
+import {
+  getConfig,
+  getCronEndpoints,
+  registerExtensionJobs,
+  runDueCronJobs,
+  verifyBearerSecret,
+} from '@curvenote/scms-server';
 import { waitUntil } from '@vercel/functions';
+import { extensions } from '../../../extensions/server';
 import type { Route } from './+types/route';
 
 export const config = {
@@ -31,7 +38,10 @@ export async function action(args: Route.ActionArgs) {
   }
 
   waitUntil(
-    runDueCronJobs().catch((error) => {
+    runDueCronJobs(undefined, {
+      cronEndpoints: getCronEndpoints(extensions),
+      extensionJobs: registerExtensionJobs(extensions),
+    }).catch((error) => {
       console.error('[cron/tick] runDueCronJobs failed', error);
     }),
   );

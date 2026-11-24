@@ -16,7 +16,7 @@ import {
   userHasScope,
   userHasWorkScope,
   works,
-  getUserScopesSet,
+  scopeHolderFor,
   getPrismaClient,
   SiteContextWithUser,
   createWorkVersionPreviewToken,
@@ -52,6 +52,8 @@ import {
   isSubmissionPagePath,
 } from '@curvenote/scms-core';
 import { buildMenu } from './menu';
+import { getWorkVersionContentKinds } from './contentKinds';
+import { latestPublishedVersion } from './versionFiles';
 import {
   dbAttachMetadataToWorkVersions,
   dbGetCheckServiceRunsByWorkVersionIds,
@@ -89,6 +91,7 @@ import {
 } from './submitToSite.server';
 import { buildSubmitToVenue } from './submitToVenue';
 import { submitToSiteDeps } from './submitToSiteDeps.server';
+import { loadWorkRelationsForTimeline } from './relations.server';
 import { z } from 'zod';
 import { zfd } from 'zod-form-data';
 
@@ -173,7 +176,6 @@ export async function action(args: ActionFunctionArgs) {
         string,
         unknown
       >;
-      const userScopes = Array.from(getUserScopesSet(ctx.user));
       const extensionConfigs = Object.fromEntries(
         Object.entries(getEnabledExtensionConfigs(ctx.$config)).map(([key, value]) => [
           key,
@@ -184,7 +186,7 @@ export async function action(args: ActionFunctionArgs) {
         sourceMetadata,
         extensionConfigs,
         serverExtensions,
-        userScopes,
+        scopeHolderFor(ctx.user),
       );
       if (!resolved.ok) {
         return data({ success: false, intent, error: resolved.error }, { status: resolved.status });
@@ -569,7 +571,7 @@ export const loader = async (args: LoaderFunctionArgs) => {
     userHasWorkScope(ctx.user, scopes.work.id.submissions.create, ctx.work.id);
 
   const latestVersion = workVersionsWithMetadata[0];
-  const latestNonDraftWithMetadata = workVersionsWithMetadata.find((v) => !v.draft);
+  const latestNonDraftWithMetadata = latestPublishedVersion(workVersionsWithMetadata);
 
   const canResumeDraft = computeCanResumeDraftUpload(canUpload, latestVersion);
   const resumeDraftVersionId = canResumeDraft ? latestVersion?.id : undefined;
@@ -594,6 +596,7 @@ export const loader = async (args: LoaderFunctionArgs) => {
         author_details: latestNonDraftWithMetadata.author_details,
         doi: resolveWorkVersionDoi(latestNonDraftWithMetadata.doi, ctx.work.doi),
         license: getLicenseDisplayFromMetadata(latestNonDraftWithMetadata.metadata),
+        contentKinds: getWorkVersionContentKinds(latestNonDraftWithMetadata),
       }
     : null;
 
@@ -659,6 +662,7 @@ export const loader = async (args: LoaderFunctionArgs) => {
   const hidesWorkMenu = isOnUploadRoute && !isSubmissionPagePath(pathname, workId);
   const workOwnerName = await dbGetWorkOwnerName(ctx.work.id);
   const activities = await dbGetWorkActivities(ctx.work.id);
+  const relations = await loadWorkRelationsForTimeline(ctx, ctx.work.id);
   const checkServiceRunsByWorkVersionId = await dbGetCheckServiceRunsByWorkVersionIds(versionIds);
 
   const work = latestNonDraftWithMetadata
@@ -710,6 +714,7 @@ export const loader = async (args: LoaderFunctionArgs) => {
     linkedJobsByWorkVersionId: dbGetLinkedJobsByWorkVersionIds(versionIds),
     workOwnerName,
     activities,
+    relations,
     checkServiceRunsByWorkVersionId,
     canUpload,
     canResumeDraft,

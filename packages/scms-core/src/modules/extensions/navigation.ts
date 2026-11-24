@@ -1,3 +1,4 @@
+import type { MenuContents } from '../../components/navigation/types.js';
 import type { ClientExtension, NavigationRegistration } from './types.js';
 import { getExtensionConfig } from './utils.js';
 
@@ -12,10 +13,20 @@ export function registerExtensionsForNavigation(extensions: ClientExtension[]): 
   extensionRegistry = extensions;
 }
 
+export type RegisterExtensionNavigationOptions = {
+  /**
+   * Whether the user may see an item that names `scopes` (all of them). An item it refuses is
+   * dropped, then any section left empty. Items without scopes are always kept; without `canSee`
+   * nothing is filtered.
+   */
+  canSee?: (scopes: string[]) => boolean;
+};
+
 export async function registerExtensionNavigation(
   appConfig: AppConfig,
   mountPoint: string,
   baseUrl: string,
+  opts: RegisterExtensionNavigationOptions = {},
 ) {
   const registrations: NavigationRegistration[] = [];
 
@@ -38,5 +49,13 @@ export async function registerExtensionNavigation(
     })
     .flat(1);
 
-  return { replace, menu };
+  const { canSee } = opts;
+  if (!canSee) return { replace, menu };
+  const visible: MenuContents = menu
+    .map((section) => ({
+      ...section,
+      menus: section.menus.filter((item) => !item.scopes?.length || canSee(item.scopes)),
+    }))
+    .filter((section) => section.menus.length > 0);
+  return { replace, menu: visible };
 }

@@ -1,9 +1,10 @@
 import type { ServerSideMenuContents } from '@curvenote/scms-core';
 import { scopes } from '@curvenote/scms-core';
+import { userHasScope, type UserWithRolesDBO } from '@curvenote/scms-server';
 
-export function buildMenu(basePath: string, userScopes: string[]): ServerSideMenuContents {
-  const hasScope = (scope: string) =>
-    userScopes.includes(scope) || userScopes.includes(scopes.system.admin);
+/** Each item for a holder of its scope, asked on the server, so the general mode decides. */
+export function buildMenu(basePath: string, user: UserWithRolesDBO): ServerSideMenuContents {
+  const hasScope = (scope: string) => userHasScope(user, scope);
 
   const menus: ServerSideMenuContents[number]['menus'] = [];
 

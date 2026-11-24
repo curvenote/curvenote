@@ -1,5 +1,23 @@
 export * from './access.server.js';
+export {
+  AccessDiffWriteRefused,
+  diffUserAccess,
+  enumerateChecks,
+  runAccessDiff,
+  type AccessCheck,
+  type AccessDiffOptions,
+  type AccessDiffRow,
+  type AccessDiffSummary,
+  type AccessDiffUser,
+  type ReadOnlyClient,
+} from './accessDiff.server.js';
+export * from './adminScopes.js';
+export * from './authz/index.js';
+// Without the raw job token verifiers
+export * from './machine-tokens/public.js';
+export * from './limits/index.js';
 export * from './context.server.js';
+export * from './jobTokenContext.server.js';
 export * from './context.site.secure.server.js';
 export * from './context.site.server.js';
 export * from './context.submission.server.js';
@@ -16,14 +34,18 @@ export * from './occ.server.js';
 export * from './prisma.server.js';
 export * from './prisma.selects.server.js';
 export * from './jwt.context.server.js';
+export * from './notifyCapability.server.js';
+export * from './webhooks/standardWebhook.server.js';
 export * from './jobs/processing/index.js';
 export * from './jobs/index.js';
 export * from './roles.server.js';
 export * from './rorLookup.server.js';
 export * from './authorLookup.server.js';
 export * from './scopes.helpers.server.js';
+export * from './scopes.require.server.js';
 export * from './secure.server.js';
 export * from './sign.handshake.server.js';
+export * from './handshake-guard.server.js';
 export * from './cron/scopes.js';
 export * from './cron/index.js';
 export * from './sign.previews.server.js';

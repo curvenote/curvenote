@@ -7,6 +7,7 @@ import {
   readFormDraft,
   scopes,
   UNFINISHED_VERSION_STATUSES,
+  type StepCheck,
 } from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../../../../prisma.server.js';
 import type { SiteContext } from '../../../../context.site.server.js';
@@ -16,6 +17,12 @@ import { dbGetUserWorkRoles } from '../../../works/get.server.js';
 
 function errorNoLongerDraft() {
   return httpError(400, 'This submission is no longer a draft');
+}
+
+const DRAFT_CHANGED = 'This draft changed while you were saving. Reload the page and try again.';
+
+export function errorDraftChanged() {
+  return httpError(409, DRAFT_CHANGED);
 }
 
 async function dbGetSiteVersion(siteId: string, submissionVersionId: string) {
@@ -102,17 +109,69 @@ export async function getOwnedFormDraft(
 
 type DraftAsRead = Pick<FormDraft, 'id' | 'work_version_id'>;
 
+function stillDraft(draft: DraftAsRead) {
+  return { id: draft.id, work_version_id: draft.work_version_id, status: 'DRAFT' };
+}
+
+type DraftVersionChange = Omit<
+  Prisma.SubmissionVersionUncheckedUpdateManyInput,
+  'metadata' | 'occ'
+>;
+
 export async function dbUpdateDraftVersion(
   tx: Prisma.TransactionClient,
   draft: DraftAsRead,
-  data: Prisma.SubmissionVersionUncheckedUpdateManyInput,
+  data: DraftVersionChange,
 ) {
   const [updated] = await tx.submissionVersion.updateManyAndReturn({
-    where: { id: draft.id, work_version_id: draft.work_version_id, status: 'DRAFT' },
+    where: stillDraft(draft),
     data,
   });
   if (!updated) {
     throw errorNoLongerDraft();
   }
   return updated;
+}
+
+const MAX_METADATA_WRITE_ATTEMPTS = 5;
+
+type DraftMetadataChange = {
+  metadata: (current: Prisma.JsonValue) => Prisma.InputJsonObject;
+  data?: DraftVersionChange;
+};
+
+export async function dbUpdateDraftMetadata(
+  tx: Prisma.TransactionClient,
+  draft: DraftAsRead,
+  { metadata, data }: DraftMetadataChange,
+) {
+  for (let attempt = 0; attempt < MAX_METADATA_WRITE_ATTEMPTS; attempt++) {
+    const current = await tx.submissionVersion.findFirst({
+      where: stillDraft(draft),
+      select: { metadata: true, occ: true },
+    });
+    if (!current) {
+      throw errorNoLongerDraft();
+    }
+    const [updated] = await tx.submissionVersion.updateManyAndReturn({
+      where: { ...stillDraft(draft), occ: current.occ },
+      data: { ...data, metadata: metadata(current.metadata), occ: { increment: 1 } },
+    });
+    if (updated) {
+      return updated;
+    }
+  }
+  return null;
+}
+
+export async function saveDraftMetadata(
+  draft: DraftAsRead,
+  change: DraftMetadataChange,
+): Promise<StepCheck> {
+  const prisma = await getPrismaClient();
+  const updated = await prisma.$transaction((tx) => dbUpdateDraftMetadata(tx, draft, change));
+  if (!updated) {
+    return { ok: false, message: DRAFT_CHANGED };
+  }
+  return { ok: true };
 }

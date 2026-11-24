@@ -12,10 +12,12 @@ export function SiteSettingsForm({
   siteWithAppData,
   liveDoiCount,
   canOverrideDoiLock,
+  canManageCompute,
 }: {
   site: SiteDTO;
   liveDoiCount: number;
   canOverrideDoiLock: boolean;
+  canManageCompute: boolean;
   siteWithAppData: SiteWithAppData;
 }) {
   const fetcher = useFetcher<{ error?: string; info?: string }>();
@@ -24,16 +26,19 @@ export function SiteSettingsForm({
     description: site.description ?? '',
     private: !!site.private,
     magicLinksEnabled: siteWithAppData.data?.magicLinksEnabled ?? false,
+    computeEnabled: siteWithAppData.data?.computeEnabled ?? false,
   };
   const [title, setTitle] = useState(saved.title);
   const [description, setDescription] = useState(saved.description);
   const [isPrivate, setIsPrivate] = useState(saved.private);
   const [magicLinksEnabled, setMagicLinksEnabled] = useState(saved.magicLinksEnabled);
+  const [computeEnabled, setComputeEnabled] = useState(saved.computeEnabled);
   const dirty =
     title !== saved.title ||
     description !== saved.description ||
     isPrivate !== saved.private ||
-    magicLinksEnabled !== saved.magicLinksEnabled;
+    magicLinksEnabled !== saved.magicLinksEnabled ||
+    computeEnabled !== saved.computeEnabled;
   const busy = fetcher.state === 'submitting';
   const privateLocked = !saved.private && liveDoiCount > 0 && !canOverrideDoiLock;
   const confirmMakingPrivate = (event: React.FormEvent<HTMLFormElement>) => {
@@ -50,6 +55,7 @@ export function SiteSettingsForm({
     setDescription(saved.description);
     setIsPrivate(saved.private);
     setMagicLinksEnabled(saved.magicLinksEnabled);
+    setComputeEnabled(saved.computeEnabled);
   };
 
   return (
@@ -149,6 +155,36 @@ export function SiteSettingsForm({
                   Enable the creation of secure, time-limited magic links for sharing submissions
                   with reviewers or collaborators. When disabled, the Access Links UI will be hidden
                   from submission detail pages.
+                </p>
+                <ui.TooltipArrow className="fill-blue-600" />
+              </ui.TooltipContent>
+            </ui.Tooltip>
+          </ui.TooltipProvider>
+        </div>
+
+        <div className="flex items-center space-x-2">
+          <ui.Checkbox
+            id="computeEnabled"
+            name="computeEnabled"
+            value="computeEnabled"
+            checked={computeEnabled}
+            onCheckedChange={(checked) => setComputeEnabled(checked === true)}
+            disabled={busy || !canManageCompute}
+          />
+          <label htmlFor="computeEnabled" className="text-sm font-medium">
+            Enable Compute
+          </label>
+          <ui.TooltipProvider>
+            <ui.Tooltip>
+              <ui.TooltipTrigger asChild>
+                <InfoIcon className="w-4 h-4 text-muted-foreground" />
+              </ui.TooltipTrigger>
+              <ui.TooltipContent sideOffset={5} className="max-w-sm bg-blue-600">
+                <p className="text-blue-50">
+                  Compute comes with the site's plan. When enabled, site admins use the Compute page
+                  to choose the site's compute hub and change its compute settings. When disabled,
+                  the page asks them to contact support to add compute. Only a Curvenote system
+                  admin can change this.
                 </p>
                 <ui.TooltipArrow className="fill-blue-600" />
               </ui.TooltipContent>

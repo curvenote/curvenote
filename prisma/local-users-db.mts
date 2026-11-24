@@ -8,7 +8,7 @@ const SEED_WORKS_CREATOR = 'mVkwApbQbKQ0ClO9A8ixYOP74JV2';
 
 /**
  * Brings the local users in the database in line with LOCAL_USERS: creates or updates each user,
- * and gives them exactly the roles, site admin rights and ownership of the seeded works listed
+ * with their address confirmed and primary, and gives them exactly the roles, site admin rights and ownership of the seeded works listed
  * there, plus every feature flag role, removing any others. Their roles on works someone made in
  * the app are left alone. Creates any missing feature flag role; the platform-admin role and the
  * sites must already exist, and one that doesn't is skipped with a warning.
@@ -38,6 +38,35 @@ export async function ensureLocalUsersInDatabase(prisma: PrismaClient) {
         date_modified: now,
       },
       update: { email, display_name: displayName, system_role: systemRole, date_modified: now },
+    });
+    // Their address is confirmed, as a code would confirm it (`app.emailVerification`), and it's
+    // their primary address.
+    // Not an upsert: Postgres can't match its ON CONFLICT to the partial unique index.
+    const existing = await prisma.userLinkedAccount.findUnique({
+      where: { uniqueEmailAddress: { user_id: id, idAtProvider: email } },
+    });
+    const address = existing
+      ? await prisma.userLinkedAccount.update({
+          where: { id: existing.id },
+          data: { pending: false, date_modified: now },
+        })
+      : await prisma.userLinkedAccount.create({
+          data: {
+            id: uuidv7(),
+            user_id: id,
+            provider: 'email',
+            idAtProvider: email,
+            email,
+            profile: { id: email, email },
+            pending: false,
+            date_created: now,
+            date_modified: now,
+            date_linked: now,
+          },
+        });
+    await prisma.user.updateMany({
+      where: { id, primary_email: null },
+      data: { primary_email: address.id },
     });
   }
   // A role needs a creator. On a seeded database this only adds roles added since the seed ran.

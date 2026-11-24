@@ -11,7 +11,7 @@ import { removeJournal, updateJournal } from './journal.server.js';
 import { searchSiteJournals } from './journal.search.server.js';
 import type { UpdateJournalInput } from './journal.server.js';
 
-const admin = { userId: 'user-1', isSystemAdmin: false };
+const admin = { userId: 'user-1', canManageDoiRoles: false };
 const journalBody = (title: string, issns: string[] = []) =>
   JSON.stringify({
     status: 'ok',

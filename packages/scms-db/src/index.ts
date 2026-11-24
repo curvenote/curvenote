@@ -103,6 +103,10 @@ function makeClient(connectionString?: string, dbCACertificate?: string): Prisma
       // Interactive txs (writes) can span several queries; 10s was too tight for slow dev DBs / large reads mistaken for txs.
       timeout: 30000,
     },
+    // A check run's notify capability hash never leaves the server: it is
+    // left out of every CheckServiceRun the client returns; only a query that selects it by name
+    // (scms-server's notify capability check) reads it.
+    omit: { checkServiceRun: { notify_secret_hash: true } },
   };
 
   const client = new PrismaClient(opts);

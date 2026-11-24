@@ -3,6 +3,7 @@ import { AgreementStep } from './AgreementStep';
 import { LinkProvidersStep } from './LinkProviders';
 import { DataCollectionStep } from './DataCollection';
 import { PrimaryProviderStep } from './PrimaryProviderStep';
+import { VerifyEmailStep } from './VerifyEmailStep';
 
 export function SignupTaskList({
   config,
@@ -45,6 +46,16 @@ export function SignupTaskList({
               key={step.type}
               title={step.title}
               urls={step.agreementUrls ?? []}
+              open={openTaskName === step.type}
+              setOpen={(b) => (b ? setOpenTaskName(step.type) : setOpenTaskName(''))}
+            />
+          );
+        }
+        case 'verify-email': {
+          return (
+            <VerifyEmailStep
+              key={step.type}
+              title={step.title}
               open={openTaskName === step.type}
               setOpen={(b) => (b ? setOpenTaskName(step.type) : setOpenTaskName(''))}
             />

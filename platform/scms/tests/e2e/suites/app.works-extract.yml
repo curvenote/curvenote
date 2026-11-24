@@ -1,0 +1,30 @@
+# Work upload as a system admin who also holds the extract-metadata feature flag: its scope is
+# checked with ignoreSystemAdmin, so the admin persona alone is refused these intents. They run
+# on the test seed's draft work, which has no files, so nothing is converted or fetched.
+title: Work upload with the extract-metadata flag (System admin)
+system_role: ADMIN
+roles: [extract-metadata]
+headers:
+  Authorization: Bearer ${TOKEN}
+cases:
+  - title: Work upload preview and extract intents on the seeded draft
+    method: POST
+    fetcher: true
+    url: /app/works/018b9034-d660-7a20-9135-5794c1eb0d02/upload/018b9034-d660-7a20-9135-5794c1eb0d03
+    cases:
+      - title: Work upload fetch-previews on the seeded draft
+        form:
+          intent: fetch-previews
+        status: 200
+      - title: Work upload fetch-preview-figures on the seeded draft
+        form:
+          intent: fetch-preview-figures
+        status: 200
+      - title: Work upload extract-metadata on the seeded draft
+        form:
+          intent: extract-metadata
+        status: 200
+      - title: Work upload clear-extracted-metadata on the seeded draft
+        form:
+          intent: clear-extracted-metadata
+        status: 200

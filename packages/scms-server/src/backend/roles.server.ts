@@ -1,6 +1,7 @@
 import { SiteRole, SystemRole, WorkRole } from '@curvenote/scms-db';
-import { app, system, site, work } from '@curvenote/scms-core/server';
+import { app, job, system, site, work } from '@curvenote/scms-core/server';
 import { getPrismaClient } from './prisma.server.js';
+import { ADMIN_SYSTEM_SCOPES } from './adminScopes.js';
 
 export const SCOPE_FORMAT_REGEX = /^[a-z]+(?::[a-z0-9-]+)+$/;
 
@@ -41,10 +42,31 @@ export const MACHINE_SYSTEM_ROLES: readonly SystemRole[] = [
 
 export const DEFAULT_SYSTEM_ROLE_SCOPES: Record<SystemRole, string[]> = {
   [SystemRole.SYSTEM_SERVICE]: [system.admin],
-  [SystemRole.ADMIN]: [system.admin],
-  [SystemRole.SERVICE]: [work.list, work.create],
+  // The explicit ADMIN list (role-scope migration 20261114200000_admin_explicit_scopes), with
+  // system:admin for the bypass
+  [SystemRole.ADMIN]: [...ADMIN_SYSTEM_SCOPES],
+  [SystemRole.SERVICE]: [
+    work.list,
+    work.create,
+    // Role-scope migration 20261114170000_api_route_scopes
+    app.works.createDraft,
+    app.uploads.create,
+    app.routers.create,
+    job.create.cliCheck,
+    // Role-scope migration 20261114171000_app_route_scopes
+    app.users.search,
+    app.help.request,
+  ],
   [SystemRole.USER]: [
     work.list,
+    // Role-scope migration 20261114170000_api_route_scopes
+    work.create,
+    app.uploads.create,
+    app.routers.create,
+    job.create.cliCheck,
+    // Role-scope migration 20261114171000_app_route_scopes
+    app.users.search,
+    app.help.request,
     app.works.feature,
     app.sites.feature,
     app.sites.request,
@@ -140,6 +162,8 @@ const SITE_ROLES: Record<SiteRole, Set<string>> = {
     site.doi.read,
     site.doi.register,
     site.doi.configure,
+    site.compute.read,
+    site.compute.update,
     site.collections.list,
     site.collections.read,
     site.collections.create,

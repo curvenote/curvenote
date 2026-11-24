@@ -23,8 +23,7 @@ import { dbGetJournal, dbJournalRegistrationState } from '../../backend/doi/jour
 import { dbGetSubmissionKindId, dbListKindMappings } from '../../backend/doi/kinds.db.server.js';
 import type { EligibleKindDTO, SiteDoiConfigDTO, SiteJournalDTO } from '../../backend/doi/types.js';
 import { runDoiIntent } from './actionHelper.server.js';
-import { DoiStatusCard } from './DoiStatusCard.js';
-import { DoiAccountCard } from './DoiAccountCard.js';
+import { DoiRegistrationCard } from './DoiRegistrationCard.js';
 import { DoiEligibleKindsCard } from './DoiEligibleKindsCard.js';
 import { DoiSiteTypeCard } from './DoiSiteTypeCard.js';
 import { DoiVersioningPolicyCard } from './DoiVersioningPolicyCard.js';
@@ -33,6 +32,7 @@ import { DoiRoleAdminCard } from './DoiRoleAdminCard.js';
 import { DoiAdvancedActionsCard } from './DoiAdvancedActionsCard.js';
 import { DoiSetupNotice } from './DoiSetupNotice.js';
 import { doiSetupNotice, isDoiSetUp } from './setupNotice.js';
+import { resetConfirmDescription } from './doi.utils.js';
 import { useJustSetUp } from './useJustSetUp.js';
 import { useSiteCrumbs } from '../../sitesCrumb.js';
 
@@ -40,7 +40,8 @@ export interface LoaderData {
   site: SiteDTO;
   config: SiteDoiConfigDTO | null;
   doiCustomPrefixEnabled: boolean;
-  isSystemAdmin: boolean;
+  /** system:doi:roles:manage: link, unlink and reset a Curvenote-linked role. */
+  canManageDoiRoles: boolean;
   /**
    * The public half of api.crossref (never the password): Curvenote's prefix and the depositor
    * a customer grants access to. null when api.crossref is missing from the deployment's config.
@@ -64,8 +65,8 @@ export async function loader(args: LoaderFunctionArgs): Promise<LoaderData> {
     redirect: true,
   });
   // withAppSiteContext only checks site scopes; app:sites:doi:feature is the per-user preview
-  // flag (granted through a Role, e.g. doi-preview) that actually gates this screen. System
-  // admins pass automatically because userHasScope short-circuits on system:admin.
+  // flag (granted through a Role, e.g. doi-preview) that actually gates this screen. ADMIN holds
+  // it in its explicit list (and passes through system:admin while the helpers are in bypass mode).
   if (!userHasScope(ctx.user, scopes.app.sites.doi.feature)) {
     throw redirect('/app');
   }
@@ -98,7 +99,7 @@ export async function loader(args: LoaderFunctionArgs): Promise<LoaderData> {
     site: ctx.siteDTO,
     config: row ? toDTO(row) : null,
     doiCustomPrefixEnabled: siteWithAppData?.data?.doiCustomPrefixEnabled ?? false,
-    isSystemAdmin: userHasScope(ctx.user, scopes.system.admin),
+    canManageDoiRoles: userHasScope(ctx.user, scopes.system.doi.roles.manage),
     crossref,
     roleBoundBy: hasBoundRole ? await dbGetRoleBoundBy(prisma, ctx.site.id) : undefined,
     kinds: row ? await dbListKindMappings(prisma, ctx.site.id) : [],
@@ -136,7 +137,7 @@ export default function DoiRegistration({ loaderData }: { loaderData: LoaderData
     site,
     config,
     doiCustomPrefixEnabled,
-    isSystemAdmin,
+    canManageDoiRoles,
     crossref,
     roleBoundBy,
     kinds,
@@ -157,6 +158,11 @@ export default function DoiRegistration({ loaderData }: { loaderData: LoaderData
   const journalKinds = kinds
     .filter((kind) => kind.doiContentType === DOI_CONTENT_TYPE.JOURNAL_ARTICLE)
     .map((kind) => kind.title);
+  const resetDescription = resetConfirmDescription({
+    siteTitle: site.title,
+    journalTitle: journal?.title,
+    journalKinds,
+  });
   return (
     <PageFrame
       breadcrumbs={breadcrumbs}
@@ -175,18 +181,22 @@ export default function DoiRegistration({ loaderData }: { loaderData: LoaderData
           />
         )}
         {crossref && <DoiSetupNotice notice={notice} siteTitle={siteTitle} />}
-        {crossref && !config && <DoiSetup customPrefixEnabled={doiCustomPrefixEnabled} />}
+        {crossref && !config && (
+          <DoiSetup
+            customPrefixEnabled={doiCustomPrefixEnabled}
+            curvenotePrefix={crossref.prefix}
+          />
+        )}
         {crossref && config && (
           <>
-            <DoiStatusCard config={config} />
-            <DoiAccountCard
+            <DoiRegistrationCard
               config={config}
-              siteTitle={site.title}
               customPrefixEnabled={doiCustomPrefixEnabled}
               depositorEmail={crossref.depositorEmail}
-              isSystemAdmin={isSystemAdmin}
+              canManageDoiRoles={canManageDoiRoles}
               roleBoundBy={roleBoundBy}
               journalTitle={journal?.title}
+              resetDescription={resetDescription}
             />
             <DoiSiteTypeCard
               journal={journal}
@@ -203,14 +213,14 @@ export default function DoiRegistration({ loaderData }: { loaderData: LoaderData
               articleKindId={fromSubmission?.kindId ?? null}
             />
             <DoiVersioningPolicyCard />
-            {isSystemAdmin && config.mode === SITE_DOI_CONFIG_MODE.CUSTOM_PREFIX && (
+            {canManageDoiRoles && config.mode === SITE_DOI_CONFIG_MODE.CUSTOM_PREFIX && (
               <DoiRoleAdminCard config={config} />
             )}
-            {isSystemAdmin && (
+            {canManageDoiRoles && (
               <DoiAdvancedActionsCard
                 config={config}
                 siteTitle={site.title}
-                journalTitle={journal?.title}
+                resetDescription={resetDescription}
               />
             )}
           </>

@@ -159,6 +159,50 @@ cases:
           notifications: maybe
         status: 400
 
+      - title: My Account refuses a confirmation code for an address no code was sent to
+        url: /app/settings/account
+        form:
+          intent: verify-email-confirm
+          email: e2e-never-sent@example.com
+          code: '000000'
+        status: 400
+
+      - title: My Account refuses to send a code to something that isn't an address
+        url: /app/settings/account
+        form:
+          intent: verify-email-send
+          email: not-an-address
+        status: 400
+
+      - title: My Account refuses to add something that isn't an address
+        url: /app/settings/account
+        form:
+          intent: email-add
+          email: not-an-address
+        status: 400
+
+      - title: My Account refuses to make primary an address that isn't on the account
+        url: /app/settings/account
+        form:
+          intent: email-make-primary
+          email: e2e-not-on-account@example.com
+        status: 400
+
+      - title: My Account refuses to remove an address that isn't on the account
+        url: /app/settings/account
+        form:
+          intent: email-remove
+          email: e2e-not-on-account@example.com
+        status: 400
+
+      - title: My Account refuses a wrong code to prove an address
+        url: /app/settings/account
+        form:
+          intent: email-prove
+          email: e2e-not-on-account@example.com
+          code: '000000'
+        status: 400
+
       - title: My Account refuses an unknown intent
         url: /app/settings/account
         form:
@@ -449,3 +493,112 @@ cases:
         url: /app/nonexistent-route?redirect=/app/dashboard
         status: 302
         location: /login
+
+  # Only system:users:manage may disable an admin or the service account. A
+  # platform admin holds app:platform:admin, not system:users:manage, so disabling either is refused;
+  # enabling is not restricted (each pair enables again, so a run leaves the seeded users as they
+  # were).
+  - title: Disabling Admins and the Service Account (Platform Admin)
+    cases:
+      - title: POST toggle-disabled on the seeded ADMIN user is refused
+        url: /app/platform/users
+        method: POST
+        form:
+          intent: toggle-disabled
+          userId: mVkwApbQbKQ0ClO9A8ixYOP74JV2
+          disabled: 'true'
+        status: 403
+
+      - title: POST toggle-disabled enables the seeded ADMIN user (not restricted)
+        url: /app/platform/users
+        method: POST
+        form:
+          intent: toggle-disabled
+          userId: mVkwApbQbKQ0ClO9A8ixYOP74JV2
+          disabled: 'false'
+        status: 200
+
+      - title: POST toggle-disabled on the submissions service account is refused
+        url: /app/platform/users
+        method: POST
+        form:
+          intent: toggle-disabled
+          userId: 018b9034-d660-7a20-9135-5794c1eb0bfb
+          disabled: 'true'
+        status: 403
+
+      - title: POST toggle-disabled enables the submissions service account (not restricted)
+        url: /app/platform/users
+        method: POST
+        form:
+          intent: toggle-disabled
+          userId: 018b9034-d660-7a20-9135-5794c1eb0bfb
+          disabled: 'false'
+        status: 200
+
+  - title: 'Platform Actions Reach Each Intent (Platform Admin)'
+    cases:
+      - title: Users approve-user on a user that does not exist fails validation
+        url: /app/platform/users
+        method: POST
+        fetcher: true
+        form:
+          intent: approve-user
+          userId: e2e-does-not-exist
+        status: 400
+      - title: Users reject-user on a user that does not exist fails validation
+        url: /app/platform/users
+        method: POST
+        fetcher: true
+        form:
+          intent: reject-user
+          userId: e2e-does-not-exist
+        status: 400
+      - title: Users assign-role refuses a missing role
+        url: /app/platform/users
+        method: POST
+        fetcher: true
+        form:
+          intent: assign-role
+          userId: e2e-does-not-exist
+        status: 400
+      - title: Users remove-role refuses a missing user role
+        url: /app/platform/users
+        method: POST
+        fetcher: true
+        form:
+          intent: remove-role
+          userId: e2e-does-not-exist
+        status: 400
+      - title: Extensions refuses to install a site no extension provides
+        url: /app/platform/extensions
+        method: POST
+        fetcher: true
+        form:
+          intent: install-extension-site
+          siteName: e2e-not-a-seed
+        status: 400
+      - title: Onboarding refuses a form with missing fields
+        url: /app/platform/onboarding
+        method: POST
+        fetcher: true
+        form:
+          formAction: create-user-with-orcid
+          username: e2e-onboard
+        status: 400
+      - title: Onboarding refuses an unknown form action
+        url: /app/platform/onboarding
+        method: POST
+        fetcher: true
+        form:
+          formAction: not-an-action
+        status: 400
+      - title: Messages second page
+        url: /app/platform/messages?page=2
+        status: 200
+      - title: Messages a non-number page falls back to the first
+        url: /app/platform/messages?page=abc
+        status: 200
+      - title: Messages a huge page number
+        url: /app/platform/messages?page=100000000000000000000
+        status: 200

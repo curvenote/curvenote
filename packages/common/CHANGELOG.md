@@ -1,5 +1,15 @@
 # @curvenote/common
 
+## 0.13.1
+
+### Patch Changes
+
+- Thanks [@rowanc1](https://github.com/rowanc1)! - The `hide_toc` site option (in `myst.yml` or a page's `site:` frontmatter) hides the table of contents sidebar: the page uses the `article` layout, whatever `layout` says. Themes declared the option but ignored it.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - `normalizeWorkRelationIdentifier` drops a bioRxiv or medRxiv version (`…v2`) from a DOI, so an edge stored with a versioned preprint DOI is found by the plain DOI. `works.dbFindWorkIdsByDoi` matches DOIs by equality, as written and in lowercase, so it uses the DOI indexes. `works.dbWorksVisibleToUser` returns why each work is visible (`read` or `published`), and `works.dbGetWorkRelations` titles the other work by the version on the edge, counts only its finished versions for "now vN", and no longer returns the linker's user id.
+
+  The site works listing's formatter moved from the SCMS app into `@curvenote/scms-server`, as `sites.works` (`formatSiteWorkDTO`, `formatSiteWorkDTOFromSubmissions`, `siteWorkListingSelect`), so `/v1/relations` no longer imports from another route's folder.
+
 ## 0.13.0
 
 ### Minor Changes

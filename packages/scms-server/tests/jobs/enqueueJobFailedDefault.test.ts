@@ -16,9 +16,8 @@ vi.mock('../../src/backend/jobs/enqueue/enqueueAndDispatchJob.server.js', () => 
   enqueueAndDispatchJob: (...args: unknown[]) => mockEnqueueAndDispatchJob(...args),
 }));
 
-const { enqueueJobFailedDefault } = await import(
-  '../../src/backend/jobs/enqueue/enqueueJobFailedDefault.server.js'
-);
+const { enqueueJobFailedDefault } =
+  await import('../../src/backend/jobs/enqueue/enqueueJobFailedDefault.server.js');
 
 describe('enqueueJobFailedDefault', () => {
   beforeEach(() => {
@@ -35,7 +34,10 @@ describe('enqueueJobFailedDefault', () => {
       invoked_by_id: 'user-1',
     });
 
-    await enqueueJobFailedDefault('job-1', { reason: 'transport_exhausted', source: 'dead_letter' });
+    await enqueueJobFailedDefault('job-1', {
+      reason: 'transport_exhausted',
+      source: 'dead_letter',
+    });
 
     expect(mockEnqueueAndDispatchJob).toHaveBeenCalledOnce();
     expect(mockEnqueueAndDispatchJob.mock.calls[0][0]).toMatchObject({
@@ -52,7 +54,10 @@ describe('enqueueJobFailedDefault', () => {
       invoked_by_id: 'user-1',
     });
 
-    await enqueueJobFailedDefault('job-1', { reason: 'transport_exhausted', source: 'dead_letter' });
+    await enqueueJobFailedDefault('job-1', {
+      reason: 'transport_exhausted',
+      source: 'dead_letter',
+    });
 
     expect(mockEnqueueAndDispatchJob).not.toHaveBeenCalled();
   });
@@ -65,7 +70,10 @@ describe('enqueueJobFailedDefault', () => {
       invoked_by_id: 'user-1',
     });
 
-    await enqueueJobFailedDefault('job-1', { reason: 'domain_failed', source: 'on_failure_fallback' });
+    await enqueueJobFailedDefault('job-1', {
+      reason: 'domain_failed',
+      source: 'on_failure_fallback',
+    });
 
     expect(mockEnqueueAndDispatchJob).not.toHaveBeenCalled();
   });
@@ -78,7 +86,55 @@ describe('enqueueJobFailedDefault', () => {
       invoked_by_id: 'user-1',
     });
 
-    await enqueueJobFailedDefault('job-1', { reason: 'transport_exhausted', source: 'dead_letter' });
+    await enqueueJobFailedDefault('job-1', {
+      reason: 'transport_exhausted',
+      source: 'dead_letter',
+    });
+
+    expect(mockEnqueueAndDispatchJob).not.toHaveBeenCalled();
+  });
+
+  // The stale job reaper fails a job as a transport failure does, cleanup included
+  test('source reaper enqueues the cleanup job', async () => {
+    mockFindUnique.mockResolvedValue({
+      id: 'job-1',
+      job_type: KnownJobTypes.CONVERTER_TASK,
+      status: JobStatus.FAILED,
+      invoked_by_id: 'user-1',
+    });
+
+    await enqueueJobFailedDefault('job-1', {
+      reason: 'stale_running',
+      source: 'reaper',
+      last_error: 'Timed out: no update for 185 min (stale job reaper)',
+    });
+
+    expect(mockEnqueueAndDispatchJob).toHaveBeenCalledOnce();
+    expect(mockEnqueueAndDispatchJob.mock.calls[0][0]).toMatchObject({
+      job_type: KnownJobTypes.JOB_FAILED_DEFAULT,
+      payload: {
+        failed_job_id: 'job-1',
+        failed_job_type: KnownJobTypes.CONVERTER_TASK,
+        reason: 'stale_running',
+        source: 'reaper',
+        last_error: 'Timed out: no update for 185 min (stale job reaper)',
+      },
+      invoked_by_id: 'user-1',
+    });
+  });
+
+  test('source on_failure_fallback still does not', async () => {
+    mockFindUnique.mockResolvedValue({
+      id: 'job-1',
+      job_type: KnownJobTypes.CONVERTER_TASK,
+      status: JobStatus.FAILED,
+      invoked_by_id: 'user-1',
+    });
+
+    await enqueueJobFailedDefault('job-1', {
+      reason: 'stale_running',
+      source: 'on_failure_fallback',
+    });
 
     expect(mockEnqueueAndDispatchJob).not.toHaveBeenCalled();
   });

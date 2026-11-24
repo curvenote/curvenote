@@ -1,12 +1,21 @@
-import { expect, test } from '@playwright/test';
-import { resetAccountSettings } from './db.js';
-import { PERSONAS, displayName, email, navLink, storageState, uniqueName } from './personas.js';
+import { expect, test } from './fixtures';
+import { addUnconfirmedAddress, resetAccountSettings } from './db.js';
+import {
+  PERSONAS,
+  displayName,
+  email,
+  navLink,
+  passwordFormEmail,
+  storageState,
+  uniqueName,
+} from './personas.js';
 
 test.describe('signed out', () => {
-  test('/login/admin sends a signed-out visitor to /login', async ({ page }) => {
+  test('/login/admin shows a signed-out visitor the administrator sign-in', async ({ page }) => {
+    // The development config lets system admins sign in by email there (`adminLogin`).
     await page.goto('/login/admin');
-    await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByRole('heading', { name: 'Curvenote SCMS', level: 1 })).toBeVisible();
+    await expect(page).toHaveURL(/\/login\/admin$/);
+    await expect(page.getByRole('heading', { name: 'Administrator Sign in' })).toBeVisible();
   });
 
   test('a wrong password is refused without a session', async ({ page }) => {
@@ -16,7 +25,7 @@ test.describe('signed out', () => {
       await page.getByRole('button', { name: "Don't have a Google account?" }).click();
       await expect(password).toBeVisible({ timeout: 2_000 });
     }).toPass();
-    await page.locator('input[name=email]').fill(email('U'));
+    await passwordFormEmail(page).fill(email('U'));
     await password.fill('not-the-password');
     await page.getByRole('button', { name: 'Sign In', exact: true }).click();
     await expect(page.getByText(/invalid|incorrect|wrong|failed/i).first()).toBeVisible();
@@ -100,28 +109,38 @@ test.describe('U settings', () => {
     await expect(page.getByRole('heading', { name: 'Email address' })).toBeInViewport();
   });
 
-  test('the email address shows without confirming it', async ({ page }) => {
-    await page.goto('/app/settings/account');
-    const main = page.getByRole('main');
-    await expect(main.getByText(email('U'), { exact: true })).toBeVisible();
-    await expect(main.getByRole('button', { name: 'Confirm' })).toHaveCount(0);
-    await expect(main.getByText('Not confirmed')).toHaveCount(0);
-    await expect(main.getByText('Confirmed', { exact: true })).toHaveCount(0);
+  test('the seeded address is primary and confirmed; one no code has confirmed shows Not confirmed, with Confirm', async ({
+    page,
+  }) => {
+    const unconfirmed = `${uniqueName('unconfirmed').replace(' ', '-')}@example.com`;
+    const remove = await addUnconfirmedAddress(PERSONAS.U, unconfirmed);
+    try {
+      await page.goto('/app/settings/account');
+      const main = page.getByRole('main');
+      const seeded = main.getByRole('listitem').filter({ hasText: email('U') });
+      await expect(seeded.getByText('Primary', { exact: true })).toBeVisible();
+      await expect(seeded.getByText('Confirmed', { exact: true })).toBeVisible();
+      const added = main.getByRole('listitem').filter({ hasText: unconfirmed });
+      await expect(added.getByText('Not confirmed')).toBeVisible();
+      await expect(added.getByRole('button', { name: 'Confirm', exact: true })).toBeVisible();
+      await expect(main.getByRole('button', { name: 'Add email' })).toBeVisible();
+    } finally {
+      await remove();
+    }
   });
 
-  test('Email Preferences in the user menu scrolls My Account to its section', async ({ page }) => {
+  test('Email Preferences is in neither the Settings menu nor the user menu', async ({ page }) => {
     await page.goto('/app/settings/account');
     await expect(page.getByRole('heading', { name: 'My Account', exact: true })).toBeVisible();
-    // It's a section of My Account, not an item of the Settings menu.
+    // It's a section of My Account; its old address still lands there.
     await expect(navLink(page, '/app/settings/emails')).toHaveCount(0);
-    const item = page.getByRole('menuitem', { name: 'Email Preferences' });
     await expect(async () => {
       await page.getByRole('button', { name: displayName('U'), exact: true }).click();
-      await expect(item).toBeVisible({ timeout: 2_000 });
+      await expect(page.getByRole('menuitem', { name: 'Account Settings' })).toBeVisible({
+        timeout: 2_000,
+      });
     }).toPass({ timeout: 15_000 });
-    await item.click();
-    await expect(page).toHaveURL(/\/app\/settings\/account#emails$/);
-    await expect(page.getByRole('heading', { name: 'Email address' })).toBeInViewport();
+    await expect(page.getByRole('menuitem', { name: 'Email Preferences' })).toHaveCount(0);
   });
 
   test('a free username says so and can be saved', async ({ page }) => {
@@ -161,25 +180,36 @@ test.describe('U settings', () => {
     const main = page.getByRole('main');
     await expect(page.getByRole('heading', { name: 'Linked Accounts', level: 1 })).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Linked', exact: true })).toBeVisible();
-    await expect(main.getByText(email('U'))).toBeVisible();
+    // The password account and the seeded, confirmed email address both sign in.
+    await expect(main.getByText('2 accounts you can sign in with.')).toBeVisible();
+    await expect(main.getByText(email('U'))).toHaveCount(2);
     await expect(main.getByRole('heading', { name: 'Add an account' })).toBeVisible();
     await expect(main.getByRole('button', { name: /^Link / }).first()).toBeVisible();
   });
 
-  test('the only sign-in can’t be unlinked, and the menu says why', async ({ page }) => {
+  test('an email address can’t be unlinked here, and the menu says why; with it as a way back in, the other account can be', async ({
+    page,
+  }) => {
     await page.goto('/app/settings/linked-accounts');
     const main = page.getByRole('main');
-    await expect(main.getByText('You have one way to sign in.')).toBeVisible();
+    await expect(main.getByText('You have a way back in.')).toBeVisible();
     const menu = page.getByRole('menu');
-    await expect(async () => {
-      await main
-        .getByRole('button', { name: /^Actions for / })
-        .first()
-        .click();
-      await expect(menu).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 15_000 });
+    const open = async (name: string) =>
+      expect(async () => {
+        await main.getByRole('button', { name: `Actions for ${name}` }).click();
+        await expect(menu).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 15_000 });
+
+    await open('Email');
     await expect(menu.getByRole('menuitem', { name: 'Unlink account' })).toBeDisabled();
-    await expect(menu.getByText('Your only sign-in. Link another account first.')).toBeVisible();
+    await expect(
+      menu.getByText('Email addresses are added and removed in My Account.'),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+
+    await open('Google');
+    await expect(menu.getByRole('menuitem', { name: 'Unlink account' })).toBeEnabled();
   });
 
   test('create a token, use it, delete it', async ({ page, request }) => {

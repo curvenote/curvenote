@@ -1,4 +1,4 @@
-import type { SystemRole } from '@curvenote/scms-db';
+import type { Prisma, SystemRole } from '@curvenote/scms-db';
 import type { SystemRoleScopeConfig as SystemRoleScopeConfigBase } from '@curvenote/scms-server';
 import {
   getPrismaClient,
@@ -44,10 +44,47 @@ export async function getAllSystemRoleScopes(): Promise<SystemRoleScopeConfig[]>
   });
 }
 
+/** The role's row changed after the editor loaded it: saving would drop that change. */
+export class SystemRoleChangedError extends Error {
+  constructor(role: string) {
+    super(
+      `${role} was changed by someone else after you opened this page. Reload to see their change, then make yours again`,
+    );
+    this.name = 'SystemRoleChangedError';
+  }
+}
+
+/**
+ * The row's `date_modified` when the editor loaded it, so a save made from an old copy is refused:
+ * null when the role had no row, undefined to skip the check.
+ */
+export type ExpectedModified = string | null | undefined;
+
+/**
+ * The role's row before a change, locked (SELECT … FOR UPDATE) for the rest of the transaction,
+ * so two saves at once each log the row the other left; null when there is no row.
+ * Throws SystemRoleChangedError when the row is not the one the editor loaded, so the second of two
+ * saves from the same page load can't silently drop the first.
+ */
+async function lockedScopesBefore(
+  tx: Prisma.TransactionClient,
+  role: SystemRole,
+  expectedModified: ExpectedModified,
+): Promise<string[] | null> {
+  const rows = await tx.$queryRaw<{ scopes: unknown; date_modified?: string | null }[]>`
+    SELECT scopes, date_modified FROM "SystemRoleScope" WHERE role = ${role}::"SystemRole" FOR UPDATE`;
+  const row = rows[0];
+  if (expectedModified !== undefined && (row?.date_modified ?? null) !== expectedModified) {
+    throw new SystemRoleChangedError(role);
+  }
+  return row ? processScopes(row.scopes) : null;
+}
+
 export async function updateSystemRoleScopes(
   role: string,
   scopes: string[],
   updatedBy: string,
+  expectedModified?: ExpectedModified,
 ): Promise<SystemRoleScopeConfig> {
   if (!isSystemRole(role)) throw new Error(`Invalid system role: ${role}`);
   const systemRole: SystemRole = role;
@@ -63,6 +100,8 @@ export async function updateSystemRoleScopes(
   const now = new Date().toISOString();
   const prisma = await getPrismaClient();
   await prisma.$transaction(async (tx) => {
+    // the row before the change: null when the role read its code default
+    const before = await lockedScopesBefore(tx, systemRole, expectedModified);
     await tx.systemRoleScope.upsert({
       where: { role: systemRole },
       create: {
@@ -89,6 +128,9 @@ export async function updateSystemRoleScopes(
           role: systemRole,
           scopes,
           system_role: true,
+          before,
+          ...(before === null ? { default: true } : {}),
+          after: scopes,
         },
       },
       select: { id: true },
@@ -106,6 +148,7 @@ export async function updateSystemRoleScopes(
 export async function deleteSystemRoleScopes(
   role: string,
   deletedBy: string,
+  expectedModified?: ExpectedModified,
 ): Promise<SystemRoleScopeConfig> {
   if (!isSystemRole(role)) throw new Error(`Invalid system role: ${role}`);
   const systemRole: SystemRole = role;
@@ -113,6 +156,8 @@ export async function deleteSystemRoleScopes(
   const now = new Date().toISOString();
   const prisma = await getPrismaClient();
   await prisma.$transaction(async (tx) => {
+    // the row the reset removes: null when there was none
+    const before = await lockedScopesBefore(tx, systemRole, expectedModified);
     await tx.systemRoleScope.deleteMany({
       where: { role: systemRole },
     });
@@ -128,6 +173,10 @@ export async function deleteSystemRoleScopes(
           role: systemRole,
           system_role: true,
           deleted: true,
+          before,
+          ...(before === null ? { default: true } : {}),
+          // no row: the role reads its code default
+          after: null,
         },
       },
       select: { id: true },

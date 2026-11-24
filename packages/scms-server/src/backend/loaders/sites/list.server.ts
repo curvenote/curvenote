@@ -1,7 +1,12 @@
 import type { SiteListingDTO } from '@curvenote/common';
 import { getPrismaClient } from '../../prisma.server.js';
 import type { Prisma } from '@curvenote/scms-db';
-import { dbGetSiteContent, formatSiteDTO, formatSiteWithContentDTO } from './get.server.js';
+import {
+  dbGetSiteContent,
+  formatSiteDTO,
+  formatSiteWithContentDTO,
+  siteComputeHubsInclude,
+} from './get.server.js';
 import type { Context } from '../../context.server.js';
 
 export async function dbListMany(where?: Prisma.SiteWhereInput, include?: Prisma.SiteInclude) {
@@ -10,6 +15,7 @@ export async function dbListMany(where?: Prisma.SiteWhereInput, include?: Prisma
     collections: { orderBy: { date_created: 'desc' } },
     domains: true,
     tags: { orderBy: { label: 'asc' } },
+    ...siteComputeHubsInclude,
   };
 
   const prisma = await getPrismaClient();

@@ -168,3 +168,20 @@ cases:
     url: /app/x-unknown-path
     status: 302
     location: /login
+
+  - title: 'Intents and query params'
+    cases:
+      - title: POST /app/resources/csp-report with a form body is ignored
+        url: /app/resources/csp-report
+        method: POST
+        fetcher: true
+        form:
+          intent: e2e
+        status: 204
+      - title: POST /app/resources/csp-report with JSON that is not a report is ignored
+        url: /app/resources/csp-report
+        method: POST
+        fetcher: true
+        body:
+          e2e: true
+        status: 204

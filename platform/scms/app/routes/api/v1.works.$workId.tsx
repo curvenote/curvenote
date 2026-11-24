@@ -7,6 +7,7 @@ import {
   withAPISecureContext,
   withCurvenoteWorkContext,
   works,
+  requireWorkScope,
 } from '@curvenote/scms-server';
 
 const UpdateWorkPatchBodySchema = z.object({
@@ -26,6 +27,11 @@ export async function loader(args: Route.LoaderArgs) {
   const query = new URL(url).search.slice(1);
   const searchParams = new URLSearchParams(query);
   const submission = searchParams.get('submission') ?? undefined;
+  // Every work role holds work:read, and works.get returns the work only to a member;
+  // ?submission= is decided by works.get (site:submissions:read)
+  if (!submission && !ctx.authorized.handshake) {
+    requireWorkScope(ctx.user, work.id.read, workId, { deny: 404 });
+  }
   const dto = await works.get(ctx, workId, submission);
   return Response.json(dto);
 }

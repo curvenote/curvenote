@@ -1,5 +1,17 @@
 # curvenote
 
+## 0.19.2
+
+### Patch Changes
+
+- Thanks [@rowanc1](https://github.com/rowanc1)! - The CLI's links to the docs point at pages that exist: authentication at `/docs/cli/authentication` (it was `/docs/cli/authorization`) and `curvenote pull` at `/docs/cli/commands/pull`. The READMEs' authentication link is fixed too.
+
+- Updated dependencies:
+  - @curvenote/common@0.13.1
+  - @curvenote/cli-plugin@0.19.2
+  - @curvenote/check-definitions@0.19.2
+  - @curvenote/check-implementations@0.19.2
+
 ## 0.19.1
 
 ### Patch Changes

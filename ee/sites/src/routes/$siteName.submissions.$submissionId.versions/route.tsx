@@ -1,7 +1,8 @@
 import type { LoaderFunctionArgs, MetaFunction } from 'react-router';
 import { useEffect, useState } from 'react';
 import {
-  clientCheckSiteScopes,
+  clientHasScope,
+  useMyUser,
   error401,
   error404,
   PageFrame,
@@ -73,10 +74,11 @@ export default function SubmissionVersionsRoute({
     setEnabled(poll);
   }, [poll]);
 
-  const canUpdateStatus = clientCheckSiteScopes(
-    userScopes,
-    [scopes.site.submissions.update],
-    site.name,
+  const myUser = useMyUser();
+  const canUpdateStatus = clientHasScope(
+    { scopes: userScopes, admin_bypass: myUser?.admin_bypass, site_mode: myUser?.site_mode },
+    scopes.site.submissions.update,
+    { siteName: site.name },
   );
   const base = `/app/sites/${site.name}/submissions/${submission.id}`;
   const breadcrumbs = [

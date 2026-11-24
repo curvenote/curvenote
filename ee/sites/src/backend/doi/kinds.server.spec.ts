@@ -11,7 +11,7 @@ vi.mock('@curvenote/scms-db', () => ({
 }));
 vi.mock('@curvenote/scms-server', () => ({}));
 
-const actor = { userId: 'user-1', isSystemAdmin: false };
+const actor = { userId: 'user-1', canManageDoiRoles: false };
 const config = row({ mode: 'CURVENOTE_PREFIX', role: 'curv', status: 'ACTIVE', occ: 3 });
 const article = {
   id: 'kind-article',

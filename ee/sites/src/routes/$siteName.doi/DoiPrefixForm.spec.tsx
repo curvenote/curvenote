@@ -26,36 +26,24 @@ const fakeFetcher = (data?: object, state = 'idle') =>
     Form: ({ children }: { children?: ReactNode }) => <form>{children}</form>,
   }) as never;
 
+const onCancel = vi.fn();
 const form = (fetcher: never) => (
-  <DoiPrefixForm config={config} editable owner="EMS" fetcher={fetcher} />
+  <DoiPrefixForm config={config} fetcher={fetcher} onCancel={onCancel} />
 );
 
 describe('DoiPrefixForm', () => {
-  it('shows the owner on its own line, so its punctuation is left as Crossref has it', () => {
+  it('warns that changing the prefix removes the journal whose DOI uses it', () => {
     const html = renderToStaticMarkup(
       <DoiPrefixForm
         config={config}
-        editable
-        owner="Yahoo!"
         journalTitle="Elemental Microscopy"
         fetcher={fakeFetcher()}
+        onCancel={onCancel}
       />,
     );
-    expect(html).toContain('Owner at Crossref: <span class="font-medium">Yahoo!</span></p>');
-    expect(html).toMatch(/<p[^>]*>Editable until the role is linked\. Changing it removes/);
-  });
-
-  it('shows Unknown when Crossref has no owner name', () => {
-    const html = renderToStaticMarkup(
-      <DoiPrefixForm
-        config={{ ...config, status: 'ACTIVE' }}
-        editable={false}
-        owner={null}
-        fetcher={fakeFetcher()}
-      />,
+    expect(html).toContain(
+      'Changing it removes the journal &quot;Elemental Microscopy&quot;, whose DOI uses this prefix.',
     );
-    expect(html).toContain('Owner at Crossref: <span class="font-medium">Unknown</span></p>');
-    expect(html).toMatch(/<p[^>]*>Contact Curvenote to change the prefix\.<\/p>/);
   });
 
   it('shows a prefix error next to the field', () => {
@@ -120,7 +108,7 @@ describe('DoiPrefixForm, after a rejected prefix', () => {
     expect(document.activeElement?.id).toBe('doi-prefix');
   });
 
-  it('clears the error when the draft is discarded', () => {
+  it('clears the error and closes when the edit is cancelled', () => {
     const fetcher = fakeFetcher(prefixError) as { reset: () => void };
     act(() => root.render(form(fetcher as never)));
     const input = container.querySelector<HTMLInputElement>('#doi-prefix')!;
@@ -129,10 +117,11 @@ describe('DoiPrefixForm, after a rejected prefix', () => {
       setValue.call(input, '10.62329');
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    const discard = [...container.querySelectorAll('button')].find(
-      (el) => el.textContent === 'Discard',
+    const cancel = [...container.querySelectorAll('button')].find(
+      (el) => el.textContent === 'Cancel',
     )!;
-    act(() => discard.click());
+    act(() => cancel.click());
     expect(fetcher.reset).toHaveBeenCalled();
+    expect(onCancel).toHaveBeenCalled();
   });
 });

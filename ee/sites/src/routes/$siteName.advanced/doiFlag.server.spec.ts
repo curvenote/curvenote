@@ -39,7 +39,7 @@ describe('actionSetDoiCustomPrefixEnabled', () => {
     vi.mocked(userHasScope).mockReturnValue(false);
     const result = (await actionSetDoiCustomPrefixEnabled(ctx, form(true))) as Rejection;
     expect(result.init.status).toBe(403);
-    expect(vi.mocked(userHasScope).mock.calls[0][1]).toBe('system:admin');
+    expect(vi.mocked(userHasScope).mock.calls[0][1]).toBe('system:sites:doi-prefix:manage');
     expect(site.update).not.toHaveBeenCalled();
   });
 

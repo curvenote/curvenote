@@ -87,7 +87,7 @@ export async function actionRegisterDoi(
       submissionId,
       actor: {
         userId: ctx.user.id,
-        isSystemAdmin: userHasScope(ctx.user, scopes.system.admin),
+        canManageDoiRoles: userHasScope(ctx.user, scopes.system.doi.roles.manage),
       },
       contentType,
     });

@@ -8,7 +8,8 @@ import {
   type WebhookVerifyRequest,
 } from '@curvenote/check-plugin-types';
 import { registry } from '../../plugins/registry.js';
-import { getInstanceConfig, instanceCredentials } from '../../relay-config.js';
+import { getInstanceConfig, instanceCredentials, relayConfig } from '../../relay-config.js';
+import { isUsableNotifySecret, signNotify } from '../../notify-signing.js';
 import { validateNotifyUrl } from '../../notify-url-policy.js';
 
 const ingest = new Hono({ strict: false });
@@ -53,12 +54,46 @@ function nowIso() {
   return new Date().toISOString();
 }
 
+let weakSecretReported = false;
+
+/** The signing secret, when its key is long enough; a short one is warned about once. */
+function usableSigningSecret(): string | undefined {
+  const secret = relayConfig().notifySigningSecret;
+  if (!secret) return undefined;
+  if (isUsableNotifySecret(secret)) return secret;
+  if (!weakSecretReported) {
+    weakSecretReported = true;
+    console.warn(
+      'notifySigningSecret is set but its key is shorter than 32 bytes: notifies are sent unsigned',
+    );
+  }
+  return undefined;
+}
+
 async function postNotify(notifyUrl: string, envelope: RelayNotifyEnvelope) {
+  // The string signed is the exact string sent. With no secret configured, or one whose key
+  // is too short to sign with, the notify is sent unsigned.
+  const body = JSON.stringify(envelope);
+  const secret = usableSigningSecret();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    // The webhook-id names the run (the check's client id), so the signature binds to it
+    ...(secret
+      ? signNotify(
+          secret,
+          body,
+          Date.now(),
+          envelope.client_id !== 'unknown' ? envelope.client_id : undefined,
+        )
+      : {}),
+  };
   return fetch(notifyUrl, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(envelope),
+    headers,
+    body,
     signal: AbortSignal.timeout(10_000),
+    // The allow-list vets this URL only; a redirect could point anywhere.
+    redirect: 'manual',
   });
 }
 
@@ -183,7 +218,10 @@ async function handleIngest(c: Context, instanceId: string): Promise<Response> {
     for (const env of notifyEnvelopes) {
       const notifyRes = await postNotify(notifyUrl, env);
       if (!notifyRes.ok) {
-        console.error(`Notify forwarding failed for ${update.externalId}: ${notifyRes.status}`);
+        const redirected = notifyRes.status >= 300 && notifyRes.status < 400;
+        console.error(
+          `Notify forwarding failed for ${update.externalId}: ${notifyRes.status}${redirected ? ' (redirect not followed)' : ''}`,
+        );
       }
     }
   } catch (error) {

@@ -3,22 +3,24 @@ import type { Prisma } from '@curvenote/scms-db';
 import { getPrismaClient } from '../../prisma.server.js';
 import type { Context } from '../../context.server.js';
 import { hasSiteScope } from '../../roles.server.js';
+import { userHasGlobalScope } from '../../scopes.helpers.server.js';
 import { error401, scopes } from '@curvenote/scms-core/server';
-import { formatSiteDTO } from '../sites/get.server.js';
+import { formatSiteDTO, siteComputeHubsInclude } from '../sites/get.server.js';
 import type { MyUserDBO } from '../../db.types.js';
 
 /**
  * List the sites for the user.
  *
- * For users with the system scope of scopes.system.admin, this will be all the sites.
- * For users without the system role of scopes.system.site.list, this will be all the sites they have scopes.site.list scope on.
+ * For users with site:list on every site (`userHasGlobalScope`; in bypass mode the
+ * holder of the system admin scope), this will be all the sites. For other users, this will be all
+ * the sites they have site:list on through a site role.
  *
  * @param user
  * @returns
  * @see listWorksForUser
  */
 async function dbListSitesForUser(user: MyUserDBO) {
-  if ((user.system_scopes ?? []).includes(scopes.system.admin)) {
+  if (userHasGlobalScope(user, [scopes.site.list], 'site')) {
     // lookup across all sites
     const prisma = await getPrismaClient();
     const sites = await prisma.site.findMany({
@@ -31,6 +33,7 @@ async function dbListSitesForUser(user: MyUserDBO) {
         collections: { orderBy: { date_created: 'desc' } },
         domains: true,
         tags: { orderBy: { label: 'asc' } },
+        ...siteComputeHubsInclude,
       },
       orderBy: { name: 'asc' },
     });
@@ -62,6 +65,7 @@ async function dbListSitesForUser(user: MyUserDBO) {
             collections: { orderBy: { date_created: 'desc' } },
             domains: true,
             tags: { orderBy: { label: 'asc' } },
+            ...siteComputeHubsInclude,
           },
         },
       },

@@ -2,6 +2,8 @@
 import { vi, describe, test, expect } from 'vitest';
 import { buildClientNavigation, resolveAccessibleDefaultRoute } from './utils.server.js';
 import type { Context } from './backend/context.server.js';
+import { ADMIN_SYSTEM_SCOPES } from './backend/adminScopes.js';
+import { setAuthzEnforceForTests } from './backend/authz/shadow.server.js';
 
 vi.mock('./backend/loaders', async () => {
   return {
@@ -141,6 +143,85 @@ describe('root', () => {
           },
         ],
       });
+    });
+
+    // ADMIN's scopes are an explicit list. The navigation config keeps System on
+    // system:admin; every other item is reached by a scope in the list itself.
+    test('an explicit admin sees every nav item it holds, and System only through system:admin', async () => {
+      const items = [
+        {
+          name: 'works',
+          label: 'Works',
+          icon: 'works',
+          path: 'works',
+          scopes: ['app:works:feature'],
+        },
+        {
+          name: 'sites',
+          label: 'Sites',
+          icon: 'sites',
+          path: 'sites',
+          scopes: ['app:sites:feature'],
+        },
+        {
+          name: 'platform',
+          label: 'Platform',
+          icon: 'platform',
+          path: 'platform',
+          scopes: ['app:platform:admin'],
+        },
+        { name: 'system', label: 'System', icon: 'zap', path: 'system', scopes: ['system:admin'] },
+      ];
+      const ctxFor = (systemScopes: string[]) =>
+        ({
+          scopes: [''],
+          user: { system_role: 'ADMIN', system_scopes: systemScopes, roles: [], site_roles: [] },
+        }) as unknown as Context;
+
+      expect(await buildClientNavigation(ctxFor([...ADMIN_SYSTEM_SCOPES]), { items })).toEqual({
+        items,
+      });
+      // without system:admin there is no bypass: the list alone reaches every item but System
+      const noBypass = ADMIN_SYSTEM_SCOPES.filter((scope) => scope !== 'system:admin');
+      expect(await buildClientNavigation(ctxFor(noBypass), { items })).toEqual({
+        items: items.filter((item) => item.name !== 'system'),
+      });
+    });
+
+    // With general: scopes there is no bypass; an admin holding app:settings:* and
+    // the rest of the list sees the items, and an admin without one loses exactly that item
+    test('with general: scopes an admin holding app:settings:* sees the items without the bypass', async () => {
+      const items = [
+        {
+          name: 'settings',
+          label: 'Settings',
+          icon: 's',
+          path: 'settings',
+          scopes: ['app:settings:feature'],
+        },
+        { name: 'works', label: 'Works', icon: 'w', path: 'works', scopes: ['app:works:feature'] },
+        { name: 'system', label: 'System', icon: 'zap', path: 'system', scopes: ['system:admin'] },
+      ];
+      const ctxFor = (systemScopes: string[]) =>
+        ({
+          scopes: [''],
+          user: { system_role: 'ADMIN', system_scopes: systemScopes, roles: [], site_roles: [] },
+        }) as unknown as Context;
+      setAuthzEnforceForTests({ general: 'scopes' });
+      try {
+        expect(await buildClientNavigation(ctxFor([...ADMIN_SYSTEM_SCOPES]), { items })).toEqual({
+          items,
+        });
+        const withoutSettings = ADMIN_SYSTEM_SCOPES.filter((s) => s !== 'app:settings:feature');
+        expect(await buildClientNavigation(ctxFor(withoutSettings), { items })).toEqual({
+          items: items.filter((item) => item.name !== 'settings'),
+        });
+        expect(await buildClientNavigation(ctxFor(['system:admin']), { items })).toEqual({
+          items: items.filter((item) => item.name === 'system'),
+        });
+      } finally {
+        setAuthzEnforceForTests(null);
+      }
     });
 
     test('should include navigation items when user has a scope via a role', async () => {
@@ -546,31 +627,31 @@ describe('root', () => {
     });
 
     describe('items tied to an extension', () => {
-      const inboxItem = {
-        name: 'admin-inbox',
+      const extensionItem = {
+        name: 'test-extension',
         label: 'Inbox',
         icon: 'inbox',
-        path: 'admin-inbox',
-        extension: 'admin-inbox',
+        path: 'test-extension',
+        extension: 'test-extension',
       };
       const contextWithExtensions = (extensions: Record<string, unknown>) =>
         ({ ...MockEmptyContext, $config: { app: { extensions } } }) as unknown as Context;
 
       test('keeps the item while its extension is enabled', async () => {
-        const ctx = contextWithExtensions({ 'admin-inbox': { routes: true } });
-        const result = await buildClientNavigation(ctx, { items: [inboxItem] });
-        expect(result.items.map((item) => item.name)).toEqual(['admin-inbox']);
+        const ctx = contextWithExtensions({ 'test-extension': { routes: true } });
+        const result = await buildClientNavigation(ctx, { items: [extensionItem] });
+        expect(result.items.map((item) => item.name)).toEqual(['test-extension']);
       });
 
       test('drops the item when its extension has enabled set to false', async () => {
-        const ctx = contextWithExtensions({ 'admin-inbox': { enabled: false, routes: true } });
-        const result = await buildClientNavigation(ctx, { items: [inboxItem] });
+        const ctx = contextWithExtensions({ 'test-extension': { enabled: false, routes: true } });
+        const result = await buildClientNavigation(ctx, { items: [extensionItem] });
         expect(result.items).toEqual([]);
       });
 
       test('drops the item when its extension is not configured', async () => {
         const result = await buildClientNavigation(contextWithExtensions({}), {
-          items: [inboxItem],
+          items: [extensionItem],
         });
         expect(result.items).toEqual([]);
       });
@@ -788,18 +869,18 @@ describe('root', () => {
     test('skips an item whose extension has enabled set to false', () => {
       const ctx = {
         ...userCtx([]),
-        $config: { app: { extensions: { 'admin-inbox': { enabled: false } } } },
+        $config: { app: { extensions: { 'test-extension': { enabled: false } } } },
       } as unknown as Context;
       expect(
         resolveAccessibleDefaultRoute(ctx, {
-          defaultRoute: 'admin-inbox',
+          defaultRoute: 'test-extension',
           items: [
             {
-              name: 'admin-inbox',
+              name: 'test-extension',
               label: 'Inbox',
               icon: 'inbox',
-              path: 'admin-inbox',
-              extension: 'admin-inbox',
+              path: 'test-extension',
+              extension: 'test-extension',
             },
             { name: 'works', label: 'Works', icon: 'files', path: 'works' },
           ],

@@ -9,7 +9,18 @@ import { assertAllowedCronTargetUrl } from './assertAllowedCronTargetUrl.server.
 import { resolveScopedCronTargetUrl } from './resolveScopedCronTargetUrl.server.js';
 import { getPrismaClient } from '../prisma.server.js';
 import { enqueueAndDispatchJob } from '../jobs/enqueue/enqueueAndDispatchJob.server.js';
+import type { JobRegistration } from '@curvenote/scms-core';
 import { createScopedHandshakeToken } from '../sign.handshake.server.js';
+import { loadMachineTokenKeys } from '../machine-tokens/keys.server.js';
+import { mintCronToken } from '../machine-tokens/mint.server.js';
+import { MachineTokensNotConfigured } from '../machine-tokens/types.js';
+import { cronTokenFormat } from '../jobs/profiles/formats.js';
+import {
+  cronJobNeedsAPerson,
+  jobNeedsAPersonMessage,
+  parseCronEndpointScope,
+  unregisteredEndpointMessage,
+} from './endpoints.js';
 import { computeNextRunAt, resolveRecordedNextRunAt } from './computeNextRunAt.server.js';
 import type { DueCronJobRow } from './computeNextRunAt.server.js';
 
@@ -18,6 +29,16 @@ const DEFAULT_CLAIM_LIMIT = 50;
 const SCOPED_HANDSHAKE_EXPIRY_SECONDS = 60 * 15;
 /** A running_since older than this is treated as a stale lease from a crashed run, not a live one. */
 const STALE_RUNNING_LEASE_MS = 30 * 60 * 1000;
+
+/**
+ * What a cron run needs from the app: the registered cron endpoints
+ * (`getCronEndpoints(extensions)`; absent means none, so under `cron: scoped` every HANDSHAKE row
+ * is refused) and the extension jobs, whose token profiles decide which JOB rows need a person.
+ */
+export type CronRunOptions = {
+  cronEndpoints?: ReadonlySet<string>;
+  extensionJobs?: JobRegistration[];
+};
 
 export type RunDueCronJobsResult = {
   claimed: number;
@@ -136,26 +157,55 @@ async function resolveHttpTargetUrl(job: DueCronJobRow): Promise<string> {
   throw new Error('HTTP cron missing target_url');
 }
 
-async function executeHttpTarget(job: DueCronJobRow): Promise<void> {
-  const targetUrl = await resolveHttpTargetUrl(job);
+/**
+ * The bearer for a HANDSHAKE row: under `cron: scoped` a cron token, only for a registered
+ * endpoint; under `legacy` the endpoint-scoped handshake.
+ */
+async function cronBearer(
+  scope: string | null,
+  config: AppConfig,
+  opts: CronRunOptions,
+): Promise<string> {
+  if (!scope) {
+    throw new Error('HANDSHAKE cron missing target_scope');
+  }
+  if (cronTokenFormat(config) === 'scoped') {
+    const endpoint = parseCronEndpointScope(scope);
+    if (!endpoint || !opts.cronEndpoints?.has(scope)) {
+      throw new Error(unregisteredEndpointMessage(scope));
+    }
+    const keys = await loadMachineTokenKeys(config);
+    if (!keys) throw new MachineTokensNotConfigured();
+    return (await mintCronToken(endpoint, keys)).token;
+  }
+  return createScopedHandshakeToken(
+    scope,
+    config.api.handshakeIssuer,
+    config.api.handshakeSigningSecret,
+    Math.floor(Date.now() / 1000) + SCOPED_HANDSHAKE_EXPIRY_SECONDS,
+  );
+}
+
+async function executeHttpTarget(job: DueCronJobRow, opts: CronRunOptions): Promise<void> {
   const config = await getConfig();
+  const handshake = job.target_auth === CronJobTargetAuth.HANDSHAKE;
+  // Under cron: scoped an unregistered endpoint is refused before its URL is resolved
+  const early =
+    handshake && cronTokenFormat(config) === 'scoped'
+      ? await cronBearer(job.target_scope, config, opts)
+      : undefined;
+  const targetUrl = await resolveHttpTargetUrl(job);
+  const bearer = handshake
+    ? (early ?? (await cronBearer(job.target_scope, config, opts)))
+    : undefined;
   const method = (job.http_method ?? 'POST').toUpperCase();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(job.headers as Record<string, string> | null),
   };
 
-  if (job.target_auth === CronJobTargetAuth.HANDSHAKE) {
-    if (!job.target_scope) {
-      throw new Error('HANDSHAKE cron missing target_scope');
-    }
-    const token = createScopedHandshakeToken(
-      job.target_scope,
-      config.api.handshakeIssuer,
-      config.api.handshakeSigningSecret,
-      Math.floor(Date.now() / 1000) + SCOPED_HANDSHAKE_EXPIRY_SECONDS,
-    );
-    headers.Authorization = `Bearer ${token}`;
+  if (bearer) {
+    headers.Authorization = `Bearer ${bearer}`;
   } else if (job.target_auth === CronJobTargetAuth.NONE) {
     delete headers.Authorization;
   }
@@ -172,11 +222,18 @@ async function executeHttpTarget(job: DueCronJobRow): Promise<void> {
   }
 }
 
-async function executeJobTarget(job: DueCronJobRow): Promise<void> {
+async function executeJobTarget(job: DueCronJobRow, opts: CronRunOptions): Promise<void> {
   if (!job.job_type) {
     throw new Error('JOB cron missing job_type');
   }
   const config = await getConfig();
+  // A cron-started job runs as the service account, which delegates nothing
+  if (
+    cronTokenFormat(config) === 'scoped' &&
+    cronJobNeedsAPerson(job.job_type, opts.extensionJobs)
+  ) {
+    throw new Error(jobNeedsAPersonMessage(job.job_type));
+  }
   const jobId = crypto.randomUUID();
   await enqueueAndDispatchJob({
     job_id: jobId,
@@ -186,13 +243,13 @@ async function executeJobTarget(job: DueCronJobRow): Promise<void> {
   });
 }
 
-async function executeCronJob(job: DueCronJobRow): Promise<void> {
+async function executeCronJob(job: DueCronJobRow, opts: CronRunOptions): Promise<void> {
   if (job.target_type === CronJobTargetType.HTTP) {
-    await executeHttpTarget(job);
+    await executeHttpTarget(job, opts);
     return;
   }
   if (job.target_type === CronJobTargetType.JOB) {
-    await executeJobTarget(job);
+    await executeJobTarget(job, opts);
     return;
   }
   throw new Error(`Unknown target_type: ${job.target_type}`);
@@ -225,10 +282,10 @@ async function recordCronRun(
   });
 }
 
-async function executeAndRecordCronJob(job: DueCronJobRow): Promise<boolean> {
+async function executeAndRecordCronJob(job: DueCronJobRow, opts: CronRunOptions): Promise<boolean> {
   const started = Date.now();
   try {
-    await executeCronJob(job);
+    await executeCronJob(job, opts);
     await recordCronRun(job, { ok: true, durationMs: Date.now() - started });
     return true;
   } catch (err) {
@@ -239,7 +296,10 @@ async function executeAndRecordCronJob(job: DueCronJobRow): Promise<boolean> {
   }
 }
 
-export async function runDueCronJobs(limit = DEFAULT_CLAIM_LIMIT): Promise<RunDueCronJobsResult> {
+export async function runDueCronJobs(
+  limit = DEFAULT_CLAIM_LIMIT,
+  opts: CronRunOptions = {},
+): Promise<RunDueCronJobsResult> {
   const nowIso = new Date().toISOString();
   const due = await claimDueCronJobs(nowIso, limit);
 
@@ -248,7 +308,7 @@ export async function runDueCronJobs(limit = DEFAULT_CLAIM_LIMIT): Promise<RunDu
   // allSettled (not all): executeAndRecordCronJob already catches its own
   // errors, but a fulfilled/rejected split still protects the aggregation
   // below if recordCronRun itself ever throws unexpectedly.
-  const results = await Promise.allSettled(due.map((job) => executeAndRecordCronJob(job)));
+  const results = await Promise.allSettled(due.map((job) => executeAndRecordCronJob(job, opts)));
   const succeeded = results.filter((r) => r.status === 'fulfilled' && r.value).length;
   const failed = due.length - succeeded;
 
@@ -260,7 +320,7 @@ export async function runDueCronJobs(limit = DEFAULT_CLAIM_LIMIT): Promise<RunDu
  * Claims the same `running_since` lease the tick uses, so a manual run can't
  * overlap a concurrent tick execution or another manual run of the same job.
  */
-export async function runCronJobNow(jobId: string): Promise<void> {
+export async function runCronJobNow(jobId: string, opts: CronRunOptions = {}): Promise<void> {
   const prisma = await getPrismaClient();
   const nowIso = new Date().toISOString();
   const staleCutoff = staleRunningCutoffIso(nowIso);
@@ -286,7 +346,7 @@ export async function runCronJobNow(jobId: string): Promise<void> {
 
   const started = Date.now();
   try {
-    await executeCronJob(job);
+    await executeCronJob(job, opts);
     await recordCronRun(job, { ok: true, durationMs: Date.now() - started });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Cron execution failed';

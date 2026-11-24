@@ -1,8 +1,17 @@
 import { getConfig } from '../../../app-config.server.js';
-import { sendJobPubSubMessage } from '../pubsub.server.js';
+import {
+  captureTestPubSubMessage,
+  devTaskConverterUrl,
+  sendJobPubSubMessage,
+} from '../pubsub.server.js';
 
 export type ConverterMessageAttributes = {
-  handshake: string;
+  /** The bearer (absent when the job is dispatched for exchange). */
+  handshake?: string;
+  /** `v1` when the worker exchanges its identity for its job token. */
+  tokenExchange?: 'v1';
+  /** The dispatch's nonce, sent to the exchange with the identity token (with tokenExchange). */
+  tokenExchangeNonce?: string;
   jobUrl: string;
   userId: string;
   statusUrl?: string;
@@ -15,7 +24,7 @@ export type ConverterMessageAttributes = {
  *
  * Routing (handled by sendJobPubSubMessage):
  *  - test → fake ID, no publish
- *  - development → HTTP stub POST to localhost:8080
+ *  - development → HTTP stub POST to the local task converter (devTaskConverterUrl)
  *  - production → real GCP Pub/Sub
  */
 export async function startConverterService(
@@ -23,9 +32,10 @@ export async function startConverterService(
   data: Record<string, unknown>,
 ): Promise<string> {
   // Match `sendJobPubSubMessage` test short-circuit: avoid loading/validating Pub/Sub config
-  // when we never publish (tests often omit converterTopic / SA keyfile).
+  // when we never publish (tests often omit converterTopic / SA keyfile). The flows suite captures
+  // the message instead (captureTestPubSubMessage).
   if (process.env.NODE_ENV === 'test' || process.env.APP_CONFIG_ENV === 'test') {
-    return 'testPubSubId';
+    return captureTestPubSubMessage('converter', attributes, data);
   }
 
   const config = await getConfig();
@@ -38,6 +48,6 @@ export async function startConverterService(
       credentialsJson: config.api.converterSASecretKeyfile ?? '{}',
       topicName: config.api.converterTopic ?? 'scmsTaskConverterTopic',
     },
-    devLocalPush: { url: 'http://127.0.0.1:8080/' },
+    devLocalPush: { url: devTaskConverterUrl() },
   });
 }

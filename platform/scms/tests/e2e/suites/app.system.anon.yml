@@ -1,0 +1,62 @@
+# The System actions an anonymous caller is refused (sent to sign in), as today, now that
+# each also asks for its own system: scope. Rows only where a screen had none in app.anon.yml and
+# app.routes.anon.yml.
+title: System Screens (Anonymous)
+system_role: ANON
+cases:
+  - title: System Screens Refused (Anonymous)
+    cases:
+      - title: POST Users updateSystemRole is refused
+        url: /app/system/users
+        method: POST
+        form:
+          intent: updateSystemRole
+        status: 302
+        location: /login
+
+      - title: POST Roles delete is refused
+        url: /app/system/roles
+        method: POST
+        form:
+          intent: delete
+        status: 302
+        location: /login
+
+      - title: POST Add Site is refused
+        url: /app/system/add-site
+        method: POST
+        form: {}
+        status: 302
+        location: /login
+
+      - title: POST Submissions remove-work-user is refused
+        url: /app/system/submissions
+        method: POST
+        form:
+          formAction: remove-work-user
+        status: 302
+        location: /login
+
+      - title: POST Storage update-cdn-reference is refused
+        url: /app/system/storage
+        method: POST
+        form:
+          action: update-cdn-reference
+        status: 302
+        location: /login
+
+      - title: POST Migrate work-owner is refused
+        url: /app/system/migrate
+        method: POST
+        form:
+          action: work-owner
+        status: 302
+        location: /login
+
+      - title: POST Email Test send-templated is refused
+        url: /app/system/email-test
+        method: POST
+        form:
+          intent: send-templated
+        status: 302
+        location: /login

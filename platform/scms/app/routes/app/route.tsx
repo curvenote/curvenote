@@ -9,8 +9,12 @@ import {
   PageFrame,
   PrimaryNav,
   getBrandingFromMetaMatches,
+  shouldRevalidatePageView,
 } from '@curvenote/scms-core';
 import { extensions as clientExtensions } from '../../extensions/client';
+
+/** Moving between a page's views (`?tab=`) doesn't run this loader again. */
+export const shouldRevalidate = shouldRevalidatePageView;
 
 export async function loader(args: Route.LoaderArgs) {
   const ctx = await withAppContext(args);

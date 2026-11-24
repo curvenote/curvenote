@@ -44,6 +44,17 @@ describe("redactSensitiveInJson", () => {
     expect(out.ok).toBe("visible");
   });
 
+  it("redacts notify URLs, which carry a notify capability", () => {
+    const out = redactSensitiveInJson({
+      client_id: "run-1",
+      notify_url: "https://scms.example.test/v1/hooks/text-integrity/notify/run-1/cap",
+      metadata: { notifyUrl: "https://scms.example.test/notify/run-1/cap" },
+    }) as Record<string, unknown>;
+    expect(out.client_id).toBe("run-1");
+    expect(out.notify_url).toBe("[REDACTED]");
+    expect((out.metadata as Record<string, unknown>).notifyUrl).toBe("[REDACTED]");
+  });
+
   it("handles arrays", () => {
     const out = redactSensitiveInJson([{ token: "t" }, 1]) as unknown[];
     expect((out[0] as Record<string, unknown>).token).toBe("[REDACTED]");

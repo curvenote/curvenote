@@ -13,6 +13,22 @@ export const PHOTO_UPLOAD: FileUploadConfig = {
   maxSize: 512 * 1024,
 };
 
+/**
+ * The photo as it was chosen, kept to reframe it later: at most 2048 px on its long side
+ * (the editor shrinks it), WebP, JPEG or PNG. PNG is what Safari sends for a PNG, hence room.
+ */
+export const PHOTO_ORIGINAL_UPLOAD: FileUploadConfig = {
+  slot: 'user-profile-photo-original',
+  label: 'Profile photo original',
+  description: 'Your picture as you chose it, to reframe',
+  optional: true,
+  multiple: false,
+  ignoreDuplicates: true,
+  accept: 'image/*',
+  mimeTypes: ['image/webp', 'image/png', 'image/jpeg'],
+  maxSize: 10 * 1024 * 1024,
+};
+
 const EXTENSIONS: Record<string, string> = {
   'image/webp': 'webp',
   'image/png': 'png',
@@ -34,6 +50,11 @@ export function userProfilePrefix(userId: string) {
 export function profilePhotoPath(userId: string, md5: string, contentType: string) {
   const ext = EXTENSIONS[contentType];
   return ext ? `${userProfilePrefix(userId)}${md5}/photo.${ext}` : undefined;
+}
+
+/** Where a photo's original is stored: `users/<userId>/profile/<md5>/original.webp`. */
+export function profileOriginalPath(userId: string, md5: string) {
+  return `${userProfilePrefix(userId)}${md5}/original.webp`;
 }
 
 /** Whether a path is one of this user's profile files. */

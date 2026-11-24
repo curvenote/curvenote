@@ -29,6 +29,7 @@ export function TopBar({
   left,
   center,
   right,
+  progress,
   className,
 }: {
   /** The product's mark, at the far left. */
@@ -39,12 +40,14 @@ export function TopBar({
   center?: ReactNode;
   /** At the far right: "Create new", help, then the profile menu. */
   right?: ReactNode;
+  /** Along the bar's bottom edge, such as a page-loading bar (absolutely placed). */
+  progress?: ReactNode;
   className?: string;
 }) {
   return (
     <header
       className={cn(
-        'flex h-(--top-bar-height) shrink-0 items-center gap-3 border-b border-border bg-background px-3',
+        'relative flex h-(--top-bar-height) shrink-0 items-center gap-3 border-b border-border bg-background px-3',
         className,
       )}
     >
@@ -52,6 +55,7 @@ export function TopBar({
       {left && <div className="flex min-w-0 shrink items-center">{left}</div>}
       <div className="flex min-w-0 flex-1 justify-center">{center}</div>
       {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
+      {progress}
     </header>
   );
 }

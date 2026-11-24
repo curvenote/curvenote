@@ -8,6 +8,8 @@ export type SiteAppData = {
   magicLinksEnabled?: boolean;
   /** Enterprise: site admins may register DOIs under the site's own Crossref prefix. */
   doiCustomPrefixEnabled?: boolean;
+  /** Plan: the site has Compute, so its admins get Site > Compute. Set by a system admin. */
+  computeEnabled?: boolean;
   /** Site admins may register Journal Articles under Curvenote's prefix. */
   // Add other app-specific site data fields here as needed
 };

@@ -9,6 +9,12 @@ import { cdnKeyUnderArticle } from './register-work-cdn-key.js';
 import { deriveEtlThumbnailStorageKey } from './register-work-thumbnail.js';
 import { buildSubmissionMetadataWithSupersedes } from './register-work-lineage.js';
 import { mergeWorkContains } from '../loaders/works/contains.server.js';
+import { getConfig } from '../../app-config.server.js';
+import { knownBucketLookup } from '../storage/backend.server.js';
+import {
+  assertUserMayAttachLegacyCdnKey,
+  commitBucketFor,
+} from '../uploads/commitAccess.server.js';
 
 export type EtlRegisterWorkInput = {
   site: string;
@@ -70,8 +76,24 @@ export function resolveEtlRegisterDecision(input: {
   return { action: 'create' };
 }
 
+/**
+ * What `registerWorkInTx` writes: register-work's input, where the work can instead be known by its
+ * key and need not have a DOI.
+ */
+export type EtlRegisterWorkVersionInput = Omit<EtlRegisterWorkInput, 'doi'> & {
+  doi?: string;
+  /** `Work.key`, set when the work is created. */
+  key?: string;
+};
+
+export type EtlRegisteredWork = {
+  workId: string;
+  workVersionId: string;
+  submissionVersionId: string;
+};
+
 function buildWorkVersionMetadata(
-  input: EtlRegisterWorkInput,
+  input: EtlRegisterWorkVersionInput,
 ): Record<string, unknown> | undefined {
   const myst = input.myst_metadata;
   const workMeta = input.work_metadata;
@@ -237,6 +259,40 @@ async function registerWorkInDb(
   options?: RegisterWorkInDbOptions,
 ): Promise<void> {
   const prisma = await getPrismaClient();
+  const existingWorkId = ownedWorkId ?? (await findOwnedWorkIdByDoi(auth.userId, input.doi));
+  await prisma.$transaction((tx) =>
+    registerWorkInTx(tx, {
+      auth,
+      siteId,
+      collectionName,
+      kindName,
+      input,
+      existingWorkId,
+      allowRetagging: options?.allowRetagging,
+    }),
+  );
+}
+
+/**
+ * Add a published version to a work on a site, inside the caller's transaction. A new work is
+ * created when `existingWorkId` is left out, and a new submission when the work has none on the site.
+ * Each change is recorded as an activity, as when a person makes it.
+ */
+export async function registerWorkInTx(
+  tx: Prisma.TransactionClient,
+  args: {
+    auth: EtlAuth;
+    siteId: string;
+    collectionName: string;
+    kindName: string;
+    input: EtlRegisterWorkVersionInput;
+    existingWorkId?: string;
+    /** Retag and link superseded submission versions in metadata. */
+    allowRetagging?: boolean;
+  },
+): Promise<EtlRegisteredWork> {
+  const { auth, siteId, collectionName, kindName, input, existingWorkId } = args;
+  const options = { allowRetagging: args.allowRetagging };
   const date_created = formatDate();
   const versionTag = input.version_tag?.trim();
   const submissionTags = versionTag ? [versionTag] : [];
@@ -251,256 +307,257 @@ async function registerWorkInDb(
   const cdn = input.cdn.endsWith('/') ? input.cdn : `${input.cdn}/`;
   const thumbnail = deriveEtlThumbnailStorageKey(input.cdn_key, input.myst_metadata) ?? null;
 
-  const existingWorkId = ownedWorkId ?? (await findOwnedWorkIdByDoi(auth.userId, input.doi));
+  const supersededSubmissionVersionIds =
+    options?.allowRetagging && versionTag && existingWorkId
+      ? await findTaggedSubmissionVersionIds(tx, siteId, existingWorkId, versionTag)
+      : [];
+  const supersedesSubmissionVersionId = supersededSubmissionVersionIds[0];
+  const submissionMetadataForCreate = supersedesSubmissionVersionId
+    ? buildSubmissionMetadataWithSupersedes(
+        input.submission_metadata,
+        venueKey,
+        supersedesSubmissionVersionId,
+      )
+    : input.submission_metadata;
 
-  await prisma.$transaction(async (tx) => {
-    const supersededSubmissionVersionIds =
-      options?.allowRetagging && versionTag && existingWorkId
-        ? await findTaggedSubmissionVersionIds(tx, siteId, existingWorkId, versionTag)
-        : [];
-    const supersedesSubmissionVersionId = supersededSubmissionVersionIds[0];
-    const submissionMetadataForCreate = supersedesSubmissionVersionId
-      ? buildSubmissionMetadataWithSupersedes(
-          input.submission_metadata,
-          venueKey,
-          supersedesSubmissionVersionId,
-        )
-      : input.submission_metadata;
+  let workId: string;
+  let workVersionId: string;
 
-    let workId: string;
-    let workVersionId: string;
+  const versionData = {
+    title: input.title,
+    description: input.description ?? null,
+    authors: input.authors ?? [],
+    author_details: (input.author_details ?? []) as Prisma.InputJsonValue[],
+    date: input.date ?? null,
+    doi: input.doi ?? null,
+    cdn,
+    cdn_key: input.cdn_key,
+    thumbnail,
+    contains,
+    metadata: workVersionMetadata as Prisma.InputJsonValue | undefined,
+  };
 
-    const versionData = {
-      title: input.title,
-      description: input.description ?? null,
-      authors: input.authors ?? [],
-      author_details: (input.author_details ?? []) as Prisma.InputJsonValue[],
-      date: input.date ?? null,
-      doi: input.doi,
-      cdn,
-      cdn_key: input.cdn_key,
-      thumbnail,
-      contains,
-      metadata: workVersionMetadata as Prisma.InputJsonValue | undefined,
-    };
-
-    if (existingWorkId) {
-      workId = existingWorkId;
-      workVersionId = uuid();
-      const existingWork = await tx.work.findUniqueOrThrow({
-        where: { id: workId },
-        select: { contains: true },
-      });
-      await tx.work.update({
-        where: { id: workId },
-        data: {
-          date_modified: date_created,
-          doi: input.doi,
-          contains: { set: mergeWorkContains(existingWork.contains, contains) },
-          versions: {
-            create: [
-              {
-                id: workVersionId,
-                date_created,
-                date_modified: date_created,
-                ...versionData,
-              },
-            ],
-          },
-        },
-        select: { id: true },
-      });
-      await tx.activity.create({
-        data: {
-          id: uuid(),
-          date_created,
-          date_modified: date_created,
-          activity_type: ActivityType.WORK_VERSION_ADDED,
-          activity_by: { connect: { id: auth.userId } },
-          work: { connect: { id: workId } },
-          work_version: { connect: { id: workVersionId } },
-        },
-        select: { id: true },
-      });
-    } else {
-      workId = uuid();
-      workVersionId = uuid();
-      await tx.work.create({
-        data: {
-          id: workId,
-          date_created,
-          date_modified: date_created,
-          contains,
-          doi: input.doi,
-          created_by: { connect: { id: auth.userId } },
-          versions: {
-            create: [
-              {
-                id: workVersionId,
-                date_created,
-                date_modified: date_created,
-                ...versionData,
-              },
-            ],
-          },
-          work_users: {
-            create: [
-              {
-                id: uuid(),
-                date_created,
-                date_modified: date_created,
-                role: WorkRole.OWNER,
-                user: { connect: { id: auth.userId } },
-              },
-            ],
-          },
-        },
-        select: { id: true },
-      });
-      await tx.activity.create({
-        data: {
-          id: uuid(),
-          date_created,
-          date_modified: date_created,
-          activity_type: ActivityType.NEW_WORK,
-          activity_by: { connect: { id: auth.userId } },
-          work: { connect: { id: workId } },
-          work_version: { connect: { id: workVersionId } },
-        },
-        select: { id: true },
-      });
-    }
-
-    const existingSubmission = await tx.submission.findFirst({
-      where: {
-        site_id: siteId,
-        work_id: workId,
-      },
-      select: { id: true, date_published: true },
+  if (existingWorkId) {
+    workId = existingWorkId;
+    workVersionId = uuid();
+    const existingWork = await tx.work.findUniqueOrThrow({
+      where: { id: workId },
+      select: { contains: true },
     });
-
-    if (existingSubmission) {
-      const svId = uuid();
-      await tx.submissionVersion.create({
-        data: {
-          id: svId,
-          date_created,
-          date_modified: date_created,
-          status: 'PUBLISHED',
-          date_published: datePublished,
-          tags: submissionTags,
-          metadata: submissionMetadataForCreate as Prisma.InputJsonValue | undefined,
-          submitted_by: { connect: { id: auth.userId } },
-          work_version: { connect: { id: workVersionId } },
-          submission: { connect: { id: existingSubmission.id } },
-        },
-        select: { id: true },
-      });
-      if (supersededSubmissionVersionIds.length > 0) {
-        await supersedeTaggedSubmissionVersions(
-          tx,
-          auth,
-          existingSubmission.id,
-          supersededSubmissionVersionIds,
-          versionTag!,
-          date_created,
-        );
-        await tx.activity.create({
-          data: {
-            id: uuid(),
-            date_created,
-            date_modified: date_created,
-            activity_type: ActivityType.SUBMISSION_VERSION_TAG_CHANGE,
-            activity_by: { connect: { id: auth.userId } },
-            submission: { connect: { id: existingSubmission.id } },
-            submission_version: { connect: { id: svId } },
-            work_version: { connect: { id: workVersionId } },
-            data: {
-              tag: versionTag,
-              supersedes: supersededSubmissionVersionIds,
-            } as Prisma.InputJsonValue,
-          },
-          select: { id: true },
-        });
-      }
-      await tx.activity.create({
-        data: {
-          id: uuid(),
-          date_created,
-          date_modified: date_created,
-          activity_type: ActivityType.SUBMISSION_VERSION_ADDED,
-          activity_by: { connect: { id: auth.userId } },
-          submission: { connect: { id: existingSubmission.id } },
-          submission_version: { connect: { id: svId } },
-          status: 'PUBLISHED',
-          date_published: datePublished,
-          work_version: { connect: { id: workVersionId } },
-        },
-        select: { id: true },
-      });
-      const submissionDatePublished = laterPublishedDate(
-        existingSubmission.date_published,
-        datePublished,
-      );
-      await tx.submission.update({
-        where: { id: existingSubmission.id },
-        data: {
-          date_modified: date_created,
-          ...(submissionDatePublished !== null &&
-          submissionDatePublished !== existingSubmission.date_published
-            ? { date_published: submissionDatePublished }
-            : {}),
-        },
-        select: { id: true },
-      });
-    } else {
-      const submissionId = uuid();
-      const svId = uuid();
-      await tx.submissionVersion.create({
-        data: {
-          id: svId,
-          date_created,
-          date_modified: date_created,
-          status: 'PUBLISHED',
-          date_published: datePublished,
-          tags: submissionTags,
-          metadata: submissionMetadataForCreate as Prisma.InputJsonValue | undefined,
-          submitted_by: { connect: { id: auth.userId } },
-          work_version: { connect: { id: workVersionId } },
-          submission: {
-            create: {
-              id: submissionId,
+    await tx.work.update({
+      where: { id: workId },
+      data: {
+        date_modified: date_created,
+        doi: input.doi,
+        contains: { set: mergeWorkContains(existingWork.contains, contains) },
+        versions: {
+          create: [
+            {
+              id: workVersionId,
               date_created,
               date_modified: date_created,
-              date_published: datePublished,
-              submitted_by: { connect: { id: auth.userId } },
-              kind: kindConnect(siteId, kindName),
-              collection: collectionConnect(siteId, collectionName),
-              site: { connect: { id: siteId } },
-              work: { connect: { id: workId } },
+              ...versionData,
             },
-          },
+          ],
         },
-        select: { id: true },
-      });
+      },
+      select: { id: true },
+    });
+    await tx.activity.create({
+      data: {
+        id: uuid(),
+        date_created,
+        date_modified: date_created,
+        activity_type: ActivityType.WORK_VERSION_ADDED,
+        activity_by: { connect: { id: auth.userId } },
+        work: { connect: { id: workId } },
+        work_version: { connect: { id: workVersionId } },
+      },
+      select: { id: true },
+    });
+  } else {
+    workId = uuid();
+    workVersionId = uuid();
+    await tx.work.create({
+      data: {
+        id: workId,
+        date_created,
+        date_modified: date_created,
+        contains,
+        doi: input.doi ?? null,
+        ...(input.key ? { key: input.key } : {}),
+        created_by: { connect: { id: auth.userId } },
+        versions: {
+          create: [
+            {
+              id: workVersionId,
+              date_created,
+              date_modified: date_created,
+              ...versionData,
+            },
+          ],
+        },
+        work_users: {
+          create: [
+            {
+              id: uuid(),
+              date_created,
+              date_modified: date_created,
+              role: WorkRole.OWNER,
+              user: { connect: { id: auth.userId } },
+            },
+          ],
+        },
+      },
+      select: { id: true },
+    });
+    await tx.activity.create({
+      data: {
+        id: uuid(),
+        date_created,
+        date_modified: date_created,
+        activity_type: ActivityType.NEW_WORK,
+        activity_by: { connect: { id: auth.userId } },
+        work: { connect: { id: workId } },
+        work_version: { connect: { id: workVersionId } },
+      },
+      select: { id: true },
+    });
+  }
+
+  const existingSubmission = await tx.submission.findFirst({
+    where: {
+      site_id: siteId,
+      work_id: workId,
+    },
+    select: { id: true, date_published: true },
+  });
+
+  let submissionVersionId: string;
+  if (existingSubmission) {
+    const svId = uuid();
+    submissionVersionId = svId;
+    await tx.submissionVersion.create({
+      data: {
+        id: svId,
+        date_created,
+        date_modified: date_created,
+        status: 'PUBLISHED',
+        date_published: datePublished,
+        tags: submissionTags,
+        metadata: submissionMetadataForCreate as Prisma.InputJsonValue | undefined,
+        submitted_by: { connect: { id: auth.userId } },
+        work_version: { connect: { id: workVersionId } },
+        submission: { connect: { id: existingSubmission.id } },
+      },
+      select: { id: true },
+    });
+    if (supersededSubmissionVersionIds.length > 0) {
+      await supersedeTaggedSubmissionVersions(
+        tx,
+        auth,
+        existingSubmission.id,
+        supersededSubmissionVersionIds,
+        versionTag!,
+        date_created,
+      );
       await tx.activity.create({
         data: {
           id: uuid(),
           date_created,
           date_modified: date_created,
-          activity_type: ActivityType.NEW_SUBMISSION,
+          activity_type: ActivityType.SUBMISSION_VERSION_TAG_CHANGE,
           activity_by: { connect: { id: auth.userId } },
-          submission: { connect: { id: submissionId } },
+          submission: { connect: { id: existingSubmission.id } },
           submission_version: { connect: { id: svId } },
-          status: 'PUBLISHED',
-          date_published: datePublished,
           work_version: { connect: { id: workVersionId } },
-          kind: kindConnect(siteId, kindName),
+          data: {
+            tag: versionTag,
+            supersedes: supersededSubmissionVersionIds,
+          } as Prisma.InputJsonValue,
         },
         select: { id: true },
       });
     }
-  });
+    await tx.activity.create({
+      data: {
+        id: uuid(),
+        date_created,
+        date_modified: date_created,
+        activity_type: ActivityType.SUBMISSION_VERSION_ADDED,
+        activity_by: { connect: { id: auth.userId } },
+        submission: { connect: { id: existingSubmission.id } },
+        submission_version: { connect: { id: svId } },
+        status: 'PUBLISHED',
+        date_published: datePublished,
+        work_version: { connect: { id: workVersionId } },
+      },
+      select: { id: true },
+    });
+    const submissionDatePublished = laterPublishedDate(
+      existingSubmission.date_published,
+      datePublished,
+    );
+    await tx.submission.update({
+      where: { id: existingSubmission.id },
+      data: {
+        date_modified: date_created,
+        ...(submissionDatePublished !== null &&
+        submissionDatePublished !== existingSubmission.date_published
+          ? { date_published: submissionDatePublished }
+          : {}),
+      },
+      select: { id: true },
+    });
+  } else {
+    const submissionId = uuid();
+    const svId = uuid();
+    await tx.submissionVersion.create({
+      data: {
+        id: svId,
+        date_created,
+        date_modified: date_created,
+        status: 'PUBLISHED',
+        date_published: datePublished,
+        tags: submissionTags,
+        metadata: submissionMetadataForCreate as Prisma.InputJsonValue | undefined,
+        submitted_by: { connect: { id: auth.userId } },
+        work_version: { connect: { id: workVersionId } },
+        submission: {
+          create: {
+            id: submissionId,
+            date_created,
+            date_modified: date_created,
+            date_published: datePublished,
+            submitted_by: { connect: { id: auth.userId } },
+            kind: kindConnect(siteId, kindName),
+            collection: collectionConnect(siteId, collectionName),
+            site: { connect: { id: siteId } },
+            work: { connect: { id: workId } },
+          },
+        },
+      },
+      select: { id: true },
+    });
+    await tx.activity.create({
+      data: {
+        id: uuid(),
+        date_created,
+        date_modified: date_created,
+        activity_type: ActivityType.NEW_SUBMISSION,
+        activity_by: { connect: { id: auth.userId } },
+        submission: { connect: { id: submissionId } },
+        submission_version: { connect: { id: svId } },
+        status: 'PUBLISHED',
+        date_published: datePublished,
+        work_version: { connect: { id: workVersionId } },
+        kind: kindConnect(siteId, kindName),
+      },
+      select: { id: true },
+    });
+    submissionVersionId = svId;
+  }
+  return { workId, workVersionId, submissionVersionId };
 }
 
 export async function etlRegisterWork(
@@ -535,6 +592,18 @@ export async function etlRegisterWork(
   if (decision.action === 'skip') {
     return { status: 'skipped' };
   }
+
+  // The key and cdn come from the request, and any site admin may call this:
+  // a legacy article-folder key (not a UUID, `sub/` or `static/`) on one of the deployment's CDN
+  // buckets, that no key of a work the ETL user may not update, nor a router's, overlaps
+  const cdnKey = input.cdn_key.trim();
+  const config = await getConfig();
+  commitBucketFor(knownBucketLookup(config.api.knownBucketInfoMap), input.cdn);
+  await assertUserMayAttachLegacyCdnKey(
+    { id: auth.userId, system_role: auth.systemRole },
+    cdnKey,
+    ownedWorkId,
+  );
 
   await registerWorkInDb(auth, site.id, collectionName, kindName, input, ownedWorkId, {
     allowRetagging: input.allow_retagging === true,

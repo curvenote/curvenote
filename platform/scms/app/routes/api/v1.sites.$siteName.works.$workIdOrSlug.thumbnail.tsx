@@ -28,20 +28,29 @@ export async function loader(args: Route.LoaderArgs) {
     );
   }
 
+  // With a preview token or a signed-in user the answer may be an unpublished version's thumbnail,
+  // so no shared cache may store it; only anonymous answers are cached
+  const perCaller = ctx.authorized.preview || ctx.authorized.user;
+  const noSharedCache = { 'Cache-Control': 'private, no-store' };
+
   const thumbnail = await sites.works.thumbnail(ctx, workIdOrSlug, query);
   if (!thumbnail) {
-    const h = vercelCacheHeaders(ctx.site.private ? PRIVATE_CACHE_OPTIONS : NOT_FOUND_PUBLIC_BURST);
+    const h = perCaller
+      ? noSharedCache
+      : vercelCacheHeaders(ctx.site.private ? PRIVATE_CACHE_OPTIONS : NOT_FOUND_PUBLIC_BURST);
     return Response.json(
       { status: 404, message: 'Thumbnail not found' },
       { status: 404, headers: h },
     );
   }
 
-  const headers = vercelCacheHeaders({
-    maxAge: 3600,
-    sMaxAge: 3600,
-    staleWhileRevalidate: 3600,
-    staleIfError: 86400,
-  });
+  const headers = perCaller
+    ? noSharedCache
+    : vercelCacheHeaders({
+        maxAge: 3600,
+        sMaxAge: 3600,
+        staleWhileRevalidate: 3600,
+        staleIfError: 86400,
+      });
   return new Response(thumbnail, { headers });
 }

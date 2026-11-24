@@ -68,7 +68,8 @@ function CopyableEmail({ email }: { email: string }) {
 // Type for action response
 type ActionResponse = {
   success?: boolean;
-  error?: string;
+  /** A string, or the route action error shape (the last active admin, 409) */
+  error?: string | { type: string; message: string };
   user?: SystemUserDTO;
 };
 
@@ -113,9 +114,12 @@ export function SystemUserListItem({ user, currentUserId }: SystemUserCardProps)
       ui.toastSuccess(`${userName}'s role updated to ${roleName}`);
     }
     if (fetcher.data?.error) {
-      ui.toastError(fetcher.data.error);
+      const { error } = fetcher.data;
+      ui.toastError(typeof error === 'string' ? error : error.message);
+      // the change was refused: show the role the user still has
+      setSelectedRole(user.system_role);
     }
-  }, [fetcher.data, selectedRole, getDisplayName, getRoleDisplayName]);
+  }, [fetcher.data, selectedRole, getDisplayName, getRoleDisplayName, user.system_role]);
 
   const submitRoleChange = (roleValue: SystemRole) => {
     setSelectedRole(roleValue);

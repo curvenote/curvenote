@@ -24,9 +24,15 @@ import {
   ProfileCardContent as BlueskyProfileCardContent,
   LoginUI as BlueskyLoginUI,
 } from './bluesky/ui.js';
+import {
+  Badge as EmailBadge,
+  ProfileCardContent as EmailProfileCardContent,
+  LoginUI as EmailLoginUI,
+} from './email/ui.js';
 import type { FirebaseProfile } from './firebase/types.js';
 import type { OktaProfile } from '@curvenote/remix-auth-okta';
 import type { BlueskyProfile } from './bluesky/types.js';
+import type { EmailProfile } from './email/types.js';
 
 export function ProviderBadge({ provider, ...props }: { provider: string }) {
   switch (provider) {
@@ -42,6 +48,8 @@ export function ProviderBadge({ provider, ...props }: { provider: string }) {
       return <ORCIDBadge {...props} />;
     case 'bluesky':
       return <BlueskyBadge {...props} />;
+    case 'email':
+      return <EmailBadge {...props} />;
     default:
       return <div className="capitalize">{provider}</div>;
   }
@@ -52,7 +60,7 @@ type ORCIDProfile = any;
 export type AuthProviderComponents = {
   Badge: React.FC<{ className?: string; size?: number; showName?: boolean }>;
   ProfileCardContent: React.FC<{
-    profile: FirebaseProfile | OktaProfile | ORCIDProfile | BlueskyProfile;
+    profile: FirebaseProfile | OktaProfile | ORCIDProfile | BlueskyProfile | EmailProfile;
     children: React.ReactNode;
   }>;
   LoginUI: React.FC<{
@@ -93,5 +101,10 @@ export const AuthComponentMap: Record<string, AuthProviderComponents> = {
     Badge: BlueskyBadge,
     ProfileCardContent: BlueskyProfileCardContent,
     LoginUI: BlueskyLoginUI,
+  },
+  email: {
+    Badge: EmailBadge,
+    ProfileCardContent: EmailProfileCardContent,
+    LoginUI: EmailLoginUI,
   },
 };

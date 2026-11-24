@@ -20,6 +20,8 @@ export type RelayAppConfig = {
   webhookBaseUrl?: string;
   /** Allowed base URLs for notify callbacks (origin-only or origin + path prefix). */
   notifyUrlAllowlist?: string[];
+  /** Standard Webhooks secret that signs forwarded notifies. Unset: notifies are unsigned. */
+  notifySigningSecret?: string;
   /** Map keys are service instance ids (URL segment `instances/:instanceId`). */
   instances: Record<string, ServiceInstanceConfig>;
 };

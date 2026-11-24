@@ -33,6 +33,15 @@ const GENERAL = { why: 'Another way to sign in.' };
 export const copyFor = (provider: string) => PROVIDER_COPY[provider] ?? GENERAL;
 
 /**
+ * Why a provider can't be linked from Linked Accounts, or null when it can. Email addresses are
+ * added in My Account, with a code, not linked here.
+ */
+export function linkProblem(provider: string): string | null {
+  if (provider === 'email') return 'Email addresses are added in My Account.';
+  return null;
+}
+
+/**
  * Whether an account can be unlinked: never the primary sign-in, never the only one. The
  * action checks this too, so it holds whatever the page shows.
  */
@@ -41,6 +50,8 @@ export function unlinkProblem(
   primaryProvider: string | null,
   linkedCount: number,
 ): string | null {
+  // Email addresses sign in by email, and My Account manages them.
+  if (provider === 'email') return 'Email addresses are added and removed in My Account.';
   if (linkedCount <= 1) return 'Your only sign-in. Link another account first.';
   if (provider === primaryProvider) return 'Your primary sign-in can’t be unlinked.';
   return null;

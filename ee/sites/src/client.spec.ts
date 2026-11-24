@@ -13,3 +13,15 @@ describe('sites extension forms', () => {
     );
   });
 });
+
+describe('sites extension emails', () => {
+  it('offers both DOI outcome emails to the Email Test page', () => {
+    const templates = extension.getEmailTemplates!();
+
+    expect(templates.map((template) => template.eventType)).toEqual([
+      'DOI_REGISTRATION_FAILED',
+      'DOI_REGISTRATION_COMPLETED',
+    ]);
+    expect(templates.every((template) => template.templateInfo)).toBe(true);
+  });
+});

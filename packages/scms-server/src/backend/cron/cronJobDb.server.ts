@@ -5,11 +5,14 @@ import {
   Prisma,
   type CronJob,
 } from '@curvenote/scms-db';
+import type { JobRegistration } from '@curvenote/scms-core';
+import { httpError } from '@curvenote/scms-core/server';
 import { getConfig } from '../../app-config.server.js';
 import { getPrismaClient } from '../prisma.server.js';
 import { assertAllowedCronTargetUrl } from './assertAllowedCronTargetUrl.server.js';
 import { computeInitialNextRunAt, computeNextRunAt } from './computeNextRunAt.server.js';
 import { cronEndpointScope } from './scopes.js';
+import { checkCronJobTarget, type CronJobTarget } from './endpoints.js';
 
 export type CronJobInput = {
   name: string;
@@ -30,6 +33,26 @@ export type CronJobInput = {
   /** Explicit initial next_run_at (e.g. seeding a builtin job); computed from schedule when omitted. */
   next_run_at?: string;
 };
+
+/**
+ * Given on an admin save: the registered cron endpoints and the extension jobs. Absent
+ * (builtin seeds), nothing is checked.
+ */
+export type CronJobSaveOptions = {
+  cronEndpoints?: ReadonlySet<string>;
+  extensionJobs?: JobRegistration[];
+};
+
+/** Under cron: scoped a row checkCronJobTarget refuses is a 400; under legacy it is logged. */
+async function assertCronJobTarget(row: CronJobTarget, opts: CronJobSaveOptions): Promise<void> {
+  if (!opts.cronEndpoints) return;
+  const checked = checkCronJobTarget(row, {
+    config: await getConfig(),
+    cronEndpoints: opts.cronEndpoints,
+    extensionJobs: opts.extensionJobs,
+  });
+  if (!checked.ok) throw httpError(400, checked.message);
+}
 
 async function validateCronJobTargetUrl(
   targetType: CronJobTargetType,
@@ -77,7 +100,11 @@ export async function dbGetCronJob(id: string): Promise<CronJob | null> {
   return prisma.cronJob.findUnique({ where: { id } });
 }
 
-export async function dbCreateCronJob(id: string, data: CronJobInput): Promise<CronJob> {
+export async function dbCreateCronJob(
+  id: string,
+  data: CronJobInput,
+  opts: CronJobSaveOptions = {},
+): Promise<CronJob> {
   await validateCronJobTargetUrl(data.target_type, data.target_url);
 
   const prisma = await getPrismaClient();
@@ -92,6 +119,16 @@ export async function dbCreateCronJob(id: string, data: CronJobInput): Promise<C
     httpMethod: data.http_method,
     targetScope: data.target_scope,
   });
+  await assertCronJobTarget(
+    {
+      id,
+      target_type: data.target_type,
+      target_auth: targetAuth,
+      target_scope: targetScope,
+      job_type: data.job_type,
+    },
+    opts,
+  );
 
   return prisma.cronJob.create({
     data: {
@@ -118,7 +155,11 @@ export async function dbCreateCronJob(id: string, data: CronJobInput): Promise<C
   });
 }
 
-export async function dbUpdateCronJob(id: string, data: Partial<CronJobInput>): Promise<CronJob> {
+export async function dbUpdateCronJob(
+  id: string,
+  data: Partial<CronJobInput>,
+  opts: CronJobSaveOptions = {},
+): Promise<CronJob> {
   const prisma = await getPrismaClient();
   const existing = await prisma.cronJob.findUnique({ where: { id } });
   if (!existing) {
@@ -151,6 +192,16 @@ export async function dbUpdateCronJob(id: string, data: Partial<CronJobInput>): 
         targetScope: data.target_scope === undefined ? existing.target_scope : data.target_scope,
       })
     : undefined;
+  await assertCronJobTarget(
+    {
+      id,
+      target_type: targetType,
+      target_auth: targetAuth,
+      target_scope: targetScope === undefined ? existing.target_scope : targetScope,
+      job_type: data.job_type === undefined ? existing.job_type : data.job_type,
+    },
+    opts,
+  );
 
   return prisma.cronJob.update({
     where: { id },

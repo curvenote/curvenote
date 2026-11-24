@@ -93,8 +93,8 @@ jobs:
           node-version: 24
       - run: bun run ensure:workspaces
       - run: bun install --frozen-lockfile
-      - run: bun run config
-      # Builds the packages the SCMS depends on first, so the steps after it can use them.
+      # Everything, since the SCMS's tests import packages it doesn't list as dependencies.
+      - run: bun run build
       - run: bun run typecheck --concurrency=4
       - run: bun run test:scms
       - name: Production build of the SCMS

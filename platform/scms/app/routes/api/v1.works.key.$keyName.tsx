@@ -1,8 +1,11 @@
 import type { LoaderFunctionArgs } from 'react-router';
-import { withAPISecureContext, getPrismaClient } from '@curvenote/scms-server';
+import { work } from '@curvenote/scms-core';
+import { withAPISecureContext, getPrismaClient, requireScopes } from '@curvenote/scms-server';
 
 export async function loader(args: LoaderFunctionArgs) {
-  await withAPISecureContext(args);
+  const ctx = await withAPISecureContext(args);
+  // Every role that reaches this route holds work:list
+  if (!ctx.authorized.handshake) requireScopes(ctx.user, [work.list]);
   const { keyName } = args.params;
   const prisma = await getPrismaClient();
   const count = await prisma.work.count({ where: { key: keyName } });

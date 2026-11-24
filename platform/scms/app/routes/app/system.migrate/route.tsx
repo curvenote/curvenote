@@ -1,6 +1,6 @@
 import type { Route } from './+types/route';
-import { withAppAdminContext } from '@curvenote/scms-server';
-import { SystemAdminBadge, PageFrame, ui, primitives } from '@curvenote/scms-core';
+import { requireScopes, withAppSystemContext } from '@curvenote/scms-server';
+import { SystemAdminBadge, PageFrame, ui, primitives, system } from '@curvenote/scms-core';
 import { data, Link, useFetcher } from 'react-router';
 import classNames from 'classnames';
 import {
@@ -16,14 +16,24 @@ import {
 import { DomainManagement } from './DomainManagement';
 
 export async function loader(args: Route.LoaderArgs) {
-  await withAppAdminContext(args, { redirectTo: '/app' });
+  await withAppSystemContext(args, [system.migrate.run], { redirectTo: '/app' });
   return null;
 }
 
+/** Every form action of the screen asks for its one scope; an unknown one keeps its 400. */
+const FORM_ACTIONS = new Set([
+  'site-integrity',
+  'work-owner',
+  'submission-work',
+  'list-domains',
+  'set-default-domain',
+]);
+
 export async function action(args: Route.ActionArgs) {
-  await withAppAdminContext(args);
+  const ctx = await withAppSystemContext(args, []);
   const formData = await args.request.formData();
   const formAction = formData.get('action') as string;
+  if (FORM_ACTIONS.has(formAction)) requireScopes(ctx.user, [system.migrate.run]);
   if (formAction === 'site-integrity') {
     const collections = await dbListCollections();
     const submissions = await dbListSubmissions();

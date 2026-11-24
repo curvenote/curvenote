@@ -4,8 +4,10 @@ import type { GoogleClientSideSafeOptions } from './google/types.js';
 import type { OKTAClientSideSafeOptions } from './okta/types.js';
 import type { ORCIDClientSideSafeOptions } from './orcid/types.js';
 import type { BlueskyClientSideSafeOptions } from './bluesky/types.js';
+import type { EmailClientSideSafeOptions } from './email/types.js';
 
-export type AuthProvider = 'firebase' | 'google' | 'okta' | 'orcid' | 'github' | 'bluesky';
+export type AuthProvider =
+  'firebase' | 'google' | 'okta' | 'orcid' | 'github' | 'bluesky' | 'email';
 
 export type ClientSideSafeAuthOptions =
   | FirebaseClientSideSafeOptions
@@ -13,4 +15,5 @@ export type ClientSideSafeAuthOptions =
   | GoogleClientSideSafeOptions
   | OKTAClientSideSafeOptions
   | ORCIDClientSideSafeOptions
-  | BlueskyClientSideSafeOptions;
+  | BlueskyClientSideSafeOptions
+  | EmailClientSideSafeOptions;

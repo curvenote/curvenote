@@ -5,6 +5,8 @@ export interface FirebaseClientSideSafeOptions {
   provider: 'firebase';
   displayName?: string;
   actionTitle?: string;
+  /** Whether the email and password form is offered; false hides it. */
+  passwordLogin?: boolean;
   allowLinking?: false;
   provisionNewUser?: boolean;
   createEditorUser?: boolean;

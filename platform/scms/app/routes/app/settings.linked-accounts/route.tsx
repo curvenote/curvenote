@@ -4,6 +4,17 @@ import {
   withValidFormData,
   dbUpsertPendingLinkedAccount,
   withAppScopedContext,
+  dbEnsurePrimaryEmail,
+  requestEmailCode,
+  signOutOtherSessions,
+  verifyEmailCode,
+  emailLinkRefusal,
+  proofNeeded,
+  refusalMessage,
+  CONFIRMED_ELSEWHERE,
+  confirmedElsewhere,
+  SIGN_IN_AGAIN,
+  signInTooOldForFirstAddress,
 } from '@curvenote/scms-server';
 import {
   PageFrame,
@@ -19,21 +30,24 @@ import {
 import {
   dbDeleteLinkedAccount,
   dbGetLinkedAccountsByUserId,
+  dbSetEmailSignIn,
   dbSetPrimaryProvider,
 } from './db.server';
 import { LinkAccount } from './LinkAccount';
+import { EmailSignInCard } from './EmailSignInCard';
 import type { GeneralError } from '@curvenote/scms-core';
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { zfd } from 'zod-form-data';
 import { z } from 'zod';
 import { UnlinkAccount } from './UnlinkAccount';
-import { primaryProblem, unlinkProblem } from './providers';
+import { linkProblem, primaryProblem, unlinkProblem } from './providers';
 
 export async function loader(args: Route.LoaderArgs) {
   const ctx = await withAppScopedContext(args, [scopes.app.settings.linkedAccounts.read], {
     redirect: true,
   });
+  // Each confirmed email address signs in, so each is listed.
   const accounts = await dbGetLinkedAccountsByUserId(ctx.user!.id);
   const url = new URL(args.request.url);
   const linked = url.searchParams.get('linked');
@@ -50,7 +64,12 @@ export async function loader(args: Route.LoaderArgs) {
           provider: provider ?? undefined,
         }
       : undefined;
-  return { accounts, primaryProvider: ctx.user!.primaryProvider, linkToast };
+  return {
+    accounts,
+    primaryProvider: ctx.user!.primaryProvider,
+    userEmail: ctx.user!.email,
+    linkToast,
+  };
 }
 
 const LinkAccountSchema = zfd.formData({
@@ -70,11 +89,126 @@ const MakePrimarySchema = zfd.formData({
   provider: zfd.text(z.string()),
 });
 
+const EmailSignInSchema = zfd.formData({
+  intent: zfd.text(z.enum(['email-send', 'email-confirm'])),
+  email: zfd.text(z.string().trim().toLowerCase().email('Enter an email address.')),
+  code: zfd.text(z.string()).optional(),
+});
+
 export async function action(args: Route.ActionArgs) {
   const ctx = await withAppScopedContext(args, [scopes.app.settings.linkedAccounts.manage]);
   const formData = await args.request.formData();
 
   const formIntent = formData.get('intent');
+  if (formIntent === 'email-send' || formIntent === 'email-confirm') {
+    return withValidFormData(
+      EmailSignInSchema,
+      formData,
+      async ({ intent, email, code }) => {
+        if (!ctx.$config.auth?.email?.allowLinking) {
+          return data(
+            { error: { type: 'general', message: 'Email sign-in is off.' } },
+            { status: 400 },
+          );
+        }
+        // Adding a way in needs a fresh proof of an address already confirmed on the account,
+        // as My Account asks for: a stolen session can't turn on sign-in for its own address.
+        if (await proofNeeded(ctx)) {
+          return data(
+            {
+              error: {
+                type: 'general',
+                message: 'Add another address in My Account, where you confirm it’s you first.',
+              },
+            },
+            { status: 400 },
+          );
+        }
+        // No confirmed address to prove with: only a recent sign-in may turn one on.
+        if (intent === 'email-send' && (await signInTooOldForFirstAddress(ctx))) {
+          return data(
+            { error: { type: 'general', message: SIGN_IN_AGAIN }, signInAgain: true },
+            { status: 400 },
+          );
+        }
+        // The same blocked-domain and single-sign-on rules as signing in: don't turn on email
+        // sign-in that would always be refused.
+        const barrier = emailLinkRefusal(
+          email,
+          ctx.user.linkedAccounts ?? [],
+          ctx.$config.auth.email,
+        );
+        if (barrier) {
+          return data(
+            {
+              error: { type: 'general', message: refusalMessage(barrier.reason, barrier.provider) },
+            },
+            { status: 400 },
+          );
+        }
+        if (intent === 'email-send') {
+          if (!(await requestEmailCode(ctx, email))) {
+            return data(
+              {
+                error: {
+                  type: 'general',
+                  message: 'A code was sent to this address a moment ago. Try again in a minute.',
+                },
+              },
+              { status: 400 },
+            );
+          }
+          return { sent: true, email };
+        }
+        if (!code || !(await verifyEmailCode(email, code))) {
+          return data(
+            {
+              error: {
+                type: 'general',
+                message: 'That code didn’t work. Check it, or send a new one.',
+              },
+            },
+            { status: 400 },
+          );
+        }
+        if (await confirmedElsewhere(ctx.user.id, email)) {
+          return data(
+            {
+              error: {
+                type: 'general',
+                message: CONFIRMED_ELSEWHERE,
+              },
+            },
+            { status: 400 },
+          );
+        }
+        try {
+          await dbSetEmailSignIn(ctx.user.id, email);
+        } catch (e: any) {
+          // Another account confirmed it a moment ago (one confirmed holder per address).
+          if (e?.code !== 'P2002') throw e;
+          return data(
+            {
+              error: {
+                type: 'general',
+                message: CONFIRMED_ELSEWHERE,
+              },
+            },
+            { status: 400 },
+          );
+        }
+        await dbEnsurePrimaryEmail(ctx.user.id);
+        await ctx.trackEvent(TrackEvent.USER_LINKED, { provider: 'email' });
+        await ctx.analytics.flush();
+        return data(
+          { ok: true, provider: 'email' },
+          { headers: await signOutOtherSessions(args.request, ctx.user.id) },
+        );
+      },
+      { errorFields: { type: 'general' } },
+    );
+  }
+
   if (formIntent === 'link-result') {
     return withValidFormData(LinkResultSchema, formData, async ({ provider, kind, message }) => {
       if (kind === 'error') {
@@ -117,6 +251,10 @@ export async function action(args: Route.ActionArgs) {
       }
 
       if (intent === 'link') {
+        const problem = linkProblem(provider);
+        if (problem) {
+          return data({ error: { status: 400, message: problem }, provider }, { status: 400 });
+        }
         const account = await dbUpsertPendingLinkedAccount(ctx.user!.id, provider);
 
         await ctx.trackEvent(TrackEvent.USER_LINKED, {
@@ -165,7 +303,7 @@ export default function LinkedAccounts({ loaderData }: Route.ComponentProps) {
   const { authProviders } = useDeploymentConfig();
   const [, setSearchParams] = useSearchParams();
   const isHydrated = useHydrated();
-  const { accounts, primaryProvider, linkToast } = loaderData;
+  const { accounts, primaryProvider, userEmail, linkToast } = loaderData;
   const unlinkFetcher = useFetcher<{
     ok?: boolean;
     provider?: string;
@@ -186,6 +324,8 @@ export default function LinkedAccounts({ loaderData }: Route.ComponentProps) {
   const linkableOrPendingProviders = authProviders.filter(
     (item) => item.allowLinking && !linkedProviderNames.includes(item.provider),
   );
+  // Email sign-in is turned on with a code, not by going through a provider.
+  const showEmailSignIn = linkableOrPendingProviders.some((item) => item.provider === 'email');
 
   // Unlink toasts
   useEffect(() => {
@@ -289,9 +429,12 @@ export default function LinkedAccounts({ loaderData }: Route.ComponentProps) {
         <ui.Card className="overflow-hidden p-0 shadow-xs">
           <SectionHead title="Add an account">What each one adds when you link it.</SectionHead>
           <ul className="grid gap-px bg-stone-200 sm:grid-cols-2 dark:bg-stone-600">
-            {linkableOrPendingProviders.map((item) => (
-              <LinkAccount key={item.provider} options={item} name={nameOf(item.provider)} />
-            ))}
+            {showEmailSignIn && <EmailSignInCard defaultEmail={userEmail} />}
+            {linkableOrPendingProviders
+              .filter((item) => item.provider !== 'email')
+              .map((item) => (
+                <LinkAccount key={item.provider} options={item} name={nameOf(item.provider)} />
+              ))}
           </ul>
         </ui.Card>
       )}

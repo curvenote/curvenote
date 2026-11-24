@@ -5,7 +5,8 @@ import {
   primitives,
   SectionWithHeading,
   ui,
-  clientCheckSiteScopes,
+  clientHasScope,
+  useMyUser,
   scopes,
 } from '@curvenote/scms-core';
 import { Link2, Copy, XCircle, Plus, CheckCircle2, Clock, Trash2 } from 'lucide-react';
@@ -35,7 +36,12 @@ export function MagicLinks() {
     action: 'revoke' | 'reactivate';
   } | null>(null);
 
-  const canUpdate = clientCheckSiteScopes(userScopes, [scopes.site.submissions.update], site.name);
+  const myUser = useMyUser();
+  const canUpdate = clientHasScope(
+    { scopes: userScopes, admin_bypass: myUser?.admin_bypass, site_mode: myUser?.site_mode },
+    scopes.site.submissions.update,
+    { siteName: site.name },
+  );
   const magicLinksEnabled = siteWithAppData.data?.magicLinksEnabled ?? false;
   const [hasHandledSuccess, setHasHandledSuccess] = useState(false);
 

@@ -1,13 +1,14 @@
 import type { Route } from './+types/route';
 import { data, useFetcher } from 'react-router';
 import { useState, useEffect } from 'react';
-import { withAppAdminContext, renderEmailTemplate } from '@curvenote/scms-server';
+import { renderEmailTemplate, requireScopes, withAppSystemContext } from '@curvenote/scms-server';
 import {
   PageFrame,
   SystemAdminBadge,
   ui,
   primitives,
   getExtensionEmailTemplates,
+  system,
 } from '@curvenote/scms-core';
 import { Send } from 'lucide-react';
 import type { ResendEventType } from '@curvenote/scms-core';
@@ -35,7 +36,7 @@ export const meta: Route.MetaFunction = () => {
 };
 
 export async function loader(args: Route.LoaderArgs) {
-  const ctx = await withAppAdminContext(args);
+  const ctx = await withAppSystemContext(args, [system.email.test]);
   const resendConfigured = !!ctx.resend;
 
   // Get email templates including extension templates
@@ -54,9 +55,13 @@ export async function loader(args: Route.LoaderArgs) {
 }
 
 export async function action(args: Route.ActionArgs) {
-  const ctx = await withAppAdminContext(args);
+  const ctx = await withAppSystemContext(args, []);
   const formData = await args.request.formData();
   const intent = formData.get('intent') as string;
+  // Each intent's own scope; an unknown intent keeps its 400
+  if (intent === 'preview' || intent === 'send-templated') {
+    requireScopes(ctx.user, [system.email.test]);
+  }
 
   if (intent === 'preview') {
     const eventType = formData.get('eventType') as ResendEventType;

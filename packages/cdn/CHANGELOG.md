@@ -1,5 +1,12 @@
 # @curvenote/cdn
 
+## 0.13.1
+
+### Patch Changes
+
+- Updated dependencies:
+  - @curvenote/common@0.13.1
+
 ## 0.13.0
 
 ### Patch Changes

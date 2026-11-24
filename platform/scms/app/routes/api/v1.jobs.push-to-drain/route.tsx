@@ -5,7 +5,7 @@ import {
   getConfig,
   isJobQueueDrainPaused,
   verifyBearerSecret,
-  verifyEndpointScopedHandshake,
+  verifyCronRequest,
 } from '@curvenote/scms-server';
 import { waitUntil } from '@vercel/functions';
 import { consumeJobQueueMessage } from '../../../lib/job-queue-consumer.server';
@@ -29,16 +29,16 @@ function logLocalDrainEvent(message: string, metadata?: Record<string, unknown>)
   }
 }
 
-function isAuthorizedDrainRequest(
+async function isAuthorizedDrainRequest(
   authHeader: string | null,
   queueSecret: string,
   appConfig: Awaited<ReturnType<typeof getConfig>>,
-): boolean {
+): Promise<boolean> {
   if (queueSecret && verifyBearerSecret(authHeader, queueSecret)) {
     return true;
   }
   try {
-    verifyEndpointScopedHandshake(authHeader, appConfig, CronEndpointScopes.JOB_QUEUE_DRAIN);
+    await verifyCronRequest(authHeader, appConfig, CronEndpointScopes.JOB_QUEUE_DRAIN);
     return true;
   } catch {
     return false;
@@ -50,14 +50,14 @@ function isAuthorizedDrainRequest(
  *
  * Returns 202 immediately; processes one message (qty=1) in the background via waitUntil.
  * Chains another wake when backlog remains. Secured with Bearer api.queueConsumerSecret
- * or endpoint-scoped handshake (POST:/v1/jobs/push-to-drain).
+ * or a cron token / legacy endpoint-scoped handshake for POST:/v1/jobs/push-to-drain.
  */
 export async function action(args: Route.ActionArgs) {
   const appConfig = await getConfig();
   const authHeader = args.request.headers.get('Authorization');
   const queueSecret = appConfig.api.queueConsumerSecret ?? '';
 
-  if (!isAuthorizedDrainRequest(authHeader, queueSecret, appConfig)) {
+  if (!(await isAuthorizedDrainRequest(authHeader, queueSecret, appConfig))) {
     return unauthorized();
   }
 

@@ -1,5 +1,33 @@
 # @curvenote/scms-sites-ext
 
+## 0.37.0
+
+### Minor Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - When a DOI registration attempt ends, the site admin who started it with Register or Retry gets an email: the DOI is registered (with Crossref's warning when there is one), or the registration did not complete, with the reason and a link to the submission. Both are drawn in the brand frame (`BrandEmail` from `@curvenote/email`, gradient edge), with the DOI, submission and site as details and the text written for each failure reason; `ee/sites` now depends on `@curvenote/email`, which is now in `packages/email`, so every deploy tree already carries it. A new `DOI_NOTIFY` job sends it, scheduled in the transaction that closes the registration. `DoiDeposit` gains `created_by_id` (who started the attempt) and `notified_at` (set before sending, so an attempt is emailed once); the migration must be applied before this code runs. A registration already in progress when this deploys has no recorded starter, so it ends without an email. Both emails are on the Email Test page (System › Email Test): type a failure code or Crossref's message and the preview shows the email written for it. The extension's client entry lists them and loads the templates on the first preview, so its build now splits chunks.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Compute hubs are now records in the database. System admins register BinderHubs and JupyterHubs in System > Compute Hubs, check their health from SCMS, and add each hub to the sites that may use it; a hub can only be removed from the registry once it is on no site. Sites get a Compute page (`/app/sites/<site>/compute`). Its table lists the hubs on the site, each with its description, URL, what uses it and its health; site admins choose which of them the site and each submission kind use, and change the `jupyter` settings for the whole site or for one kind. A site with no hub has no compute: unless its theme config names a server, the site API sends it with no `jupyter` settings, so themes don't fall back to mybinder.org. The site API patches the chosen hubs into `theme_config.jupyter` (`binderUrlOverride` or `dedicatedHub`), so what themes read is unchanged; a site that hasn't saved Site > Compute keeps the server in its theme config until it does. Compute comes with a site's plan: a system admin switches it on with Enable Compute in Site > Advanced. Until then, the Compute page tells site admins that compute isn't in their plan and opens the support dialog, with a message ready, to ask for it. Two new site scopes, `site:compute:read` and `site:compute:update`, go to site admins, and saves and hub changes are recorded on the activity log.
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The DOI Registration page is shorter. Status and registration account are one **Registration** card that shows the method, the prefix and what a DOI looks like (`10.62329/kfmr3846`). On Curvenote's prefix it ends with one line pointing to Sales for an own prefix, instead of a second Enterprise box. "Start over" is now **Reset DOI setup**, and its dialog says what goes, that Submission Kinds stay, and that a reset only works before any DOI is registered. Setup shows an example DOI for each option and says the own prefix needs a Crossref account. The other cards keep one or two lines of explanation each.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The public submission form's action answers 404 for a form that doesn't exist on the site, before any intent runs. Its ORCID and ROR lookups no longer answer for a form nobody can open.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The SCMS jobs API now checks who may read, update, create and link each job, and previews and magic links only reach the submission and site they were created for.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Advanced is the last item in a site's administration menu.
+
+- Updated dependencies:
+  - @curvenote/scms-server@0.37.0
+  - @curvenote/scms-db@0.37.0
+  - @curvenote/scms-core@0.37.0
+  - @curvenote/common@0.13.1
+  - @curvenote/email@0.2.0
+  - @curvenote/image-editor@0.2.1
+  - @curvenote/check-definitions@0.19.2
+  - @curvenote/cdn@0.13.1
+
 ## 0.36.0
 
 ### Patch Changes

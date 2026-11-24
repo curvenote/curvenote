@@ -37,9 +37,10 @@ class FirebaseStrategy<User> extends Strategy<User, FirebaseStrategy.VerifyOptio
   }
 
   async authenticate(request: Request): Promise<User> {
-    const form = await request.formData();
+    // A request with no form body carries no token: the same 401 as an empty form
+    const form = await request.formData().catch(() => undefined);
 
-    const idToken = form.get('idToken')?.toString();
+    const idToken = form?.get('idToken')?.toString();
     if (!idToken) throw error401('Firebase Google provider - no id token');
 
     return this.verify({ idToken, request });
@@ -56,7 +57,10 @@ export function registerFirebaseStrategy(
       addSegmentAnalytics(analytics, config.api?.segment);
 
       const serverAuth = await getServerAuth();
-      const claims = await serverAuth.verifyIdToken(idToken);
+      // A token Firebase can't verify (malformed, expired, another project's) is the caller's 401
+      const claims = await serverAuth.verifyIdToken(idToken).catch(() => {
+        throw error401('Firebase provider - the id token could not be verified');
+      });
       const { uid, email, name } = claims;
 
       const sessionStorage = await sessionStorageFactory();
@@ -73,6 +77,14 @@ export function registerFirebaseStrategy(
       // the user
       let dbUser = await dbGetUserById(uid);
       const provider = googleProviderData ? 'google' : 'firebase-email';
+      // A deployment can turn off Firebase's email and password sign-in (auth.firebase.passwordLogin).
+      // How this token was signed in to, not what the account has linked: a password sign-in
+      // to an account that also has Google linked is still a password sign-in.
+      const signInProvider = (claims as { firebase?: { sign_in_provider?: string } }).firebase
+        ?.sign_in_provider;
+      if (signInProvider === 'password' && config.auth?.firebase?.passwordLogin === false) {
+        throw error401('Email and password sign-in is off. Sign in with Google or an email code.');
+      }
       const provisionNewUsers = config.auth?.firebase?.provisionNewUser ?? false;
       if (!dbUser && provisionNewUsers) {
         // We use the editor API to get the user's profile data

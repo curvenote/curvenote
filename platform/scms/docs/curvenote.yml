@@ -7,6 +7,8 @@ project:
   toc:
     - file: index
     - file: auth.okta
+    - file: auth.email
+    - file: auth.tokens
 site:
   title: Curvenote Platform Documentation
   options:

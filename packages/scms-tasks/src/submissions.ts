@@ -4,7 +4,7 @@
  */
 
 import type { Response } from 'express';
-import { scmsRequest } from './utils.js';
+import { scmsRequest, type TokenSource } from './utils.js';
 
 export type SubmissionsHandler = {
   putStatus: (status: string, userId: string, res: Response) => Promise<void>;
@@ -15,7 +15,7 @@ export type SubmissionsHandler = {
  */
 export function createSubmissionsHandler(
   statusUrl: string,
-  handshake: string,
+  handshake: TokenSource,
   loggingOnlyMode: boolean,
 ): SubmissionsHandler {
   return {

@@ -102,6 +102,41 @@ cases:
         url: /app/dashboard
         status: 200
 
+  # The signed-in-only app routes ask for a scope this persona holds (app:users:search,
+  # app:help:request, work:create); the answers stay as before
+  - title: Signed-in App Routes Ask For Scopes
+    cases:
+      - title: User search finds users for a query of three characters
+        url: /app/search/users
+        method: POST
+        form:
+          query: abc
+        status: 200
+
+      - title: User search refuses a query shorter than three characters
+        url: /app/search/users
+        method: POST
+        form:
+          query: ab
+        status: 400
+
+      - title: Help request without a message is a bad request
+        url: /app/request-help
+        method: POST
+        form: {}
+        status: 400
+
+      - title: New submission for a site renders its start page
+        url: /app/works/new/site/science
+        status: 200
+
+      - title: Starting a submission for a site with no upload option is not found
+        url: /app/works/new/site/science
+        method: POST
+        form:
+          intent: start
+        status: 404
+
   # Settings Routes Group
   - title: User Settings Routes
     cases:
@@ -158,6 +193,50 @@ cases:
         form:
           intent: notifications
           notifications: maybe
+        status: 400
+
+      - title: My Account refuses a confirmation code for an address no code was sent to
+        url: /app/settings/account
+        form:
+          intent: verify-email-confirm
+          email: e2e-never-sent@example.com
+          code: '000000'
+        status: 400
+
+      - title: My Account refuses to send a code to something that isn't an address
+        url: /app/settings/account
+        form:
+          intent: verify-email-send
+          email: not-an-address
+        status: 400
+
+      - title: My Account refuses to add something that isn't an address
+        url: /app/settings/account
+        form:
+          intent: email-add
+          email: not-an-address
+        status: 400
+
+      - title: My Account refuses to make primary an address that isn't on the account
+        url: /app/settings/account
+        form:
+          intent: email-make-primary
+          email: e2e-not-on-account@example.com
+        status: 400
+
+      - title: My Account refuses to remove an address that isn't on the account
+        url: /app/settings/account
+        form:
+          intent: email-remove
+          email: e2e-not-on-account@example.com
+        status: 400
+
+      - title: My Account refuses a wrong code to prove an address
+        url: /app/settings/account
+        form:
+          intent: email-prove
+          email: e2e-not-on-account@example.com
+          code: '000000'
         status: 400
 
       - title: My Account refuses an unknown intent
@@ -368,6 +447,20 @@ cases:
         url: /app/works/does-not-exist/site/science/submission/does-not-exist
         status: 404
 
+      - title: Works list action (get-drafts) lists the caller's drafts
+        url: /app/works?index
+        method: POST
+        form:
+          intent: get-drafts
+        status: 200
+
+      - title: Work action (get-drafts-for-work) on a missing work is not found
+        url: /app/works/does-not-exist
+        method: POST
+        form:
+          intent: get-drafts-for-work
+        status: 404
+
   # Form Submissions Group
   - title: Form Submission Routes
     method: POST
@@ -402,3 +495,79 @@ cases:
         followRedirects: true
         status: 200
         location: /app
+
+  - title: 'Platform Actions Are Refused (User)'
+    cases:
+      - title: POST Users approve-user is refused
+        url: /app/platform/users
+        method: POST
+        fetcher: true
+        form:
+          intent: approve-user
+          userId: e2e-does-not-exist
+        status: 302
+        location: /app
+      - title: POST Extensions install-extension-site is refused
+        url: /app/platform/extensions
+        method: POST
+        fetcher: true
+        form:
+          intent: install-extension-site
+          siteName: e2e-not-a-seed
+        status: 302
+        location: /app
+      - title: POST Onboarding is refused
+        url: /app/platform/onboarding
+        method: POST
+        fetcher: true
+        form:
+          formAction: create-user-with-orcid
+        status: 403
+
+  - title: 'Linked Accounts Email Sign-in and Toasts (User)'
+    cases:
+      - title: Linked Accounts refuses to send a code to something that isn't an address
+        url: /app/settings/linked-accounts
+        method: POST
+        fetcher: true
+        form:
+          intent: email-send
+          email: not-an-address
+        status: 400
+      - title: Linked Accounts refuses to confirm something that isn't an address
+        url: /app/settings/linked-accounts
+        method: POST
+        fetcher: true
+        form:
+          intent: email-confirm
+          email: not-an-address
+          code: '000000'
+        status: 400
+      - title: Linked Accounts shows a link success toast
+        url: /app/settings/linked-accounts?linked=github
+        status: 200
+      - title: Linked Accounts shows a link error toast with its message
+        url: /app/settings/linked-accounts?error=1&provider=github&message=e2e-link-failed
+        status: 200
+
+  - title: 'Intents and query params'
+    cases:
+      - title: Work users grant refuses a user with no role on the work
+        url: /app/works/9235b6bf-ccea-4a3d-9bd0-ef27730eb20a/users
+        method: POST
+        fetcher: true
+        form:
+          intent: grant
+          email: e2e-nobody@example.com
+          role: VIEWER
+        status: 403
+      - title: Submission draft save refuses a user with no role on the work
+        url: /app/works/9235b6bf-ccea-4a3d-9bd0-ef27730eb20a/site/science/submission/e2e0dead-0000-4000-8000-000000000003
+        method: POST
+        fetcher: true
+        form:
+          intent: save
+        status: 403
+      - title: Link accounts page shows the provider being linked
+        url: /link-accounts?provider=github
+        status: 200

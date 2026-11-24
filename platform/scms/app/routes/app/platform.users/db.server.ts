@@ -1,8 +1,16 @@
-import { getPrismaClient } from '@curvenote/scms-server';
+import {
+  assertMayDisableInTransaction,
+  assertNotLastActiveAdmin,
+  getPrismaClient,
+} from '@curvenote/scms-server';
 import { KnownResendEvents } from '@curvenote/scms-core';
 import { ActivityType } from '@curvenote/scms-db';
 import { uuidv7 as uuid } from 'uuidv7';
-import type { SecureContext, withAppPlatformAdminContext } from '@curvenote/scms-server';
+import type {
+  DisableTarget,
+  SecureContext,
+  withAppPlatformAdminContext,
+} from '@curvenote/scms-server';
 
 export type UserDTO = Awaited<ReturnType<typeof dbGetUsers>>[0];
 
@@ -143,15 +151,27 @@ export async function dbUpdateUserNullFields(
   throw new Error('User not found');
 }
 
+/**
+ * Disables or enables a user, with a USER_DISABLED / USER_ENABLED Activity row. Disabling runs the
+ * last-admin check first, in the same transaction: the active admin rows are
+ * locked, and the last active admin cannot be disabled (LastAdminError). Then the user's row is
+ * locked and read, and `mayDisable` (the route's mayDisableUser) decides on it there:
+ * DisableNotAllowedError when it refuses, before any write.
+ */
 export async function dbToggleUserDisabled(
   id: string,
   disabled: boolean,
   activityByUserId: string,
+  mayDisable?: (target: DisableTarget) => boolean,
 ) {
   const prisma = await getPrismaClient();
   const dateCreated = new Date().toISOString();
 
   return prisma.$transaction(async (tx) => {
+    if (disabled) {
+      await assertNotLastActiveAdmin(tx, id);
+      await assertMayDisableInTransaction(tx, id, mayDisable);
+    }
     const user = await tx.user.update({
       where: { id },
       data: {
@@ -208,11 +228,23 @@ export async function dbApproveUser(userId: string, activityByUserId: string) {
   });
 }
 
-export async function dbRejectUser(userId: string, activityByUserId: string) {
+/**
+ * Rejects a user waiting for approval: disabled and pending, with a USER_REJECTED Activity row.
+ * Rejecting disables the user, so the same guards as disabling run first, in the same
+ * transaction: the last-admin check (LastAdminError) and `mayDisable` on the locked row
+ * (DisableNotAllowedError).
+ */
+export async function dbRejectUser(
+  userId: string,
+  activityByUserId: string,
+  mayDisable?: (target: DisableTarget) => boolean,
+) {
   const prisma = await getPrismaClient();
   const dateCreated = new Date().toISOString();
 
   return prisma.$transaction(async (tx) => {
+    await assertNotLastActiveAdmin(tx, userId);
+    await assertMayDisableInTransaction(tx, userId, mayDisable);
     const user = await tx.user.update({
       where: { id: userId, ready_for_approval: true },
       data: {

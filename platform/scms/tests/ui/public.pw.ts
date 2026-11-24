@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { passwordFormEmail } from './personas.js';
 
 test.describe('signed out', () => {
   test('the landing page renders, with sign in and sign up', async ({ page }) => {
@@ -29,6 +30,6 @@ test.describe('signed out', () => {
       await more.click();
       await expect(password).toBeVisible({ timeout: 2_000 });
     }).toPass();
-    await expect(page.locator('input[name=email]')).toBeVisible();
+    await expect(passwordFormEmail(page)).toBeVisible();
   });
 });

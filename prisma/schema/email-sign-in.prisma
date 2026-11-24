@@ -1,0 +1,23 @@
+/// Email-code sign-in (`auth.email`): the one live code and link for an address, and the
+/// throttles on it. Keyed by address, not user: an address may have no user yet, and the
+/// throttles have to hold for addresses we don't know.
+model EmailSignIn {
+  email              String  @id // normalized: trimmed, lower case
+  nonce_hash         String? // SHA-256 of the link's nonce
+  code_hash          String? // HMAC of "<email>:<code>", keyed from api.authCookieSecret
+  issued_at          String? // when the live code and link were sent
+  attempts           Int     @default(0) // wrong codes since window_start
+  window_start       String? // wrong codes count across codes for an hour
+  last_sent_at       String? // one email a minute
+  sends              Int     @default(0) // emails since sends_window_start
+  sends_window_start String? // and a cap per day
+}
+
+/// Email-code sign-in throttles that aren't per address: codes sent and codes tried from one IP
+/// (its SHA-256, never the IP itself), and codes sent from everywhere. Fixed windows: `count`
+/// requests since `window_start`.
+model EmailSignInThrottle {
+  key          String @id // e.g. "send:ip:<sha256 of the IP>", "send:all", "guess:ip:<...>"
+  count        Int    @default(0)
+  window_start String
+}

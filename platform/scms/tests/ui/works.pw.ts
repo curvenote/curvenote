@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 import {
   ARCHIVE_WORK,
   expectRefused,
@@ -42,16 +42,42 @@ test.describe('U, an author', () => {
 
   test('My Works search narrows the list', async ({ page }) => {
     await page.goto('/app/works');
-    const search = page.getByPlaceholder('Search by title, authors, or DOI...');
+    const search = page.getByRole('searchbox', { name: 'Search works' });
     const heading = (title: string) => page.getByRole('heading', { name: title, exact: true });
     await expect(heading(SEEDED_WORKS.twoVersions.title)).toBeVisible();
 
+    // The search is sent on Enter (or blur), not on every keystroke.
     await search.fill('Lorem');
+    await search.press('Enter');
     await expect(heading(STATUS_WORKS.rejected.title)).toBeVisible();
     await expect(heading(SEEDED_WORKS.twoVersions.title)).toHaveCount(0);
 
     await search.fill('zzz-no-such-work');
+    await search.press('Enter');
     await expect(heading(STATUS_WORKS.rejected.title)).toHaveCount(0);
+  });
+
+  test('My Works Role filter narrows the list to one role', async ({ page }) => {
+    await page.goto('/app/works');
+    const heading = page.getByRole('heading', {
+      name: SEEDED_WORKS.twoVersions.title,
+      exact: true,
+    });
+    await expect(heading).toBeVisible();
+
+    // A click before hydration does nothing: click again until its options show, but never
+    // click an open chip, which would close it.
+    const chip = page.getByRole('button', { name: 'Role: All' });
+    await expect(async () => {
+      if ((await chip.getAttribute('aria-expanded')) !== 'true') await chip.click();
+      await expect(page.getByRole('option', { name: 'Viewing' })).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    await page.getByRole('option', { name: 'Viewing' }).click();
+    await expect(page).toHaveURL(/[?&]roles=VIEWER\b/);
+    await expect(heading).toHaveCount(0);
+
+    await page.goto('/app/works?roles=OWNER');
+    await expect(heading).toBeVisible();
   });
 
   test('an author can create a new work', async ({ page }) => {
@@ -70,6 +96,14 @@ test.describe('U, an author', () => {
     await expect(page.getByText('v1', { exact: true })).toBeVisible();
     await expect(page.getByText('v2', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Create new version' })).toBeVisible();
+  });
+
+  test('the Files page lists what the latest version holds', async ({ page }) => {
+    await page.goto(`/app/works/${SEEDED_WORKS.twoVersions.id}/details`);
+    await page.getByRole('link', { name: 'Files', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/app/works/${SEEDED_WORKS.twoVersions.id}/files$`));
+    await expect(page.getByRole('heading', { name: 'Files', level: 1 })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Slot' })).toBeVisible();
   });
 
   test('archive and unarchive a work', async ({ page }) => {
@@ -150,9 +184,13 @@ test.describe('sharing a work', () => {
     const sa = await browser.newContext({ storageState: storageState('SA') });
     const saPage = await sa.newPage();
     await saPage.goto('/app/works');
-    await expect(
-      saPage.getByRole('heading', { name: SHARE_WORK.title, exact: true }),
-    ).toBeVisible();
+    const shared = saPage.getByRole('heading', { name: SHARE_WORK.title, exact: true });
+    await expect(shared).toBeVisible();
+    // The Role filter puts the shared work under Viewing, not Owned by me.
+    await saPage.goto('/app/works?roles=VIEWER');
+    await expect(shared).toBeVisible();
+    await saPage.goto('/app/works?roles=OWNER');
+    await expect(shared).toHaveCount(0);
     await sa.close();
   });
 

@@ -17,7 +17,7 @@ import RequestSiteCTA from './RequestSiteCTA.js';
 import type { FeaturedSitesData } from './RequestSiteCTA.js';
 import PendingSiteCard from './PendingSiteCard.js';
 import { readSitesSearchQuery, SITES_SEARCH_PARAM, SitesSearchInput } from './SitesSearchInput.js';
-import { MainWrapper, PageFrame, scopes, clientCheckSiteScopes } from '@curvenote/scms-core';
+import { MainWrapper, PageFrame, scopes, clientHasScope, useMyUser } from '@curvenote/scms-core';
 import type { ui } from '@curvenote/scms-core';
 import { actionCreateSite, actionRequestSite } from './actionHelpers.server.js';
 import { dbListSiteCards } from './db.server.js';
@@ -140,7 +140,11 @@ export default function Sites({ loaderData }: { loaderData: LoaderData }) {
   const [showPendingCard, setShowPendingCard] = useState(false);
   const searchQuery = readSitesSearchQuery(searchParams);
 
-  const canRequestSite = clientCheckSiteScopes(userScopes, [scopes.app.sites.request], '');
+  const myUser = useMyUser();
+  const canRequestSite = clientHasScope(
+    { scopes: userScopes, admin_bypass: myUser?.admin_bypass },
+    scopes.app.sites.request,
+  );
 
   const showSearch = sites.items.length >= SITES_SEARCH_VISIBILITY_THRESHOLD;
   const hasActiveSearch = searchQuery.length > 0;

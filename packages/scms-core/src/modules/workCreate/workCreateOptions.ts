@@ -7,7 +7,7 @@ import type {
   WorkCreateOption,
 } from '../extensions/types.js';
 import { getExtensionIcon } from '../extensions/icons.js';
-import { scopes } from '../../scopes.js';
+import { clientHasScope, toScopeHolder, type ScopeHolder } from '../../scopes.js';
 import {
   BUILTIN_ARTICLE_WORK_CREATE_OPTION,
   BUILTIN_ARTICLE_WORK_CREATE_OPTION_ID,
@@ -70,16 +70,15 @@ function sortWorkCreateOptions(options: WorkCreateOption[]): WorkCreateOption[] 
   });
 }
 
-function userHasAllScopes(userScopes: string[], requiredScopes: string[]): boolean {
-  if (userScopes.includes(scopes.system.admin)) return true;
-  if (requiredScopes.length === 0) return true;
-  if (userScopes.length === 0) return false;
-  return requiredScopes.every((scope) => userScopes.includes(scope));
+/** Every required scope, by `clientHasScope`: an admin passes only through admin_bypass. */
+function userHasAllScopes(user: ScopeHolder | string[], requiredScopes: string[]): boolean {
+  const holder = toScopeHolder(user);
+  return requiredScopes.every((scope) => clientHasScope(holder, scope));
 }
 
-function filterOptionByScopes(option: WorkCreateOption, userScopes: string[]): boolean {
+function filterOptionByScopes(option: WorkCreateOption, user: ScopeHolder | string[]): boolean {
   const required = option.scopes ?? [];
-  return userHasAllScopes(userScopes, required);
+  return userHasAllScopes(user, required);
 }
 
 /**
@@ -88,7 +87,7 @@ function filterOptionByScopes(option: WorkCreateOption, userScopes: string[]): b
 export function getExtensionWorkCreateOptions(
   config: Record<string, { routes?: boolean }>,
   clientExtensions: ClientExtension[],
-  userScopes: string[],
+  userScopes: ScopeHolder | string[],
 ): WorkCreateOption[] {
   const options: WorkCreateOption[] = [];
 
@@ -111,7 +110,7 @@ export function getExtensionWorkCreateOptions(
 export function getAvailableWorkCreateOptions(
   config: Record<string, { routes?: boolean }>,
   clientExtensions: ClientExtension[],
-  userScopes: string[],
+  userScopes: ScopeHolder | string[],
   { includeArticle = true }: { includeArticle?: boolean } = {},
 ): WorkCreateOption[] {
   const extensionOptions = getExtensionWorkCreateOptions(config, clientExtensions, userScopes);
@@ -154,7 +153,7 @@ export function resolveCreateNewVersionOption(
   sourceMetadata: Record<string, unknown>,
   config: Record<string, { routes?: boolean }>,
   extensions: ClientExtension[],
-  userScopes: string[],
+  userScopes: ScopeHolder | string[],
 ): ResolveCreateNewVersionOptionResult {
   const allRegisteredOptions = getAllRegisteredWorkCreateOptions(extensions);
   const intendedOption = resolveWorkCreateOptionFromMetadata(sourceMetadata, [

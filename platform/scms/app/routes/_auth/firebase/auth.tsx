@@ -1,6 +1,12 @@
 import type { ActionFunctionArgs } from 'react-router';
 import { redirect } from 'react-router';
-import { sessionStorageFactory, withContext, failureRedirectUrl } from '@curvenote/scms-server';
+import {
+  sessionStorageFactory,
+  withContext,
+  failureRedirectUrl,
+  safeReturnTo,
+  withSessionVersion,
+} from '@curvenote/scms-server';
 
 export function loader() {
   return redirect('/login');
@@ -15,7 +21,7 @@ export async function action(args: ActionFunctionArgs) {
 
   // Store returnTo URL from query string if provided
   const url = new URL(args.request.url);
-  const returnTo = url.searchParams.get('returnTo');
+  const returnTo = safeReturnTo(url.searchParams.get('returnTo'));
   if (returnTo) {
     session.set('returnTo', returnTo);
   }
@@ -34,7 +40,7 @@ export async function action(args: ActionFunctionArgs) {
     );
   }
 
-  session.set('user', user);
+  session.set('user', await withSessionVersion(user));
   // providerSetCookie is conditional as user may have logged in via email/password
   if (user.provider === 'google' && !providerSetCookie) {
     console.error('Firebase provider - google provider used but no providerSetCookie');

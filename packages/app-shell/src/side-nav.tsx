@@ -10,7 +10,7 @@ import {
   type RefObject,
   type ReactNode,
 } from 'react';
-import { Link, useLocation, type Location } from 'react-router';
+import { Link, useLocation, type Location, type PrefetchBehavior } from 'react-router';
 import {
   ChevronDown,
   ChevronLeft,
@@ -53,6 +53,8 @@ export interface SideNavItem {
   /** Items under this one, indented. Shown while this or one of them is active, or `open`. */
   children?: SideNavItem[];
   open?: boolean;
+  /** A folder of pages: a caret after the label opens and shuts it (pointing down while open). */
+  caret?: boolean;
 }
 
 export interface SideNavSection {
@@ -88,6 +90,11 @@ export interface SideNavProps {
   children?: ReactNode;
   /** The color of the bar beside the active item. */
   accent?: string;
+  /**
+   * When the menu's links load their page ahead of a click, as React Router's `<Link prefetch>`:
+   * `intent` loads it on hover or focus. Off by default.
+   */
+  prefetch?: PrefetchBehavior;
   /** Remembers whether the menu is folded, in this browser. */
   storageKey?: string;
   /**
@@ -225,6 +232,7 @@ export function SideNav({
   footerItems,
   children,
   accent = 'currentColor',
+  prefetch,
   storageKey = 'side-nav',
   dockAt,
   level = 0,
@@ -270,7 +278,7 @@ export function SideNav({
 
   /** The menu's contents, folded to its rail or open. */
   const contents = (f: boolean) => (
-    <SideNavContext.Provider value={{ folded: f }}>
+    <SideNavContext.Provider value={{ folded: f, prefetch }}>
       <div className={cn('flex h-14 items-center gap-2 px-3', f && 'justify-center px-0')}>
         {f ? (
           <Tip label={`Open the ${title} menu`}>
@@ -278,7 +286,7 @@ export function SideNav({
               type="button"
               onClick={toggle}
               aria-label={`Open the ${title} menu`}
-              className="group flex size-9 items-center justify-center hover:bg-muted"
+              className="cursor-pointer group flex size-9 items-center justify-center hover:bg-muted"
             >
               <TitleIcon className="size-5 text-muted-foreground group-hover:hidden" />
               <PanelLeftOpen className="hidden size-5 group-hover:block" />
@@ -305,7 +313,7 @@ export function SideNav({
                 type="button"
                 onClick={toggle}
                 aria-label="Fold the menu to icons"
-                className="flex size-8 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="cursor-pointer flex size-8 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <PanelLeftClose className="size-4" />
               </button>
@@ -353,7 +361,7 @@ export function SideNav({
   );
 
   return (
-    <SideNavContext.Provider value={{ folded }}>
+    <SideNavContext.Provider value={{ folded, prefetch }}>
       {/* Its own provider, so the menu's tooltips work in any app. */}
       <TooltipProvider delayDuration={300}>
         <Overlaid
@@ -413,7 +421,9 @@ export function SideNav({
   );
 }
 
-const SideNavContext = createContext<{ folded: boolean }>({ folded: false });
+const SideNavContext = createContext<{ folded: boolean; prefetch?: PrefetchBehavior }>({
+  folded: false,
+});
 
 /** The menu you're inside: whether it's folded to icons. */
 export function useSideNav() {
@@ -434,9 +444,11 @@ function Section({
   location: Location;
 }) {
   const { label, to, items, nested } = section;
-  const items_ = open || !label ? items : [];
   // A heading with nothing under it is only a way back up.
   const foldable = items.length > 0;
+  // Folded with the page you're on inside it, the heading is lit in its place.
+  const holdsHere = foldable && !open && items.some((i) => within(i, location));
+  const here = 'bg-muted text-foreground shadow-[inset_3px_0_0_var(--side-nav-accent)]';
   return (
     <div
       className={cn(label && 'mt-3 first:mt-0', nested && !folded && 'ml-5 border-l border-border')}
@@ -471,13 +483,16 @@ function Section({
               onClick={() => onOpen(!open)}
               aria-expanded={open}
               aria-label={label}
-              className="mx-auto flex h-8 w-9 items-center justify-center text-muted-foreground hover:bg-muted"
+              className={cn(
+                'mx-auto flex h-8 w-9 cursor-pointer items-center justify-center text-muted-foreground hover:bg-muted',
+                holdsHere && here,
+              )}
             >
               <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} />
             </button>
           </Tip>
         ) : (
-          <div className="flex h-9 items-center gap-1 pr-2 pl-4">
+          <div className={cn('flex h-9 items-center gap-1 pr-2 pl-4', holdsHere && here)}>
             {to ? (
               <Link
                 to={to}
@@ -498,16 +513,24 @@ function Section({
                 onClick={() => onOpen(!open)}
                 aria-expanded={open}
                 aria-label={`${open ? 'Fold' : 'Open'} ${label}`}
-                className="flex size-7 shrink-0 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="cursor-pointer flex size-7 shrink-0 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} />
               </button>
             )}
           </div>
         ))}
-      {items_.map((item) => (
-        <Item key={item.id} item={item} folded={folded} location={location} depth={0} />
-      ))}
+      {label && foldable ? (
+        <Slide open={open}>
+          {items.map((item) => (
+            <Item key={item.id} item={item} folded={folded} location={location} depth={0} />
+          ))}
+        </Slide>
+      ) : (
+        items.map((item) => (
+          <Item key={item.id} item={item} folded={folded} location={location} depth={0} />
+        ))
+      )}
     </div>
   );
 }
@@ -523,22 +546,32 @@ function Item({
   location: Location;
   depth: number;
 }) {
-  const { label, icon: Icon, to, external, badge, isNew, isBeta, children } = item;
+  const { label, icon: Icon, to, external, badge, isNew, isBeta, children, caret } = item;
+  const { prefetch } = useSideNav();
   const active = isActive(item, location);
-  const showChildren =
+  const opens =
     !!children?.length && (item.open || active || children.some((c) => within(c, location)));
+  // A folder's caret opens or shuts it by hand; going to another page hands it back.
+  const folder = !!caret && !!children?.length && !folded;
+  const [mine, setMine] = useState<boolean | null>(null);
+  useEffect(() => setMine(null), [location.pathname]);
+  const showChildren = !!children?.length && (folder && mine !== null ? mine : opens);
+  // A shut folder holding the page you're on is lit in its place.
+  const lit = active || (folder && !showChildren && children!.some((c) => within(c, location)));
   const row = cn(
     'relative flex h-9 items-center gap-3 border-l-[3px] text-sm no-underline',
-    folded ? 'mx-auto w-full justify-center' : 'pr-3',
-    active
+    folded ? 'mx-auto w-full justify-center' : folder ? 'pr-10' : 'pr-3',
+    lit
       ? 'border-(--side-nav-accent) bg-muted font-semibold text-foreground'
       : 'border-transparent text-muted-foreground hover:bg-muted/70 hover:text-foreground',
     item.disabled && 'pointer-events-none opacity-60',
   );
   const pad = folded ? undefined : { paddingLeft: `${0.8 + depth * 1.25}rem` };
+  // Folded, the row is only its icon: the label names the link for screen readers.
+  const name = folded ? label : undefined;
   const content = (
     <>
-      <Icon className={cn('size-4 shrink-0', active && 'text-foreground')} />
+      <Icon className={cn('size-4 shrink-0', lit && 'text-foreground')} />
       {!folded && (
         <>
           <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -562,19 +595,21 @@ function Item({
     </>
   );
   const link = item.disabled ? (
-    <span aria-disabled="true" className={row} style={pad}>
+    <span aria-disabled="true" aria-label={name} className={row} style={pad}>
       {content}
     </span>
   ) : external ? (
-    <a href={to} target="_blank" rel="noreferrer" className={row} style={pad}>
+    <a href={to} target="_blank" rel="noreferrer" aria-label={name} className={row} style={pad}>
       {content}
     </a>
   ) : (
     <Link
+      prefetch={prefetch}
       to={to ?? '#'}
       className={row}
       style={pad}
       aria-current={active ? 'page' : undefined}
+      aria-label={name}
       preventScrollReset={to?.startsWith('#')}
     >
       {content}
@@ -582,12 +617,57 @@ function Item({
   );
   return (
     <>
-      {folded ? <Tip label={label}>{link}</Tip> : link}
-      {showChildren &&
+      {folded ? (
+        <Tip label={label}>{link}</Tip>
+      ) : folder ? (
+        <div className="relative">
+          {link}
+          <button
+            type="button"
+            onClick={() => setMine(!showChildren)}
+            aria-expanded={showChildren}
+            aria-label={`${showChildren ? 'Fold' : 'Open'} ${label}`}
+            className="absolute top-1/2 right-2 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <ChevronDown
+              className={cn('size-4 transition-transform', !showChildren && '-rotate-90')}
+            />
+          </button>
+        </div>
+      ) : (
+        link
+      )}
+      {folder ? (
+        <Slide open={showChildren}>
+          {children!.map((c) => (
+            <Item key={c.id} item={c} folded={folded} location={location} depth={depth + 1} />
+          ))}
+        </Slide>
+      ) : (
+        showChildren &&
         children!.map((c) => (
           <Item key={c.id} item={c} folded={folded} location={location} depth={depth + 1} />
-        ))}
+        ))
+      )}
     </>
+  );
+}
+
+/**
+ * What a folder or a section holds: always drawn, it slides open and shut; shut, it can't be
+ * reached (by keyboard or a screen reader).
+ */
+function Slide({ open, children }: { open: boolean; children: ReactNode }) {
+  return (
+    <div
+      className={cn(
+        'grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none',
+        open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+      )}
+      inert={!open}
+    >
+      <div className="min-h-0 overflow-hidden">{children}</div>
+    </div>
   );
 }
 

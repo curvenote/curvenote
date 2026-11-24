@@ -9,9 +9,11 @@ import { getPrismaClient } from '../../prisma.server.js';
 import { StorageBackend } from '../../storage/index.js';
 import { KnownBuckets } from '../../storage/constants.server.js';
 import { getHandlers } from '../handlers/index.js';
+import { inProcessFormat } from '../profiles/formats.js';
 import { onJobTerminal } from './onJobTerminal.server.js';
 import { lastJobMessage } from './jobMessages.server.js';
 import { workActivityDataForJob } from './workActivityDataForJob.server.js';
+import { isTransientJobError } from './transientJobError.server.js';
 
 export type RunHandlerOptions = {
   /** Verified handshake binding for this invocation (required for all async job runs). */
@@ -47,8 +49,12 @@ async function resolveContext(options?: RunHandlerOptions): Promise<Context> {
 }
 
 /**
- * Async queue execution: handshake already verified job_id + job_type.
- * Attach claims for handler helpers and load invoked_by user for notifications.
+ * Async queue execution: the queue stamp or handshake already verified job_id + job_type. Binds
+ * the context to the job and loads the invoked_by user for handlers and notifications.
+ *
+ * `api.machineTokenFormats.inProcess`: under `legacy` (the default) the context gets
+ * a synthetic handshake, as before; under `recheck` it gets `$queueJob` and no handshake, so
+ * PUBLISH / UNPUBLISH re-check the invoker's scopes (`validateSitePublishingScopes`).
  */
 async function applyQueueHandshakeContext(
   ctx: Context,
@@ -59,12 +65,17 @@ async function applyQueueHandshakeContext(
     throw new Error('Handshake job binding does not match job row');
   }
 
-  ctx.$verifiedHandshakeToken = 'queue-message';
-  ctx.$handshakeClaims = {
-    audience: handshakeJob.jobType,
-    expiry: Math.floor(Date.now() / 1000) + 4 * 60 * 60,
-    jobId: handshakeJob.jobId,
-  };
+  const recheck = inProcessFormat(ctx.$config) === 'recheck';
+  if (recheck) {
+    ctx.$queueJob = { jobId: handshakeJob.jobId, jobType: handshakeJob.jobType };
+  } else {
+    ctx.$verifiedHandshakeToken = 'queue-message';
+    ctx.$handshakeClaims = {
+      audience: handshakeJob.jobType,
+      expiry: Math.floor(Date.now() / 1000) + 4 * 60 * 60,
+      jobId: handshakeJob.jobId,
+    };
+  }
 
   if (job.invoked_by_id) {
     const dbUser = await getUserById(job.invoked_by_id);
@@ -78,17 +89,8 @@ async function applyQueueHandshakeContext(
     job_type: job.job_type,
     invoked_by_id: job.invoked_by_id,
     has_user: Boolean(ctx.user),
+    in_process: recheck ? 'recheck' : 'legacy',
   });
-}
-
-function isTransientError(err: unknown): boolean {
-  const errMessage = err instanceof Error ? err.message : String(err);
-  return (
-    errMessage.includes('ECONNREFUSED') ||
-    errMessage.includes('ETIMEDOUT') ||
-    errMessage.includes('503') ||
-    errMessage.includes('429')
-  );
 }
 
 async function getHandlerFailureMessage(err: unknown): Promise<string> {
@@ -170,7 +172,7 @@ export async function runHandler(jobId: string, options: RunHandlerOptions) {
       storageBackend,
     );
   } catch (err) {
-    if (isTransientError(err)) {
+    if (isTransientJobError(err)) {
       throw err;
     }
     const errMessage = await getHandlerFailureMessage(err);

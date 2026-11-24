@@ -2,6 +2,7 @@ import type { RouteConfigEntry } from '@react-router/dev/routes';
 import type { MenuContents } from '../../components/navigation/types.js';
 import type { Context, ExtensionEmailTemplate, StorageBackend } from '../../backend/types.js';
 import type { CreateJob, UpdateJob } from '../../backend/loaders/jobs/types.js';
+import type { TokenProfile } from '../../backend/tokens.js';
 import type { JobStatus } from '@curvenote/scms-db';
 import type { WorkflowRegistration } from '../../workflow/types.js';
 import type { FormTemplateRegistration } from '../../forms/schema.js';
@@ -580,6 +581,14 @@ export interface ServerExtension extends ClientExtension {
   getSiteSubmitScope?: (siteName: string) => string | undefined;
   getJobs?: () => JobRegistration[];
   /**
+   * The cron endpoints this extension registers, as scopes `METHOD:/path` (e.g.
+   * `POST:/v1/hooks/example/sweep`). Register an endpoint only when its route verifies with
+   * `verifyCronRequest` from `@curvenote/scms-server`: a registered endpoint is one that accepts a
+   * cron token. Under `api.machineTokenFormats.cron: scoped` the cron tick mints a cron token only
+   * for a registered endpoint, and a cron row naming another is refused.
+   */
+  getCronEndpoints?: () => string[];
+  /**
    * Returns the effective configuration for this extension.
    * If not provided, the platform uses the extension's slice of app config.
    * Implement to merge overrides (e.g. from DB) or customise resolution.
@@ -645,6 +654,11 @@ export type JobRegistration = {
   jobType: string;
   handler: (ctx: Context, data: CreateJob, storageBackend?: StorageBackend) => Promise<any>;
   requiresStorageBackend?: boolean;
+  /**
+   * The whole of what this job type's worker may do: the scoped job token it gets. Omit it for a
+   * job that runs inside the SCMS.
+   */
+  tokenProfile?: TokenProfile;
   /**
    * Optional hook invoked after a successful `PATCH /api/v1/jobs/:jobId` for this job type,
    * and after any first-transition terminal handling (`onJobTerminal`, converter activity).

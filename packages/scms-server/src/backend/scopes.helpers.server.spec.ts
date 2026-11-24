@@ -10,24 +10,19 @@ import {
   userHasWorkScope,
 } from './scopes.helpers.server.js';
 import { site, system } from '@curvenote/scms-core/server';
+import { makeUser, type MakeUserOptions } from '../testing/index.js';
 
-function createUser(overrides: Partial<any> = {}) {
-  return {
-    id: 'user-1',
-    system_role: null,
-    roles: [],
-    site_roles: [],
-    work_roles: [],
-    ...overrides,
-  } as any;
+/** A user as `getUserById` loads it, from the shared fixtures. */
+function createUser(overrides: MakeUserOptions = {}) {
+  return makeUser({ id: 'user-1', ...overrides });
 }
 
 function roleWithScopes(scopes: string[]) {
-  return { role: { scopes } } as any;
+  return { name: `role-${scopes.join('-') || 'none'}`, scopes };
 }
 
 function siteRole(siteName: string, role: SiteRole) {
-  return { site: { name: siteName }, role } as any;
+  return { site: { id: `site-${siteName}`, name: siteName }, role };
 }
 
 describe('userHasScope', () => {
@@ -47,14 +42,14 @@ describe('userHasScope', () => {
 
     const grantedAdmin = createUser({
       system_role: SystemRole.ADMIN,
-      roles: [roleWithScopes([scope])],
+      custom_roles: [roleWithScopes([scope])],
     });
     expect(userHasScope(grantedAdmin, scope, undefined, { ignoreSystemAdmin: true })).toBe(true);
   });
 
   test('aggregates user.role.scopes across all roles', () => {
     const user = createUser({
-      roles: [roleWithScopes(['a']), roleWithScopes(['b', 'c'])],
+      custom_roles: [roleWithScopes(['a']), roleWithScopes(['b', 'c'])],
     });
     expect(userHasScope(user, 'a')).toBe(true);
     expect(userHasScope(user, 'b')).toBe(true);
@@ -63,15 +58,15 @@ describe('userHasScope', () => {
   });
 
   test('ignores non-array or non-string scopes fields safely', () => {
-    const user = createUser({
-      roles: [{ role: { scopes: null } }, { role: { scopes: [{}] } }, roleWithScopes(['ok'])],
-    });
+    const user = createUser({ custom_roles: [roleWithScopes(['ok'])] });
+    // a stored role whose scopes field is not an array of strings
+    user.roles.unshift({ role: { scopes: null } } as any, { role: { scopes: [{}] } } as any);
     expect(userHasScope(user, 'ok')).toBe(true);
     expect(userHasScope(user, 'bad')).toBe(false);
   });
 
   test('returns false for site: scope when user has no site_roles', () => {
-    const user = createUser({ roles: [] });
+    const user = createUser({ custom_roles: [] });
     expect(userHasScope(user, 'site:read:mysite')).toBe(false);
   });
 
@@ -131,14 +126,14 @@ describe('userHasScope', () => {
 describe('userHasScopes', () => {
   test('returns true when all requested scopes are satisfied', () => {
     const user = createUser({
-      roles: [roleWithScopes(['x', 'y'])],
+      custom_roles: [roleWithScopes(['x', 'y'])],
       site_roles: [siteRole('mysite', SiteRole.PUBLIC)],
     });
     expect(userHasScopes(user, ['x', `${site.read}:mysite`])).toBe(true);
   });
 
   test('returns false when any requested scope is not satisfied', () => {
-    const user = createUser({ roles: [roleWithScopes(['x'])] });
+    const user = createUser({ custom_roles: [roleWithScopes(['x'])] });
     expect(userHasScopes(user, ['x', 'y'])).toBe(false);
   });
 
@@ -177,13 +172,13 @@ describe('userCanSubmitToSite', () => {
 
   test("a site that isn't external ignores an extension's submit scope", () => {
     const restricted = { ...neuroLetters, name: 'test-site', restricted: true };
-    const featureUser = createUser({ roles: [roleWithScopes(['ext:test-ext:feature'])] });
+    const featureUser = createUser({ custom_roles: [roleWithScopes(['ext:test-ext:feature'])] });
     expect(userCanSubmitToSite(featureUser, restricted, [testExtension])).toBe(false);
     expect(userCanSubmitToSite(createUser(), { ...restricted, restricted: false }, [])).toBe(true);
   });
 
   test("an external site needs its extension's submit scope, even when it is public", () => {
-    const featureUser = createUser({ roles: [roleWithScopes(['ext:test-ext:feature'])] });
+    const featureUser = createUser({ custom_roles: [roleWithScopes(['ext:test-ext:feature'])] });
     expect(userCanSubmitToSite(featureUser, testSite, [testExtension])).toBe(true);
     expect(userCanSubmitToSite(createUser(), testSite, [testExtension])).toBe(false);
   });
@@ -195,7 +190,7 @@ describe('userCanSubmitToSite', () => {
   });
 
   test('an external site whose extension names no submit scope is closed to everyone', () => {
-    const featureUser = createUser({ roles: [roleWithScopes(['ext:test-ext:feature'])] });
+    const featureUser = createUser({ custom_roles: [roleWithScopes(['ext:test-ext:feature'])] });
     const ungated = { getOperatedSites: () => ['test-site'] };
     expect(userCanSubmitToSite(featureUser, testSite, [ungated])).toBe(false);
     expect(userCanSubmitToSite(featureUser, testSite, [])).toBe(false);
@@ -206,7 +201,7 @@ describe('system:* scopes only come from the ADMIN and SYSTEM_SERVICE system rol
   test('a custom role carrying system:admin does not make the user a system admin', () => {
     const user = createUser({
       system_role: SystemRole.USER,
-      roles: [roleWithScopes([system.admin, 'app:platform:admin'])],
+      custom_roles: [roleWithScopes([system.admin, 'app:platform:admin'])],
     });
     expect(userHasScope(user, system.admin)).toBe(false);
     expect(userHasScope(user, 'anything')).toBe(false);

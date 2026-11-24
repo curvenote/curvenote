@@ -23,7 +23,7 @@ export type DoiFailureReason = {
 
 const UNSUCCESSFUL = 'Registration unsuccessful';
 const NEEDS_ATTENTION = 'Registration needs attention';
-const CROSSREF_STATUS = 'https://status.crossref.org/';
+export const CROSSREF_STATUS = 'https://status.crossref.org/';
 const SUPPORT_PROMPT = 'What happened when you registered the DOI?';
 
 function support(text: string, title: string): SummarySupport {

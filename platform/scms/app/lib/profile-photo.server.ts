@@ -12,51 +12,70 @@ import {
   type Context,
   type SecureContext,
 } from '@curvenote/scms-server';
+import type { ImageFraming } from '@curvenote/image-editor';
 import {
+  PHOTO_ORIGINAL_UPLOAD,
   PHOTO_UPLOAD,
   imageTypeOf,
   isProfilePath,
+  profileOriginalPath,
   profilePhotoPath,
   userProfilePrefix,
 } from './profile-photo';
+import { ORIGINAL_SIZE, optimizePhoto } from './profile-photo-image.server';
 
 /**
  * The profile photo is stored in the private bucket at a path the server picks
- * (`profile-photo.ts`), and recorded on the user as `User.data.profile.photo`.
+ * (`profile-photo.ts`), and recorded on the user as `User.data.profile.photo`. The image it was
+ * framed from is kept beside it, to reframe it later: `photoOriginal`, with `photoFraming`.
+ * Photos saved before originals were kept have neither.
  */
-type ProfileData = { profile?: { photo?: string } };
+type Profile = { photo?: string; photoOriginal?: string; photoFraming?: ImageFraming };
+type ProfileData = { profile?: Profile };
 
 /** The photo's path from a user's `data`, if they have one. */
 export function photoPathOf(userData: unknown) {
   return ((userData ?? {}) as ProfileData).profile?.photo;
 }
 
-async function dbGetPhotoPath(userId: string) {
+async function dbGetProfile(userId: string) {
   const prisma = await getPrismaClient();
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { data: true } });
-  return photoPathOf(user?.data);
+  return ((user?.data ?? {}) as ProfileData).profile ?? {};
 }
 
 /**
- * Records the photo's path on the user, or removes it with `null`, keeping the rest of `data`,
- * and gives back the path it replaced. The user's row is locked while `data` is read and
- * written, so a write to another key (a sign-up step, another tab) or a second upload can't be
- * lost in between, and each caller deletes only the photo it replaced.
+ * Records the photo on the user, or removes it with `null`, keeping the rest of `data`, and
+ * gives back the paths it replaced. A photo saved without an `original` was reframed from the
+ * one already kept, which stays; its framing is kept only while there's an original to frame.
+ * The user's row is locked while `data` is read and written, so a write to another key (a
+ * sign-up step, another tab) or a second upload can't be lost in between, and each caller
+ * deletes only the files it replaced.
  */
-async function dbSetPhotoPath(userId: string, path: string | null) {
+async function dbSetPhoto(
+  userId: string,
+  next: { photo: string; original?: string; framing?: ImageFraming } | null,
+) {
   const prisma = await getPrismaClient();
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
     const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { data: true } });
     const current = (user.data ?? {}) as Record<string, any> & ProfileData;
-    const previous = current.profile?.photo;
-    const profile = { ...current.profile };
-    if (path) profile.photo = path;
-    else delete profile.photo;
+    const previous = { photo: current.profile?.photo, original: current.profile?.photoOriginal };
+    const profile: Profile = { ...current.profile };
+    delete profile.photo;
+    delete profile.photoFraming;
+    if (!next || next.original) delete profile.photoOriginal;
+    if (next) {
+      profile.photo = next.photo;
+      if (next.original) profile.photoOriginal = next.original;
+      if (profile.photoOriginal && next.framing) profile.photoFraming = next.framing;
+    }
     await tx.user.update({
       where: { id: userId },
       data: {
-        data: { ...current, profile },
+        // Plain JSON: Prisma's JSON type doesn't take an interface.
+        data: { ...current, profile: profile as Record<string, any> },
         date_modified: new Date().toISOString(),
       },
     });
@@ -79,7 +98,22 @@ const signed = new Map<string, { url: string; until: number }>();
  * the path when the caller has it (the signed-in user's `data`), to skip reading the user.
  */
 export async function profilePhotoUrl(ctx: Context, userId: string, knownPath?: string | null) {
-  const path = knownPath === undefined ? await dbGetPhotoPath(userId) : knownPath;
+  const path = knownPath === undefined ? (await dbGetProfile(userId)).photo : knownPath;
+  return signedProfileUrl(ctx, userId, path);
+}
+
+/**
+ * The image the user's photo was framed from, and how, for the editor to reframe it: null
+ * when they have no photo, or one saved before originals were kept.
+ */
+export async function profilePhotoOriginal(ctx: Context, userId: string) {
+  const { photo, photoOriginal, photoFraming } = await dbGetProfile(userId);
+  if (!photo) return null;
+  const src = await signedProfileUrl(ctx, userId, photoOriginal);
+  return src ? { src, framing: photoFraming ?? null } : null;
+}
+
+async function signedProfileUrl(ctx: Context, userId: string, path: string | undefined | null) {
   if (!path || !isProfilePath(path, userId)) return undefined;
   const cached = signed.get(path);
   if (cached && cached.until > Date.now()) return cached.url;
@@ -113,61 +147,109 @@ async function deletePhoto(ctx: Context, path: string | undefined, userId: strin
   await new File(backend, path, KnownBuckets.prv).delete();
 }
 
+const StagedFile = z.object({ md5: z.string().regex(/^[a-f0-9]{32}$/i), content_type: z.string() });
+
 const CompletePhotoSchema = zfd.formData({
   // The one image the user staged for this slot.
-  completedFiles: zfd.json(
+  completedFiles: zfd.json(z.array(StagedFile).length(1)),
+  // The image it was framed from, staged in the original's slot, when a new one was chosen.
+  original: zfd.json(StagedFile.optional()),
+  // How it was framed (`ImageFraming`), kept with the original.
+  framing: zfd.json(
     z
-      .array(z.object({ md5: z.string().regex(/^[a-f0-9]{32}$/i), content_type: z.string() }))
-      .length(1),
+      .object({
+        zoom: z.number().min(0.1).max(10),
+        x: z.number().min(-10).max(10),
+        y: z.number().min(-10).max(10),
+        background: z
+          .string()
+          .regex(/^#[0-9a-f]{6}$/i)
+          .nullable(),
+      })
+      .optional(),
   ),
 });
+
+/**
+ * A file the signed-in user staged, checked and re-encoded for storing: its size against the
+ * slot's limit, and its type from its first bytes, which have to agree with what the browser
+ * declared. A string is the problem, to answer with.
+ */
+async function readStaged(
+  ctx: SecureContext,
+  backend: StorageBackend,
+  image: z.infer<typeof StagedFile>,
+  config: typeof PHOTO_UPLOAD,
+  size?: number,
+): Promise<Buffer | string> {
+  // Staged files are kept per user: only the signed-in user's own can be taken.
+  const staged = new File(backend, `${ctx.user.id}/${image.md5}`, KnownBuckets.hashstore);
+  if (!(await staged.exists())) return 'The photo wasn’t uploaded';
+  const { contentType, size: fileSize } = await staged.metadata();
+  if (config.maxSize && fileSize > config.maxSize) return 'That photo is too large';
+  const bytes = await staged.download();
+  if (imageTypeOf(bytes) !== contentType || !config.mimeTypes?.includes(contentType)) {
+    return 'A photo has to be a WebP, PNG or JPEG image';
+  }
+  try {
+    return await optimizePhoto(bytes, size);
+  } catch (error) {
+    console.warn('[profile-photo] the photo couldn’t be read', { userId: ctx.user.id, error });
+    return 'That photo couldn’t be read';
+  }
+}
 
 function badRequest(message: string) {
   return data({ error: { type: 'general' as const, message } }, { status: 400 });
 }
 
 /**
- * The upload's last step: the image the signed-in user staged becomes their photo. Its size is
- * checked on the stored file, and its type from its first bytes, not from what the browser said.
- * The previous photo is deleted. Gives back the new photo's address for the editor to show.
+ * The upload's last step: the image the signed-in user staged becomes their photo, and, when a
+ * new one was chosen, the image it was framed from is kept beside it with its framing, to
+ * reframe it later. Each is checked (`readStaged`) and stored re-encoded as WebP
+ * (`optimizePhoto`), not as uploaded: the photo at most 256 px, the original 2048 px. The files
+ * they replace are deleted. Gives back the new photo's address for the editor to show.
  */
 export async function actionCompletePhotoUpload(ctx: SecureContext, formData: FormData) {
   return withValidFormData(
     CompletePhotoSchema,
     formData,
-    async ({ completedFiles: [image] }) => {
+    async ({ completedFiles: [image], original, framing }) => {
       const backend = new StorageBackend(ctx, [KnownBuckets.hashstore, KnownBuckets.prv]);
-      // Staged files are kept per user: only the signed-in user's own can be taken.
-      const staged = new File(backend, `${ctx.user.id}/${image.md5}`, KnownBuckets.hashstore);
-      if (!(await staged.exists())) return badRequest('The photo wasn’t uploaded');
-      const { contentType, size } = await staged.metadata();
-      if (PHOTO_UPLOAD.maxSize && size > PHOTO_UPLOAD.maxSize) {
-        return badRequest('That photo is too large');
-      }
-      // The stored type is what the browser declared: the bytes have to agree with it.
-      const actualType = imageTypeOf(await staged.download());
-      const path = profilePhotoPath(ctx.user.id, image.md5, contentType);
-      if (!path || actualType !== contentType || !PHOTO_UPLOAD.mimeTypes?.includes(contentType)) {
-        return badRequest('A photo has to be a WebP, PNG or JPEG image');
-      }
-      let previous: string | undefined;
+      const photo = await readStaged(ctx, backend, image, PHOTO_UPLOAD);
+      if (typeof photo === 'string') return badRequest(photo);
+      const kept = original
+        ? await readStaged(ctx, backend, original, PHOTO_ORIGINAL_UPLOAD, ORIGINAL_SIZE)
+        : undefined;
+      if (typeof kept === 'string') return badRequest(kept);
+      // Each is stored as WebP, named for the image the user staged.
+      const path = profilePhotoPath(ctx.user.id, image.md5, 'image/webp')!;
+      const originalPath = original ? profileOriginalPath(ctx.user.id, original.md5) : undefined;
+      let previous: { photo?: string; original?: string };
       try {
-        await staged.copy(path, KnownBuckets.prv);
-        previous = await dbSetPhotoPath(ctx.user.id, path);
+        await backend.provider.writeBuffer(KnownBuckets.prv, path, photo, 'image/webp');
+        if (kept && originalPath) {
+          await backend.provider.writeBuffer(KnownBuckets.prv, originalPath, kept, 'image/webp');
+        }
+        previous = await dbSetPhoto(ctx.user.id, { photo: path, original: originalPath, framing });
       } catch (error) {
         console.warn('[profile-photo] storing the photo failed', { userId: ctx.user.id, error });
         return badRequest('The photo couldn’t be stored');
       }
-      if (previous !== path) await deletePhoto(ctx, previous, ctx.user.id);
+      if (previous.photo !== path) await deletePhoto(ctx, previous.photo, ctx.user.id);
+      if (originalPath && previous.original !== originalPath) {
+        await deletePhoto(ctx, previous.original, ctx.user.id);
+      }
       return { ok: true as const, url: await profilePhotoUrl(ctx, ctx.user.id) };
     },
     { errorFields: { type: 'general' } },
   );
 }
 
-/** Removes the photo: from the user, then from storage. */
+/** Removes the photo and its original: from the user, then from storage. */
 export async function actionRemovePhoto(ctx: SecureContext) {
-  const previous = await dbSetPhotoPath(ctx.user.id, null);
-  await deletePhoto(ctx, previous, ctx.user.id);
+  const previous = await dbSetPhoto(ctx.user.id, null);
+  await deletePhoto(ctx, previous.photo, ctx.user.id);
+  await deletePhoto(ctx, previous.original, ctx.user.id);
   return { ok: true as const };
 }

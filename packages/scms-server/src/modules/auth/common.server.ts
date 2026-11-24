@@ -9,6 +9,7 @@ import { $sendSlackNotification, SlackEventType } from '../../backend/services/s
 import { sessionStorageFactory } from '../../session.server.js';
 import { getServerFirestore } from '../database/firebase/firebase.server.js';
 import { randomBytes } from 'node:crypto';
+import { safeReturnTo } from './return-to.js';
 
 /**
  * Error thrown when an Editor user already exists.
@@ -114,19 +115,15 @@ export async function dbDeletePendingUser(userId: string): Promise<void> {
 export async function dbUpsertPendingLinkedAccount(userId: string, provider: string) {
   const prisma = await getPrismaClient();
   const timestamp = formatDate();
-  return prisma.userLinkedAccount.upsert({
-    where: {
-      uniqueProviderUserId: {
-        user_id: userId,
-        provider,
-      },
-    },
-    update: {
-      date_modified: timestamp,
-      date_linked: null,
-      pending: true,
-    },
-    create: {
+  const existing = await dbFindProviderLinkedAccount(userId, provider);
+  if (existing) {
+    return prisma.userLinkedAccount.update({
+      where: { id: existing.id },
+      data: { date_modified: timestamp, date_linked: null, pending: true },
+    });
+  }
+  return prisma.userLinkedAccount.create({
+    data: {
       id: uuidv7(),
       date_created: timestamp,
       date_modified: timestamp,
@@ -135,6 +132,19 @@ export async function dbUpsertPendingLinkedAccount(userId: string, provider: str
       provider,
       pending: true,
     },
+  });
+}
+
+/**
+ * The user's linked account for a provider other than email. Writes look it up first rather than
+ * upserting: `uniqueProviderUserId` is a partial unique index (every provider but email), and
+ * Postgres can't match an upsert's `ON CONFLICT` to it.
+ */
+async function dbFindProviderLinkedAccount(userId: string, provider: string) {
+  const prisma = await getPrismaClient();
+  return prisma.userLinkedAccount.findUnique({
+    where: { uniqueProviderUserId: { user_id: userId, provider } },
+    select: { id: true },
   });
 }
 
@@ -403,18 +413,16 @@ export async function dbUpsertLinkedUserLinkedAccount(
   const prisma = await getPrismaClient();
   const timestamp = formatDate();
 
-  return prisma.userLinkedAccount.upsert({
-    where: {
-      uniqueProviderUserId: {
-        provider,
-        user_id: userId,
-      },
-    },
-    update: {
-      profile: data.profile, // Update the profile when the record exists
-      date_modified: timestamp,
-    },
-    create: {
+  const existing = await dbFindProviderLinkedAccount(userId, provider);
+  if (existing) {
+    return prisma.userLinkedAccount.update({
+      where: { id: existing.id },
+      // Update the profile when the record exists.
+      data: { profile: data.profile, date_modified: timestamp },
+    });
+  }
+  return prisma.userLinkedAccount.create({
+    data: {
       id: uuidv7(),
       pending: false,
       date_created: timestamp,
@@ -479,6 +487,53 @@ export async function dbUpdateUser(userId: string, data: { primaryProvider: stri
     },
     data: { ...data, date_modified: new Date().toISOString() },
   });
+}
+
+/**
+ * The session user with the user's current session version and the time they signed in, for
+ * `session.set('user', ...)`. Every sign-in goes through this, or a session started after a "sign
+ * out everywhere" would be refused straight away.
+ */
+export async function withSessionVersion<T extends AuthenticatedUser>(user: T): Promise<T> {
+  const prisma = await getPrismaClient();
+  const dbUser = await prisma.user.findUnique({
+    where: { id: user.userId },
+    select: { session_version: true },
+  });
+  return {
+    ...user,
+    sessionVersion: dbUser?.session_version ?? 0,
+    signedInAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Sign a user out everywhere: every session cookie they hold stops working on its next request.
+ *
+ * @returns The new session version, for re-stamping the session that asked for it
+ */
+export async function dbBumpSessionVersion(userId: string): Promise<number> {
+  const prisma = await getPrismaClient();
+  const { session_version } = await prisma.user.update({
+    where: { id: userId },
+    data: { session_version: { increment: 1 }, date_modified: formatDate() },
+    select: { session_version: true },
+  });
+  return session_version;
+}
+
+/**
+ * Signs out every other session this user has, and keeps the one that asked: returns the
+ * Set-Cookie header that re-stamps it with the new session version. For a change to how the user
+ * signs in.
+ */
+export async function signOutOtherSessions(request: Request, userId: string) {
+  const sessionVersion = await dbBumpSessionVersion(userId);
+  const storage = await sessionStorageFactory();
+  const session = await storage.getSession(request.headers.get('Cookie'));
+  const user = session.get('user');
+  if (user) session.set('user', { ...user, sessionVersion });
+  return { 'Set-Cookie': await storage.commitSession(session) };
 }
 
 /**
@@ -848,7 +903,7 @@ export async function handleAuthWithReturnTo(
 
   // Store returnTo URL from query string if provided
   const url = new URL(request.url);
-  const returnTo = url.searchParams.get('returnTo');
+  const returnTo = safeReturnTo(url.searchParams.get('returnTo'));
 
   if (returnTo) {
     session.set('returnTo', returnTo);
@@ -895,10 +950,10 @@ export async function getReturnToUrl(
   headers: Headers,
 ): Promise<string | null> {
   const returnTo = session.get('returnTo');
-  if (returnTo && typeof returnTo === 'string') {
+  if (returnTo) {
     session.unset('returnTo');
     headers.append('Set-Cookie', await sessionStorage.commitSession(session));
-    return returnTo;
+    return safeReturnTo(returnTo);
   }
   return null;
 }

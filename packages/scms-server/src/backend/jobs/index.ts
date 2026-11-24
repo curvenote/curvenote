@@ -11,6 +11,7 @@ export * from './enqueue/promoteScheduledJobs.server.js';
 export * from './enqueue/pgmq/index.js';
 export * from './run/processJobMessage.server.js';
 export * from './run/runHandler.server.js';
+export * from './run/transientJobError.server.js';
 export * from './run/onJobTerminal.server.js';
 export * from './run/handleTransportFailure.server.js';
 export { lastJobMessage } from './run/jobMessages.server.js';
@@ -23,3 +24,6 @@ export {
   type PubSubMessageArgs,
   type DevLocalPush,
 } from './pubsub.server.js';
+export * from './profiles/index.js';
+export * from './tokenExchange/index.js';
+export * from './reaper/index.js';

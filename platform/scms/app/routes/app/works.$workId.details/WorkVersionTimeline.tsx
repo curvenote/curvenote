@@ -33,8 +33,14 @@ import type { LinkedJobsByWorkVersionId } from './types';
 import { VersionCreatedTimelineItem } from './timeline/VersionCreatedTimelineItem';
 import { SubmissionTimelineItem } from './timeline/SubmissionTimelineItem';
 import { WebVersionCreatedTimelineItem } from './timeline/WebVersionCreatedTimelineItem';
+import { WorkRelationTimelineItem } from './timeline/WorkRelationTimelineItem';
+import type { WorkRelationTimelineRow } from '../works.$workId/relations.server';
 import { compareTimelineEntries } from './timelineEntrySort';
-import { groupActivitiesByWorkVersion, isArchiveActivity } from './timelineActivities';
+import {
+  groupActivitiesByWorkVersion,
+  groupRelationsByWorkVersion,
+  isArchiveActivity,
+} from './timelineActivities';
 
 type SubmissionVersionRow = WorkVersionForDetailsClient['submissionVersions'][number];
 
@@ -63,6 +69,12 @@ type TimelineEntry =
       date: string;
       key: string;
       activity: WorkActivityRow;
+    }
+  | {
+      kind: 'relation';
+      date: string;
+      key: string;
+      relation: WorkRelationTimelineRow;
     }
   | {
       kind: 'check-service-run';
@@ -113,6 +125,7 @@ function getSortedSectionEntries(
   version: WorkVersionForDetailsClient,
   submissionVersionsToShow: SubmissionVersionRow[],
   activitiesForVersion: WorkActivityRow[],
+  relationsForVersion: WorkRelationTimelineRow[],
   checkRunsForVersion: CheckServiceRunRow[],
   registeredTimelineItems: RegisteredExtensionTimelineItem[],
   extensionTimelineDescriptors: ExtensionTimelineItemDescriptor[],
@@ -178,6 +191,12 @@ function getSortedSectionEntries(
       key: `activity-${a.id}`,
       activity: a,
     })),
+    ...relationsForVersion.map((relation) => ({
+      kind: 'relation' as const,
+      date: relation.date_created,
+      key: `relation-${relation.id}`,
+      relation,
+    })),
     ...checkRunsForVersion.map((run) => ({
       kind: 'check-service-run' as const,
       date: run.date_created,
@@ -216,6 +235,11 @@ type WorkVersionTimelineProps = {
    * work-level ones (no version) under the version that was latest when they happened.
    */
   activities: WorkActivityRow[];
+  /**
+   * Relations to other works, read from this work's end. Shown under the version recorded on the
+   * edge for this work, or the version latest when the edge was made.
+   */
+  relations: WorkRelationTimelineRow[];
   /** Check service runs grouped by work_version_id (for timeline check items). */
   checkServiceRunsByWorkVersionId: Record<string, CheckServiceRunRow[]>;
   /** Resolved check services from extensions (run.kind maps to service.id). */
@@ -254,6 +278,7 @@ function WorkVersionTimelineInner({
   hasArchiveFeature = false,
   linkedJobsByWorkVersionId,
   activities,
+  relations,
   checkServiceRunsByWorkVersionId,
   checkServices,
   registeredTimelineItems,
@@ -286,6 +311,11 @@ function WorkVersionTimelineInner({
     [activities, versions, hasArchiveFeature],
   );
 
+  const relationsByVersionId = useMemo(
+    () => groupRelationsByWorkVersion(relations, versions),
+    [relations, versions],
+  );
+
   // Show all versions; draft versions display only their activities (and submissions), not the "Version created" row
   return (
     <Timeline
@@ -314,6 +344,7 @@ function WorkVersionTimelineInner({
           v,
           submissionVersionsToShow,
           activitiesForVersion,
+          relationsByVersionId[v.id] ?? [],
           checkRunsForVersion,
           registeredTimelineItems,
           extensionTimelineDescriptors,
@@ -369,6 +400,9 @@ function WorkVersionTimelineInner({
                     submissionVersion={entry.submissionVersion}
                   />
                 );
+              }
+              if (entry.kind === 'relation') {
+                return <WorkRelationTimelineItem key={entry.key} relation={entry.relation} />;
               }
               if (entry.kind === 'check-service-run') {
                 const service = checkServiceById[entry.run.kind] ?? null;

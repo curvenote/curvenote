@@ -1,107 +1,86 @@
-import { getPrismaClient, cdnWorkVersionSelect } from '@curvenote/scms-server';
-import type { WorkRole } from '@curvenote/scms-db';
-import { isUnfinishedVersionStatus } from '@curvenote/scms-core';
+import { getPrismaClient, cdnWorkVersionSelect, dbListDraftWorkIds } from '@curvenote/scms-server';
+import type { Prisma } from '@curvenote/scms-db';
 
-/**
- * Fetches works that are excluded from the main My Works listing (draft works):
- * 1. Works where every work version has draft = true (single or multiple versions, all draft)
- * 2. Works with a single work version and a single submission that has only unfinished
- *    (DRAFT or INCOMPLETE) submission versions
- *
- * Inverse of the logic in works._index. Submissions are returned with all versions (including
- * unfinished ones)
- * so the UI can show draft submission state.
- */
-export async function dbGetDraftWorks(userId: string) {
-  const prisma = await getPrismaClient();
-  const works = await prisma.work.findMany({
-    where: {
-      work_users: {
-        some: {
-          user_id: userId,
-        },
-      },
-    },
+/** Draft works per batch on the Drafts page; "Load more" fetches the next batch. */
+export const DRAFT_WORKS_PAGE_SIZE = 25;
+
+const draftWorkInclude = {
+  submissions: {
     include: {
-      work_users: {
-        where: {
-          user_id: userId,
-        },
-        select: {
-          role: true,
-        },
-      },
-      submissions: {
+      site: true,
+      slugs: true,
+      collection: true,
+      activity: {
         include: {
-          site: true,
-          slugs: true,
-          collection: true,
-          activity: {
-            include: {
-              activity_by: true,
-            },
-            orderBy: {
-              date_created: 'desc',
-            },
-            take: 1,
-          },
-          versions: {
-            include: {
-              submission: {
-                include: {
-                  site: true,
-                  collection: true,
-                },
-              },
-              work_version: { select: cdnWorkVersionSelect },
-            },
-            orderBy: {
-              date_created: 'desc',
-            },
-          },
+          activity_by: true,
         },
+        orderBy: {
+          date_created: 'desc',
+        },
+        take: 1,
       },
       versions: {
+        include: {
+          submission: {
+            include: {
+              site: true,
+              collection: true,
+            },
+          },
+          work_version: { select: cdnWorkVersionSelect },
+        },
         orderBy: {
           date_created: 'desc',
         },
       },
     },
+  },
+  versions: {
     orderBy: {
       date_created: 'desc',
     },
-    take: 100,
-  });
+  },
+} satisfies Prisma.WorkInclude;
 
-  return works
-    .map((work) => {
-      const rawSubmissionCount = work.submissions.length;
-      const allVersionsAreDraft = work.versions.length > 0 && work.versions.every((v) => v.draft);
-      const singleVersionSingleDraftSubmission =
-        work.versions.length === 1 &&
-        rawSubmissionCount === 1 &&
-        (work.submissions[0]?.versions ?? []).every((v) => isUnfinishedVersionStatus(v.status));
+type DraftWorkDBO = Prisma.WorkGetPayload<{ include: typeof draftWorkInclude }>;
 
-      const includeInDrafts = allVersionsAreDraft || singleVersionSingleDraftSubmission;
-      if (!includeInDrafts) return null;
+function toDraftWork(work: DraftWorkDBO) {
+  const allVersionsAreDraft = work.versions.every((v) => v.draft);
 
-      const userRoles = work.work_users.map((wu) => wu.role);
-      let userRole: WorkRole | 'ORPHANED' = 'ORPHANED';
-      if (userRoles.includes('OWNER')) userRole = 'OWNER';
-      else if (userRoles.includes('CONTRIBUTOR')) userRole = 'CONTRIBUTOR';
-      else if (userRoles.includes('VIEWER')) userRole = 'VIEWER';
+  const draftKind = allVersionsAreDraft
+    ? ('work_version_draft' as const)
+    : ('submission_draft' as const);
 
-      const draftKind = allVersionsAreDraft
-        ? ('work_version_draft' as const)
-        : ('submission_draft' as const);
-
-      return {
-        ...work,
-        userRole,
-        draftKind,
-      };
-    })
-    .filter((w): w is NonNullable<typeof w> => w !== null);
+  return {
+    ...work,
+    draftKind,
+  };
 }
 
-export type DraftWorkItem = Awaited<ReturnType<typeof dbGetDraftWorks>>[number];
+/**
+ * One batch of the works the Drafts page lists, newest first: the works My Works hides
+ * (`draftWorkSql` in `@curvenote/scms-server` is the rule for both pages). `skip` is how many the
+ * page already shows. Submissions are returned with all versions (including unfinished ones) so the
+ * UI can show draft submission state.
+ */
+export async function dbGetDraftWorks(
+  userId: string,
+  { skip = 0, take = DRAFT_WORKS_PAGE_SIZE }: { skip?: number; take?: number } = {},
+) {
+  const ids = await dbListDraftWorkIds(userId, { skip, take: take + 1 });
+  const hasMore = ids.length > take;
+  const pageIds = ids.slice(0, take);
+  const prisma = await getPrismaClient();
+  const works = await prisma.work.findMany({
+    where: { id: { in: pageIds } },
+    include: draftWorkInclude,
+  });
+  const byId = new Map(works.map((work) => [work.id, work]));
+  const items = pageIds.flatMap((id) => {
+    const work = byId.get(id);
+    return work ? [toDraftWork(work)] : [];
+  });
+  return { items, nextSkip: hasMore ? skip + take : undefined };
+}
+
+export type DraftWorkItem = ReturnType<typeof toDraftWork>;

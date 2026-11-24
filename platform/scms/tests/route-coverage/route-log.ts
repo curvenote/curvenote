@@ -12,6 +12,12 @@ export type RouteRequest = {
   url: string;
   /** The form's intent field, for a request that sent one. */
   intent?: string;
+  /**
+   * The response's status and redirect, where the source knows them. An intent or a query param
+   * counts as covered only for a request the route didn't refuse.
+   */
+  status?: number;
+  location?: string;
 };
 
 export function logRouteRequest(request: RouteRequest) {

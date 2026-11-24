@@ -14,7 +14,8 @@ export type DesignOptions = {
   // frontmatter_layout?: 'article' | 'blog';
   hide_outline?: boolean;
   // hide_top_nav?: boolean;
-  // hide_toc?: boolean;
+  /** Hide the table of contents sidebar: the page uses the `article` layout, whatever `layout` says */
+  hide_toc?: boolean;
   hide_footer_links?: boolean;
   /** Whether to hide the title block, 'hero' will hide the title block if the content includes a hero section */
   hide_title_block?: boolean | 'hero';

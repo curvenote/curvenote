@@ -1,5 +1,42 @@
 # @curvenote/scms-core
 
+## 0.37.0
+
+### Minor Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - SCMS can sign people in with a six-digit code or link sent by email, behind the new `auth.email` config; Settings › Linked accounts turns it on after confirming an address. Sessions now carry a revocable `User.session_version`, and every provider's `returnTo` must be a same-site path. Adds the `EmailSignIn` table and the email sign-in template for the code and link.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - SCMS can verify users' email addresses with a code: a `verify-email` signup step, and Confirm in Settings › My Account. An `email` linked account is pending until its address is verified, and the verified one is the user's new `User.primary_email`. Signed-in users aren't asked to verify: they confirm an address in My Account when they choose to. My Account shows the address as Confirmed or Not confirmed, and Confirm sends a code and checks it on the server.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Compute hubs are now records in the database. System admins register BinderHubs and JupyterHubs in System > Compute Hubs, check their health from SCMS, and add each hub to the sites that may use it; a hub can only be removed from the registry once it is on no site. Sites get a Compute page (`/app/sites/<site>/compute`). Its table lists the hubs on the site, each with its description, URL, what uses it and its health; site admins choose which of them the site and each submission kind use, and change the `jupyter` settings for the whole site or for one kind. A site with no hub has no compute: unless its theme config names a server, the site API sends it with no `jupyter` settings, so themes don't fall back to mybinder.org. The site API patches the chosen hubs into `theme_config.jupyter` (`binderUrlOverride` or `dedicatedHub`), so what themes read is unchanged; a site that hasn't saved Site > Compute keeps the server in its theme config until it does. Compute comes with a site's plan: a system admin switches it on with Enable Compute in Site > Advanced. Until then, the Compute page tells site admins that compute isn't in their plan and opens the support dialog, with a message ready, to ask for it. Two new site scopes, `site:compute:read` and `site:compute:update`, go to site admins, and saves and hub changes are recorded on the activity log.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - System and Platform pages with several views list them in a menu of their own instead of tabs on the page, with a row back to System Settings or Platform: System › Roles (Custom Roles, System Roles), Jobs (Jobs, Queues), Cron (Cron jobs, Config), Design (Core and each extension's designs), and Platform › Extensions (each extension and External Sites). The views stay on the same addresses, picked by `?tab=`, so links such as `/app/system/jobs?tab=queues` still work. `@curvenote/scms-core` adds `PageViewsLayout`, `usePageView` and `REPLACES_SECTION_MENU` for pages like these, and menu items take `active` for when the address alone can't tell.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - A work has a Files page, between Work Details and Checks, listing what any of its versions holds: its Curvenote web package, which opens to list the package's pages and the files it exports, and the files uploaded with it, with their slot and size. A version menu picks the version. On Work Details, a stack of icons above the timeline shows which kinds of content the latest version holds (web package, PDF, Word, image, video, spreadsheet, notebook, zip, other); each says how many files of its kind there are, and the stack links to Files.
+
+  `VersionMenu` moves into `@curvenote/scms-core`, and the submission view's version menu is built on it. `hasMystCdnPackage` is renamed `workContainsMyst`, and the Work Details icons, the Files page and the package contents route all use it to decide whether a version has a web package.
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - My Works lists a work again once you start a submission for it: a DRAFT submission version no longer hides the work. A work with one work version and one submission whose versions are all INCOMPLETE stays hidden, and the Drafts page lists exactly the works My Works hides, so the two pages never show the same work.
+
+  My Works is paginated on the server, with search (title, authors or DOI), a site filter and a sort (by created or modified date, newest or oldest first) in the URL, like the submissions listing; it used to load only the 50 newest works. The Drafts page loads 25 draft works at a time, with Load more. Both pages' rules are SQL in `@curvenote/scms-server` (`draftWorkSql`, `dbListMyWorkIds`, `dbListDraftWorkIds`).
+
+  `ui.ListingSortMenu` options take an optional `icon`, shown beside the option and on the button while it is chosen.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The SCMS jobs API now checks who may read, update, create and link each job, and previews and magic links only reach the submission and site they were created for.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - `isAnonUnholdableScope` (the ANON role never holds `site:` or `work:` scopes) moves to `@curvenote/scms-core`, so the System Roles editor and the server read one rule; `@curvenote/scms-server` still exports it.
+
+  System → Roles → System Roles edits every system role's scopes in one matrix: a scope per row, a role per column, groups collapsed and in alphabetical order. Each cell shows whether the role holds the scope and whether that matches its code default, and refuses what the save action refuses (`system:*` on a role other than ADMIN or SYSTEM_SERVICE, site and work scopes on ANON, and `machine:*`, `job:read` and `job:update` on any role). Strings on a role that no group lists appear under "Needs attention". Saving shows what each role gains and loses, and blocks a save that would take the lockout scopes off ADMIN. A save or reset made from an old copy of a role (someone changed the role after the page loaded) is refused with a 409, so it can't silently drop the other change. The comma-separated text field and the "Known scopes" chips are gone.
+
+- Updated dependencies:
+  - @curvenote/scms-db@0.37.0
+  - @curvenote/common@0.13.1
+  - @curvenote/app-shell@0.1.2
+  - @curvenote/check-definitions@0.19.2
+  - @curvenote/cdn@0.13.1
+
 ## 0.36.0
 
 ### Patch Changes

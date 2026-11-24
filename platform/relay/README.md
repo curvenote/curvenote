@@ -47,6 +47,8 @@ Configuration files live in **`platform/relay/`** and use [app-config](https://a
 
   Edit values to match your environment. Non-secret shape is illustrated in `.app-config.sample.yml`.
 
+  `notifyUrlAllowlist` is required: with none, the relay refuses every `notify_url`. Copy it from `.app-config.sample.yml`, which lists the local SCMS (`http://localhost:3031/v1/hooks/text-integrity/notify`), into your `.app-config.development.yml`.
+
 - **Vitest** sets `APP_CONFIG_ENV=test` and uses committed `.app-config.test.yml` / `.app-config.secrets.test.yml` (no local copy required).
 
 See **[docs/config.md](docs/config.md)** for configuration fields (`apiKey`, `instances`, `publicBaseUrl`, `webhookBaseUrl`, etc.).

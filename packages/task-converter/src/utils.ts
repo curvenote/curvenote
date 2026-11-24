@@ -8,14 +8,15 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { spawn } from 'node:child_process';
-import { dockerAwareFetch } from '@curvenote/scms-tasks';
+import { dockerAwareFetch, redactString } from '@curvenote/scms-tasks';
 import type { FileMetadataSectionItem } from './payload.js';
 
 export const DEFAULT_EXPORT_FILENAME = 'document.pdf';
 const FALLBACK_DOCX_BASENAME = 'input.docx';
 
 /**
- * Run a command, streaming stdout/stderr to the console with a [label] prefix.
+ * Run a command, streaming stdout/stderr to the console with a [label] prefix. Each line is
+ * redacted first (signed URLs, tokens), since build output can echo them.
  * Resolves on exit 0, rejects on non-zero exit (with message including stderr if captured).
  */
 export function runWithLogging(
@@ -29,7 +30,7 @@ export function runWithLogging(
       cwd: options.cwd,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    const prefix = (line: string) => (line ? `[${label}] ${line}` : '');
+    const prefix = (line: string) => (line ? `[${label}] ${redactString(line)}` : '');
     child.stdout?.on('data', (chunk: Buffer) => {
       const lines = chunk.toString().split('\n');
       for (const line of lines) console.log(prefix(line));

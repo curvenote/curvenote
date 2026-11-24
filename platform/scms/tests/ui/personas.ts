@@ -24,6 +24,16 @@ export const email = (persona: Persona) => LOCAL_USERS[PERSONAS[persona]].email;
 export const displayName = (persona: Persona) => LOCAL_USERS[PERSONAS[persona]].displayName;
 
 /**
+ * The email field of the email and password form on /login. With email sign-in on, the form
+ * that emails a code sits beside it with an `email` field of its own.
+ */
+export const passwordFormEmail = (page: Page) =>
+  page
+    .locator('form')
+    .filter({ has: page.locator('input[name=password]') })
+    .locator('input[name=email]');
+
+/**
  * Sign in with email and password through the Firebase Auth emulator. The form sits behind the
  * login page's link button (its text comes from the app-config: "Don't have a Google account?"
  * in the dev config), which does nothing until React hydrates. On a cold dev server the first
@@ -41,7 +51,7 @@ export async function signIn(page: Page, persona: Persona) {
       .click();
     await expect(password).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 90_000 });
-  await page.locator('input[name=email]').fill(email(persona));
+  await passwordFormEmail(page).fill(email(persona));
   await password.fill(localUserPassword(PERSONAS[persona]));
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
   await page.waitForURL((url) => !/^\/(login|auth)\b/.test(url.pathname), { timeout: 30_000 });

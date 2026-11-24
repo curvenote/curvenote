@@ -1,5 +1,6 @@
 import type { dbGetSubmission, WorkVersionWithSubmissionVersions } from './db.server';
 import type { LicenseDisplay, WorkVersionClientMetadata } from './metadata.server';
+import type { WorkVersionContentKindCount } from './contentKinds';
 
 export type SubmissionWithSiteAndCollection = NonNullable<
   Awaited<ReturnType<typeof dbGetSubmission>>
@@ -19,6 +20,8 @@ export type WorkVersionContentCardData = {
   /** Resolved DOI (version ?? work) for display */
   doi?: string | null;
   license: LicenseDisplay | null;
+  /** What the version holds (MyST package, PDF, Word, images…), one entry per kind. */
+  contentKinds: WorkVersionContentKindCount[];
 };
 
 export type SubmitToVenueSite = {

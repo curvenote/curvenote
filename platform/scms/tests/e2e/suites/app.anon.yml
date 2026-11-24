@@ -152,6 +152,56 @@ cases:
         status: 302
         location: /login
 
+      - title: My Account confirm email (Blocked)
+        url: /app/settings/account
+        form:
+          intent: verify-email-send
+          email: e2e-confirm@example.com
+        status: 302
+        location: /login
+
+      - title: My Account add an email address (Blocked)
+        url: /app/settings/account
+        form:
+          intent: email-add
+          email: e2e-addresses@example.com
+        status: 302
+        location: /login
+
+      - title: My Account make an address primary (Blocked)
+        url: /app/settings/account
+        form:
+          intent: email-make-primary
+          email: e2e-addresses@example.com
+        status: 302
+        location: /login
+
+      - title: My Account remove an address (Blocked)
+        url: /app/settings/account
+        form:
+          intent: email-remove
+          email: e2e-addresses@example.com
+        status: 302
+        location: /login
+
+      - title: My Account send a code to prove an address (Blocked)
+        url: /app/settings/account
+        form:
+          intent: email-prove-send
+          email: e2e-addresses@example.com
+          code: '000000'
+        status: 302
+        location: /login
+
+      - title: My Account prove an address (Blocked)
+        url: /app/settings/account
+        form:
+          intent: email-prove
+          email: e2e-addresses@example.com
+          code: '000000'
+        status: 302
+        location: /login
+
       - title: Linked Accounts unlink (Blocked)
         url: /app/settings/linked-accounts
         form:
@@ -180,6 +230,33 @@ cases:
           intent: photo.remove
         status: 302
         location: /login
+
+  # Email sign-in is off in the test config, so these routes don't exist here. Its flow is
+  # tested with email on in tests/integration/auth/email-sign-in.spec.ts.
+  - title: Email Sign-in Routes
+    cases:
+      - title: Email sign-in page (tested in integration/auth/email-sign-in)
+        skip: true
+        url: /auth/email
+        status: 302
+        location: /login
+
+      - title: Ask for a code, or sign in with one (tested in integration/auth/email-sign-in)
+        skip: true
+        url: /auth/email
+        method: POST
+        status: 200
+
+      - title: Sign-in link page (tested in integration/auth/email-sign-in)
+        skip: true
+        url: /auth/email/callback
+        status: 200
+
+      - title: Sign in with the link (tested in integration/auth/email-sign-in)
+        skip: true
+        url: /auth/email/callback
+        method: POST
+        status: 302
 
   # System Routes Group
   - title: System Administration Routes
@@ -291,6 +368,11 @@ cases:
         status: 302
         location: /login
 
+      - title: Work Files Endpoint
+        url: /app/works/does-not-exist/files
+        status: 302
+        location: /login
+
       - title: Work User Management Endpoint
         url: /app/works/does-not-exist/users
         status: 302
@@ -300,6 +382,21 @@ cases:
         url: /app/works/does-not-exist/site/science/submission/does-not-exist
         status: 302
         location: /login
+
+      - title: Works list action (get-drafts) sends the anonymous user to log in
+        url: /app/works?index
+        method: POST
+        form:
+          intent: get-drafts
+        status: 302
+        location: /login
+
+      - title: Work action (get-drafts-for-work) refuses the anonymous user
+        url: /app/works/does-not-exist
+        method: POST
+        form:
+          intent: get-drafts-for-work
+        status: 401
 
   # Form Submissions Group
   - title: Form Submission Routes
@@ -326,3 +423,87 @@ cases:
   # Negative Tests Group
   - title: Negative Tests
     cases:
+
+  - title: 'Intents and query params'
+    cases:
+      - title: Firebase sign-in page sends people to the login page
+        url: /auth/firebase
+        status: 302
+        location: /login
+      # The test config has no Firebase service account, so the server fails setting up Firebase
+      # before it reads the token. With one, a token it can't verify answers 401
+      # (scms-server modules/auth/firebase/register.server.ts).
+      - title: Firebase sign-in with a token, on a deployment with no Firebase service account
+        url: /auth/firebase?returnTo=/app/works
+        method: POST
+        fetcher: true
+        form:
+          idToken: not-a-jwt
+        status: 500
+      - title: Firebase sign-in with no token is unauthorized
+        url: /auth/firebase?returnTo=/app/works
+        method: POST
+        fetcher: true
+        status: 401
+      - title: Firebase callback sends a signed-out visitor to the auth error page
+        url: /auth/firebase/callback
+        status: 302
+        location: /auth-error?error=true&provider=firebase&status=401&message=No+user+found
+      - title: Logout clears the session and goes to the login page
+        url: /logout
+        method: POST
+        fetcher: true
+        status: 302
+        location: /login
+      - title: Set theme has no page
+        url: /resources/set-theme
+        status: 404
+      - title: Unsubscribe refuses a request with no token
+        url: /unsubscribe
+        method: POST
+        fetcher: true
+        form:
+          intent: unsubscribe
+        status: 400
+      - title: Unsubscribe refuses a token that doesn't verify
+        url: /unsubscribe?token=e2e-not-a-token
+        method: POST
+        fetcher: true
+        form:
+          intent: unsubscribe
+        status: 400
+      - title: Resubscribe refuses a token that doesn't verify
+        url: /unsubscribe?token=e2e-not-a-token
+        method: POST
+        fetcher: true
+        form:
+          intent: resubscribe
+        status: 400
+      - title: Unsubscribe refuses an unknown intent
+        url: /unsubscribe?token=e2e-not-a-token
+        method: POST
+        fetcher: true
+        form:
+          intent: nope
+        status: 400
+      - title: Landing page has no action
+        url: /?index
+        method: POST
+        fetcher: true
+        status: 405
+      - title: Unknown public path has no action
+        url: /x-unknown-path
+        method: POST
+        fetcher: true
+        status: 404
+      - title: Unknown app path sends people to the login page
+        url: /app/x-unknown-path
+        status: 302
+        location: /login
+      - title: Work action refuses an unknown intent before asking who is signed in
+        url: /app/works/e2e0dead-0000-4000-8000-000000000001
+        method: POST
+        fetcher: true
+        form:
+          intent: nope
+        status: 400

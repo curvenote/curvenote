@@ -41,6 +41,10 @@ export default defineConfig(async ({ mode }) => {
   // Load env file based on `mode` in the current working directory.
   // Set the third parameter to '' to load all env regardless of the `VITE_` prefix.
   const env = loadEnv(mode, process.cwd(), '');
+  // SCMS_TASK_CONVERTER_URL points the server at its own task converter.
+  if (env.SCMS_TASK_CONVERTER_URL && !process.env.SCMS_TASK_CONVERTER_URL) {
+    process.env.SCMS_TASK_CONVERTER_URL = env.SCMS_TASK_CONVERTER_URL;
+  }
   await loadConfig(
     {
       environmentOverride: env.VITE_APP_CONFIG_ENV,
@@ -66,9 +70,15 @@ export default defineConfig(async ({ mode }) => {
       watch: {
         // Polling watches every file under fs.allow and can hit EMFILE on large monorepos.
         usePolling: false,
-        // Playwright writes traces and reports under tests/ui while the UI tests run; watching them
-        // reloads every open page mid-test.
-        ignored: ['**/node_modules/**', '**/tests/ui/results/**', '**/tests/ui/report/**'],
+        // Playwright writes traces, reports and sign-ins under tests/ui and screenshots while the
+        // UI tests and screenshot scenes run; watching them reloads every open page mid-test.
+        ignored: [
+          '**/node_modules/**',
+          '**/tests/ui/results/**',
+          '**/tests/ui/report/**',
+          '**/screenshots/results/**',
+          '**/screenshots/.auth/**',
+        ],
         interval: 100,
       },
       fs: {
@@ -101,6 +111,9 @@ export default defineConfig(async ({ mode }) => {
         'crypto',
         '@curvenote/cdn',
         'node-fetch',
+        // Server only (`waitUntil` in *.server files). Found partway through a session, it made
+        // Vite re-optimize and reload every open page, which broke UI tests mid-run.
+        '@vercel/functions',
       ],
     },
     ssr: {

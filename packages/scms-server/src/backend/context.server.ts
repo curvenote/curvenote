@@ -4,13 +4,14 @@ import {
   httpError,
   withApiBaseUrl,
   withBaseUrl,
-  isAdmin,
   system,
   app,
   sanitizeStringReplacements,
 } from '@curvenote/scms-core/server';
 import type {
   Context as ContextType,
+  JobRegistration,
+  JobTokenClaims,
   DefaultEmailProps,
   ResendEventType,
   AllTrackEvent,
@@ -32,8 +33,20 @@ import {
   getUserScopesSet,
   userHasScopes,
 } from './scopes.helpers.server.js';
+import { anyAuthzEnforceScopes, authzShadowMode, noteAuthzRequest } from './authz/shadow.server.js';
+import { primeAnonScopes } from './authz/anonScopes.server.js';
+import type { JobPrincipal } from './authz/types.js';
+import { peekTokenType, verifyJobToken } from './machine-tokens/verify.server.js';
+import { loadMachineTokenKeys } from './machine-tokens/keys.server.js';
+import { profileFor } from './jobs/profiles/registry.js';
+import { dbJobTokenLookup } from './jobs/profiles/tokenVersion.server.js';
 import { verifyPreviewToken } from './sign.previews.server.js';
 import { verifyHandshakeToken } from './sign.handshake.server.js';
+import {
+  isJobHandshakeClaims,
+  refuseHandshakeGuardViolation,
+  reportHandshakeGuardViolation,
+} from './handshake-guard.server.js';
 import type { ModifyUrl } from './loaders/types.js';
 import { getConfig } from '../app-config.server.js';
 import { sessionStorageFactory, type Session } from '../session.server.js';
@@ -110,6 +123,7 @@ export class Context implements ContextType {
   set user(user: (MyUserDBO & { email_verified: boolean }) | undefined) {
     // The user is treated as email-verified
     this.$user = user ? { ...user, email_verified: true } : undefined;
+    noteAuthzRequest(this.$user, this.request, this.$config, { routePattern: this.$routePattern });
     this.scopes = user ? Array.from(getUserScopesSet(user)) : [];
   }
 
@@ -119,6 +133,7 @@ export class Context implements ContextType {
       preview: !!this.$verifiedPreviewToken,
       curvenote: !!this.$verifiedCurvenoteToken,
       handshake: !!this.$verifiedHandshakeToken,
+      job: !!this.$jobPrincipal,
     };
   }
 
@@ -136,6 +151,7 @@ export class Context implements ContextType {
       preview: this.$previewClaims,
       handshake: this.$handshakeClaims,
       curvenote: this.$curvenoteClaims,
+      job: this.$jobTokenClaims,
     };
   }
 
@@ -161,6 +177,22 @@ export class Context implements ContextType {
   $curvenoteClaims?: CurvenoteTokenClaims;
   $verifiedHandshakeToken?: string;
   $handshakeClaims?: HandshakeTokenClaims;
+  /**
+   * The job a verified scoped job token acts for, and what it may do (its grants). Set
+   * only by `verifyJobToken`, on a route that opted in. A job token never sets `user`: the job's
+   * invoker is `$jobPrincipal.onBehalfOf`, and nothing is decided by the invoker's roles.
+   */
+  $jobPrincipal?: JobPrincipal;
+  /** The verified job token's claims. Never the token itself. */
+  $jobTokenClaims?: JobTokenClaims;
+  /**
+   * The queued job an in-process handler is running for, set by `runHandler` under
+   * `api.machineTokenFormats.inProcess: recheck` in place of a synthetic handshake. Not a
+   * credential: it says only which job this context runs; `user` is the job's invoker.
+   */
+  $queueJob?: { jobId: string; jobType: string };
+  /** The route pattern React Router matched (`args.pattern`), for the authz shadow's records. */
+  $routePattern?: string;
   $verifiedSession: boolean;
   $resend?: Resend;
   $analytics: AnalyticsContext;
@@ -186,6 +218,8 @@ export class Context implements ContextType {
   }
 
   initializeFrom(ctx: Context) {
+    // Before the user, so the user setter notes the request with its route pattern
+    this.$routePattern = ctx.$routePattern;
     this.user = ctx.user;
     this.$config = ctx.$config;
     this.$auth = ctx.$auth;
@@ -196,6 +230,9 @@ export class Context implements ContextType {
     this.$curvenoteClaims = ctx.$curvenoteClaims;
     this.$verifiedHandshakeToken = ctx.$verifiedHandshakeToken;
     this.$handshakeClaims = ctx.$handshakeClaims;
+    this.$jobPrincipal = ctx.$jobPrincipal;
+    this.$jobTokenClaims = ctx.$jobTokenClaims;
+    this.$queueJob = ctx.$queueJob;
     this.$verifiedSession = ctx.$verifiedSession;
   }
 
@@ -277,21 +314,35 @@ export class Context implements ContextType {
     }
   }
 
-  async verifyHandshakeToken(token: string) {
+  async verifyHandshakeToken(token: string, opts?: { allowJobHandshake?: boolean }) {
     const payload = token ? decodeTokenPayload(token) : undefined;
     if (payload && payload.iss === this.$config.api.handshakeIssuer) {
       try {
-        verifyHandshakeToken(
+        const claims = verifyHandshakeToken(
           token.replace(/^Bearer\s?/, ''),
           this.$config.api.handshakeIssuer,
           this.$config.api.handshakeSigningSecret,
         ); // remove 'Bearer '
         // this throws if the token is invalid, immediate 401
+        // Route guard: under enforce these throw before anything is set on the context
+        const detail = {
+          jobType: typeof claims.aud === 'string' ? claims.aud : undefined,
+          jobId: typeof claims.jobId === 'string' ? claims.jobId : undefined,
+        };
+        // Not a job token (e.g. a preview token where the preview and handshake keys are the
+        // same): no caller sends one through withContext, so it is refused in every mode
+        if (!isJobHandshakeClaims(claims)) {
+          refuseHandshakeGuardViolation(this, 'claims_shape', detail);
+        }
+        if (!opts?.allowJobHandshake) {
+          reportHandshakeGuardViolation(this, 'route_not_opted_in', detail);
+        }
         this.$verifiedHandshakeToken = token;
+        // claims come from the verified token, never from the unverified decode above
         this.$handshakeClaims = {
-          audience: payload.aud as string,
-          expiry: payload.exp as number,
-          jobId: payload.jobId,
+          audience: claims.aud as string,
+          expiry: claims.exp,
+          jobId: claims.jobId as string,
         };
         const saUser = await getUserById(this.$config.api.submissionsServiceAccount.id);
         if (!saUser) throw httpError(500, 'Could not recover service account user');
@@ -305,6 +356,45 @@ export class Context implements ContextType {
     }
   }
 
+  /**
+   * Verifies a scoped job token (`scms-job+jwt`, the bare token). Throws a bare 401 when
+   * the route has not opted in, when `api.machineTokens` is absent, when the token does not verify
+   * (signature, claims, the job row's type, status and token version), or when its job type has no
+   * token profile (core, or among `extensionJobs`): a job that runs inside the SCMS never holds one.
+   * On success sets `$jobPrincipal` and `$jobTokenClaims`, and nothing else: no user, no scopes, no
+   * session. Writes no line on success and one `[job-token] refused` line per refusal, naming the
+   * failure and the URL pathname only.
+   */
+  async verifyJobToken(
+    token: string,
+    opts: { allowJobToken: boolean; extensionJobs?: JobRegistration[] },
+  ): Promise<void> {
+    this.$jobPrincipal = undefined;
+    this.$jobTokenClaims = undefined;
+    const refuse = (failure: string) => {
+      const path = new URL(this.request.url).pathname;
+      console.warn('[job-token] refused', JSON.stringify({ failure, path }));
+      return error401();
+    };
+    if (!opts.allowJobToken) throw refuse('route_not_opted_in');
+    let keys;
+    try {
+      keys = await loadMachineTokenKeys(this.$config);
+    } catch {
+      throw refuse('config');
+    }
+    if (!keys) throw refuse('not_configured');
+    const result = await verifyJobToken(token.replace(/^Bearer\s+/i, '').trim(), keys, {
+      jobs: dbJobTokenLookup(),
+    });
+    if (!result.ok) throw refuse(result.failure);
+    if (!profileFor(result.principal.jobType, opts.extensionJobs ?? [])) {
+      throw refuse('no_profile');
+    }
+    this.$jobPrincipal = result.principal;
+    this.$jobTokenClaims = result.claims;
+  }
+
   async verifySession(session: Session) {
     const user = session.get('user');
     const userId = user?.userId;
@@ -315,6 +405,9 @@ export class Context implements ContextType {
 
         const dbUser = await getUserById(userId);
         if (!dbUser) throw httpError(401, 'Unknown user session');
+        if ((user.sessionVersion ?? 0) !== dbUser.session_version) {
+          throw httpError(401, 'Session has been signed out');
+        }
         // TODO: get email_verified into the model
         this.user = { email_verified: false, ...dbUser };
         this.$verifiedSession = true;
@@ -433,7 +526,13 @@ export class Context implements ContextType {
     if (!opts.forceTrackPolls && shouldSuppressTrackEventForDataFetch(this.request)) {
       return;
     }
-    if (opts.ignoreAdmin && isAdmin(this.$user)) {
+    // A holder of app:analytics:exclude (ADMIN holds it) is left out, checked without the bypass so
+    // the service account's events are still sent. Any holder is left out, from a system role or a
+    // custom role too; an operator who gives a custom role this scope stops its events
+    if (
+      opts.ignoreAdmin &&
+      userHasScope(this.$user, app.analytics.exclude, undefined, { ignoreSystemAdmin: true })
+    ) {
       console.log('trackEvent ignored for admin:', event);
       return;
     }
@@ -447,6 +546,20 @@ export class Context implements ContextType {
 }
 
 export type LoaderActionHandler<T, R> = (ctx: T) => Promise<R>;
+
+export type WithContextOptions = {
+  /** Never read the Authorization header: the session cookie alone decides. */
+  noTokens?: boolean;
+  allowJobHandshake?: boolean;
+  /**
+   * A scoped job token is a credential on this route. Without it a job token is a bare
+   * 401. Only the handlers in platform/scms/app/routes/api/job-token-routes.test.ts
+   * opt in, and each checks a grant on the resource its URL names.
+   */
+  allowJobToken?: boolean;
+  /** The registered extension jobs, so a job token for an extension job type with a profile verifies. */
+  extensionJobs?: JobRegistration[];
+};
 
 /**
  * A context factory wrapper for Remix's loader and action functions.
@@ -462,7 +575,7 @@ export type LoaderActionHandler<T, R> = (ctx: T) => Promise<R>;
  */
 export async function withContext<T extends LoaderFunctionArgs | ActionFunctionArgs>(
   args: T,
-  opts?: { noTokens?: boolean },
+  opts?: WithContextOptions,
 ) {
   // Try to get analytics from RouterContextProvider (set by middleware)
   // Type assertion needed because context.get is not in the type definition yet
@@ -474,8 +587,11 @@ export async function withContext<T extends LoaderFunctionArgs | ActionFunctionA
     authenticatorFactory(),
     sessionStorageFactory(),
   ]);
+  // The scope helpers' modes come from the config getConfig loaded, not from here
   // Pass analytics to Context constructor if available from middleware
   const ctx = new Context(config, auth, sessionStorage, args.request, analytics);
+  const pattern = (args as { pattern?: unknown }).pattern;
+  if (typeof pattern === 'string') ctx.$routePattern = pattern;
   await throwOnMinimumCurvenoteClientVersion(ctx, args.request);
 
   // check for a signature and if valid, add it to the context but allow
@@ -485,7 +601,21 @@ export async function withContext<T extends LoaderFunctionArgs | ActionFunctionA
 
   const token = args.request.headers.get('Authorization');
   if (!opts?.noTokens && token) {
-    await ctx.verifyHandshakeToken(token);
+    // A cron token or a queue stamp is never a credential here. Cron tokens are
+    // read only by verifyCronRequest on their own endpoint, stamps only by the queue consumer.
+    const bare = token.replace(/^Bearer\s+/i, '').trim();
+    const kind = peekTokenType(bare);
+    if (kind === 'cron' || kind === 'queue') throw error401();
+    // A job token goes to its own verifier and nowhere else; it never falls through to
+    // the session cookie, and is 401 on a route that has not opted in
+    if (kind === 'job') {
+      await ctx.verifyJobToken(bare, {
+        allowJobToken: !!opts?.allowJobToken,
+        extensionJobs: opts?.extensionJobs,
+      });
+      return ctx;
+    }
+    await ctx.verifyHandshakeToken(token, { allowJobHandshake: !!opts?.allowJobHandshake });
     if (ctx.authorized.handshake) return ctx;
     await ctx.verifyCurvenoteSessionToken(token);
     // if this is a curvenote token, this request came from the CLI, we're done
@@ -494,6 +624,15 @@ export async function withContext<T extends LoaderFunctionArgs | ActionFunctionA
 
   const session = await ctx.$sessionStorage.getSession(args.request.headers.get('Cookie'));
   await ctx.verifySession(session);
+
+  // The anonymous principal: the shadow decides a request with no user from the ANON
+  // role's scopes, read here at most once a minute. Never throws. With no user object to keep the
+  // shadow's per-request state, the request itself is noted (`opts.request` on a shadow check).
+  // A helper in `scopes` mode answers such a request from the same scopes.
+  if (!ctx.user && (authzShadowMode(config) === 'log' || anyAuthzEnforceScopes())) {
+    noteAuthzRequest(undefined, ctx.request, config, { routePattern: ctx.$routePattern });
+    await primeAnonScopes();
+  }
 
   return ctx;
 }
@@ -551,6 +690,7 @@ export class SecureContext extends Context {
       return;
     }
     this.$user = { ...user, email_verified: true };
+    noteAuthzRequest(this.$user, this.request, this.$config, { routePattern: this.$routePattern });
     this.scopes = Array.from(getUserScopesSet(user));
   }
 
@@ -597,7 +737,8 @@ export async function withAppContext<T extends LoaderFunctionArgs | ActionFuncti
   args: T,
   opts?: { noTokens?: boolean; redirect?: boolean },
 ) {
-  const ctx = await withContext<T>(args, opts);
+  // only noTokens: an app route never opts in to a job handshake
+  const ctx = await withContext<T>(args, { noTokens: opts?.noTokens });
 
   if (!ctx.user) {
     const session = await ctx.$sessionStorage.getSession(ctx.request.headers.get('Cookie'));
@@ -692,14 +833,42 @@ export async function withAppAdminContext<T extends LoaderFunctionArgs | ActionF
 }
 
 /**
- * Context wrapper to ensure user has platform admin scope in the Remix app
+ * Context wrapper for a System screen or action: today's admin gate
+ * (`withAppAdminContext`, `system:admin`), then the screen's own scopes (`userHasScopes`), refused
+ * with a 403 or the redirect `opts` asks for. An action passes no scopes here and checks each
+ * intent's scope with `requireScopes`.
+ *
+ * Under the bypass a holder of `system:admin` holds every scope, so the second check changes no
+ * answer in bypass mode.
+ */
+export async function withAppSystemContext<T extends LoaderFunctionArgs | ActionFunctionArgs>(
+  args: T,
+  scopes: string[],
+  opts: { noTokens?: boolean; redirectTo?: string; redirect?: boolean } = {},
+): Promise<SecureContext> {
+  const ctx = await withAppAdminContext<T>(args, opts);
+
+  if (!userHasScopes(ctx.user, scopes)) {
+    const pathname = new URL(args.request.url).pathname;
+    console.warn(
+      `withAppSystemContext: missing a required scope (${pathname}): ${scopes.join(', ')}`,
+    );
+    throw throwRedirectOr403(opts);
+  }
+
+  return ctx;
+}
+
+/**
+ * Context wrapper to ensure user has platform admin scope in the Remix app: `app:platform:admin`,
+ * which ADMIN holds in its explicit list (the bypass passes it anyway in bypass mode)
  */
 export async function withAppPlatformAdminContext<
   T extends LoaderFunctionArgs | ActionFunctionArgs,
 >(args: T, opts: { noTokens?: boolean; redirectTo?: string; redirect?: boolean } = {}) {
   const ctx = await withAppContext<T>(args, opts);
 
-  if (!userHasScope(ctx.user, app.platform.admin) && !userHasScope(ctx.user, system.admin)) {
+  if (!userHasScope(ctx.user, app.platform.admin)) {
     console.warn(
       'withAppPlatformAdminContext',
       args.request.url,
@@ -719,8 +888,9 @@ export async function withAppPlatformAdminContext<
 // TODO: rename to withSecureAPIContext & return a SecureContext
 export async function withAPISecureContext<T extends LoaderFunctionArgs | ActionFunctionArgs>(
   args: T,
+  opts?: { allowJobHandshake?: boolean },
 ): Promise<SecureContext> {
-  const ctx = await withContext<T>(args);
+  const ctx = await withContext<T>(args, { allowJobHandshake: opts?.allowJobHandshake });
 
   // TODO improve and generalise the handshake claims check, align with scopes and resource access?
   const acceptableHandshake =

@@ -9,6 +9,7 @@ import { createSessionToken } from '@curvenote/scms-server';
 import { KnownJobTypes } from '@curvenote/scms-core';
 import { loadValidatedConfig } from '@app-config/config';
 import type { UserDBO } from '@curvenote/scms-server';
+import type { AdminRoleScopeStore } from '../matrix/adminScopesWithout';
 
 // Initialize Prisma with test database configuration using scms-db
 // getLowLevelPrismaClient uses a singleton pattern, so we resolve it once
@@ -26,6 +27,21 @@ export function loadTestConfig(environmentOverride?: string) {
     { directory: fileURLToPath(new URL('../../../../', import.meta.url)) },
   );
 }
+
+/**
+ * The test config's issuers and signing secrets (.app-config.test.yml and
+ * .app-config.secrets.test.yml), so the tokens the suites make verify on the test server.
+ */
+export const testSigning = await (async () => {
+  const { api } = (await loadTestConfig()).fullConfig as any;
+  return {
+    handshakeIssuer: api.handshakeIssuer as string,
+    handshakeSecret: api.handshakeSigningSecret as string,
+    previewIssuer: api.previewIssuer as string,
+    previewSecret: api.previewSigningSecret as string,
+    jwtSecret: api.jwtSigningSecret as string,
+  };
+})();
 
 // Track test users for cleanup
 const testUserIds: string[] = [];
@@ -75,7 +91,10 @@ export async function getToken(user: TestUser) {
   if (tokenCache[user.id]) return tokenCache[user.id];
   try {
     const { id, email, email_verified, display_name } = user;
-    const token = signCurvenoteToken({ id, email, email_verified, display_name }, 'qwerty');
+    const token = signCurvenoteToken(
+      { id, email, email_verified, display_name },
+      testSigning.jwtSecret,
+    );
     tokenCache[user.id] = token;
     return token;
   } catch (error) {
@@ -297,16 +316,28 @@ export function expectJob(
   });
 }
 
-export async function seedJob(id: string) {
+/** A job row; by default a QUEUED CHECK job with no owner and `{ test: 'payload' }`. */
+export async function seedJob(
+  id: string,
+  opts: {
+    job_type?: string;
+    status?: JobStatus;
+    invoked_by_id?: string | null;
+    payload?: Record<string, any>;
+    results?: Record<string, any>;
+  } = {},
+) {
   const date = new Date().toISOString();
   await prisma.job.create({
     data: {
       id,
       date_created: date,
       date_modified: date,
-      job_type: KnownJobTypes.CHECK,
-      status: JobStatus.QUEUED,
-      payload: { test: 'payload' },
+      job_type: opts.job_type ?? KnownJobTypes.CHECK,
+      status: opts.status ?? JobStatus.QUEUED,
+      payload: opts.payload ?? { test: 'payload' },
+      results: opts.results,
+      invoked_by_id: opts.invoked_by_id ?? null,
       messages: [],
     },
   });
@@ -479,6 +510,27 @@ export async function findSubmissionVersion(siteName: string) {
     select: { id: true, submission_id: true },
   });
 }
+
+/** The ADMIN SystemRoleScope row, for a group's admin_scopes_without (tests/matrix/adminScopesWithout.ts). */
+export const adminRoleScopeStore: AdminRoleScopeStore = {
+  async read() {
+    const row = await prisma.systemRoleScope.findUnique({
+      where: { role: SystemRole.ADMIN },
+      select: { scopes: true, date_created: true, date_modified: true },
+    });
+    return row ? { ...row, scopes: row.scopes as string[] } : null;
+  },
+  async write(row) {
+    await prisma.systemRoleScope.upsert({
+      where: { role: SystemRole.ADMIN },
+      create: { role: SystemRole.ADMIN, ...row },
+      update: row,
+    });
+  },
+  async remove() {
+    await prisma.systemRoleScope.deleteMany({ where: { role: SystemRole.ADMIN } });
+  },
+};
 
 export async function generateTestToken(user: UserDBO) {
   const config = await loadTestConfig();

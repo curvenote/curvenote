@@ -5,6 +5,7 @@ import { LoginUI as GoogleLoginUI } from './google/index.js';
 import { LoginUI as OktaLoginUI } from './okta/index.js';
 import { LoginUI as OrcidLoginUI } from './orcid/index.js';
 import { LoginUI as BlueskyLoginUI } from './bluesky/index.js';
+import { LoginUI as EmailLoginUI } from './email/index.js';
 
 export type ProviderButtonsProps = {
   /** Auth providers from deployment config (e.g. useDeploymentConfig().authProviders). */
@@ -24,6 +25,7 @@ const PROVIDER_UIS = {
   firebase: FirebaseGoogleLoginUI,
   okta: OktaLoginUI,
   bluesky: BlueskyLoginUI,
+  email: EmailLoginUI,
 } as const;
 
 function ProviderButtons({

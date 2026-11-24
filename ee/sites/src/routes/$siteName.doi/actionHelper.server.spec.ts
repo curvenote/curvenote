@@ -60,8 +60,8 @@ describe('runDoiIntent', () => {
     vi.mocked(getSiteWithAppData).mockResolvedValue({
       data: { doiCustomPrefixEnabled: true },
     } as never);
-    // The preview feature flag is granted by default; the isSystemAdmin scope stays false, as
-    // every test below already assumes.
+    // The preview feature flag is granted by default; system:doi:roles:manage (canManageDoiRoles)
+    // stays false, as every test below already assumes.
     vi.mocked(userHasScope).mockImplementation(
       (_user, scope) => scope === scopes.app.sites.doi.feature,
     );
@@ -95,13 +95,28 @@ describe('runDoiIntent', () => {
     expect(result).toEqual({});
     expect(vi.mocked(configureCustom).mock.calls[0][1]).toEqual({
       siteId: 'site-a',
-      actor: { userId: 'user-1', isSystemAdmin: false },
+      actor: { userId: 'user-1', canManageDoiRoles: false },
       customPrefixEnabled: true,
       prefix: '10.5555',
     });
   });
 
-  it('derives isSystemAdmin from the system:admin scope, never from the form', async () => {
+  it('a holder of system:doi:roles:manage acts with canManageDoiRoles; system:admin is not asked', async () => {
+    vi.mocked(userHasScope).mockImplementation(
+      (_user, scope) =>
+        scope === scopes.app.sites.doi.feature || scope === scopes.system.doi.roles.manage,
+    );
+    vi.mocked(bindRole).mockResolvedValue({ ok: true, info: 'bound' } as never);
+    await runDoiIntent(ctx, form({ intent: 'bind-role', role: 'elms', occ: '0' }));
+    expect(vi.mocked(bindRole).mock.calls[0][1]).toMatchObject({
+      actor: { userId: 'user-1', canManageDoiRoles: true },
+    });
+    expect(vi.mocked(userHasScope).mock.calls.map((call) => call[1])).not.toContain(
+      scopes.system.admin,
+    );
+  });
+
+  it('derives canManageDoiRoles from the system:doi:roles:manage scope, never from the form', async () => {
     vi.mocked(bindRole).mockResolvedValue({
       ok: false,
       status: 403,
@@ -109,10 +124,10 @@ describe('runDoiIntent', () => {
     });
     const result = (await runDoiIntent(
       ctx,
-      form({ intent: 'bind-role', role: 'elms', occ: '0', isSystemAdmin: 'true' }),
+      form({ intent: 'bind-role', role: 'elms', occ: '0', canManageDoiRoles: 'true' }),
     )) as Rejection;
     expect(vi.mocked(bindRole).mock.calls[0][1]).toMatchObject({
-      actor: { userId: 'user-1', isSystemAdmin: false },
+      actor: { userId: 'user-1', canManageDoiRoles: false },
       role: 'elms',
       occ: 0,
     });
@@ -153,7 +168,7 @@ describe('runDoiIntent', () => {
     expect(result).toEqual({ info: 'Eligible Submission Kinds saved.' });
     expect(vi.mocked(updateKindMapping).mock.calls[0][1]).toEqual({
       siteId: 'site-a',
-      actor: { userId: 'user-1', isSystemAdmin: false },
+      actor: { userId: 'user-1', canManageDoiRoles: false },
       kinds,
     });
   });

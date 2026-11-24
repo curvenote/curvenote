@@ -19,6 +19,16 @@ export type MyUserWithAccountsDTO = MyUserDTO & {
     title: string;
     description: string;
   }>;
+  /**
+   * True while the server's general scope mode is `bypass` and the user holds system:admin:
+   * `clientHasScope` then passes every scope, as the server does.
+   */
+  admin_bypass?: boolean;
+  /**
+   * The server's site mode (`api.authzEnforce.site`): how `clientHasScope` answers a question
+   * about one site, as `userHasSiteScope` on the server does.
+   */
+  site_mode?: 'bypass' | 'scopes';
 };
 
 export type MyUser = MyUserWithAccountsDTO & {

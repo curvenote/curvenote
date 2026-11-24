@@ -93,6 +93,13 @@ model DoiDeposit {
   /// DOI page has a live handle; earlier jobs are found through their payload.
   job_id                 String?
   completed_at           String?
+  /// Who started this attempt, with Register or Retry. Null once that user is deleted, and on
+  /// attempts older than this column.
+  created_by             User?             @relation(fields: [created_by_id], references: [id], onDelete: SetNull)
+  created_by_id          String?
+  /// When the starter was emailed the outcome. Set before sending, so a job that runs twice
+  /// sends once.
+  notified_at            String?
 
   /// Powers the attempts timeline on the DOI page.
   @@index([registration_id, date_created(sort: Desc)])

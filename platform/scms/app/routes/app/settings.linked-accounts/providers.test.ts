@@ -1,6 +1,15 @@
 /* eslint-disable import/no-extraneous-dependencies */
 import { describe, expect, it } from 'vitest';
-import { copyFor, primaryProblem, unlinkProblem } from './providers';
+import { copyFor, linkProblem, primaryProblem, unlinkProblem } from './providers';
+
+describe('linkProblem', () => {
+  it('refuses email, which My Account adds with a code', () => {
+    expect(linkProblem('email')).toBe('Email addresses are added in My Account.');
+  });
+  it('lets any other provider be linked', () => {
+    expect(linkProblem('orcid')).toBeNull();
+  });
+});
 
 describe('unlinkProblem', () => {
   it('keeps the only sign-in', () => {
@@ -10,6 +19,10 @@ describe('unlinkProblem', () => {
 
   it('keeps the primary sign-in', () => {
     expect(unlinkProblem('google', 'google', 2)).toMatch(/primary sign-in/);
+  });
+
+  it('leaves email addresses to My Account, which manages them', () => {
+    expect(unlinkProblem('email', 'google', 3)).toMatch(/My Account/);
   });
 
   it('lets any other account go', () => {

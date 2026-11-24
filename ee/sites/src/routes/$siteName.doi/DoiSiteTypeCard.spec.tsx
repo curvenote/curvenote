@@ -42,12 +42,12 @@ describe('DoiSiteTypeCard', () => {
   it('says the journal is locked once it is', () => {
     const locked = renderToStaticMarkup(<DoiSiteTypeCard {...base} journal={journal} locked />);
     expect(locked).toContain(
-      'Title, DOI and ISSNs are locked because Crossref has received a Journal Article in this journal.',
+      'Site type, journal title, DOI and ISSNs are locked because Crossref has received a Journal Article in this journal.',
     );
     expect(locked).not.toContain('lock once the first Journal Article is registered');
     const unlocked = renderToStaticMarkup(<DoiSiteTypeCard {...base} journal={journal} />);
     expect(unlocked).toContain(
-      'Title, DOI and ISSNs lock once the first Journal Article is registered.',
+      'Site type, journal title, DOI and ISSNs lock once the first Journal Article is registered.',
     );
   });
 
@@ -55,13 +55,8 @@ describe('DoiSiteTypeCard', () => {
     const html = renderToStaticMarkup(<DoiSiteTypeCard {...base} journal={null} />);
     expect(html).toMatch(/<button[^>]*aria-checked="true"[^>]*id="doi-site-type-basic"/);
     expect(html).toContain('<h2>Site type</h2>');
-    expect(html).toContain('How will you use this Site?');
     expect(html).toContain('General Site');
-    expect(html).toContain(
-      'Publish and share content from a lab, research group, or organization.',
-    );
-    expect(html).toContain('Publish journal articles and preprints. Requires journal details.');
-    expect(html).toContain('The Site type can&#x27;t be changed');
+    expect(html).toContain('aria-label="Site type"');
     expect(html).not.toContain('Edit Crossref journal');
   });
 
@@ -73,13 +68,6 @@ describe('DoiSiteTypeCard', () => {
     expect(html).not.toContain('Matches Crossref record');
     expect(html).toMatch(/<button[^>]*>Edit Crossref journal<\/button>/);
     expect(html).not.toContain('View / edit journal');
-  });
-
-  it('keeps the note about the fixed Site type right below the options', () => {
-    const html = renderToStaticMarkup(<DoiSiteTypeCard {...base} journal={journal} />);
-    const note = html.indexOf('can&#x27;t be changed once Crossref has received a Journal Article');
-    expect(note).toBeGreaterThan(html.indexOf('id="doi-site-type-journal"'));
-    expect(note).toBeLessThan(html.indexOf('Elemental Microscopy'));
   });
 
   it('fixes the Site type once a Journal Article is registered', () => {

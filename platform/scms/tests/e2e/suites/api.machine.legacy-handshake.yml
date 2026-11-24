@@ -1,0 +1,110 @@
+# API routes called with a legacy job handshake (HS256, `aud` = job type, `jobId`), as the SCMS
+# mints one for a worker.
+#
+# The test config sets the handshake route guard to `enforce`: a handshake is
+# honoured only on the opted-in handlers and only for its own job; every other route answers 401.
+# tests/e2e/handshake-guard.spec.ts covers the same ground by hand.
+#
+# `${LEGACY_HANDSHAKE:<TYPE>[:variant]}` is signed with the test config's handshake issuer and
+# secret for a job of that type seeded RUNNING (tests/e2e/machinePrincipals.ts). Variants:
+# other-job, expired, wrong-aud (the own job with another job type as `aud`), finished-job (a
+# token for a COMPLETED job), other-key (signed with another secret).
+title: API routes with a legacy job handshake
+cases:
+  - title: CONVERTER_TASK handshake, own job
+    headers:
+      Authorization: Bearer ${LEGACY_HANDSHAKE:CONVERTER_TASK}
+      Content-Type: application/json
+    cases:
+      - title: Update its job
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}
+        method: PATCH
+        body:
+          status: RUNNING
+        status: 200
+
+      - title: Read its job
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}
+        status: 200
+
+      - title: Stage uploads
+        url: /v1/uploads/stage
+        method: POST
+        body:
+          files: []
+        status: 200
+
+      - title: Read the signed-in user (not opted in)
+        url: /v1/my/user
+        status: 401
+
+      - title: Create a job (not opted in)
+        url: /v1/jobs
+        method: POST
+        body:
+          job_type: CHECK
+          payload: {}
+        status: 401
+
+      - title: Update a site (not opted in)
+        url: /v1/sites/science
+        method: PATCH
+        body:
+          title: from a job
+        status: 401
+
+  - title: CONVERTER_TASK handshake, refused variants
+    method: PATCH
+    headers:
+      Content-Type: application/json
+    cases:
+      - title: Token for another job
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}
+        headers:
+          Authorization: Bearer ${LEGACY_HANDSHAKE:CONVERTER_TASK:other-job}
+        body:
+          status: RUNNING
+        status: 401
+
+      - title: Expired token
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}
+        headers:
+          Authorization: Bearer ${LEGACY_HANDSHAKE:CONVERTER_TASK:expired}
+        body:
+          status: RUNNING
+        status: 401
+
+      - title: Token for the own job with another job type as aud
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}
+        headers:
+          Authorization: Bearer ${LEGACY_HANDSHAKE:CONVERTER_TASK:wrong-aud}
+        body:
+          status: RUNNING
+        status: 401
+
+      - title: Token signed with another secret
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}
+        headers:
+          Authorization: Bearer ${LEGACY_HANDSHAKE:CONVERTER_TASK:other-key}
+        body:
+          status: RUNNING
+        status: 401
+
+      # A token for the finished job, on the running job: the token's jobId is not this job
+      - title: Token for a finished job, on the running job
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}
+        headers:
+          Authorization: Bearer ${LEGACY_HANDSHAKE:CONVERTER_TASK:finished-job}
+        body:
+          status: RUNNING
+        status: 401
+
+      # The finished job's own token is bound to it, and a COMPLETED job
+      # may not be updated (400 "Cannot update COMPLETED job")
+      - title: Token for a finished job, on that job
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK:finished-job}
+        headers:
+          Authorization: Bearer ${LEGACY_HANDSHAKE:CONVERTER_TASK:finished-job}
+        body:
+          status: RUNNING
+        status: 400

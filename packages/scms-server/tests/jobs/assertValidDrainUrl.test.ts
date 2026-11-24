@@ -11,9 +11,9 @@ describe('assertValidDrainUrl', () => {
     expect(assertValidDrainUrl('http://localhost:3031/v1/jobs/push-to-drain', api)).toBe(
       'http://localhost:3031/v1/jobs/push-to-drain',
     );
-    expect(
-      assertValidDrainUrl('http://host.docker.internal:3031/v1/jobs/push-to-drain', api),
-    ).toBe('http://host.docker.internal:3031/v1/jobs/push-to-drain');
+    expect(assertValidDrainUrl('http://host.docker.internal:3031/v1/jobs/push-to-drain', api)).toBe(
+      'http://host.docker.internal:3031/v1/jobs/push-to-drain',
+    );
   });
 
   it('accepts trailing slash on the drain path', () => {
@@ -23,9 +23,9 @@ describe('assertValidDrainUrl', () => {
   });
 
   it('rejects external hosts', () => {
-    expect(() =>
-      assertValidDrainUrl('https://evil.example/v1/jobs/push-to-drain', api),
-    ).toThrow(/host must match app-config API host/);
+    expect(() => assertValidDrainUrl('https://evil.example/v1/jobs/push-to-drain', api)).toThrow(
+      /host must match app-config API host/,
+    );
   });
 
   it('rejects wrong path on an allowed host', () => {
@@ -35,9 +35,9 @@ describe('assertValidDrainUrl', () => {
   });
 
   it('rejects non-http schemes', () => {
-    expect(() =>
-      assertValidDrainUrl('ftp://localhost:3031/v1/jobs/push-to-drain', api),
-    ).toThrow(/http or https/);
+    expect(() => assertValidDrainUrl('ftp://localhost:3031/v1/jobs/push-to-drain', api)).toThrow(
+      /http or https/,
+    );
   });
 
   it('rejects malformed URLs', () => {

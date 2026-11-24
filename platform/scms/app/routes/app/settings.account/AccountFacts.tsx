@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Check, Copy } from 'lucide-react';
 import { AuthComponentMap, ui } from '@curvenote/scms-core';
-import { Section, SectionHead } from './parts';
 
 /** The account's own facts, read-only: its ID, and the sign-in it was made with. */
 export function AccountFacts({
@@ -17,8 +16,8 @@ export function AccountFacts({
   const [copied, setCopied] = useState(false);
   const Badge = primaryProvider ? AuthComponentMap[primaryProvider]?.Badge : null;
   return (
-    <Section>
-      <SectionHead title="Account">For support, and to tell your accounts apart.</SectionHead>
+    <ui.Section>
+      <ui.SectionHead title="Account">For support, and to tell your accounts apart.</ui.SectionHead>
       <div className="grid gap-5 p-5 sm:grid-cols-2">
         <div>
           <p className="mb-1.5 text-sm font-medium">Account ID</p>
@@ -60,6 +59,6 @@ export function AccountFacts({
           </div>
         </div>
       </div>
-    </Section>
+    </ui.Section>
   );
 }

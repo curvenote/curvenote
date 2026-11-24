@@ -1,4 +1,4 @@
-# Local Postgres + MinIO + task-converter + Firebase Auth emulator for SCMS development.
+# Local Postgres + MinIO + task-converter + Firebase Auth emulator + Mailpit for SCMS development.
 # Start: bun run dx:up   Reset: bun run dx:reset (includes storage:use-minio)   Full rebuild: bun run dx:rebuild
 # Stop: bun run db:down   Wipe data: bun run db:down:clean
 # Postgres only (GCP storage opt-out): bun run db:up:gcp
@@ -14,10 +14,10 @@ services:
       context: .
       dockerfile: docker/postgres/Dockerfile
     image: scms-postgres:16-pgmq
-    container_name: scms-postgres
+    container_name: scms-postgres${SCMS_DX_SUFFIX:-}
     restart: unless-stopped
     ports:
-      - '5432:5432'
+      - '${SCMS_POSTGRES_PORT:-5432}:5432'
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: curvenote
@@ -40,12 +40,12 @@ services:
     # a minute or more to compile it; after that Docker reuses the build.
     build:
       context: ./services/minio
-    container_name: scms-minio
+    container_name: scms-minio${SCMS_DX_SUFFIX:-}
     restart: unless-stopped
     command: server /data --console-address ':9001'
     ports:
-      - '9000:9000'
-      - '9001:9001'
+      - '${SCMS_MINIO_PORT:-9000}:9000'
+      - '${SCMS_MINIO_CONSOLE_PORT:-9001}:9001'
     environment:
       MINIO_ROOT_USER: curvenote
       MINIO_ROOT_PASSWORD: curvenote
@@ -66,7 +66,7 @@ services:
     # Same build as `minio`, from Docker's cache: it has mc as well as the server.
     build:
       context: ./services/minio
-    container_name: scms-minio-init
+    container_name: scms-minio-init${SCMS_DX_SUFFIX:-}
     depends_on:
       minio:
         condition: service_healthy
@@ -80,10 +80,10 @@ services:
   # Rebuild explicitly: bun run dx:rebuild:converter
   task-converter:
     image: task-converter-local
-    container_name: scms-task-converter
+    container_name: scms-task-converter${SCMS_DX_SUFFIX:-}
     restart: unless-stopped
     ports:
-      - '8080:8080'
+      - '${SCMS_CONVERTER_PORT:-8080}:8080'
     environment:
       PORT: '8080'
       # SCMS signs MinIO URLs as 127.0.0.1:9000; rewrite connect host inside the container.
@@ -105,12 +105,12 @@ services:
     build:
       context: docker/firebase
     image: scms-firebase-auth:15.34.0
-    container_name: scms-firebase-auth
+    container_name: scms-firebase-auth${SCMS_DX_SUFFIX:-}
     restart: unless-stopped
     # Time for the export on stop.
     stop_grace_period: 30s
     ports:
-      - '9099:9099'
+      - '${SCMS_FIREBASE_AUTH_PORT:-9099}:9099'
     volumes:
       - scms_firebase_data:/data
     healthcheck:
@@ -126,10 +126,18 @@ services:
       retries: 20
       start_period: 10s
 
+  # Catches every email SCMS sends in development: read them at http://localhost:8025.
+  mailpit:
+    image: public.ecr.aws/supabase/mailpit:v1.30.2
+    container_name: scms-mailpit${SCMS_DX_SUFFIX:-}
+    restart: unless-stopped
+    ports:
+      - '${SCMS_MAILPIT_PORT:-8025}:8025'
+
 volumes:
   scms_postgres_data:
-    name: scms_postgres_data
+    name: scms_postgres_data${SCMS_DX_VOLUME_SUFFIX:-}
   scms_minio_data:
-    name: scms_minio_data
+    name: scms_minio_data${SCMS_DX_VOLUME_SUFFIX:-}
   scms_firebase_data:
-    name: scms_firebase_data
+    name: scms_firebase_data${SCMS_DX_VOLUME_SUFFIX:-}

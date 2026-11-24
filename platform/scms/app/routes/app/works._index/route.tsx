@@ -7,6 +7,8 @@ import {
   userHasScope,
   withValidFormData,
   getUserScopesSet,
+  scopeHolderFor,
+  dbListMyWorkSites,
 } from '@curvenote/scms-server';
 import {
   MainWrapper,
@@ -27,6 +29,7 @@ import {
   capitalize,
   plural,
   getEnabledExtensionConfigs,
+  ui,
 } from '@curvenote/scms-core';
 import type { LoaderFunctionArgs, ShouldRevalidateFunctionArgs } from 'react-router';
 import { data } from 'react-router';
@@ -35,8 +38,18 @@ import { zfd } from 'zod-form-data';
 import { WorkList } from './WorkList';
 import { CreateWorkUpsell } from './CreateWorkUpsell';
 import type { WorkListCheckService } from './WorkCheckSummaries';
-import { dbGetWorksAndSubmissionVersions, dangerouslyDeleteDraftWork } from './db.server';
+import {
+  dbGetWorksAndSubmissionVersions,
+  dangerouslyDeleteDraftWork,
+  DraftDeleteRefusedError,
+} from './db.server';
 import { getValidDraftWorksForUser } from './getDrafts.server';
+import {
+  isMyWorksRole,
+  MY_WORKS_PAGING,
+  MY_WORKS_SORT_DEFAULT,
+  MY_WORKS_SORT_IDS,
+} from './listingParams';
 import { extensions } from '../../../extensions/client';
 
 // Action schema for handling draft work intents
@@ -47,17 +60,37 @@ const WorksActionSchema = zfd.formData({
 
 type WorksActionPayload = z.infer<typeof WorksActionSchema>;
 
+/**
+ * My Works URL: `page`, `perPage`, `q` (title, authors or DOI; committed on Enter or blur) and
+ * `sites` (CSV of site names with a finished submission of the work), `roles` (CSV of the user's
+ * highest role on the work) and `sort` (MY_WORKS_SORTS).
+ */
+const MyWorksQuerySchema = z.object({
+  page: ui.listingPageSchema,
+  perPage: ui.listingPerPageSchema(MY_WORKS_PAGING),
+  q: ui.listingSearchQuerySchema,
+  sites: ui.listingCsvSchema,
+  roles: ui.listingCsvSchema.transform((ids) => ids.filter(isMyWorksRole)),
+  sort: ui.listingSortSchema(MY_WORKS_SORT_IDS, MY_WORKS_SORT_DEFAULT),
+});
+
 export const loader = async (args: LoaderFunctionArgs) => {
   const ctx = await withAppScopedContext(args, [scopes.work.list], { redirect: true }); // app:works:feature
+  const query = MyWorksQuerySchema.parse(
+    Object.fromEntries(new URL(args.request.url).searchParams),
+  );
   try {
-    // Create promise for deferred loading
-    const worksPromise = dbGetWorksAndSubmissionVersions(ctx.user.id, ctx.$config).then((items) => {
-      const nonDraftItems = items.filter((item) => {
-        const allVersionsAreDraft = item.versions.every((v) => v.draft);
-        return !allVersionsAreDraft;
-      });
-      return nonDraftItems;
-    });
+    const [works, sites] = await Promise.all([
+      dbGetWorksAndSubmissionVersions(ctx.user.id, ctx.$config, {
+        page: query.page,
+        perPage: query.perPage,
+        q: query.q,
+        siteNames: query.sites,
+        roles: query.roles,
+        sort: query.sort,
+      }),
+      dbListMyWorkSites(ctx.user.id),
+    ]);
 
     const stringReplacements = ctx.getStringReplacements();
     const workflows = getWorkflows(ctx.$config, registerExtensionWorkflows(extensions));
@@ -73,11 +106,15 @@ export const loader = async (args: LoaderFunctionArgs) => {
       ]),
     );
     const createWorkOptions = toSerializableWorkCreateOptions(
-      getAvailableWorkCreateOptions(extensionConfigs, extensions, userScopes),
+      getAvailableWorkCreateOptions(extensionConfigs, extensions, scopeHolderFor(ctx.user)),
     );
 
     return {
-      items: worksPromise,
+      items: works.items,
+      total: works.total,
+      page: query.page,
+      perPage: query.perPage,
+      sites,
       workflows,
       canUpload,
       hasChecksFeature,
@@ -87,7 +124,11 @@ export const loader = async (args: LoaderFunctionArgs) => {
     };
   } catch {
     return {
-      items: Promise.resolve([]),
+      items: [],
+      total: 0,
+      page: query.page,
+      perPage: query.perPage,
+      sites: [],
       error: 'Error fetching works',
       workflows: getWorkflows(ctx.$config, registerExtensionWorkflows(extensions)),
       stringReplacements: ctx.getStringReplacements(),
@@ -123,14 +164,16 @@ export async function action(args: Route.ActionArgs) {
         await dangerouslyDeleteDraftWork(ctx, workId, ctx.user.id);
         return { success: true, intent };
       } catch (error) {
-        console.error('Failed to delete draft work:', error);
+        // A draft the caller can't delete is their mistake (404 or 400), not a server error
+        const refused = error instanceof DraftDeleteRefusedError;
+        if (!refused) console.error('Failed to delete draft work:', error);
         return data(
           {
             intent,
             success: false,
             error: error instanceof Error ? error.message : 'Failed to delete draft work',
           },
-          { status: 500 },
+          { status: refused ? error.status : 500 },
         );
       }
     }
@@ -180,7 +223,9 @@ export async function action(args: Route.ActionArgs) {
 
     // Handle create-new-draft intent
     if (intent === 'create-new-draft') {
-      if (!userHasScope(ctx.user, scopes.work.create)) {
+      // app:works:create-draft, not work:create, which every USER holds: a migration gave it to
+      // every role that held work:create before USER did
+      if (!userHasScope(ctx.user, scopes.app.works.createDraft)) {
         return data({ error: 'You do not have permission to create drafts' }, { status: 403 });
       }
       try {
@@ -240,6 +285,10 @@ export function shouldRevalidate({
 export default function MyWorks({ loaderData }: Route.ComponentProps) {
   const {
     items,
+    total,
+    page,
+    perPage,
+    sites,
     workflows,
     error,
     canUpload,
@@ -266,6 +315,10 @@ export default function MyWorks({ loaderData }: Route.ComponentProps) {
       {items && (
         <WorkList
           items={items}
+          page={page}
+          perPage={perPage}
+          total={total}
+          sites={sites}
           workflows={workflows}
           checkServices={checkServices}
           hasChecksFeature={hasChecksFeature ?? false}

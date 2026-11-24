@@ -1,6 +1,7 @@
 import {
   primitives,
-  clientCheckSiteScopes,
+  clientHasScope,
+  useMyUser,
   formatDate,
   scopes,
   cn,
@@ -141,11 +142,16 @@ export function SubmissionDetails({ baseUrl }: SubmissionDetailsProps) {
 
   const slugSuggestion = getSlugSuggestion(site, activeVersion.site_work.doi);
 
-  const canUpdate = clientCheckSiteScopes(userScopes, [scopes.site.submissions.update], site.name);
-  const canAllowKinds = clientCheckSiteScopes(
-    userScopes,
-    [scopes.site.collections.update],
-    site.name,
+  const myUser = useMyUser();
+  const canUpdate = clientHasScope(
+    { scopes: userScopes, admin_bypass: myUser?.admin_bypass, site_mode: myUser?.site_mode },
+    scopes.site.submissions.update,
+    { siteName: site.name },
+  );
+  const canAllowKinds = clientHasScope(
+    { scopes: userScopes, admin_bypass: myUser?.admin_bypass, site_mode: myUser?.site_mode },
+    scopes.site.collections.update,
+    { siteName: site.name },
   );
 
   const statusBanners = getStatusBanners({
@@ -238,6 +244,8 @@ export function SubmissionDetails({ baseUrl }: SubmissionDetailsProps) {
               submission,
               submissionVersions,
               userScopes,
+              adminBypass: myUser?.admin_bypass,
+              siteMode: myUser?.site_mode,
             })}
             statusUrl={`/app/sites/${site.name}/submissions/${submission.id}/doi-status`}
             empty={<span className="text-sm text-muted-foreground">{emptyDetailValue()}</span>}

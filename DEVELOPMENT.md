@@ -84,7 +84,7 @@ bun run build
 bun run dx:reset
 ```
 
-`dx:reset` points your config at local MinIO storage, starts Postgres, MinIO, the task converter, and the Firebase Auth emulator, creates the buckets, then resets and seeds the development database. Postgres listens on port **5432** (databases `journals` and `journals_test`, user `journals`, password `curvenote`), so stop any other Postgres using that port first.
+`dx:reset` points your config at local MinIO storage, starts Postgres, MinIO, the task converter, the Firebase Auth emulator, and Mailpit, creates the buckets, then resets and seeds the development database. Postgres listens on port **5432** (databases `journals` and `journals_test`, user `journals`, password `curvenote`), so stop any other Postgres using that port first.
 
 The first run builds the task converter image, which is large and can take several minutes.
 
@@ -136,17 +136,17 @@ bun run test:scms     # SCMS unit tests
 
 ## Useful commands
 
-| Command                        | Purpose                                                                   |
-| ------------------------------ | ------------------------------------------------------------------------- |
-| `bun run dx:up`                | Start Postgres, MinIO, the task converter, and the Firebase Auth emulator |
-| `bun run db:down`              | Stop the containers (keep data)                                           |
-| `bun run db:down:clean`        | Stop the containers and **delete** their data                             |
-| `bun run db:logs`              | Follow the container logs                                                 |
-| `bun run db:rebuild`           | Delete data and rebuild the stack without seeding                         |
-| `bun run dx:rebuild:converter` | Rebuild the task converter and recreate it                                |
-| `bun run dev:db:reset`         | Reset and seed the development database                                   |
-| `bun run dev:db:migrate`       | Create and apply a Prisma migration                                       |
-| `bun run db:studio`            | Open Prisma Studio                                                        |
+| Command                        | Purpose                                                                            |
+| ------------------------------ | ---------------------------------------------------------------------------------- |
+| `bun run dx:up`                | Start Postgres, MinIO, the task converter, the Firebase Auth emulator, and Mailpit |
+| `bun run db:down`              | Stop the containers (keep data)                                                    |
+| `bun run db:down:clean`        | Stop the containers and **delete** their data                                      |
+| `bun run db:logs`              | Follow the container logs                                                          |
+| `bun run db:rebuild`           | Delete data and rebuild the stack without seeding                                  |
+| `bun run dx:rebuild:converter` | Rebuild the task converter and recreate it                                         |
+| `bun run dev:db:reset`         | Reset and seed the development database                                            |
+| `bun run dev:db:migrate`       | Create and apply a Prisma migration                                                |
+| `bun run db:studio`            | Open Prisma Studio                                                                 |
 
 ## Local URLs
 
@@ -157,6 +157,7 @@ bun run test:scms     # SCMS unit tests
 | MinIO console          | http://127.0.0.1:9001  |
 | Task converter         | http://127.0.0.1:8080/ |
 | Firebase Auth emulator | http://localhost:9099  |
+| Mailpit (sent emails)  | http://localhost:8025  |
 
 ---
 

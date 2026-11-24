@@ -75,6 +75,17 @@ export function throwRedirectOr404(opts: {
 }
 
 /**
+ * Whether a Content-Type header's media type (the part before any `;` parameters, trimmed, in any
+ * case) is `application/json`. The media type is compared exactly, so
+ * `text/plain; a=application/json` and `multipart/form-data; boundary=application/json`
+ * do not count.
+ */
+export function isJsonContentType(contentType: string | null | undefined): boolean {
+  if (!contentType) return false;
+  return contentType.split(';')[0].trim().toLowerCase() === 'application/json';
+}
+
+/**
  * Ensures that the request method is one of the accepted methods and that the request body is valid JSON.
  * Throws an error if the method is not accepted or if the content-type header is not 'application/json'.
  *
@@ -87,7 +98,7 @@ export function throwRedirectOr404(opts: {
  */
 export async function ensureJsonBodyFromMethod(request: Request, acceptMethods: string[]) {
   if (!acceptMethods.includes(request.method)) throw error405();
-  if (!request.headers.get('content-type')?.includes('application/json'))
+  if (!isJsonContentType(request.headers.get('content-type')))
     throw httpError(400, 'invalid/missing content-type header');
   let body;
   try {

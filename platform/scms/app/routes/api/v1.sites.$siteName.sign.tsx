@@ -6,6 +6,7 @@ import {
   withSecureSiteContext,
   getSignedCDNQuery,
   ensureJsonBodyFromMethod,
+  sites,
 } from '@curvenote/scms-server';
 
 const CreateSignedUrlPostBodySchema = z.object({
@@ -17,7 +18,8 @@ export async function loader() {
 }
 
 /**
- *  A secured private site can request a signed URL for a CDN query scoped to the baseUrl provided
+ * A secured private site can request a signed URL for a CDN query scoped to the baseUrl provided,
+ * when that is a folder under the cdn_key of a work version the caller may read on this site: never the CDN root, another site's key, or a host that only contains a CDN's name.
  */
 export async function action(args: Route.ActionArgs) {
   const ctx = await withSecureSiteContext(args);
@@ -27,5 +29,7 @@ export async function action(args: Route.ActionArgs) {
   const body = await ensureJsonBodyFromMethod(args.request, ['POST']);
   const { baseUrl } = validate(CreateSignedUrlPostBodySchema, body);
 
-  return getSignedCDNQuery(ctx, baseUrl); // returns plain text, as before
+  const prefix = await sites.assertSignablePrefixForSite(ctx, baseUrl);
+
+  return getSignedCDNQuery(ctx, prefix); // returns plain text, as before
 }

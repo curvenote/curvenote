@@ -152,6 +152,56 @@ cases:
         status: 302
         location: /
 
+      - title: My Account confirm email (Blocked)
+        url: /app/settings/account
+        form:
+          intent: verify-email-send
+          email: e2e-confirm@example.com
+        status: 302
+        location: /
+
+      - title: My Account add an email address (Blocked)
+        url: /app/settings/account
+        form:
+          intent: email-add
+          email: e2e-addresses@example.com
+        status: 302
+        location: /
+
+      - title: My Account make an address primary (Blocked)
+        url: /app/settings/account
+        form:
+          intent: email-make-primary
+          email: e2e-addresses@example.com
+        status: 302
+        location: /
+
+      - title: My Account remove an address (Blocked)
+        url: /app/settings/account
+        form:
+          intent: email-remove
+          email: e2e-addresses@example.com
+        status: 302
+        location: /
+
+      - title: My Account send a code to prove an address (Blocked)
+        url: /app/settings/account
+        form:
+          intent: email-prove-send
+          email: e2e-addresses@example.com
+          code: '000000'
+        status: 302
+        location: /
+
+      - title: My Account prove an address (Blocked)
+        url: /app/settings/account
+        form:
+          intent: email-prove
+          email: e2e-addresses@example.com
+          code: '000000'
+        status: 302
+        location: /
+
       - title: Linked Accounts unlink (Blocked)
         url: /app/settings/linked-accounts
         form:
@@ -341,6 +391,11 @@ cases:
 
       - title: Work Advanced Details Endpoint (Blocked)
         url: /app/works/does-not-exist/details
+        status: 302
+        location: /
+
+      - title: Work Files Endpoint (Blocked)
+        url: /app/works/does-not-exist/files
         status: 302
         location: /
 

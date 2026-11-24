@@ -1,5 +1,17 @@
 import { createContext, useContext } from 'react';
 
+/**
+ * How an image was framed, to open the editor on it again as it was: its zoom (1 just fills
+ * the frame), how far it was moved as a share of the frame's width (`x`) and height (`y`), so
+ * it holds at any frame size, and the background behind it (`null` for transparent).
+ */
+export interface ImageFraming {
+  zoom: number;
+  x: number;
+  y: number;
+  background: string | null;
+}
+
 /** What's known about an image when it's uploaded. */
 export interface ImageUploadInfo {
   /** Its pixels. */
@@ -9,6 +21,14 @@ export interface ImageUploadInfo {
   type: string;
   /** What it is, from the editor's words: "photo", "banner", "thumbnail". */
   kind: string;
+  /** How it was framed: keep it with the original to reframe it later. */
+  framing: ImageFraming;
+  /**
+   * When a new image was chosen (not one reframed): that image, at most 2048 px on its long
+   * side, to keep and reframe later. Made only when asked for. WebP, else JPEG for a JPEG,
+   * else PNG.
+   */
+  original?: () => Promise<Blob>;
 }
 
 /**

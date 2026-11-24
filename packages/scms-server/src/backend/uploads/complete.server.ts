@@ -11,14 +11,27 @@ import { KnownBuckets } from '../storage/constants.server.js';
 import { StorageBackend } from '../storage/backend.server.js';
 import type { SiteContext } from '../context.site.server.js';
 import type { WorkContext } from '../context.work.server.js';
+import { getPrismaClient } from '../prisma.server.js';
+import { destinationUnder, isHexMd5 } from './commitAccess.server.js';
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function refusal(status: number, message: string, details?: Record<string, unknown>) {
+  return dataResponse({ error: { type: 'general', message, details } }, { status });
+}
+
+/**
+ * Copies the caller's staged objects to the paths the form names, each of which must be a file
+ * under `destinationPrefix/`: the work version's `cdn_key`, or the site's own
+ * folder. A path outside it, or an `md5` that is not a hex digest, refuses the whole request (400)
+ * before anything is copied or recorded.
+ */
 async function uploadsComplete(
   ctx: WorkContext | SiteContext,
   formData: FormData,
+  destinationPrefix: string,
   targetBucket: KnownBuckets,
   buckets: KnownBuckets[],
   updateMetadata: (successfullyCopied: UploadFileInfo[], slot: string) => Promise<void>,
@@ -38,6 +51,20 @@ async function uploadsComplete(
           typeof item.size === 'number',
       )
     : [];
+
+  for (const file of completedFiles) {
+    // The md5 names the staged object, under the caller's own prefix in the hashstore
+    if (!isHexMd5(file.md5)) {
+      return refusal(400, 'md5 must be a hex digest', { path: file.path });
+    }
+    try {
+      destinationUnder(destinationPrefix, file.path);
+    } catch {
+      return refusal(400, `Invalid upload path: ${JSON.stringify(file.path)}`, {
+        path: file.path,
+      });
+    }
+  }
 
   // Copy files from hashstore to target bucket
   const backend = new StorageBackend(ctx, buckets);
@@ -191,6 +218,17 @@ export async function workVersionUploadsComplete(
   workVersionId: string,
   cdn: string,
 ) {
+  const prisma = await getPrismaClient();
+  const version = await prisma.workVersion.findUnique({
+    where: { id: workVersionId },
+    select: { work_id: true, cdn_key: true },
+  });
+  if (!version || version.work_id !== ctx.work.id) {
+    return refusal(404, 'Work version not found', { workVersionId });
+  }
+  if (!version.cdn_key) {
+    return refusal(422, 'Work version has no cdn_key', { workVersionId });
+  }
   const backend = new StorageBackend(ctx, [
     KnownBuckets.hashstore,
     KnownBuckets.prv,
@@ -201,6 +239,7 @@ export async function workVersionUploadsComplete(
   return uploadsComplete(
     ctx,
     formData,
+    version.cdn_key,
     targetBucket,
     [KnownBuckets.hashstore, KnownBuckets.prv, KnownBuckets.tmp],
     async (successfullyCopied, slot) => {
@@ -223,6 +262,8 @@ export async function siteUploadsComplete(ctx: SiteContext, formData: FormData) 
   return uploadsComplete(
     ctx,
     formData,
+    // The folder the site website page uploads into (`FileDropzone folder`)
+    `static/site/${ctx.site.name}`,
     KnownBuckets.pub,
     [KnownBuckets.hashstore, KnownBuckets.pub, KnownBuckets.tmp],
     async (successfullyCopied, slot) => {

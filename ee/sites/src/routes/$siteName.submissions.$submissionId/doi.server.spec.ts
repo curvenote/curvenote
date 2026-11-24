@@ -237,7 +237,7 @@ describe('actionRegisterDoi', () => {
         {
           siteId: 'site-a',
           submissionId: 'sub-1',
-          actor: { userId: 'user-1', isSystemAdmin: false },
+          actor: { userId: 'user-1', canManageDoiRoles: false },
           contentType: 'PREPRINT',
         },
       );

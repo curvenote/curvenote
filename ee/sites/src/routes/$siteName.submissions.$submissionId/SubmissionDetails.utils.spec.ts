@@ -244,6 +244,21 @@ describe('registerDoiDialogDetails', () => {
     );
   });
 
+  // clientHasScope, so an admin is linked through the bypass only while the server
+  // reports admin_bypass; system:admin in the list alone is not enough
+  it('links an admin in bypass mode (adminBypass), and not for system:admin alone', () => {
+    expect(
+      registerDoiDialogDetails({ ...details, userScopes: [scopes.system.admin], adminBypass: true })
+        .setupUrl,
+    ).toBe('/app/sites/opennotes/doi?submission=sub-1');
+    expect(
+      registerDoiDialogDetails({ ...details, userScopes: [scopes.system.admin] }).setupUrl,
+    ).toBeUndefined();
+    expect(
+      registerDoiDialogDetails({ ...details, userScopes: admin, adminBypass: false }).setupUrl,
+    ).toBe('/app/sites/opennotes/doi?submission=sub-1');
+  });
+
   it('links nothing without the DOI feature flag', () => {
     const userScopes = [`${scopes.site.doi.configure}:opennotes`];
     expect(registerDoiDialogDetails({ ...details, userScopes }).setupUrl).toBeUndefined();

@@ -8,10 +8,19 @@ import {
   seedJobQueueDrainConfig,
 } from './seed.utils.mjs';
 import idPool from './ids.json';
+import { FEATURE_FLAG_ROLES } from './feature-flag-roles.mjs';
 import { uuidv7 } from 'uuidv7';
 import { DEFAULT_SYSTEM_ROLE_SCOPES } from '../packages/scms-server/src/backend/roles.server.js';
 
 const QUIET = true; // Set to true to suppress console output
+
+/** The draft work the persona sweep's upload wizard rows name (by these ids). */
+const E2E_DRAFT = {
+  ownerId: '018b9034-d660-7a20-9135-5794c1eb0d01',
+  workId: '018b9034-d660-7a20-9135-5794c1eb0d02',
+  workVersionId: '018b9034-d660-7a20-9135-5794c1eb0d03',
+  workUserId: '018b9034-d660-7a20-9135-5794c1eb0d04',
+};
 
 function log(...args: any[]) {
   if (!QUIET) {
@@ -133,9 +142,11 @@ async function main() {
     },
   });
 
-  const data: { site: any; works: any[] }[] = await loadAllJsonFilesFromDir(
-    path.join(__dirname, 'data.test'),
-  );
+  // seed-sites/ holds the sites the development seed also creates, such as Open Journal.
+  const data: { site: any; works: any[] }[] = [
+    ...(await loadAllJsonFilesFromDir(path.join(__dirname, 'data.test'))),
+    ...(await loadAllJsonFilesFromDir(path.join(__dirname, 'seed-sites'))),
+  ];
 
   await seedBySites(
     data,
@@ -143,6 +154,64 @@ async function main() {
     { support, others: [userOne, userTwo], tellus: [] },
     { environmentOverride: 'test' },
   );
+
+  // A draft work with fixed ids, never submitted, so the persona sweep can reach the upload
+  // wizard's intents (it checks the version before it reads the intent). Its own owner, so no other
+  // user's works or drafts change; the system-admin persona reaches it by the admin bypass.
+  await prisma.user.create({
+    data: {
+      id: E2E_DRAFT.ownerId,
+      date_created: dateOneString,
+      date_modified: dateOneString,
+      email: 'e2e-draft-owner@example.com',
+      display_name: 'E2E Draft Owner',
+      system_role: SystemRole.USER,
+    },
+  });
+  await prisma.work.create({
+    data: {
+      id: E2E_DRAFT.workId,
+      date_created: dateOneString,
+      date_modified: dateOneString,
+      created_by_id: E2E_DRAFT.ownerId,
+      work_users: {
+        create: {
+          id: E2E_DRAFT.workUserId,
+          date_created: dateOneString,
+          date_modified: dateOneString,
+          user_id: E2E_DRAFT.ownerId,
+          role: 'OWNER',
+        },
+      },
+      versions: {
+        create: {
+          id: E2E_DRAFT.workVersionId,
+          date_created: dateOneString,
+          date_modified: dateOneString,
+          draft: true,
+          title: 'E2E draft work',
+          authors: [],
+          author_details: [],
+        },
+      },
+    },
+  });
+
+  // The one feature-flag role the sweep's work-extract persona holds (app.works-extract.yml): its
+  // scope is checked with ignoreSystemAdmin, so a system admin alone can't reach those intents.
+  const extract = FEATURE_FLAG_ROLES.find((role) => role.name === 'extract-metadata')!;
+  await prisma.role.create({
+    data: {
+      id: `${extract.name}-role`,
+      name: extract.name,
+      title: extract.title,
+      description: extract.description,
+      scopes: [...extract.scopes],
+      createdBy: 'mVkwApbQbKQ0ClO9A8ixYOP74JV2',
+      date_created: dateOneString,
+      date_modified: dateOneString,
+    },
+  });
 
   // Add a test job
   await prisma.job.create({

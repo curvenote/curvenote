@@ -91,7 +91,7 @@ The client library is entirely local, and rebuilds in ~50ms for most projects. M
 
 ## Direct export from Curvenote
 
-First login, see [authorization docs](https://curvenote.com/docs/cli/authorization) to get an API token.
+First login, see [authentication docs](https://curvenote.com/docs/cli/authentication) to get an API token.
 
 ```bash
 curvenote token set

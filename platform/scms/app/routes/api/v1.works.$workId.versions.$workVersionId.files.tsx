@@ -3,8 +3,12 @@ import { z } from 'zod';
 import {
   ensureJsonBodyFromMethod,
   validate,
-  withAPISecureContext,
+  withAPIWorkerContext,
+  countJobActivity,
+  registerExtensionJobs,
+  requireJobGrant,
   getPrismaClient,
+  assertHandshakeBoundToJob,
   safeWorkVersionJsonUpdate,
   makeDefaultWorkVersionMetadata,
 } from '@curvenote/scms-server';
@@ -13,11 +17,13 @@ import {
   error404,
   error405,
   httpError,
+  machine,
   coerceToObject,
   FileMetadataSectionItemSchema,
   type FileMetadataSection,
 } from '@curvenote/scms-core';
 import { JobStatus } from '@curvenote/scms-db';
+import { extensions } from '../../extensions/server';
 
 /** PATCH body for adding a single file entry to work version metadata.files (no signedUrl). */
 const AddWorkVersionFilePatchBodySchema = FileMetadataSectionItemSchema.omit({
@@ -38,22 +44,30 @@ export async function loader() {
  *
  * Add one or more file entries to work version metadata.files.
  * Body: { files: FileEntry[] }.
- * Requires handshake; jobId in handshake must be linked to this work version
- * via LinkedJob and the job status must be QUEUED or RUNNING.
+ * Requires a legacy job handshake whose jobId is linked to this work version via LinkedJob, the
+ * job QUEUED or RUNNING; or a scoped job token holding files:write on this version.
  * Uses OCC to update metadata safely.
  * Returns minimal payload: id and the added metadata.files entries.
  */
 export async function action(args: Route.ActionArgs) {
-  const ctx = await withAPISecureContext(args);
+  // A scoped job token is a credential here, decided by its work version grant
+  const ctx = await withAPIWorkerContext(args, {
+    allowJobHandshake: true,
+    allowJobToken: true,
+    extensionJobs: registerExtensionJobs(extensions),
+  });
   if (args.request.method !== 'PATCH') throw error404();
 
-  if (!ctx.authorized.handshake) throw error401();
+  const byJobToken = ctx.authorized.job;
+  if (!ctx.authorized.handshake && !byJobToken) throw error401();
   const handshakeJobId = ctx.$handshakeClaims?.jobId;
-  if (!handshakeJobId) throw error401();
+  if (!byJobToken && !handshakeJobId) throw error401();
 
   const { workId, workVersionId } = args.params;
   if (!workId) throw httpError(400, 'workId is required');
   if (!workVersionId) throw httpError(400, 'workVersionId is required');
+  // A job token must hold this grant on the URL's version, decided before any lookup (403)
+  requireJobGrant(ctx, machine.workVersionFilesWrite, { kind: 'work_version', id: workVersionId });
 
   const prisma = await getPrismaClient();
 
@@ -65,14 +79,19 @@ export async function action(args: Route.ActionArgs) {
   if (!workVersion) throw httpError(404, 'work version not found');
   if (workVersion.work_id !== workId) throw httpError(404, 'work version not found');
 
-  // Security: handshake jobId must be in LinkedJobs for this workVersionId and job must be QUEUED or RUNNING
-  const linked = await prisma.linkedJob.findFirst({
-    where: { work_version_id: workVersionId, job_id: handshakeJobId },
-    include: { job: { select: { id: true, status: true } } },
-  });
-  if (!linked) throw httpError(403, 'job not linked to this work version');
-  if (linked.job.status !== JobStatus.QUEUED && linked.job.status !== JobStatus.RUNNING) {
-    throw httpError(403, 'job must be QUEUED or RUNNING to add files');
+  // A legacy handshake: its job must be linked to this version and still QUEUED or RUNNING. A
+  // job token's grant already names the version, and its job is active or it did not verify
+  if (!byJobToken) {
+    // Security: handshake jobId must be in LinkedJobs for this workVersionId and job must be QUEUED or RUNNING
+    const linked = await prisma.linkedJob.findFirst({
+      where: { work_version_id: workVersionId, job_id: handshakeJobId! },
+      include: { job: { select: { id: true, status: true, job_type: true } } },
+    });
+    if (!linked) throw httpError(403, 'job not linked to this work version');
+    assertHandshakeBoundToJob(ctx, linked.job);
+    if (linked.job.status !== JobStatus.QUEUED && linked.job.status !== JobStatus.RUNNING) {
+      throw httpError(403, 'job must be QUEUED or RUNNING to add files');
+    }
   }
 
   const body = await ensureJsonBodyFromMethod(args.request, ['PATCH']);
@@ -120,6 +139,8 @@ export async function action(args: Route.ActionArgs) {
     if (entry) added[fileEntry.path] = entry;
   }
 
+  // Reaper activity: a job's own token or handshake keeps its job alive while the reaper is on
+  await countJobActivity(ctx);
   return Response.json(
     {
       id: workVersionId,

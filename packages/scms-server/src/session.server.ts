@@ -12,6 +12,17 @@ export type AuthenticatedUser = {
   provider: string;
   pending: boolean;
   ready_for_approval: boolean;
+  /**
+   * The user's `session_version` when they signed in. A session whose number no longer matches
+   * is refused, which is how "sign out everywhere" works. Missing on sessions from before it
+   * existed, which count as 0.
+   */
+  sessionVersion?: number;
+  /**
+   * When this session signed in (ISO date). Confirming the account's first email address needs a
+   * recent one (`signInTooOldForFirstAddress`). Missing on sessions from before it existed.
+   */
+  signedInAt?: string;
 };
 
 export type AuthenticatedUserWithProviderCookie = AuthenticatedUser & {
@@ -21,6 +32,8 @@ export type AuthenticatedUserWithProviderCookie = AuthenticatedUser & {
 export type SessionData = {
   user: AuthenticatedUser;
   returnTo?: string;
+  /** When this session last proved its email address with a code (ISO date). */
+  emailProvedAt?: string;
 };
 
 type SessionFlashData = {

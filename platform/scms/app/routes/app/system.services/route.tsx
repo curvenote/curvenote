@@ -1,7 +1,7 @@
 import type { Route } from './+types/route';
 import { useFetcher } from 'react-router';
 import { useEffect } from 'react';
-import { withAppAdminContext } from '@curvenote/scms-server';
+import { requireScopes, withAppSystemContext } from '@curvenote/scms-server';
 import {
   PageFrame,
   SystemAdminBadge,
@@ -10,6 +10,7 @@ import {
   obfuscateSecret,
   getBrandingFromMetaMatches,
   joinPageTitle,
+  system,
 } from '@curvenote/scms-core';
 import { CheckCircle2 } from 'lucide-react';
 
@@ -45,7 +46,7 @@ export const meta: Route.MetaFunction = ({ matches }) => {
 };
 
 export async function loader(args: Route.LoaderArgs) {
-  const ctx = await withAppAdminContext(args, { redirectTo: '/app' });
+  const ctx = await withAppSystemContext(args, [system.services.test], { redirectTo: '/app' });
   const checks = ctx.$config.app?.checks;
   const base = normalizeRelayBaseUrl(checks?.relayBaseUrl);
   const apiKey = checks?.relayApiKey;
@@ -69,11 +70,13 @@ type ActionError = {
 };
 
 export async function action(args: Route.ActionArgs): Promise<ActionSuccess | ActionError> {
-  const ctx = await withAppAdminContext(args);
+  const ctx = await withAppSystemContext(args, []);
   const formData = await args.request.formData();
   if (formData.get('intent') !== INTENT_TEST) {
     return { error: 'Invalid request' };
   }
+  // The intent's own scope
+  requireScopes(ctx.user, [system.services.test]);
 
   const checks = ctx.$config.app?.checks;
   const base = normalizeRelayBaseUrl(checks?.relayBaseUrl);

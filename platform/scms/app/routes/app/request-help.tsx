@@ -1,7 +1,7 @@
 import { data } from 'react-router';
 import type { Route } from './+types/request-help';
-import { withAppContext, sanitizeUserInput } from '@curvenote/scms-server';
-import { KnownResendEvents } from '@curvenote/scms-core';
+import { requireScopes, withAppContext, sanitizeUserInput } from '@curvenote/scms-server';
+import { app, KnownResendEvents } from '@curvenote/scms-core';
 
 export async function loader() {
   // This route only handles POST requests
@@ -16,6 +16,8 @@ export function shouldRevalidate() {
 
 export async function action(args: Route.ActionArgs) {
   const ctx = await withAppContext(args);
+  // USER and SERVICE hold app:help:request; a system admin passes through the bypass
+  requireScopes(ctx.user, [app.help.request]);
 
   const formData = await args.request.formData();
   const rawMessage = formData.get('message') as string;

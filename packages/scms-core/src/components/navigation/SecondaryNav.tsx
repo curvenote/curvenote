@@ -138,12 +138,14 @@ function toItem(menu: Menu, base: string, extensions?: ClientExtension[]): SideN
   const { name, label, url, end } = menu;
   const icon = 'icon' in menu ? menu.icon : undefined;
   const subMenus = 'subMenus' in menu ? menu.subMenus : undefined;
+  const active = 'active' in menu ? menu.active : undefined;
   return {
     id: name ?? url,
     label,
     icon: iconFor(icon, name, extensions),
     to: absolute(url, base),
     end,
+    active,
     // Its sub-items (the sites a work went to, say) are always shown.
     open: !!subMenus?.length,
     children: subMenus?.map(toSubItem),

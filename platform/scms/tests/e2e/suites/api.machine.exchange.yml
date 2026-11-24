@@ -1,0 +1,144 @@
+# POST /v1/jobs/:jobId/token/exchange: a Cloud Run worker exchanges its Google identity
+# token for the job token its job was dispatched with.
+#
+# The SCMS test config turns the exchange on with a test identity issuer: it trusts the public half
+# of `TEST_IDENTITY_ISSUER`'s key (`api.platformIdentity.testJwks`, refused outside test, ci-test
+# and development), accepts the test server's v1 base as the audience, and lists one worker (the
+# test converter service account) for CONVERTER_TASK. An exchange works only while the job's
+# type reads `both` or `exchange`, so the test config dispatches CONVERTER_TASK in `both` on scoped
+# job tokens. With no `api.platformIdentity` the route is 404 for everyone (unit tested:
+# tokenExchange.test.ts; the default config: tests/integration/jobs/exchange-defaults.spec.ts).
+#
+# `${IDENTITY_TOKEN:<variant>}` is minted by tests/matrix/machineTokens.ts with the test issuer's
+# key for the config's audience. Variants: own (the listed worker), wrong-aud (the worker's own push
+# audience), other-email (an unlisted service account), other-key (a key the server does not trust),
+# expired (a minute past exp), unverified (email_verified false). Every seeded fixture job has
+# `token_details` at version 1, as a dispatch for exchange would write (its profile's details): the
+# revoked job's token_version is 2, so its stored details are stale.
+#
+# The body carries `nonce`, the nonce published with the job's dispatch. Each seeded job's is
+# `${EXCHANGE_NONCE:<TYPE>[:variant]}`, and its fixture `token_details` hold its SHA-256. A missing
+# or wrong nonce is the same 401 as any other job refusal.
+#
+# Every identity or job failure is the same 401; a request for more than the stored grants is 403.
+title: Job token exchange with a worker identity token
+url: /v1/jobs/${JOB_ID:CONVERTER_TASK}/token/exchange
+method: POST
+cases:
+  - title: Not a worker identity
+    cases:
+      - title: Anonymous
+        status: 401
+      - title: A scoped job token for the job is not an identity token
+        headers:
+          Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK}
+        status: 401
+      - title: A legacy handshake for the job is not an identity token
+        headers:
+          Authorization: Bearer ${LEGACY_HANDSHAKE:CONVERTER_TASK}
+        status: 401
+
+  - title: A refused identity
+    cases:
+      - title: For the worker's own push audience
+        headers:
+          Authorization: Bearer ${IDENTITY_TOKEN:wrong-aud}
+        status: 401
+      - title: From a service account no rule lists
+        headers:
+          Authorization: Bearer ${IDENTITY_TOKEN:other-email}
+        status: 401
+      - title: Signed by a key the server does not trust
+        headers:
+          Authorization: Bearer ${IDENTITY_TOKEN:other-key}
+        status: 401
+      - title: Expired
+        headers:
+          Authorization: Bearer ${IDENTITY_TOKEN:expired}
+        status: 401
+      - title: With an unverified email
+        headers:
+          Authorization: Bearer ${IDENTITY_TOKEN:unverified}
+        status: 401
+
+  - title: The listed converter worker
+    headers:
+      Authorization: Bearer ${IDENTITY_TOKEN:own}
+      Content-Type: application/json
+    cases:
+      - title: Exchanges for its RUNNING job's stored grants with the dispatch nonce
+        body:
+          nonce: ${EXCHANGE_NONCE:CONVERTER_TASK}
+        status: 200
+        response:
+          access_token: string
+          token_type: string
+          expires_in: number
+          issued_token_type: string
+      - title: May ask for fewer grants
+        body:
+          nonce: ${EXCHANGE_NONCE:CONVERTER_TASK}
+          authorization_details:
+            - type: job
+              id: ${JOB_ID:CONVERTER_TASK}
+              actions: [update]
+        status: 200
+        response:
+          access_token: string
+      - title: May not ask for another job (wider than stored)
+        body:
+          nonce: ${EXCHANGE_NONCE:CONVERTER_TASK}
+          authorization_details:
+            - type: job
+              id: ${JOB_ID:CONVERTER_TASK:other-job}
+              actions: [update]
+        status: 403
+      - title: A finished job
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK:finished-job}/token/exchange
+        body:
+          nonce: ${EXCHANGE_NONCE:CONVERTER_TASK:finished-job}
+        status: 401
+      - title: A job whose token version moved since dispatch (revoked)
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK:revoked}/token/exchange
+        body:
+          nonce: ${EXCHANGE_NONCE:CONVERTER_TASK:revoked}
+        status: 401
+      - title: A job of a type its rule does not list
+        url: /v1/jobs/${JOB_ID:CHECK}/token/exchange
+        body:
+          nonce: ${EXCHANGE_NONCE:CONVERTER_TASK}
+        status: 401
+      - title: A job that does not exist
+        url: /v1/jobs/no-such-job/token/exchange
+        body:
+          nonce: ${EXCHANGE_NONCE:CONVERTER_TASK}
+        status: 401
+      - title: GET is not the exchange
+        method: GET
+        status: 405
+
+  - title: The listed converter worker without the dispatch nonce
+    headers:
+      Authorization: Bearer ${IDENTITY_TOKEN:own}
+      Content-Type: application/json
+    cases:
+      - title: No body
+        status: 401
+      - title: An empty object
+        body: {}
+        status: 401
+      - title: Only the grants, no nonce
+        body:
+          authorization_details:
+            - type: job
+              id: ${JOB_ID:CONVERTER_TASK}
+              actions: [update]
+        status: 401
+      - title: Another job's nonce
+        body:
+          nonce: ${EXCHANGE_NONCE:CONVERTER_TASK:other-job}
+        status: 401
+      - title: A made-up nonce
+        body:
+          nonce: not-the-dispatch-nonce
+        status: 401

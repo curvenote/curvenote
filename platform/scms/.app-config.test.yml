@@ -8,9 +8,76 @@ auth:
     allowLogin: true
 api:
   url: http://localhost:3031/v1
+  # The handshake flows suite (tests/flows) points the worker callback base at the test server it
+  # starts; otherwise it equals api.url, which is what an unset tasksCallbackUrl means.
+  tasksCallbackUrl:
+    { $envVar: { name: SCMS_TEST_TASKS_CALLBACK_URL, fallback: 'http://localhost:3031/v1' } }
   editorApiUrl: http://localhost:8083
   previewIssuer: http://localhost:3031
-  handshakeIssuer: http://localhost:3031
+  handshakeIssuer: http://localhost:3031/handshake
+  handshakeRouteGuard: enforce
+  authzShadow: log
+  # Bypass, as the schema default, so the sweep pins the bypass answers. The enforced sweep
+  # sets SCMS_TEST_AUTHZ_ENFORCE=scopes (every helper; see tests/matrix/enforced.ts).
+  authzEnforce:
+    work: { $envVar: { name: SCMS_TEST_AUTHZ_ENFORCE, fallback: bypass } }
+    site: { $envVar: { name: SCMS_TEST_AUTHZ_ENFORCE, fallback: bypass } }
+    general: { $envVar: { name: SCMS_TEST_AUTHZ_ENFORCE, fallback: bypass } }
+  machineTokens:
+    kid: test-2026-11
+    # The persona sweep checks GET /.well-known/jwks.json
+    publishJwks: true
+  # Record what enforce would refuse; refuses nothing
+  jobsApiLimits:
+    payload:
+      mode: log
+    # Count per process and record what enforce would refuse; refuses nothing
+    rateLimit:
+      mode: log
+      store: memory
+  # Explicit; tests that run the reaper pass their own config
+  jobReaper:
+    # The flows suite's new-formats server sets SCMS_TEST_JOB_REAPER=on (tests/flows/harness)
+    mode: { $envVar: { name: SCMS_TEST_JOB_REAPER, fallback: 'off' } }
+  # The token exchange is on for the test server with a test identity issuer: the public
+  # half of TEST_IDENTITY_ISSUER's key (scms-server testing), the test server's v1 base as the
+  # audience, and the test converter service account for CONVERTER_TASK. testJwks is refused outside
+  # test, ci-test and development. The exchange works only while the type reads both or
+  # exchange, so CONVERTER_TASK is dispatched in both (the bearer still travels) on scoped job
+  # tokens (machineTokenFormats below); every other type is dispatched with a bearer.
+  platformIdentity:
+    audiences:
+      - http://localhost:3032/v1
+    testJwks:
+      keys:
+        - kty: RSA
+          n: ngUpX_tZ8OZood3GAzm9YbB1nJfmJUHfUpFMccZidAZ15wlFv7HRJhXfwruXpH5NIy0kqpWXq4gSfG5Dcy8OSGiKDlIC-UuGHwvAslLeP9T5ZOeLDboGTN5QgGjX-ru3diAawQJp80WS_1t2ef_W8H0acp6wo2bYtw6dJ_1bM7BP2fi6uQzL-9R_g2knBUJl3jp8w2L5cwPafJUAUsKYy_DfMetX5y5DwIomE1frN_JN1JUtHj_EEn2OzbfLs8FjES5J-7seTEaFLA2c-UPC4Uyd4hVeNJTiRxzYA-JR1u-ueHTCjjRQ9I9A6-gofivn4kfwTSK5-AGsvOZLUZpNGw
+          e: AQAB
+          kid: scms-test-identity-2026-11
+          alg: RS256
+          use: sig
+    workers:
+      - email: scms-test-converter@scms-test.iam.gserviceaccount.com
+        sub: '100000000000000000001'
+        jobTypes: [CONVERTER_TASK]
+    dispatch:
+      CONVERTER_TASK: { $envVar: { name: SCMS_TEST_CONVERTER_TASK_DISPATCH, fallback: both } }
+  # An extension's contract test (its tests/e2e/contracts) checks the strict published
+  # callback against the server. CONVERTER_TASK is scoped so its exchange (dispatch both,
+  # above) works. Every other flow stays at the default legacy.
+  # The handshake flows suite (tests/flows) starts the server with each of these set from the
+  # environment (its server profiles); the fallbacks are the values every other suite runs with.
+  machineTokenFormats:
+    queue: { $envVar: { name: SCMS_TEST_QUEUE_FORMAT, fallback: legacy } }
+    cron: { $envVar: { name: SCMS_TEST_CRON_FORMAT, fallback: legacy } }
+    inProcess: { $envVar: { name: SCMS_TEST_IN_PROCESS_FORMAT, fallback: legacy } }
+    jobs:
+      FOUNDRY_INGEST: { $envVar: { name: SCMS_TEST_EXTENSION_JOB_FORMAT, fallback: scoped } }
+      CONVERTER_TASK: { $envVar: { name: SCMS_TEST_CONVERTER_TASK_FORMAT, fallback: scoped } }
+  # The webhook flows (an extension's tests/e2e/flows) start the server with this and the two
+  # app.checks relay notify modes set from the environment (tests/flows/harness/server.mjs); the
+  # fallbacks are the schema defaults every other suite runs with.
+  notifyCapabilities: { $envVar: { name: SCMS_TEST_NOTIFY_CAPABILITIES, fallback: 'off' } }
   userTokenAudience: http://localhost:3031/v1/login
   userTokenIssuer: http://localhost:3031/v1/tokens/user
   sessionTokenAudience: http://localhost:3031/v1
@@ -51,6 +118,8 @@ app:
   workVersionPreviewUrl: 'http://localhost:3810'
   checks:
     relayBaseUrl: http://localhost:9999
+    relayNotifySignatures: { $envVar: { name: SCMS_TEST_RELAY_NOTIFY_SIGNATURES, fallback: 'off' } }
+    relayNotifyRunBinding: { $envVar: { name: SCMS_TEST_RELAY_NOTIFY_RUN_BINDING, fallback: 'off' } }
   branding:
     title: Curvenote Platform
     showLoginLink: true
@@ -63,6 +132,9 @@ app:
       videos:
         - title: 'Walkthrough Video'
           url: https://curvenote.com/videos/demo-1.mp4
+  # On, so the persona sweep reaches My Account's checks of each address and code.
+  emailVerification:
+    enabled: true
   signin:
     mode: 'preferred'
     preferred: 'firebase'

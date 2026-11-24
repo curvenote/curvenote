@@ -1,4 +1,5 @@
 import {
+  Cpu,
   LandPlot,
   Sparkles,
   Package,
@@ -84,6 +85,7 @@ function builtInIcon(name: string): LucideIcon {
       return ShieldCheck;
     case 'work.submissions':
       return Send;
+    case 'work.files':
     case 'files':
       return Files;
     case 'zap':
@@ -204,6 +206,10 @@ function builtInIcon(name: string): LucideIcon {
     case 'admin.cron':
     case 'clock':
       return Clock;
+    case 'admin.compute':
+    case 'admin.compute-hubs':
+    case 'cpu':
+      return Cpu;
     case 'share':
       return Share2;
     case 'graduation-cap':

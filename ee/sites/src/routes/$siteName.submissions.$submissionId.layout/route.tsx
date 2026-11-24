@@ -4,7 +4,6 @@ import {
   SecondaryNav,
   MainWrapper,
   WorkHeader,
-  clientCheckSiteScopes,
   error404,
   formatDate,
   scopes,
@@ -13,6 +12,7 @@ import {
 import {
   privateSubmissionAssetUrl,
   resolveWorkVersionCdnMedia,
+  userHasSiteScope,
   withAppSiteContext,
 } from '@curvenote/scms-server';
 import { extension } from '../../client.js';
@@ -60,11 +60,8 @@ export async function loader(args: LoaderFunctionArgs): Promise<LoaderData> {
   }
 
   const baseUrl = `/app/sites/${ctx.site.name}/submissions/${row.id}`;
-  const canEdit = clientCheckSiteScopes(
-    ctx.scopes,
-    [scopes.site.submissions.update],
-    ctx.site.name,
-  );
+  // The server asks userHasSiteScope, as withAppSiteContext does
+  const canEdit = userHasSiteScope(ctx.user, scopes.site.submissions.update, ctx.site.id);
 
   return {
     menu: buildSubmissionMenu(baseUrl, { canEdit }),

@@ -12,7 +12,7 @@ describe('shouldLoadMystPackage', () => {
   });
 
   it('does not load again once the outline is there', () => {
-    expect(shouldLoadMystPackage('myst-package', 'idle', { pages: [] })).toBe(false);
+    expect(shouldLoadMystPackage('myst-package', 'idle', { pages: [], files: [] })).toBe(false);
   });
 
   it('does not start a second load while one is running', () => {

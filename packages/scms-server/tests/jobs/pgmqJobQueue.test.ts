@@ -34,13 +34,11 @@ vi.mock('../../src/backend/jobs/run/handleTransportFailure.server.js', () => ({
   handleTransportFailure: (...args: unknown[]) => mockHandleTransportFailure(...args),
 }));
 
-const { sendJobMessage, readOneJobMessage } = await import(
-  '../../src/backend/jobs/enqueue/pgmq/jobQueue.server.js'
-);
+const { sendJobMessage, readOneJobMessage } =
+  await import('../../src/backend/jobs/enqueue/pgmq/jobQueue.server.js');
 const { drainOneJob } = await import('../../src/backend/jobs/enqueue/drainOneJob.server.js');
-const { resolveQueueDrainUrl, resolveStoredQueueDrainUrl } = await import(
-  '../../src/backend/jobs/enqueue/notifyQueueConsumer.server.js'
-);
+const { resolveQueueDrainUrl, resolveStoredQueueDrainUrl } =
+  await import('../../src/backend/jobs/enqueue/notifyQueueConsumer.server.js');
 
 const message = { job_id: 'job-1', job_type: 'LOOPBACK', handshake: 'token' };
 

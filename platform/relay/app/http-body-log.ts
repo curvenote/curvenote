@@ -4,7 +4,7 @@ import { isHttpAccessLoggingEnabled } from "./http-access-log.js";
 const MAX_BODY_CHARS = 8_192;
 
 const SENSITIVE_KEY =
-  /password|secret|token|apikey|api_key|authorization|credentials|bearer|webhooksigningsecret|signingsecret/i;
+  /password|secret|token|apikey|api_key|authorization|credentials|bearer|webhooksigningsecret|signingsecret|notify_?url/i;
 
 const SENSITIVE_HEADER =
   /^authorization$|^cookie$|^set-cookie$|^x-api-key$/i;

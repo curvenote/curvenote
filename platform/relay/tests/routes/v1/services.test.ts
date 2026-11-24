@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { app } from '../../../app/app.js';
 import { registry } from '../../../app/plugins/registry.js';
+import { relayConfig } from '../../../app/relay-config.js';
 import { makeTestPlugin } from '../../../app/test-plugin.js';
 
 describe('GET /api/v1/services', () => {
@@ -144,6 +145,53 @@ describe('POST /api/v1/services/:serviceName/instances/:instanceId/upload', () =
     expect(body.status).toBe('submitted');
     expect(body.result.externalId).toBe('ext-client-2');
   });
+});
+
+describe('POST …/upload with no notifyUrlAllowlist', () => {
+  beforeEach(() => {
+    registry.clear();
+  });
+
+  for (const [label, value] of [
+    ['unset', undefined],
+    ['empty', []],
+  ] as const) {
+    it(`refuses (400) a notify_url when the allow-list is ${label}, before calling the plugin`, async () => {
+      let uploaded = false;
+      registry.register(
+        makeTestPlugin('checker', {
+          upload: async () => {
+            uploaded = true;
+            return { status: 'submitted', result: { externalId: 'x' } };
+          },
+        }),
+      );
+      const saved = relayConfig().notifyUrlAllowlist;
+      relayConfig().notifyUrlAllowlist = value === undefined ? undefined : [...value];
+      try {
+        const res = await app.request('/api/v1/services/checker/instances/checker/upload', {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer test-api-key',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            client_id: 'client-1',
+            notify_url: 'https://client.example.test/hooks/checks/run-1',
+            files: [
+              { url: 'https://files.example.test/manuscript.pdf', filename: 'manuscript.pdf' },
+            ],
+          }),
+        });
+        expect(res.status).toBe(400);
+        const body = await res.json();
+        expect(body.message).toBe('notify_url allowlist is not configured');
+        expect(uploaded).toBe(false);
+      } finally {
+        relayConfig().notifyUrlAllowlist = saved;
+      }
+    });
+  }
 });
 
 describe('POST /api/v1/services/:serviceName/instances/:instanceId/check/:externalId/trigger-stage', () => {

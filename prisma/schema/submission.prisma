@@ -16,6 +16,7 @@ model SubmissionKind {
   collections        KindsInCollections[]
   occ                Int                  @default(0)
   submissionForms    SubmissionForm[]
+  computeHubs        SiteComputeHub[]
 
   @@unique([name, site_id])
 }

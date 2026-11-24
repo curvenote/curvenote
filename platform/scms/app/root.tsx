@@ -7,6 +7,7 @@ import {
   formatMyUserDTO,
   buildClientNavigation,
   loadAndValidateSigninSignupConfig,
+  mailpitUrl,
 } from '@curvenote/scms-server';
 import type { Context } from '@curvenote/scms-server';
 import { photoPathOf, profilePhotoUrl } from './lib/profile-photo.server';
@@ -24,6 +25,7 @@ import {
   registerExtensionWorkflows,
   getEnabledExtensionConfigs,
   ClientOnly,
+  shouldRevalidatePageView,
 } from '@curvenote/scms-core';
 import { useEffect } from 'react';
 import NProgress from 'nprogress';
@@ -37,6 +39,7 @@ import packageJson from '../package.json';
 import sonnerStyles from './styles/sonner.css?url';
 import rootStyle from './styles/root.css?url';
 import { extensions } from './extensions/server';
+import { DevBar } from './components/DevBar';
 import { PostHogRoot } from './components/posthog';
 
 export const links: LinksFunction = () => [
@@ -113,6 +116,9 @@ function validateKeys<T>(obj: T, validKeys: string[]): void {
   }
 }
 
+/** Moving between a page's views (`?tab=`) doesn't run this loader again. */
+export const shouldRevalidate = shouldRevalidatePageView;
+
 export const loader = async (args: Route.LoaderArgs) => {
   const ctx = await withContext(args);
 
@@ -141,8 +147,12 @@ export const loader = async (args: Route.LoaderArgs) => {
       };
 
       // Add provider-specific fields
-      if (provider === 'firebase' && 'actionTitle' in value) {
-        return { ...baseOptions, actionTitle: value.actionTitle };
+      if (provider === 'firebase') {
+        return {
+          ...baseOptions,
+          ...('actionTitle' in value ? { actionTitle: value.actionTitle } : {}),
+          ...('passwordLogin' in value ? { passwordLogin: value.passwordLogin } : {}),
+        };
       }
 
       return baseOptions;
@@ -161,6 +171,7 @@ export const loader = async (args: Route.LoaderArgs) => {
             'provisionNewUser',
             'adminLogin',
             'actionTitle',
+            'passwordLogin',
           ].includes(key),
         );
       })
@@ -277,6 +288,8 @@ export const loader = async (args: Route.LoaderArgs) => {
 
   const posthogToken = ctx.$config.analytics?.posthog?.projectToken?.trim();
   const fbEmulator = ctx.$config.auth?.firebase?.emulator;
+  // Development only: where every email lands, for the dev bar.
+  const mailpit = mailpitUrl();
 
   const clientSideConfig: ClientDeploymentConfig = strictObject<ClientDeploymentConfig>({
     name: ctx.$config.name ?? 'Unknown',
@@ -293,6 +306,32 @@ export const loader = async (args: Route.LoaderArgs) => {
         })
       : (ctx.$config.auth?.firebase?.clientConfig ?? undefined),
     fbAuthEmulatorUrl: fbEmulator ? `http://${fbEmulator.host}` : undefined,
+    // MinIO's console and Prisma Studio, at the ports docker-compose and db:studio use. MinIO's
+    // login is docker-compose's local one, shown before the console opens.
+    devLinks: mailpit
+      ? [
+          { label: 'Mailpit', url: mailpit },
+          {
+            label: 'MinIO',
+            url: 'http://localhost:9001',
+            note: {
+              text: 'Sign in to the MinIO console with the local login from docker-compose.',
+              fields: [
+                { label: 'Username', value: 'curvenote' },
+                { label: 'Password', value: 'curvenote' },
+              ],
+            },
+          },
+          {
+            label: 'Prisma Studio',
+            url: 'http://localhost:5555',
+            note: {
+              text: 'Prisma Studio runs only once started. If it isn’t, start it first:',
+              fields: [{ label: 'Command', value: 'bun run --cwd curvenote db:studio' }],
+            },
+          },
+        ]
+      : undefined,
     posthog: posthogToken
       ? {
           projectToken: posthogToken,
@@ -370,6 +409,14 @@ export const loader = async (args: Route.LoaderArgs) => {
     'workVersionPreviewUrl',
     'fbClientConfig',
     'fbAuthEmulatorUrl',
+    'devLinks',
+    'devLinks.*.label',
+    'devLinks.*.url',
+    'devLinks.*.note',
+    'devLinks.*.note.text',
+    'devLinks.*.note.fields',
+    'devLinks.*.note.fields.*.label',
+    'devLinks.*.note.fields.*.value',
     'posthog',
     'posthog.projectToken',
     'posthog.apiHost',
@@ -383,6 +430,7 @@ export const loader = async (args: Route.LoaderArgs) => {
     'authProviders.*.provisionNewUser',
     'authProviders.*.adminLogin',
     'authProviders.*.actionTitle',
+    'authProviders.*.passwordLogin',
     'signupConfig.signin.mode',
     'signupConfig.signin.preferred',
     'signupConfig.signin.prompt',
@@ -555,6 +603,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
                 <NavigationTracker />
                 <Outlet />
                 <ClientOnly>{() => <ui.Toaster />}</ClientOnly>
+                <DevBar />
               </PostHogRoot>
             </MyUserProvider>
           </ThemeProvider>

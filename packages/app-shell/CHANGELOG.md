@@ -1,5 +1,13 @@
 # @curvenote/app-shell
 
+## 0.1.2
+
+### Patch Changes
+
+- Thanks [@rowanc1](https://github.com/rowanc1)! - The page-loading bar has its own entry point, `@curvenote/theme-ui/loading-bar`, so an app can show it without loading the rest of the theme. `TopBar` (app-shell) and `SiteHeader` (site-blocks) take a `progress` slot along their bottom edge for it.
+
+- Thanks [@rowanc1](https://github.com/rowanc1)! - The side menu's buttons show the pointer cursor. An item can be a folder of pages (`caret`): a caret after its label opens and shuts it, sliding its pages open and shut (as the menu's sections now slide too), and going to another page hands it back to the address. The menu can prefetch its links (`prefetch`, as React Router's `<Link prefetch>`); it's off unless a menu asks for it.
+
 ## 0.1.1
 
 ### Patch Changes

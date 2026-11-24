@@ -7,7 +7,8 @@ import {
   site as siteScopes,
   getBrandingFromMetaMatches,
   joinPageTitle,
-  clientCheckSiteScopes,
+  clientHasScope,
+  useMyUser,
   coerceToObject,
   primitives,
   SectionWithHeading,
@@ -249,7 +250,12 @@ function RedirectsSection({
 export default function Domains({ loaderData }: { loaderData: LoaderData }) {
   const { site, domains, scopes, redirects } = loaderData;
   const breadcrumbs = useSiteCrumbs(site, 'Domains & Redirects');
-  const canEditRedirects = clientCheckSiteScopes(scopes, [siteScopes.update], site.name);
+  const myUser = useMyUser();
+  const canEditRedirects = clientHasScope(
+    { scopes: scopes, admin_bypass: myUser?.admin_bypass, site_mode: myUser?.site_mode },
+    siteScopes.update,
+    { siteName: site.name },
+  );
 
   // Sort domains by date_created, most recent first
   const sortedDomains = [...domains].sort((a, b) => {

@@ -5,10 +5,11 @@ import type {
   ResendEventType,
   ExtensionEmailTemplate,
 } from '@curvenote/scms-core';
-import { registerExtensionEmailTemplates } from '@curvenote/scms-core/server';
+import { KnownResendEvents, registerExtensionEmailTemplates } from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../../prisma.server.js';
 import { uuidv7 } from 'uuidv7';
 import { OUTBOUND_EMAIL_PAYLOAD_SCHEMA, OUTBOUND_EMAIL_RESULTS_SCHEMA } from './message-schemas.js';
+import { mailpitUrl, sendToMailpit } from './mailpit.server.js';
 
 export async function renderEmailTemplate(
   eventType: ResendEventType,
@@ -39,6 +40,19 @@ export interface ResendEmail {
   subject: string;
   html: string;
   ignoreUnsubscribe?: boolean;
+}
+
+/**
+ * Emails that carry a credential: a sign-in code and link. Anyone who reads their HTML in the
+ * logs or the messages table could use it, so it isn't kept there; the email itself is sent whole.
+ */
+const CARRIES_A_CREDENTIAL = new Set<string>([KnownResendEvents.EMAIL_SIGN_IN]);
+
+/** The HTML to log or keep for an email: withheld when it carries a credential. */
+function loggableHtml(email: ResendEmail) {
+  return CARRIES_A_CREDENTIAL.has(email.eventType)
+    ? '[withheld: it carries a sign-in code]'
+    : email.html;
 }
 
 export interface ResendContext {
@@ -78,7 +92,7 @@ async function logEmailToMessages(
       to: email.to,
       from,
       subject: email.subject,
-      html: email.html,
+      html: loggableHtml(email),
       ignoreUnsubscribe: email.ignoreUnsubscribe,
       resendId: resendId || null,
       sentAt: now,
@@ -132,7 +146,7 @@ async function batchLogEmailToMessages(
         to: email.to,
         from,
         subject: email.subject,
-        html: email.html,
+        html: loggableHtml(email),
         ignoreUnsubscribe: email.ignoreUnsubscribe,
         resendId: resendId || null,
         sentAt: now,
@@ -177,8 +191,14 @@ export async function $sendRawEmail(
     eventType: email.eventType,
     to: email.to,
     subject: email.subject,
-    html: email.html,
+    html: loggableHtml(email),
   });
+
+  const mailpit = mailpitUrl();
+  if (mailpit) {
+    await sendToMailpit(mailpit, { from: resendConfig?.fromEmail, ...email });
+    return;
+  }
 
   if (!resend) {
     console.log('Resend API key not configured');
@@ -201,11 +221,6 @@ export async function $sendRawEmail(
   if (!email.ignoreUnsubscribe && defaultProps?.unsubscribeUrl) {
     headers['List-Unsubscribe'] = `<${defaultProps.unsubscribeUrl}>`;
     headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
-  }
-
-  if (process.env.NODE_ENV === 'development') {
-    console.log('Skipping Resend email in development environment');
-    return;
   }
 
   try {
@@ -277,6 +292,14 @@ export async function $sendRawEmailBatch(
 
   const { resend, resendConfig } = context;
 
+  const mailpit = mailpitUrl();
+  if (mailpit) {
+    for (const { email } of batch) {
+      await sendToMailpit(mailpit, { from: resendConfig?.fromEmail, ...email });
+    }
+    return;
+  }
+
   if (!resend) {
     console.log('Resend API key not configured');
     return;
@@ -288,10 +311,6 @@ export async function $sendRawEmailBatch(
   const from = resendConfig?.fromEmail;
   if (!from) {
     console.error('No from email address configured');
-    return;
-  }
-  if (process.env.NODE_ENV === 'development') {
-    console.log('Skipping Resend email in development environment');
     return;
   }
   if (batch.length > 100) {

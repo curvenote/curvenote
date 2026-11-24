@@ -1,6 +1,6 @@
 import type { ImageUpload } from '@curvenote/image-editor';
 import { FILE_UPLOAD_INTENTS, getFileMD5Hash, handleFileUpload } from '@curvenote/scms-core';
-import { PHOTO_UPLOAD } from '../../../lib/profile-photo';
+import { PHOTO_ORIGINAL_UPLOAD, PHOTO_UPLOAD } from '../../../lib/profile-photo';
 
 /** The resource route the photo goes through (`settings.account-photo/route.ts`). */
 export const PHOTO_ENDPOINT = '/app/settings/account-photo';
@@ -32,29 +32,48 @@ export async function postPhoto(fields: Record<string, string>): Promise<Answer>
   return answer;
 }
 
-/**
- * Where the image editor sends a framed photo: staged in the hashstore, then stored by the server
- * as the signed-in user's photo, which also records it. Gives the editor the photo's address.
- */
-export const uploadProfilePhoto: ImageUpload = async (image, info) => {
-  const ext = info.type === 'image/webp' ? 'webp' : 'png';
-  const file = new File([image], `photo.${ext}`, { type: info.type });
+const EXTENSIONS: Record<string, string> = {
+  'image/webp': 'webp',
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+};
+
+/** Stages an image in the hashstore, in a slot, and gives back what was staged. */
+async function stage(image: Blob, name: string, slot: string) {
+  const file = new File([image], `${name}.${EXTENSIONS[image.type] ?? 'png'}`, {
+    type: image.type,
+  });
   const md5 = await getFileMD5Hash(file);
   // The server picks the stored path; this one only names the file while it's staged.
   const fileInfo = { path: file.name, md5, size: file.size, content_type: file.type };
   const staged = await postPhoto({
     intent: FILE_UPLOAD_INTENTS.uploadStage,
-    slot: PHOTO_UPLOAD.slot,
+    slot,
     files: JSON.stringify(fileInfo),
   });
   const item = staged.upload_items?.[0];
   // Already there (the same pixels, staged before): nothing to send.
   if (item) await handleFileUpload(file, item.signed_url, file.name, () => {}, item.upload);
   else if (!staged.cached_items?.length) throw new Error('The upload wasn’t started');
+  return fileInfo;
+}
+
+/**
+ * Where the image editor sends a framed photo: staged in the hashstore, with the image it was
+ * framed from when a new one was chosen, then stored by the server as the signed-in user's
+ * photo, which also records it and its framing. Gives the editor the photo's address.
+ */
+export const uploadProfilePhoto: ImageUpload = async (image, info) => {
+  const fileInfo = await stage(image, 'photo', PHOTO_UPLOAD.slot);
+  const original = info.original
+    ? await stage(await info.original(), 'original', PHOTO_ORIGINAL_UPLOAD.slot)
+    : undefined;
   const stored = await postPhoto({
     intent: FILE_UPLOAD_INTENTS.uploadComplete,
     slot: PHOTO_UPLOAD.slot,
     completedFiles: JSON.stringify([fileInfo]),
+    ...(original ? { original: JSON.stringify(original) } : {}),
+    framing: JSON.stringify(info.framing),
   });
   if (!stored.url) throw new Error('The photo wasn’t stored');
   return stored.url;

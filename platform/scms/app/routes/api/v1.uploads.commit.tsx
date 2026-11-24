@@ -4,11 +4,20 @@ import {
   ensureJsonBodyFromMethod,
   validate,
   withAPISecureContext,
+  withAPIWorkerContext,
+  countJobActivity,
+  registerExtensionJobs,
+  requireJobGrant,
+  stageNamespace,
   KnownBuckets,
   StorageBackend,
   File,
+  assertCanCommitToCdnKey,
+  commitDestination,
+  requireScopes,
 } from '@curvenote/scms-server';
-import { httpError } from '@curvenote/scms-core';
+import { app, httpError, machine } from '@curvenote/scms-core';
+import { extensions } from '../../extensions/server';
 
 const UploadCommitPostBodySchema = z.object({
   cdn: z.url(),
@@ -17,7 +26,8 @@ const UploadCommitPostBodySchema = z.object({
     z.object({
       path: z.string(),
       content_type: z.string(),
-      md5: z.string(),
+      // Names the staged object (`<namespace>/<md5>` in the hashstore), so a hex digest only
+      md5: z.string().regex(/^[a-f0-9]{32}$/i, 'md5 must be a hex digest'),
       size: z.number(),
     }),
   ),
@@ -33,22 +43,40 @@ export async function loader(args: Route.LoaderArgs) {
   });
 }
 
-function stripKey(id: string, path: string) {
-  return path.replace(new RegExp(`^/?${id}/`), '').replace(/^\//, '');
-}
-
 export async function action(args: Route.ActionArgs) {
-  const ctx = await withAPISecureContext(args);
+  // A scoped job token is a credential here, decided by its upload grants
+  const ctx = await withAPIWorkerContext(args, {
+    allowJobHandshake: true,
+    allowJobToken: true,
+    extensionJobs: registerExtensionJobs(extensions),
+  });
+  // A user caller needs app:uploads:create (USER and SERVICE hold it). A job handshake and a
+  // job token are not users: a job token is decided by its upload grant
+  if (!ctx.authorized.handshake && !ctx.authorized.job) {
+    requireScopes(ctx.user, [app.uploads.create]);
+  }
   const body = await ensureJsonBodyFromMethod(args.request, ['POST']);
   const data = validate(UploadCommitPostBodySchema, body);
+  // Every file must land under the key (400 otherwise), before anything is read or copied
+  const destinations = data.files.map((info) => commitDestination(data.cdnKey, info.path));
+  // A job token needs the commit grant on every destination, before any storage call
+  for (const key of destinations) {
+    requireJobGrant(ctx, machine.uploadsCommit, { kind: 'upload', cdn: data.cdn, key });
+  }
 
   const backend = new StorageBackend(ctx, [KnownBuckets.hashstore]);
+  // A key a work version or router uses is written only by those who may
+  await assertCanCommitToCdnKey(ctx, backend, data.cdn, data.cdnKey);
 
+  // Staged objects are read from the caller's own namespace only: a user's id, `jobs/<jobId>` for
+  // a job token, the service account's id for a legacy handshake
+  const namespace = stageNamespace(ctx);
   // no rate limiting here, as we are just creating js objects, no calls
-  const files = data.files.map((info) => {
+  const files = data.files.map((info, index) => {
     return {
-      file: new File(backend, `${ctx.user?.id}/${info.md5}`, KnownBuckets.hashstore),
+      file: new File(backend, `${namespace}/${info.md5}`, KnownBuckets.hashstore),
       info,
+      destination: destinations[index],
     };
   });
 
@@ -81,9 +109,8 @@ export async function action(args: Route.ActionArgs) {
 
   const failed = (
     await Promise.all(
-      files.map(async ({ file, info }) =>
+      files.map(async ({ file, info, destination }) =>
         limit(async () => {
-          const destination = `${data.cdnKey}/${stripKey(data.cdnKey, info.path)}`;
           try {
             await file.copy(destination, backend.knownBucketFromCDN(data.cdn));
             // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -107,5 +134,7 @@ export async function action(args: Route.ActionArgs) {
     message += `; ${failed.length} files failed to deploy.`;
   }
 
+  // Reaper activity: a job's own token or handshake keeps its job alive while the reaper is on
+  await countJobActivity(ctx);
   return Response.json({ message, failed });
 }

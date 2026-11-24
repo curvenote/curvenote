@@ -1,6 +1,12 @@
 import type { Route } from './+types/route';
 import { data } from 'react-router';
-import { unsubscribe, userHasScope, withAppScopedContext } from '@curvenote/scms-server';
+import {
+  listEmailAddresses,
+  proofNeeded,
+  unsubscribe,
+  userHasScope,
+  withAppScopedContext,
+} from '@curvenote/scms-server';
 import {
   PageFrame,
   getBrandingFromMetaMatches,
@@ -10,9 +16,10 @@ import {
 } from '@curvenote/scms-core';
 import { actionUpdateNotifications, actionUpdateProfile } from './actionHelpers.server';
 import { AccountFacts } from './AccountFacts';
-import { EmailAddress } from './EmailAddress';
+import { EmailAddresses } from './EmailAddresses';
 import { PersonalInformation } from './PersonalInformation';
-import { profilePhotoUrl } from '../../../lib/profile-photo.server';
+import { profilePhotoOriginal, profilePhotoUrl } from '../../../lib/profile-photo.server';
+import { EMAIL_INTENTS, actionEmails } from './emails.server';
 
 export async function loader(args: Route.LoaderArgs) {
   const ctx = await withAppScopedContext(args, [scopes.app.settings.account.read], {
@@ -37,9 +44,19 @@ export async function loader(args: Route.LoaderArgs) {
       primaryProvider: user.primaryProvider,
     },
     photo: (await profilePhotoUrl(ctx, user.id)) ?? null,
+    photoOriginal: await profilePhotoOriginal(ctx, user.id),
     canEdit: userHasScope(user, scopes.app.settings.account.update),
+    // The address to prove before adding another, when this session hasn't lately.
+    proveWith:
+      ctx.$config.app?.emailVerification?.enabled &&
+      userHasScope(user, scopes.app.settings.account.update)
+        ? await proofNeeded(ctx)
+        : null,
     canSeeLinkedAccounts: userHasScope(user, scopes.app.settings.linkedAccounts.read),
+    // Off (`app.emailVerification.enabled`): addresses are listed, with no adding or confirming.
+    canConfirm: !!ctx.$config.app?.emailVerification?.enabled,
     notifications,
+    emails: await listEmailAddresses(user),
   };
 }
 
@@ -49,6 +66,9 @@ export async function action(args: Route.ActionArgs) {
   const intent = formData.get('intent');
   if (intent === 'profile') return actionUpdateProfile(ctx, formData);
   if (intent === 'notifications') return actionUpdateNotifications(ctx, formData);
+  if ((EMAIL_INTENTS as readonly unknown[]).includes(intent)) {
+    return actionEmails(ctx, args.request, formData);
+  }
   return data({ error: { type: 'general', message: 'Unknown intent' } }, { status: 400 });
 }
 
@@ -58,13 +78,24 @@ export const meta: Route.MetaFunction = ({ matches }) => {
 };
 
 /**
- * Settings › My Account: who you are (photo, name, username), your email address and a way to
- * confirm it, whether we email you notifications, and the account's own facts. Email
+ * Settings › My Account: who you are (photo, name, username), your email addresses, each
+ * confirmed with a code and one of them primary, whether we email you notifications, and the
+ * account's own facts. Email
  * Preferences used to be a page of its own; it's the notifications setting here now, and its
  * old address redirects to it (`settings.emails/route.tsx`).
  */
 export default function MyAccount({ loaderData }: Route.ComponentProps) {
-  const { user, photo, canEdit, canSeeLinkedAccounts, notifications } = loaderData;
+  const {
+    user,
+    photo,
+    photoOriginal,
+    canEdit,
+    canConfirm,
+    canSeeLinkedAccounts,
+    notifications,
+    emails,
+    proveWith,
+  } = loaderData;
   const { branding } = useDeploymentConfig();
   return (
     <PageFrame
@@ -72,8 +103,19 @@ export default function MyAccount({ loaderData }: Route.ComponentProps) {
       subtitle={`How you appear across ${branding?.title ?? 'the platform'}: on your works, your sites and to the people you work with.`}
       containerClassName="space-y-8"
     >
-      <PersonalInformation user={user} photo={photo} canEdit={canEdit} />
-      <EmailAddress userId={user.id} email={user.email} notifications={notifications} />
+      <PersonalInformation
+        user={user}
+        photo={photo}
+        photoOriginal={photoOriginal}
+        canEdit={canEdit}
+      />
+      <EmailAddresses
+        emails={emails}
+        canEdit={canEdit}
+        canConfirm={canConfirm}
+        proveWith={proveWith}
+        notifications={notifications}
+      />
       <AccountFacts
         id={user.id}
         primaryProvider={user.primaryProvider}

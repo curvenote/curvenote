@@ -28,6 +28,11 @@ vi.mock('@curvenote/scms-server', async (importOriginal) => {
     dbCreateDraftFileWork: server.dbCreateDraftFileWork,
     trackWorkCreated: server.trackWorkCreated,
     getUserScopesSet: server.getUserScopesSet,
+    // What the browser sees, built from the mocked scopes (no admin in these tests)
+    scopeHolderFor: (user: unknown) => ({
+      scopes: Array.from(server.getUserScopesSet(user) as Set<string>),
+      admin_bypass: false,
+    }),
     userCanSubmitToSite: server.userCanSubmitToSite,
     getPrismaClient: async () => ({
       $transaction: async (run: (tx: unknown) => unknown) => {
@@ -162,7 +167,7 @@ describe('startFromScratch', () => {
     steps.length = 0;
     forms.template = filesFirstForm;
     server.getUserScopesSet.mockReturnValue(
-      new Set(['work:create', 'app:works:upload', 'ext:test-site-bridge:feature']),
+      new Set(['app:works:create-draft', 'app:works:upload', 'ext:test-site-bridge:feature']),
     );
     server.userCanSubmitToSite.mockReturnValue(true);
     server.dbGetSite.mockResolvedValue(site);
@@ -294,8 +299,21 @@ describe('startFromScratch', () => {
     expectNothingCreated();
   });
 
+  it('refuses a user holding work:create but not app:works:create-draft, and creates nothing', async () => {
+    server.getUserScopesSet.mockReturnValue(
+      new Set(['work:create', 'app:works:upload', 'ext:test-site-bridge:feature']),
+    );
+
+    const started = await startFromScratch(ctx, 'test-site');
+
+    expect(started).toMatchObject({ ok: false, status: 403 });
+    expectNothingCreated();
+  });
+
   it("refuses a user without the extension's feature scope, and creates nothing", async () => {
-    server.getUserScopesSet.mockReturnValue(new Set(['work:create', 'app:works:upload']));
+    server.getUserScopesSet.mockReturnValue(
+      new Set(['app:works:create-draft', 'app:works:upload']),
+    );
 
     const started = await startFromScratch(ctx, 'test-site');
 

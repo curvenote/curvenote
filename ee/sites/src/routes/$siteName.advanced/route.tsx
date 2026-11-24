@@ -44,6 +44,9 @@ interface LoaderData {
   metadata: Prisma.JsonObject;
   liveDoiCount: number;
   canOverrideDoiLock: boolean;
+  /** system:sites:doi-prefix:manage: the own-prefix switch and the admin badge. */
+  canManageDoiPrefix: boolean;
+  canManageCompute: boolean;
 }
 
 export async function loader(args: LoaderFunctionArgs): Promise<LoaderData> {
@@ -77,7 +80,13 @@ export async function loader(args: LoaderFunctionArgs): Promise<LoaderData> {
     siteWithAppData,
     metadata: filteredMetadata,
     liveDoiCount,
-    canOverrideDoiLock: userHasScope(ctx.user, scopes.system.admin),
+    canOverrideDoiLock: userHasScope(ctx.user, scopes.system.doi.overrideLock),
+    // Every site admin opens this page; only this scope switches the own-prefix flag. A site
+    // admin without it sees neither the own-prefix form nor the system admin badge here, and the
+    // form's action asks the same scope
+    canManageDoiPrefix: userHasScope(ctx.user, scopes.system.sites.doiPrefix.manage),
+    // Compute comes with the site's plan: only this scope switches it on or off for a site
+    canManageCompute: userHasScope(ctx.user, scopes.system.computeHubs.manage),
   };
 }
 
@@ -127,7 +136,15 @@ export const meta: MetaFunction = ({ matches }) => {
 };
 
 export default function Settings({ loaderData }: { loaderData: LoaderData }) {
-  const { site, siteWithAppData, metadata, liveDoiCount, canOverrideDoiLock } = loaderData;
+  const {
+    site,
+    siteWithAppData,
+    metadata,
+    liveDoiCount,
+    canOverrideDoiLock,
+    canManageDoiPrefix,
+    canManageCompute,
+  } = loaderData;
   const breadcrumbs = useSiteCrumbs(site, 'Site Settings');
 
   return (
@@ -137,7 +154,7 @@ export default function Settings({ loaderData }: { loaderData: LoaderData }) {
       subtitle={`Manage the settings for ${site.title}`}
     >
       <div className="flex flex-col space-y-5">
-        <SystemAdminBadge />
+        {canManageDoiPrefix && <SystemAdminBadge />}
         <ui.Card className="px-6 py-4 space-y-4">
           <h2>Site Information</h2>
           <p className="text-sm font-light">These fields cannot be changed.</p>
@@ -157,8 +174,9 @@ export default function Settings({ loaderData }: { loaderData: LoaderData }) {
           siteWithAppData={siteWithAppData}
           liveDoiCount={liveDoiCount}
           canOverrideDoiLock={canOverrideDoiLock}
+          canManageCompute={canManageCompute}
         />
-        <DoiCustomPrefixForm siteWithAppData={siteWithAppData} />
+        {canManageDoiPrefix && <DoiCustomPrefixForm siteWithAppData={siteWithAppData} />}
         <SubmissionSettingsForm site={site} />
         <FontLicenseForm
           license={metadata.font_license as FontLicense | undefined}

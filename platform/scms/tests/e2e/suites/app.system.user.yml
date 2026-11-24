@@ -1,0 +1,63 @@
+# The System screens and actions a signed-in user with no role is refused, as today, now
+# that each also asks for its own system: scope. Rows only where a screen had none in app.auth.yml
+# and app.routes.user.yml.
+title: System Screens (Signed-in User)
+system_role: USER
+headers:
+  Authorization: Bearer ${TOKEN}
+cases:
+  - title: System Screens Refused (Signed-in User)
+    cases:
+      - title: GET Users is refused
+        url: /app/system/users
+        status: 302
+        location: /app
+
+      - title: POST Users updateSystemRole is refused
+        url: /app/system/users
+        method: POST
+        form:
+          intent: updateSystemRole
+        status: 302
+        location: /app
+
+      - title: POST Roles delete is refused
+        url: /app/system/roles
+        method: POST
+        form:
+          intent: delete
+        status: 403
+
+      - title: POST Add Site is refused
+        url: /app/system/add-site
+        method: POST
+        form: {}
+        status: 403
+
+      - title: POST Submissions remove-work-user is refused
+        url: /app/system/submissions
+        method: POST
+        form:
+          formAction: remove-work-user
+        status: 403
+
+      - title: POST Storage update-cdn-reference is refused
+        url: /app/system/storage
+        method: POST
+        form:
+          action: update-cdn-reference
+        status: 403
+
+      - title: POST Migrate work-owner is refused
+        url: /app/system/migrate
+        method: POST
+        form:
+          action: work-owner
+        status: 403
+
+      - title: POST Email Test send-templated is refused
+        url: /app/system/email-test
+        method: POST
+        form:
+          intent: send-templated
+        status: 403

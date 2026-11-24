@@ -1,5 +1,12 @@
 # @curvenote/check-implementations
 
+## 0.19.2
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @curvenote/check-definitions@0.19.2
+
 ## 0.19.1
 
 ### Patch Changes

@@ -18,3 +18,11 @@ export function getFileLabel(key: string, value: unknown): string {
     key
   );
 }
+
+/**
+ * The version the work details card and the Files page show: the newest that isn't a draft.
+ * `versions` are newest first, as the work layout loads them.
+ */
+export function latestPublishedVersion<T extends { draft: boolean }>(versions: T[]): T | null {
+  return versions.find((v) => !v.draft) ?? null;
+}

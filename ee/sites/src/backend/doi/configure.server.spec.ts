@@ -9,7 +9,7 @@ vi.mock('@curvenote/scms-db', () => ({
   ActivityType: { SITE_DOI_CONFIG_UPDATED: 'SITE_DOI_CONFIG_UPDATED' },
 }));
 
-const actor = { userId: 'user-1', isSystemAdmin: false };
+const actor = { userId: 'user-1', canManageDoiRoles: false };
 const uniqueViolation = Object.assign(new Error('unique'), { code: 'P2002' });
 const notFound = Object.assign(new Error('not found'), { code: 'P2025' });
 

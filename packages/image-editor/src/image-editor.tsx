@@ -3,7 +3,12 @@ import { Camera, Crosshair, ImageUp, Loader2, Trash2, ZoomIn, ZoomOut } from 'lu
 import { cn } from './cn.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip.js';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './dialog.js';
-import { toDataUrl, useImageEditorSettings, type ImageUpload } from './upload.js';
+import {
+  toDataUrl,
+  useImageEditorSettings,
+  type ImageFraming,
+  type ImageUpload,
+} from './upload.js';
 
 /**
  * An image you can change — an avatar, a banner, a thumbnail — and the dialog to frame it.
@@ -14,6 +19,9 @@ import { toDataUrl, useImageEditorSettings, type ImageUpload } from './upload.js
  * shape and aspect, and saved at the size it's given (WebP, or PNG where the browser can't
  * write WebP): uploaded with `upload` (or an {@link ImageEditorProvider}'s), or kept as a
  * data URL without one. Removing it gives `null`.
+ *
+ * To reframe it later from the image as it was chosen, not the saved crop: keep the
+ * `original` and `framing` the upload is given, and pass them back as `original`.
  */
 
 /** What's being edited, for the words in the dialog: "photo", "banner", "thumbnail". */
@@ -29,6 +37,9 @@ export interface ImageNoun {
 export interface ImageEditorProps {
   /** The current image, if any. */
   src?: string | null;
+  /** The image as it was chosen, and how it was framed: the dialog opens on this instead of
+   *  `src`, framed as it was saved, so it can be reframed without losing what was cut off. */
+  original?: { src: string; framing?: ImageFraming | null } | null;
   onChange: (src: string | null) => void;
   /** Shown when there's no image. */
   fallback: ReactNode;
@@ -56,6 +67,7 @@ const PHOTO: ImageNoun = {
 
 export function ImageEditor({
   src,
+  original,
   onChange,
   fallback,
   shape = 'circle',
@@ -121,7 +133,8 @@ export function ImageEditor({
       </button>
       <ImageCropDialog
         open={open}
-        current={src ?? null}
+        current={original?.src ?? src ?? null}
+        framing={original?.framing}
         file={dropped}
         shape={shape}
         aspect={circle ? 1 : aspect}
@@ -139,6 +152,8 @@ export function ImageEditor({
 }
 
 const MAX_BYTES = 10 * 1024 * 1024;
+/** The longest side an original is kept at: enough to reframe it at full zoom. */
+const ORIGINAL_MAX = 2048;
 /** A frame's most height, so a tall one still fits the screen. */
 const FRAME_MAX_H = 360;
 /** A circle's frame. */
@@ -179,14 +194,33 @@ function frameOf(shape: 'circle' | 'rect', ratio: number, room: number) {
  * (Safari writes no WebP from a canvas, and hands back PNG instead). Both keep a
  * transparent background.
  */
-function encode(canvas: HTMLCanvasElement): Promise<Blob> {
+function encode(canvas: HTMLCanvasElement, type = 'image/webp'): Promise<Blob> {
   return new Promise((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error('Could not save the image'))),
-      'image/webp',
+      type,
       0.9,
     ),
   );
+}
+
+/**
+ * The image as chosen, to keep: at most {@link ORIGINAL_MAX} on its long side, as WebP. Where
+ * the browser can't write WebP (Safari), a JPEG stays JPEG, far smaller than PNG; anything
+ * else is PNG, which keeps its transparency.
+ */
+async function encodeOriginal(image: HTMLImageElement, type: string): Promise<Blob> {
+  const k = Math.min(1, ORIGINAL_MAX / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(image.naturalWidth * k);
+  canvas.height = Math.round(image.naturalHeight * k);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Could not save the image');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const blob = await encode(canvas);
+  if (blob.type === 'image/webp' || type !== 'image/jpeg') return blob;
+  return encode(canvas, 'image/jpeg');
 }
 
 /** Why a file can't be used, or null when it can. */
@@ -230,6 +264,7 @@ function useDropTarget(onFile: (file: File) => void) {
 export function ImageCropDialog({
   open,
   current,
+  framing,
   file,
   shape = 'circle',
   aspect = 1,
@@ -242,6 +277,8 @@ export function ImageCropDialog({
   open: boolean;
   /** The image as it is, to reframe or remove. */
   current: string | null;
+  /** How `current` was framed, to open on it as it was. */
+  framing?: ImageFraming | null;
   /** An image to start from instead (dropped on the picture). */
   file?: File | null;
   shape?: 'circle' | 'rect';
@@ -274,11 +311,19 @@ export function ImageCropDialog({
   /** Asking before the image is removed. */
   const [confirming, setConfirming] = useState(false);
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
+  /** The file chosen in this dialog, if one was: the original an upload can keep. */
+  const chosen = useRef<File | null>(null);
+  /** The framing to put back once `current` has loaded and the frame has its size. */
+  const restore = useRef<ImageFraming | null>(null);
+  /** The src `image` was loaded from: until the new one loads, it's the last one's. */
+  const loadedFrom = useRef<string | null>(null);
 
   const take = (f: File) => {
     const problem = problemWith(f);
     if (problem) return setError(problem);
     setError(null);
+    chosen.current = f;
+    restore.current = null;
     setSrc(URL.createObjectURL(f));
   };
   const drop = useDropTarget(take);
@@ -288,7 +333,11 @@ export function ImageCropDialog({
     if (!open) return;
     setError(null);
     if (file) take(file);
-    else setSrc(current);
+    else {
+      chosen.current = null;
+      restore.current = framing ?? null;
+      setSrc(current);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, file]);
 
@@ -299,7 +348,10 @@ export function ImageCropDialog({
     setOffset({ x: 0, y: 0 });
     if (!src) return;
     const img = new Image();
-    img.onload = () => setImage(img);
+    img.onload = () => {
+      loadedFrom.current = src;
+      setImage(img);
+    };
     // An image from another origin (a CDN) is asked for with CORS, so the canvas can save
     // it; where that's refused, it's loaded plainly, to show (saving it then explains).
     if (
@@ -342,6 +394,20 @@ export function ImageCropDialog({
     if (s) setOffset((o) => clamp({ x: o.x * k, y: o.y * k }, s.w, s.h));
   };
 
+  // Opened on the current image: framed as it was saved, once it's loaded and a frame that
+  // fills the dialog has been measured.
+  useEffect(() => {
+    const f = restore.current;
+    if (!open || !f || !image || loadedFrom.current !== src || (!circle && !room)) return;
+    restore.current = null;
+    const z = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, f.zoom));
+    const s = sizeAt(z)!;
+    setZoom(z);
+    setOffset(clamp({ x: f.x * fw, y: f.y * fh }, s.w, s.h));
+    setBackground(f.background);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, src, image, room]);
+
   /** The saved image's pixels: the chosen width, and the height its aspect gives. */
   const out = { w: output, h: Math.round(output / (circle ? 1 : aspect)) };
   const save = async () => {
@@ -366,10 +432,20 @@ export function ImageCropDialog({
     );
     setSaving(true);
     setError(null);
+    const framed = { zoom, x: offset.x / fw, y: offset.y / fh, background };
+    const kept = chosen.current;
+    const picked = image;
     try {
       const blob = await encode(canvas);
       const url = send
-        ? await send(blob, { width: out.w, height: out.h, type: blob.type, kind: words.noun })
+        ? await send(blob, {
+            width: out.w,
+            height: out.h,
+            type: blob.type,
+            kind: words.noun,
+            framing: framed,
+            original: kept ? () => encodeOriginal(picked, kept.type) : undefined,
+          })
         : await toDataUrl(blob);
       onSave(url);
     } catch (e) {

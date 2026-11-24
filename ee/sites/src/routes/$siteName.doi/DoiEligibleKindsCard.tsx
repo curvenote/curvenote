@@ -258,7 +258,7 @@ export function DoiEligibleKindsCard({
       <div className="space-y-1">
         <h2>Eligible Submission Kinds</h2>
         <p className="text-sm font-light">
-          Choose which enabled Submission Kinds can receive DOIs and how they should be registered.
+          Which kinds get DOIs, and what they&apos;re registered as.
         </p>
       </div>
       {kinds.length === 0 ? (

@@ -62,6 +62,7 @@ export * from './utils/plural.js';
 export * from './utils/previewImagePresence.js';
 export * from './utils/searchUsers.js';
 export * from './utils/siteDoiConfig.js';
+export * from './utils/computeHub.js';
 export * from './utils/siteInitials.js';
 export * from './utils/siteLogos.js';
 export * from './utils/sleep.js';

@@ -141,6 +141,7 @@ beforeEach(() => {
   findWorkByVersion.mockReset();
   findWorkByVersion.mockResolvedValue({ id: 'w_4f2a', version_id: 'wv_7d31' });
   saveResumeStep.mockReset();
+  saveResumeStep.mockResolvedValue({ ok: true });
   submit.mockReset();
 });
 
@@ -329,6 +330,12 @@ describe('the step a draft resumes at', () => {
       index: 0,
       version: 1,
     });
+  });
+
+  it('shows why the step could not be saved instead of moving on', async () => {
+    const message = 'This draft changed while you were saving. Reload the page and try again.';
+    saveResumeStep.mockResolvedValue({ ok: false, message });
+    expect(await post('step=1', { intent: 'next' })).toEqual({ error: message });
   });
 
   it('saves the step Next goes to', async () => {

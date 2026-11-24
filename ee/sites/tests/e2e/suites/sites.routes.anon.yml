@@ -108,6 +108,35 @@ cases:
     method: POST
     body: {}
     status: 405
+  - title: POST /app/sites/:siteName/submissions/:submissionId/?index (the detail's action)
+    url: /app/sites/science/submissions/does-not-exist?index
+    method: POST
+    form:
+      formAction: slug-add
+    status: 302
+    location: /login
+  - title: POST /app/sites (the sites list's action, check-site-name)
+    url: /app/sites
+    method: POST
+    form:
+      intent: check-site-name
+      name: no-such-site-x
+    status: 302
+    location: /login
+  - title: POST /app/sites/:siteName/domains with an unknown intent
+    url: /app/sites/science/domains
+    method: POST
+    form:
+      intent: not-an-intent
+    status: 302
+    location: /login
+  - title: POST /app/sites/:siteName/website with an unknown intent
+    url: /app/sites/science/website
+    method: POST
+    form:
+      intent: not-an-intent
+    status: 302
+    location: /login
   - title: GET /app/sites/:siteName/submissions/:submissionId/versions
     url: /app/sites/science/submissions/does-not-exist/versions
     status: 302

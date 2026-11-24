@@ -1,4 +1,4 @@
-import { clientCheckSiteScopes, scopes } from '@curvenote/scms-core';
+import { clientHasScope, scopes } from '@curvenote/scms-core';
 import type { SubmissionDetailSiteContext, SubmissionDetailSubmission } from './types.js';
 
 export const SUBMISSION_DETAIL_FORM_ACTIONS = {
@@ -139,6 +139,10 @@ type RegisterDoiDialogInput = {
   >;
   submissionVersions: { id: string; site_work: { id: string } }[];
   userScopes: string[];
+  /** The user DTO's admin_bypass: the server is in bypass mode and the user an admin. */
+  adminBypass?: boolean;
+  /** The user DTO's site_mode: how a question about one site is answered. */
+  siteMode?: 'bypass' | 'scopes';
 };
 
 export type RegisterDoiDialogDetails = {
@@ -156,16 +160,18 @@ export function registerDoiDialogDetails({
   submission,
   submissionVersions,
   userScopes,
+  adminBypass,
+  siteMode,
 }: RegisterDoiDialogInput): RegisterDoiDialogDetails {
   const work =
     submissionVersions.find((version) => version.id === submission.published_version_id) ??
     submissionVersions.find((version) => version.id === submission.active_version_id) ??
     submissionVersions[0];
-  // Same gate as the DOI Registration menu item and page. clientCheckSiteScopes matches any
-  // listed scope, so each is checked on its own.
+  // Same gate as the DOI Registration menu item and page: both scopes, by clientHasScope
+  const user = { scopes: userScopes, admin_bypass: adminBypass, site_mode: siteMode };
   const canOpenDoiSetup =
-    clientCheckSiteScopes(userScopes, [scopes.site.doi.configure], site.name) &&
-    clientCheckSiteScopes(userScopes, [scopes.app.sites.doi.feature], site.name);
+    clientHasScope(user, scopes.site.doi.configure, { siteName: site.name }) &&
+    clientHasScope(user, scopes.app.sites.doi.feature, { siteName: site.name });
   return {
     resolvesTo: `${baseUrl}/articles/${submission.slug ?? work.site_work.id}`,
     siteTitle: site.title || site.name,

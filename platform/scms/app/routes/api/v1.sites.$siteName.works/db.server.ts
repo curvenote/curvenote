@@ -16,8 +16,10 @@ import {
   type ClientExtension,
 } from '@curvenote/scms-core';
 import { Prisma } from '@curvenote/scms-db';
-import { formatSiteWorkDTOFromSubmissions, siteWorkListingSelect } from './format.server';
-import type { ListDBO, RowDBO } from './format.server';
+
+const { formatSiteWorkDTOFromSubmissions, siteWorkListingSelect } = sites.works;
+type ListDBO = sites.works.ListDBO;
+type RowDBO = sites.works.RowDBO;
 
 /**
  * Splits the co-located narrow site-work select into the parts needed when the

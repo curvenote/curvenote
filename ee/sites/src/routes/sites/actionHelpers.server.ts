@@ -113,9 +113,6 @@ export function minimalSiteConfig(
         tableOfContents: true,
         navigationBanner: false,
       },
-      jupyter: {
-        mecaBundle: true,
-      },
       landing: {
         grid: 'article-left-grid',
         hero: {
@@ -149,11 +146,6 @@ export function minimalSiteConfig(
         documentOutline: true,
         tableOfContents: false,
         supportingDocuments: true,
-        jupyter: {
-          launchBinder: true,
-          figureCompute: true,
-          notebookCompute: true,
-        },
       },
       manifest: {
         nav: [{ title: 'Articles', url: '/articles' }],

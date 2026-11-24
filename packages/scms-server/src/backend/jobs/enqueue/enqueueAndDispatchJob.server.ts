@@ -9,10 +9,13 @@ import { validateEnqueueLiveDoi } from './validateEnqueueLiveDoi.server.js';
 import { validateEnqueuePublishingScopes } from './validateEnqueuePublishingScopes.server.js';
 
 /** CLI drives lifecycle via PATCH with API token; no queue consumer work. */
-const CLI_TRACKED_JOB_TYPES: ReadonlySet<string> = new Set([KnownJobTypes.CLI_CHECK]);
+export const CLI_TRACKED_JOB_TYPES: ReadonlySet<string> = new Set([KnownJobTypes.CLI_CHECK]);
 
 /**
  * Insert parent (QUEUED) + optional BLOCKED dependents, mint handshake, dispatch parent only.
+ * Any job type: server-side creators call this directly. The HTTP allow-list is POST /v1/jobs's.
+ * `onExistingId: 'reject'` makes an existing parent id a 409 before anything is written or
+ * dispatched; the default keeps the idempotent insert.
  * Converter tasks with `payload.work_version_id` are linked at enqueue so QUEUED jobs
  * appear on the work timeline without scanning Job.payload JSONB.
  */
@@ -59,6 +62,9 @@ export async function enqueueAndDispatchJob(params: EnqueueJobParams): Promise<E
       },
       parentStatus,
       tx,
+      // With 'reject' an existing id is a 409 here, inside the transaction: no row is written and
+      // nothing below (link, dependents, dispatch) runs
+      { onExisting: params.onExistingId },
     );
 
     if (converterWorkVersionId) {

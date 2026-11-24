@@ -52,6 +52,7 @@ const SAME_ORIGIN: [method: string, path: string][] = [
   ['GET', 'works'],
   ['POST', 'works'],
   ['GET', 'jobs'],
+  ['GET', 'jobs/018b9034-d660-7a20-9135-5794c1eb0bfc'],
   ['POST', 'uploads/stage'],
   ['POST', 'uploads/commit'],
   ['GET', 'checks'],

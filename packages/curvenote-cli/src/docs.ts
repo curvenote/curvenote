@@ -4,8 +4,8 @@ export const actionLinks = {
 
 export const docLinks = {
   overview: 'https://curvenote.com/docs/cli',
-  auth: 'https://curvenote.com/docs/cli/authorization',
-  pull: 'https://curvenote.com/docs/cli/pull',
+  auth: 'https://curvenote.com/docs/cli/authentication',
+  pull: 'https://curvenote.com/docs/cli/commands/pull',
   web: 'https://curvenote.com/docs/web',
   installNode: 'https://curvenote.com/docs/cli/installing-prerequisites',
 };

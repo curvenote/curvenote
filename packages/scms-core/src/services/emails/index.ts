@@ -1,3 +1,4 @@
+export * from './email-sign-in.js';
 export * from './generic-notification.js';
 export * from './Logo.js';
 export * from './registry.js';

@@ -1,0 +1,65 @@
+enum ComputeHubKind {
+  BINDERHUB
+  JUPYTERHUB
+}
+
+/// A compute server readers run an article's notebooks on. System admins register hubs in
+/// System > Compute Hubs and attach them to sites; a site can only use a hub attached to it. The
+/// site API patches the hubs a site uses into its `theme_config.jupyter` (as `binderUrlOverride` or
+/// `dedicatedHub`), so what a theme reads is unchanged. The other jupyter settings stay in
+/// `theme_config`.
+model ComputeHub {
+  id                     String                 @id
+  date_created           String
+  date_modified          String
+  kind                   ComputeHubKind
+  /// Base URL, https
+  url                    String
+  /// What admins choose it by, and the name readers see for a JupyterHub
+  title                  String
+  description            String?
+  icon                   String?
+  /// JupyterHub only: the theme's `dedicatedHub.clientProxyUrl`
+  client_proxy_url       String?
+  /// JupyterHub only: the theme's `dedicatedHub.gitPullerTargetPath`
+  git_puller_target_path String?
+  sites                  SiteComputeHub[]
+  site_access            SiteComputeHubAccess[]
+
+  @@unique([kind, url])
+}
+
+/// A registered hub a system admin has attached to a site, in System > Compute Hubs. The site, and
+/// each of its kinds, can only use a hub attached to it; a site with none attached has no compute.
+model SiteComputeHubAccess {
+  id             String     @id
+  date_created   String
+  date_modified  String
+  site           Site       @relation(fields: [site_id], references: [id], onDelete: Cascade)
+  site_id        String
+  compute_hub    ComputeHub @relation(fields: [compute_hub_id], references: [id])
+  compute_hub_id String
+
+  @@unique([site_id, compute_hub_id])
+  @@index([compute_hub_id])
+}
+
+/// The attached hub a site uses: for the whole site (`kind_id` null) or for one submission kind.
+/// For now a site uses at most one hub for itself and one per kind, enforced by the partial unique
+/// index `SiteComputeHub_site_key` (raw SQL in migration `20261119120000_add_compute_hubs`) and
+/// `@@unique([site_id, kind_id])`. Letting a site use several hubs means relaxing those and
+/// deciding which hub runs each article.
+model SiteComputeHub {
+  id             String          @id
+  date_created   String
+  date_modified  String
+  site           Site            @relation(fields: [site_id], references: [id], onDelete: Cascade)
+  site_id        String
+  compute_hub    ComputeHub      @relation(fields: [compute_hub_id], references: [id])
+  compute_hub_id String
+  kind           SubmissionKind? @relation(fields: [kind_id], references: [id], onDelete: Cascade)
+  kind_id        String?
+
+  @@unique([site_id, kind_id])
+  @@index([compute_hub_id])
+}

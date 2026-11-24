@@ -1,7 +1,7 @@
 import type { Route } from './+types/users';
 import { data } from 'react-router';
-import { error405 } from '@curvenote/scms-core';
-import { withAppContext } from '@curvenote/scms-server';
+import { app, error405 } from '@curvenote/scms-core';
+import { requireScopes, withAppContext } from '@curvenote/scms-server';
 import type { GeneralError } from '@curvenote/scms-core';
 import { dbSearchUsers } from './db.server';
 
@@ -12,7 +12,9 @@ export async function loader() {
 
 // Action handles user search requests
 export async function action(args: Route.ActionArgs) {
-  await withAppContext(args);
+  const ctx = await withAppContext(args);
+  // USER and SERVICE hold app:users:search; a system admin passes through the bypass
+  requireScopes(ctx.user, [app.users.search]);
   const formData = await args.request.formData();
   const query = formData.get('query');
 

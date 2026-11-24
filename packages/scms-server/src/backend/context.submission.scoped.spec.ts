@@ -1,12 +1,23 @@
 /**
  * The URL site must own the submission. A submission on site B must not be
  * reachable through site A's URL, whatever scopes the user holds on site A or on the work.
+ *
+ * `withContext` is mocked to return a real `Context` whose CLI token or session was set by the real
+ * verifier from a real signed token (`@curvenote/scms-server/testing`); nothing here sets a private
+ * field on the context.
  */
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { SiteRole, WorkRole } from '@curvenote/scms-db';
 import { site, work } from '@curvenote/scms-core/server';
 import { Context } from './context.server.js';
+import {
+  fakePrisma,
+  makeUser as makeFixtureUser,
+  testConfig,
+  userToken,
+  type FixtureUser,
+} from '../testing/index.js';
 
 const withContext = vi.fn();
 const dbGetSite = vi.fn();
@@ -14,6 +25,7 @@ const dbGetUserSiteRoles = vi.fn();
 const dbGetSubmission = vi.fn();
 const dbGetWork = vi.fn();
 const dbGetUserWorkRoles = vi.fn();
+const state = vi.hoisted(() => ({ prisma: undefined as unknown }));
 
 vi.mock('./context.server.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
@@ -22,6 +34,10 @@ vi.mock('./context.server.js', async (importOriginal) => {
     withContext: (...args: unknown[]) => withContext(...args),
   };
 });
+
+vi.mock('./prisma.server.js', () => ({
+  getPrismaClient: async () => state.prisma,
+}));
 
 vi.mock('./loaders/sites/get.server.js', () => ({
   dbGetSite: (...args: unknown[]) => dbGetSite(...args),
@@ -87,28 +103,30 @@ const siteAdminOnA = [
 const workOwner = [{ work_id: 'work-1', user_id: 'user-1', role: WorkRole.OWNER }];
 
 function makeUser(
-  roles: { site_roles?: Record<string, unknown>[]; work_roles?: Record<string, unknown>[] } = {},
+  roles: {
+    site_roles?: typeof siteAdminOnA;
+    work_roles?: typeof workOwner;
+  } = {},
 ) {
-  return {
+  return makeFixtureUser({
     id: 'user-1',
-    system_role: null,
-    site_roles: roles.site_roles ?? [],
-    work_roles: roles.work_roles ?? [],
-    roles: [],
-    disabled: false,
-    pending: false,
-    ready_for_approval: false,
-  };
+    site_roles: (roles.site_roles ?? []).map(({ site: s, role }) => ({ site: s, role })),
+    work_roles: (roles.work_roles ?? []).map(({ work_id, role }) => ({ work_id, role })),
+  });
 }
 
-function makeContext(
+/** A real `Context` after the real verifier: a CLI session token, or a browser session. */
+async function makeContext(
   request: Request,
-  opts: { curvenote?: boolean; user?: Record<string, unknown> } = {},
+  opts: { curvenote?: boolean; user?: FixtureUser } = {},
 ) {
-  const ctx = new Context({ api: {}, app: {} } as any, {} as any, {} as any, request);
-  ctx.user = (opts.user ?? makeUser()) as any;
+  const user = opts.user ?? makeUser();
+  state.prisma = fakePrisma({ users: [user] });
+  const ctx = new Context(testConfig(), {} as any, {} as any, request);
   if (opts.curvenote ?? true) {
-    (ctx as any).$verifiedCurvenoteToken = 'curvenote-token';
+    await ctx.verifyCurvenoteSessionToken(userToken(user));
+  } else {
+    await ctx.verifySession({ get: () => ({ userId: user.id }) } as any);
   }
   return ctx;
 }
@@ -125,7 +143,7 @@ beforeEach(() => {
 describe('withScopedSubmissionContext', () => {
   test('succeeds when the submission is on the URL site and the user has site scope', async () => {
     const args = makeArgs();
-    withContext.mockResolvedValue(makeContext(args.request));
+    withContext.mockResolvedValue(await makeContext(args.request));
     dbGetUserSiteRoles.mockResolvedValue(siteAdminOnA);
 
     const ctx = await withScopedSubmissionContext(args, readScopes);
@@ -136,7 +154,7 @@ describe('withScopedSubmissionContext', () => {
 
   test('404 for a site B submission through site A for a site A admin', async () => {
     const args = makeArgs();
-    withContext.mockResolvedValue(makeContext(args.request));
+    withContext.mockResolvedValue(await makeContext(args.request));
     dbGetUserSiteRoles.mockResolvedValue(siteAdminOnA);
     dbGetSubmission.mockResolvedValue(submissionOnB);
 
@@ -148,7 +166,7 @@ describe('withScopedSubmissionContext', () => {
 
   test('404 for a site B submission through public site A for a work owner', async () => {
     const args = makeArgs();
-    withContext.mockResolvedValue(makeContext(args.request));
+    withContext.mockResolvedValue(await makeContext(args.request));
     dbGetUserWorkRoles.mockResolvedValue(workOwner);
     dbGetSubmission.mockResolvedValue(submissionOnB);
 
@@ -160,7 +178,7 @@ describe('withScopedSubmissionContext', () => {
 
   test('404, not 403, for a site B submission when the user has no scope', async () => {
     const args = makeArgs();
-    withContext.mockResolvedValue(makeContext(args.request));
+    withContext.mockResolvedValue(await makeContext(args.request));
     dbGetSubmission.mockResolvedValue(submissionOnB);
 
     await expect(withScopedSubmissionContext(args, readScopes)).rejects.toMatchObject({
@@ -170,7 +188,7 @@ describe('withScopedSubmissionContext', () => {
 
   test('403 for a submission on the URL site when the user has no scope', async () => {
     const args = makeArgs();
-    withContext.mockResolvedValue(makeContext(args.request));
+    withContext.mockResolvedValue(await makeContext(args.request));
 
     await expect(withScopedSubmissionContext(args, readScopes)).rejects.toMatchObject({
       status: 403,
@@ -179,7 +197,7 @@ describe('withScopedSubmissionContext', () => {
 
   test('404 when posting a version to a site B submission through site A', async () => {
     const args = makeArgs();
-    withContext.mockResolvedValue(makeContext(args.request));
+    withContext.mockResolvedValue(await makeContext(args.request));
     dbGetUserSiteRoles.mockResolvedValue(siteAdminOnA);
     dbGetSubmission.mockResolvedValue(submissionOnB);
 
@@ -192,7 +210,7 @@ describe('withScopedSubmissionContext', () => {
 
   test('404 response, not a thrown function, when the work is missing', async () => {
     const args = makeArgs();
-    withContext.mockResolvedValue(makeContext(args.request));
+    withContext.mockResolvedValue(await makeContext(args.request));
     dbGetUserSiteRoles.mockResolvedValue(siteAdminOnA);
     dbGetWork.mockResolvedValue(null);
 
@@ -205,7 +223,7 @@ describe('withScopedSubmissionContext', () => {
 describe('withCurvenoteSubmissionContext', () => {
   test('401 without a curvenote token', async () => {
     const args = makeArgs();
-    withContext.mockResolvedValue(makeContext(args.request, { curvenote: false }));
+    withContext.mockResolvedValue(await makeContext(args.request, { curvenote: false }));
     dbGetUserSiteRoles.mockResolvedValue(siteAdminOnA);
 
     await expect(withCurvenoteSubmissionContext(args, readScopes)).rejects.toMatchObject({
@@ -215,7 +233,7 @@ describe('withCurvenoteSubmissionContext', () => {
 
   test('404 for a site B submission through site A', async () => {
     const args = makeArgs();
-    withContext.mockResolvedValue(makeContext(args.request));
+    withContext.mockResolvedValue(await makeContext(args.request));
     dbGetUserSiteRoles.mockResolvedValue(siteAdminOnA);
     dbGetSubmission.mockResolvedValue(submissionOnB);
 
@@ -229,7 +247,7 @@ describe('withAppSubmissionContext', () => {
   test('succeeds when the submission is on the URL site and the user has site scope', async () => {
     const args = makeArgs();
     withContext.mockResolvedValue(
-      makeContext(args.request, { user: makeUser({ site_roles: siteAdminOnA }) }),
+      await makeContext(args.request, { user: makeUser({ site_roles: siteAdminOnA }) }),
     );
 
     const ctx = await withAppSubmissionContext(args, readScopes, { redirect: false });
@@ -241,7 +259,7 @@ describe('withAppSubmissionContext', () => {
   test('404 for a site B submission through site A for a site A admin', async () => {
     const args = makeArgs();
     withContext.mockResolvedValue(
-      makeContext(args.request, { user: makeUser({ site_roles: siteAdminOnA }) }),
+      await makeContext(args.request, { user: makeUser({ site_roles: siteAdminOnA }) }),
     );
     dbGetSubmission.mockResolvedValue(submissionOnB);
 
@@ -254,7 +272,7 @@ describe('withAppSubmissionContext', () => {
   test('404 for a site B submission through public site A for a work owner', async () => {
     const args = makeArgs();
     withContext.mockResolvedValue(
-      makeContext(args.request, { user: makeUser({ work_roles: workOwner }) }),
+      await makeContext(args.request, { user: makeUser({ work_roles: workOwner }) }),
     );
     dbGetSubmission.mockResolvedValue(submissionOnB);
 
@@ -267,7 +285,7 @@ describe('withAppSubmissionContext', () => {
   test('redirects for a site B submission through site A by default', async () => {
     const args = makeArgs();
     withContext.mockResolvedValue(
-      makeContext(args.request, { user: makeUser({ site_roles: siteAdminOnA }) }),
+      await makeContext(args.request, { user: makeUser({ site_roles: siteAdminOnA }) }),
     );
     dbGetSubmission.mockResolvedValue(submissionOnB);
 

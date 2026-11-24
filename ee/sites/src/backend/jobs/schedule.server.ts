@@ -9,7 +9,8 @@ type InsertJobParams = {
   jobType:
     | typeof DoiJobTypes.CROSSREF_DEPOSIT
     | typeof DoiJobTypes.CROSSREF_POLL
-    | typeof DoiJobTypes.DOI_SERVICE_ADD;
+    | typeof DoiJobTypes.DOI_SERVICE_ADD
+    | typeof DoiJobTypes.DOI_NOTIFY;
   payload: DoiJobPayload;
   /** ISO time; in the future the row is SCHEDULED and the per-minute sweep dispatches it. */
   scheduledAt?: string;

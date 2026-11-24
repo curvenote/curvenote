@@ -1,4 +1,5 @@
 import { useMyUser } from '../providers/MyUserProvider.js';
+import { scopes } from '../scopes.js';
 import { isAdmin } from './isAdmin.js';
 
 export type EventOptions = {
@@ -25,7 +26,9 @@ export function usePingEvent() {
     properties: Record<string, any> = {},
     opts: EventOptions = {},
   ): Promise<void> => {
-    if (opts.ignoreAdmin && isAdmin(user)) {
+    // A holder of app:analytics:exclude (ADMIN holds it) is left out, checked without the bypass,
+    // as the server's trackEvent does
+    if (opts.ignoreAdmin && user?.scopes?.includes(scopes.app.analytics.exclude)) {
       console.log('Ignoring track event for admin:', event);
       return;
     }

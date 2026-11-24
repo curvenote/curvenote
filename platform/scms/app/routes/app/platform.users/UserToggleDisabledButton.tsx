@@ -1,5 +1,5 @@
 import { useFetcher } from 'react-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ui } from '@curvenote/scms-core';
 import { UserCheck, UserX } from 'lucide-react';
 import type { UserDTO } from './db.server';
@@ -10,12 +10,19 @@ interface UserToggleDisabledButtonProps {
 
 export function UserToggleDisabledButton({ user }: UserToggleDisabledButtonProps) {
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<{ error?: { message?: string } }>();
 
   const isDisabled = user.disabled;
   const actionText = isDisabled ? 'Enable' : 'Disable';
   const confirmText = isDisabled ? 'enable' : 'disable';
   const isLoading = fetcher.state === 'submitting';
+
+  // A refusal (an admin or the service account, or the last active admin) is a toast
+  useEffect(() => {
+    if (fetcher.state === 'idle' && fetcher.data?.error) {
+      ui.toastError(fetcher.data.error.message ?? `Could not ${confirmText} the user`);
+    }
+  }, [fetcher.state, fetcher.data, confirmText]);
 
   const handleToggle = () => {
     fetcher.submit(

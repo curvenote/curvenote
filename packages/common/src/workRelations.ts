@@ -143,13 +143,18 @@ export function workRelationLabel(type: string, end: WorkRelationEnd): string {
   return end === 'from' ? definition.label : definition.inverseLabel;
 }
 
+/** DOI prefixes written with a version on the end (bioRxiv, medRxiv: `…/2024.01.01.000001v2`). */
+const VERSIONED_DOI_PREFIXES = ['10.1101/', '10.64898/'];
+
 /**
  * Normalize an external identifier so the same work always matches, or null if it isn't one.
  *
  * A DOI goes through doi-utils, as DOIs do elsewhere in Curvenote: it takes the DOI out of a
  * doi.org URL or a `doi:` prefix (and out of the URLs of some hosts, such as Zenodo),
  * and rejects anything that isn't a DOI. It's then lowercased, because DOIs are case-insensitive
- * and the stored identifier is what edges are matched on. Other identifier types are only trimmed.
+ * and the stored identifier is what edges are matched on. A bioRxiv or medRxiv version (`v2`) is
+ * dropped: an edge names the preprint as a whole, so storing and looking up agree whichever
+ * version is written. Other identifier types are only trimmed.
  */
 export function normalizeWorkRelationIdentifier(
   identifierType: WorkRelationIdentifierType,
@@ -159,5 +164,9 @@ export function normalizeWorkRelationIdentifier(
   if (identifierType !== 'doi') return trimmed || null;
   // doi-utils only knows a lowercase `doi:` prefix, with nothing after the colon.
   const bare = trimmed.replace(/^doi:\s*/i, '');
-  return doi.normalize(bare)?.toLowerCase() ?? null;
+  const normalized = doi.normalize(bare)?.toLowerCase();
+  if (!normalized) return null;
+  return VERSIONED_DOI_PREFIXES.some((prefix) => normalized.startsWith(prefix))
+    ? normalized.replace(/v\d+$/, '')
+    : normalized;
 }

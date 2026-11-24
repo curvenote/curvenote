@@ -1,7 +1,8 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: ['src/index.ts'],
+  // `testing/index` is the shared test fixtures (`@curvenote/scms-server/testing`): test code only.
+  entry: { index: 'src/index.ts', 'testing/index': 'src/testing/index.ts' },
   format: ['esm'],
   dts: true,
   // Splitting keeps modules that are imported dynamically (the storage providers) in their own

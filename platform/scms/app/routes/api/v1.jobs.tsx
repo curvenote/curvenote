@@ -1,17 +1,32 @@
 import type { Route } from './+types/v1.jobs';
 import { z } from 'zod';
 import type { ClientExtension, ServerExtension } from '@curvenote/scms-core';
-import { error401, error405, httpError, KnownJobTypes } from '@curvenote/scms-core';
+import { error401, error403, error405, httpError, KnownJobTypes } from '@curvenote/scms-core';
 import { JobStatus } from '@curvenote/scms-db';
 import {
-  ensureJsonBodyFromMethod,
+  CLI_TRACKED_JOB_TYPES,
+  enforceRateLimit,
+  rateLimitSubject,
+  readLimitedJsonBody,
   withContext,
   validate,
   registerExtensionJobs,
   enqueueAndDispatchJob,
+  jobCreateScope,
+  requireScopes,
 } from '@curvenote/scms-server';
 import { uuidv7 } from 'uuidv7';
 import { extensions } from '../../extensions/server';
+
+/**
+ * The only job types POST /v1/jobs creates: `curvenote submit` creates CLI_CHECK. Every other type
+ * (PUBLISH and UNPUBLISH from transitions, CONVERTER_TASK from work routes, extension and cron
+ * types) is created in-process with enqueueAndDispatchJob, never over HTTP.
+ * Derived from CLI_TRACKED_JOB_TYPES, the jobs whose lifecycle the CLI drives, so the route never
+ * creates a job its owner may not then update, and the job access rules can tell which types a
+ * user creates.
+ */
+const HTTP_CREATABLE_JOB_TYPES: ReadonlySet<string> = new Set(CLI_TRACKED_JOB_TYPES);
 
 async function getJobTypes(exts: ServerExtension[]): Promise<readonly string[]> {
   const coreJobTypes = [
@@ -44,6 +59,8 @@ async function createJobPostBodySchema(exts: ClientExtension[]) {
             issue.code === 'invalid_type' ? 'results must be an object' : undefined,
         })
         .optional(),
+      // Accepted by the schema only so a disallowed job_type is answered 403 first; the action
+      // refuses both (400): a CLI_CHECK job writes no work Activity from the caller's say-so
       activity_type: z.string().optional(),
       activity_data: z.record(z.string().min(0), z.any()).optional(),
     })
@@ -69,40 +86,58 @@ export async function loader() {
 }
 
 /**
- * Create new job
+ * Create a CLI_CHECK job for the signed-in, active user.
  *
- * The entire request payload is passed to pub/sub queue, except job_type.
- * A handshake value is also passed to pub/sub; this value is required to update the job.
- * After successful publishing, a job is created in the database.
+ * A job handshake (the service account under `off`/`log`) never creates a job. Any other type is
+ * 403, for every user, system admins included. A caller-chosen `id` that already exists is a 409
+ * before anything is inserted or dispatched. The CLI drives the job with PATCH; nothing is queued.
+ * An allowed type also needs `job:create:<type>`, which USER and SERVICE hold.
  */
 export async function action(args: Route.ActionArgs) {
   const ctx = await withContext(args);
-  // TODO: scope aware jobs at this level?
+  if (ctx.authorized.handshake) throw error403('Job tokens cannot create jobs');
   if (!ctx.user) throw error401('Unauthorized - jobs must be created on behalf of a user');
-  const body = await ensureJsonBodyFromMethod(args.request, ['POST']);
+  if (ctx.user.disabled || ctx.user.pending) throw error401('Unauthorized');
+  // Counted by user once the caller is known; 429 in enforce (off by default)
+  await enforceRateLimit(ctx.$config, args.request, 'createJob', rateLimitSubject(ctx));
+  // Read only after the caller is known; capped by api.jobsApiLimits.payload
+  const body = await readLimitedJsonBody(args.request, {
+    methods: ['POST'],
+    group: 'createJob',
+    config: ctx.$config,
+    principal: 'user',
+  });
   rejectLegacyFollowOn(body);
   const schema = await createJobPostBodySchema(extensions);
-  const { id, job_type, payload, activity_type, activity_data, results } = validate(schema, body);
+  const { id, job_type, payload, results, activity_type, activity_data } = validate(schema, body);
+  if (!HTTP_CREATABLE_JOB_TYPES.has(job_type)) {
+    throw error403(
+      `${job_type} jobs cannot be created over the API; only ${[...HTTP_CREATABLE_JOB_TYPES].join(', ')} jobs can`,
+    );
+  }
+  // job:create:cli-check, held by USER and SERVICE (a system admin by the bypass)
+  requireScopes(ctx.user, [jobCreateScope(job_type)]);
+  if (activity_type !== undefined || activity_data !== undefined) {
+    throw httpError(400, 'activity_type and activity_data cannot be set over the API');
+  }
 
   const jobId = id ?? uuidv7();
   const result = await enqueueAndDispatchJob({
     job_id: jobId,
     job_type,
     payload,
-    invoked_by_id: ctx.user?.id,
-    activity_type,
-    activity_data,
+    invoked_by_id: ctx.user.id,
     results,
+    onExistingId: 'reject',
   });
 
-  const responseStatus = job_type === KnownJobTypes.CLI_CHECK ? JobStatus.QUEUED : result.status;
-
+  // A CLI-tracked job is inserted QUEUED and never dispatched; the CLI drives it with PATCH
   return Response.json(
     {
       id: result.job_id,
       job_id: result.job_id,
       job_type: result.job_type,
-      status: responseStatus,
+      status: JobStatus.QUEUED,
       results: results ?? undefined,
       dependent_job_ids: result.dependent_job_ids,
     },

@@ -1,5 +1,60 @@
 # @curvenote/scms-server
 
+## 0.37.0
+
+### Minor Changes
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - Works can relate to each other: a `WorkRelation` is a directed edge (a review `isReviewOf` a preprint) in Crossref's vocabulary, between two works, or between a work and an external identifier such as a DOI, at either end: a review we host of a preprint we don't, or a preprint we host with a review we don't. It records the version each end was at when it was made. It uses the vocabulary in `@curvenote/common`. `@curvenote/scms-server` has helpers to make an edge once however often it is asserted, from either end's term (`hasReview` is stored as `isReviewOf`), remove it, and read a work's edges from its own end. `works.dbWorksVisibleToUser` says which works a viewer can see (with `work:read`, or published on a public site that isn't external), so an edge shows only to someone who can see both its works.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - `GET /v1/relations?doi=…` lists what relates to a DOI through work relations, across all public sites: for a preprint's DOI, its reviews and the authors' response; for a review's DOI, the preprint it reviews and the reply to it. Each item is a related work, as the site listing's DTO for the site it is published on, or an identifier for something not hosted, with how it relates to the DOI (`hasReview`, "Reviewed by"). Items are paginated with `limit` and `page`; a bioRxiv version on the DOI is dropped, and `type` filters by relation term, forward or inverse. `works.dbFindWorkIdsByDoi` finds hosted works by DOI, and `works.dbGetRelationsOfIdentifier` reads the edges at an identifier from its end.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - `POST /v1/etl/register-works` registers a set of works on a site, and the edges between them and to works we don't host, in one transaction. A work is known by its `Work.key`, so it can have no DOI. A work gets a new version only when its `content_hash` differs from its latest version's, and edges already there are left as they are, so sending the same call twice changes nothing. `dry_run` reports what would be created, updated or left unchanged without writing, and without needing content uploaded. `registerWorkInTx` is register-work's transaction, shared by both endpoints, and `dbUpsertWorkRelation` and the new `dbFindWorkRelation` take a transaction to run in.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - SCMS can sign people in with a six-digit code or link sent by email, behind the new `auth.email` config; Settings › Linked accounts turns it on after confirming an address. Sessions now carry a revocable `User.session_version`, and every provider's `returnTo` must be a same-site path. Adds the `EmailSignIn` table and the email sign-in template for the code and link.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - SCMS can verify users' email addresses with a code: a `verify-email` signup step, and Confirm in Settings › My Account. An `email` linked account is pending until its address is verified, and the verified one is the user's new `User.primary_email`. Signed-in users aren't asked to verify: they confirm an address in My Account when they choose to. My Account shows the address as Confirmed or Not confirmed, and Confirm sends a code and checks it on the server.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - SCMS users can have several email addresses, each an `email` linked account: Settings › My Account adds one and confirms it with a code, makes a confirmed one primary, and removes any but the primary. Any confirmed address signs in by email, and Linked Accounts lists each one. Adding an address first asks for a code sent to one already confirmed on the account.
+
+  Confirming addresses is off unless `app.emailVerification.enabled` is set: until then My Account lists the addresses with no way to add or confirm one.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Compute hubs are now records in the database. System admins register BinderHubs and JupyterHubs in System > Compute Hubs, check their health from SCMS, and add each hub to the sites that may use it; a hub can only be removed from the registry once it is on no site. Sites get a Compute page (`/app/sites/<site>/compute`). Its table lists the hubs on the site, each with its description, URL, what uses it and its health; site admins choose which of them the site and each submission kind use, and change the `jupyter` settings for the whole site or for one kind. A site with no hub has no compute: unless its theme config names a server, the site API sends it with no `jupyter` settings, so themes don't fall back to mybinder.org. The site API patches the chosen hubs into `theme_config.jupyter` (`binderUrlOverride` or `dedicatedHub`), so what themes read is unchanged; a site that hasn't saved Site > Compute keeps the server in its theme config until it does. Compute comes with a site's plan: a system admin switches it on with Enable Compute in Site > Advanced. Until then, the Compute page tells site admins that compute isn't in their plan and opens the support dialog, with a message ready, to ask for it. Two new site scopes, `site:compute:read` and `site:compute:update`, go to site admins, and saves and hub changes are recorded on the activity log.
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Firebase sign-in answers 401 for a token it can't verify, and for a request with no form body, instead of failing with a 500.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - My Works lists a work again once you start a submission for it: a DRAFT submission version no longer hides the work. A work with one work version and one submission whose versions are all INCOMPLETE stays hidden, and the Drafts page lists exactly the works My Works hides, so the two pages never show the same work.
+
+  My Works is paginated on the server, with search (title, authors or DOI), a site filter and a sort (by created or modified date, newest or oldest first) in the URL, like the submissions listing; it used to load only the 50 newest works. The Drafts page loads 25 draft works at a time, with Load more. Both pages' rules are SQL in `@curvenote/scms-server` (`draftWorkSql`, `dbListMyWorkIds`, `dbListDraftWorkIds`).
+
+  `ui.ListingSortMenu` options take an optional `icon`, shown beside the option and on the button while it is chosen.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A submission draft's answers, files, resume step and reopen write its form metadata only if no other save changed it since the read, retrying with the fresh metadata, so two saves at once keep both changes.
+
+
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The SCMS sends at most 1000 email sign-in codes an hour in all by default, up from 500 (`auth.email.limits.sends`).
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The SCMS jobs API now checks who may read, update, create and link each job, and previews and magic links only reach the submission and site they were created for.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - My Works: the list is no longer split into role sections. A Role filter chooses between All, Owned by me, Collaborating on and Viewing (the `roles` URL param, filtered on the server by your highest role on each work), and the list follows the chosen sort alone.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - `isAnonUnholdableScope` (the ANON role never holds `site:` or `work:` scopes) moves to `@curvenote/scms-core`, so the System Roles editor and the server read one rule; `@curvenote/scms-server` still exports it.
+
+  System → Roles → System Roles edits every system role's scopes in one matrix: a scope per row, a role per column, groups collapsed and in alphabetical order. Each cell shows whether the role holds the scope and whether that matches its code default, and refuses what the save action refuses (`system:*` on a role other than ADMIN or SYSTEM_SERVICE, site and work scopes on ANON, and `machine:*`, `job:read` and `job:update` on any role). Strings on a role that no group lists appear under "Needs attention". Saving shows what each role gains and loses, and blocks a save that would take the lockout scopes off ADMIN. A save or reset made from an old copy of a role (someone changed the role after the page loaded) is refused with a 409, so it can't silently drop the other change. The comma-separated text field and the "Known scopes" chips are gone.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - `normalizeWorkRelationIdentifier` drops a bioRxiv or medRxiv version (`…v2`) from a DOI, so an edge stored with a versioned preprint DOI is found by the plain DOI. `works.dbFindWorkIdsByDoi` matches DOIs by equality, as written and in lowercase, so it uses the DOI indexes. `works.dbWorksVisibleToUser` returns why each work is visible (`read` or `published`), and `works.dbGetWorkRelations` titles the other work by the version on the edge, counts only its finished versions for "now vN", and no longer returns the linker's user id.
+
+  The site works listing's formatter moved from the SCMS app into `@curvenote/scms-server`, as `sites.works` (`formatSiteWorkDTO`, `formatSiteWorkDTOFromSubmissions`, `siteWorkListingSelect`), so `/v1/relations` no longer imports from another route's folder.
+
+- Updated dependencies:
+  - @curvenote/scms-db@0.37.0
+  - @curvenote/scms-core@0.37.0
+  - @curvenote/common@0.13.1
+  - @curvenote/check-definitions@0.19.2
+  - @curvenote/cdn@0.13.1
+
 ## 0.36.0
 
 ### Patch Changes

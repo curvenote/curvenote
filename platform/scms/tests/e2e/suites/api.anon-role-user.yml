@@ -1,0 +1,65 @@
+# Tests for the signed-in-only API routes as a real user whose system role is ANON
+# Such a user holds no scope, so the routes that ask for a scope refuse it. Routes it reaches
+# through a work role, and routes that only ask for a sign-in, still answer it.
+title: API Routes (User With System Role ANON)
+system_role: ANON
+headers:
+  Authorization: Bearer ${TOKEN}
+  Content-Type: application/json
+cases:
+  - title: Signed-in API Routes Refuse A User With System Role ANON
+    cases:
+      - title: My works endpoint is refused
+        url: /v1/my/works
+        status: 403
+
+      - title: Work key endpoint is refused
+        url: /v1/works/key/does-not-exist
+        status: 403
+
+      - title: Work create is refused
+        url: /v1/works
+        method: POST
+        status: 403
+        body:
+          title: A work from the persona sweep
+
+      - title: Upload stage is refused
+        url: /v1/uploads/stage
+        method: POST
+        status: 403
+        body: {}
+
+      - title: Upload commit is refused
+        url: /v1/uploads/commit
+        method: POST
+        status: 403
+        body: {}
+
+      - title: Router create is refused
+        url: /v1/routers
+        method: POST
+        status: 403
+        body: {}
+
+      - title: Job create of a CLI_CHECK job is refused
+        url: /v1/jobs
+        method: POST
+        status: 403
+        body:
+          job_type: CLI_CHECK
+          payload: {}
+
+  - title: Routes That Stay Signed-In - User With System Role ANON
+    cases:
+      - title: My user endpoint returns the caller's own profile, as before
+        url: /v1/my/user
+        status: 200
+
+      - title: Work by ID returns 404 for a work the caller has no role on, as before
+        url: /v1/works/does-not-exist
+        status: 404
+
+      - title: Config endpoint stays signed-in (returns public URLs only)
+        url: /v1/config
+        status: 200

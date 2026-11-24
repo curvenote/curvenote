@@ -1,5 +1,6 @@
 // Server-only exports
 export * from './app-config.server.js';
+export * from './config-secrets.js';
 export * from './session.server.js';
 export * from './cookies.server.js';
 export * from './theme.server.js';

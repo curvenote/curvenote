@@ -5,6 +5,7 @@ import {
   failureRedirectUrl,
   handleCallbackErrorsWithoutCatchingRedirects,
   getReturnToUrl,
+  withSessionVersion,
 } from '@curvenote/scms-server';
 import type { AuthenticatedUserWithProviderCookie } from '@curvenote/scms-server';
 
@@ -79,7 +80,7 @@ export async function loader(args: LoaderFunctionArgs) {
     );
   }
 
-  session.set('user', user);
+  session.set('user', await withSessionVersion(user));
   headers.append('Set-Cookie', await sessionStorage.commitSession(session));
 
   if (user.ready_for_approval) {

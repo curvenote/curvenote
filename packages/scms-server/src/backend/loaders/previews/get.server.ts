@@ -121,9 +121,10 @@ export default async function (ctx: Context, previewId: string): Promise<Preview
   const previewSignatureHasCorrectScopeId =
     ctx.claims.preview?.scope === 'submission' && ctx.claims.preview.scopeId === dbo.submission.id;
 
+  // Signed in or not: a preview token opens only its own submission; without one,
+  // only a user who can read the site's submissions gets the preview
   if (
     !previewSignatureHasCorrectScopeId &&
-    ctx.user &&
     !userHasScope(ctx.user, scopes.site.submissions.read, dbo.submission.site.name)
   )
     throw error401('bad submission scope');

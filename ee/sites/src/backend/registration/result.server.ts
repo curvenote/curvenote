@@ -81,12 +81,21 @@ async function leaveSubmitting(tx: DoiTx, deposit: DepositRow, status: string) {
   return count === 1;
 }
 
+function scheduleNotification(tx: DoiTx, deposit: DepositRow) {
+  return insertJobRow(tx, {
+    jobType: DoiJobTypes.DOI_NOTIFY,
+    payload: { depositId: deposit.id, siteId: deposit.registration.site_id, attempt: 1 },
+    scheduledAt: scheduledAtAfter(new Date(), 1),
+  });
+}
+
 /** True when the registration moved to FAILED here, false when it had already left SUBMITTING. */
 async function failRegistration(tx: DoiTx, deposit: DepositRow, userId: string, error: string) {
   if (!(await leaveSubmitting(tx, deposit, DOI_REGISTRATION_STATUS.FAILED))) {
     return false;
   }
   await writeActivity(tx, deposit, userId, { type: 'DOI_REGISTRATION_FAILED', error });
+  await scheduleNotification(tx, deposit);
   return true;
 }
 
@@ -115,6 +124,7 @@ async function registerSubmission(
     payload: { depositId: deposit.id, siteId: deposit.registration.site_id, attempt: 1 },
     scheduledAt: scheduledAtAfter(new Date(), 1),
   });
+  await scheduleNotification(tx, deposit);
   return true;
 }
 

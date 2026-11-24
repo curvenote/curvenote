@@ -12,7 +12,7 @@ import { findImportantVersions } from '../../../loaders/sites/submissions/utils.
  *
  * This handler:
  * 1. Extracts submissionId and siteName from the magic link data
- * 2. Loads the site and submission from the database
+ * 2. Loads the site, and the submission only when it is on that site
  * 3. Gets the latest active version of the submission (not just the most recently created)
  * 4. Generates a preview token
  * 5. Creates and returns the preview URL (honors renderServiceUrl if configured)
@@ -32,10 +32,11 @@ export const submissionPreviewHandler: MagicLinkHandler = {
       throw error404('Site not found');
     }
 
-    // Load submission with all versions to determine the active version
+    // Load submission with all versions to determine the active version. Only a submission of
+    // the site the link names; any other is refused like a missing one
     const prisma = await getPrismaClient();
-    const submission = await prisma.submission.findUnique({
-      where: { id: submissionId },
+    const submission = await prisma.submission.findFirst({
+      where: { id: submissionId, site_id: siteDBO.id },
       include: {
         versions: {
           orderBy: { date_created: 'desc' },

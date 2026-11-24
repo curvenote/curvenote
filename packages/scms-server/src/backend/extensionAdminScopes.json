@@ -1,0 +1,4 @@
+{
+  "demo-ext": ["ext:compliance:admin", "ext:compliance:read"],
+  "sample-extensions-ext": ["ext:samples:curate", "ext:samples:ingest", "ext:samples:read"]
+}

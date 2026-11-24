@@ -2,7 +2,36 @@
 name: Curvenote Platform
 api:
   previewIssuer: http://localhost:3031
-  handshakeIssuer: http://localhost:3031
+  handshakeIssuer: http://localhost:3031/handshake
+  # log: also decide each scope-helper call with authorize() and log disagreements as [authz-shadow].
+  # authzShadow: off
+  # Which answer each scope helper returns: bypass (system:admin passes everything) or scopes
+  # (authorize() over explicit grants, no bypass). Switch one at a time, and set one to scopes only
+  # once the service account no longer relies on system:admin.
+  # authzEnforce:
+  #   work: bypass       # userHasWorkScope
+  #   site: bypass       # userHasSiteScope
+  #   general: bypass    # userHasScope(s), userHasGlobalScope for jobs and the platform
+  # Scoped machine tokens (optional). Job and cron tokens are signed with an
+  # Ed25519 key named by kid; the queue stamp with its own HS256 secret. Put privateKeyPem and
+  # queueStampSecret in the secrets file. Generate a key with:
+  #   node -e "const {privateKey}=require('crypto').generateKeyPairSync('ed25519');console.log(privateKey.export({type:'pkcs8',format:'pem'}))"
+  # machineTokens:
+  #   issuer: http://localhost:3031/v1        # default: api.url
+  #   audience: http://localhost:3031/v1      # default: api.url
+  #   kid: dev-2026-11
+  #   privateKeyPem: |
+  #     -----BEGIN PRIVATE KEY-----
+  #     ...
+  #     -----END PRIVATE KEY-----
+  #   previousPublicKeys: []                  # [{ kid, publicKeyPem }], trusted for verify only
+  #   queueStampSecret: <at least 32 characters, distinct from every other secret>
+  # Which token each machine flow mints (every flow defaults to legacy):
+  # machineTokenFormats:
+  #   queue: legacy                           # legacy | stamp
+  #   cron: legacy                            # legacy | scoped
+  #   inProcess: legacy                       # legacy | recheck
+  #   jobs: {}                                # { <JOB_TYPE>: legacy | scoped }
   databaseUrl: 'postgresql://journals:curvenote@localhost:5432/journals?statement_cache_size=0'
   pubsubProjectId: project-1
   checkTopic: projects/project-1/topics/checks

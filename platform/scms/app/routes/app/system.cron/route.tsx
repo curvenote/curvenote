@@ -1,30 +1,65 @@
 import type { Route } from './+types/route';
-import { data, useFetcher, useRevalidator, useSearchParams } from 'react-router';
+import { data, useFetcher, useRevalidator } from 'react-router';
 import { useState, type FormEvent } from 'react';
 import {
-  withAppAdminContext,
+  withAppSystemContext,
+  requireScopes,
   dbListCronJobs,
   dbDeleteCronJob,
   dbSetCronJobEnabled,
+  dbGetCronJob,
   runCronJobNow,
   getCronTickStatus,
   getPgCronHealth,
   setCronTickUrl,
+  assertAllowedCronTickUrl,
   pushCronTickSecretFromConfig,
   unscheduleJobQueueDrainBackup,
   rescheduleJobQueueDrainBackup,
   resolveScopedCronTargetUrl,
   getConfig,
+  getCronEndpoints,
+  registerExtensionJobs,
   type CronTickStatus,
   type PgCronHealth,
 } from '@curvenote/scms-server';
-import { PageFrame, SectionWithHeading, ui } from '@curvenote/scms-core';
+import {
+  PageFrame,
+  PageViewsLayout,
+  REPLACES_SECTION_MENU,
+  shouldRevalidatePageView,
+  SectionWithHeading,
+  system,
+  ui,
+  usePageView,
+  type PageView,
+} from '@curvenote/scms-core';
 import type { CronJob } from '@curvenote/scms-db';
-import { Clock, KeyRound, CheckCircle, XCircle, AlertTriangle, RefreshCw } from 'lucide-react';
+import {
+  Clock,
+  KeyRound,
+  CheckCircle,
+  XCircle,
+  AlertTriangle,
+  RefreshCw,
+  ListChecks,
+  Settings2,
+} from 'lucide-react';
 import { CronJobListItem } from './CronJobListItem';
 import { CreateCronJobForm } from './CreateCronJobForm';
 import { handleCreateCronJob } from './actionHelpers.server';
+import { extensions } from '../../../extensions/server';
+import { extensions as clientExtensions } from '../../../extensions/client';
 import type { CronJobListRow } from './types';
+
+/** The cron jobs and the master tick's config, each a view in the page's own menu (`?tab=config`). */
+const CRON_VIEWS: PageView[] = [
+  { id: 'jobs', label: 'Cron jobs', icon: <ListChecks /> },
+  { id: 'config', label: 'Config', icon: <Settings2 /> },
+];
+
+export const handle = REPLACES_SECTION_MENU;
+export const shouldRevalidate = shouldRevalidatePageView;
 
 async function enrichCronJobsForList(jobs: CronJob[]): Promise<CronJobListRow[]> {
   const config = await getConfig();
@@ -47,7 +82,7 @@ export const meta: Route.MetaFunction = () => [
 ];
 
 export async function loader(args: Route.LoaderArgs) {
-  await withAppAdminContext(args);
+  await withAppSystemContext(args, [system.cron.read]);
   const [jobs, tickStatus, pgCronHealth] = await Promise.all([
     dbListCronJobs(),
     getCronTickStatus(),
@@ -56,14 +91,46 @@ export async function loader(args: Route.LoaderArgs) {
   return { jobs: await enrichCronJobsForList(jobs), tickStatus, pgCronHealth };
 }
 
+/** Every intent of the screen asks for its one scope; an unknown intent keeps its 400. */
+const INTENTS = new Set([
+  'create',
+  'toggle',
+  'run-now',
+  'delete',
+  'update-endpoint',
+  'push-secret',
+  'cutover-drain-backup',
+  'restore-drain-backup',
+]);
+
 export async function action(args: Route.ActionArgs) {
-  const ctx = await withAppAdminContext(args);
+  const ctx = await withAppSystemContext(args, []);
   const form = await args.request.formData();
   const intent = String(form.get('intent') ?? '');
+  // Before the try: a refusal is not an error to report
+  if (INTENTS.has(intent)) requireScopes(ctx.user, [system.cron.manage]);
+
+  // A caller's mistake (no id, a job that doesn't exist, a tick URL that isn't allowed) is a 4xx,
+  // checked before the try, so only a failure of the work itself is a 500.
+  if (intent === 'toggle' || intent === 'run-now' || intent === 'delete') {
+    const id = String(form.get('id') ?? '');
+    if (!id) return data({ ok: false, intent, error: 'Cron job id is required' }, { status: 400 });
+    if (!(await dbGetCronJob(id))) {
+      return data({ ok: false, intent, error: 'Cron job not found' }, { status: 404 });
+    }
+  }
+  if (intent === 'update-endpoint') {
+    try {
+      assertAllowedCronTickUrl(String(form.get('url') ?? ''), (await getConfig()).api);
+    } catch (err) {
+      const error = err instanceof Error ? err.message : 'Tick url is not allowed';
+      return data({ ok: false, intent, error }, { status: 400 });
+    }
+  }
 
   try {
     if (intent === 'create') {
-      return handleCreateCronJob(ctx, form);
+      return handleCreateCronJob(ctx, form, { cronEndpoints: getCronEndpoints(extensions) });
     }
 
     if (intent === 'toggle') {
@@ -75,7 +142,10 @@ export async function action(args: Route.ActionArgs) {
 
     if (intent === 'run-now') {
       const id = String(form.get('id'));
-      await runCronJobNow(id);
+      await runCronJobNow(id, {
+        cronEndpoints: getCronEndpoints(extensions),
+        extensionJobs: registerExtensionJobs(extensions),
+      });
       return data({ ok: true, intent });
     }
 
@@ -295,52 +365,42 @@ function JobsTab({ jobs }: { jobs: CronJobListRow[] }) {
 }
 
 export default function SystemCronPage({ loaderData }: Route.ComponentProps) {
-  const [searchParams, setSearchParams] = useSearchParams();
   const revalidator = useRevalidator();
   const refreshing = revalidator.state !== 'idle';
-  const tab = searchParams.get('tab') === 'config' ? 'config' : 'jobs';
+  const view = usePageView(CRON_VIEWS);
 
   return (
-    <PageFrame title="Cron" description="DB-driven cron jobs and master tick configuration.">
-      <ui.Tabs
-        value={tab}
-        onValueChange={(v) =>
-          setSearchParams(v === 'jobs' ? {} : { tab: v }, {
-            replace: true,
-            preventScrollReset: true,
-          })
-        }
-      >
-        <div className="flex flex-wrap gap-3 justify-between items-center">
-          <ui.TabsList>
-            <ui.TabsTrigger value="jobs">Cron jobs</ui.TabsTrigger>
-            <ui.TabsTrigger value="config">Config</ui.TabsTrigger>
-          </ui.TabsList>
-          <div className="flex gap-2 items-center">
-            <span className="text-xs text-muted-foreground">
-              Page does not update automatically
-            </span>
-            <ui.Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => revalidator.revalidate()}
-              disabled={refreshing}
-            >
-              <RefreshCw className={`w-4 h-4 mr-1.5 ${refreshing ? 'animate-spin' : ''}`} />
-              Refresh
-            </ui.Button>
-          </div>
+    <PageViewsLayout
+      title="Cron"
+      icon="admin.cron"
+      baseUrl="/app/system/cron"
+      back={{ label: 'System Settings', url: '/app/system' }}
+      views={CRON_VIEWS}
+      current={view}
+      extensions={clientExtensions}
+    >
+      <PageFrame title="Cron" description="DB-driven cron jobs and master tick configuration.">
+        <div className="flex flex-wrap gap-2 justify-end items-center">
+          <span className="text-xs text-muted-foreground">Page does not update automatically</span>
+          <ui.Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => revalidator.revalidate()}
+            disabled={refreshing}
+          >
+            <RefreshCw className={`w-4 h-4 mr-1.5 ${refreshing ? 'animate-spin' : ''}`} />
+            Refresh
+          </ui.Button>
         </div>
-        <ui.TabsContent value="jobs" className="mt-4">
-          {tab === 'jobs' ? <JobsTab jobs={loaderData.jobs} /> : null}
-        </ui.TabsContent>
-        <ui.TabsContent value="config" className="mt-4">
-          {tab === 'config' ? (
+        <div className="mt-4">
+          {view === 'jobs' ? (
+            <JobsTab jobs={loaderData.jobs} />
+          ) : (
             <ConfigTab tickStatus={loaderData.tickStatus} pgCronHealth={loaderData.pgCronHealth} />
-          ) : null}
-        </ui.TabsContent>
-      </ui.Tabs>
-    </PageFrame>
+          )}
+        </div>
+      </PageFrame>
+    </PageViewsLayout>
   );
 }

@@ -51,6 +51,27 @@ await client.works.addFilesToWorkVersion(workId, workVersionId, files);
 await client.uploads.uploadSingleFileToCdn({ cdn, cdnKey, localPath, storagePath });
 ```
 
+## Worker configuration: SCMS origins
+
+A Pub/Sub message names its own `jobUrl` and `statusUrl`, so a worker sends a token (the
+message's `handshake`, an exchanged job token or a renewed one) only to the SCMS origins its own
+configuration names:
+
+- `withPubSubHandler(handler, { scmsOrigins: ['https://scms.example.org'] })`, or
+- the `SCMS_ALLOWED_ORIGINS` environment variable (origins separated by commas or spaces), read
+  when the option is not given.
+
+Configured, a message whose `jobUrl` is on another origin is acked with an error and nothing is
+called, and the token goes only to `jobUrl`'s origin: a `statusUrl` elsewhere is refused with a
+logged error and never called. Not configured (the default), a message with a `handshake` runs
+exactly as before, and a message asking for the token exchange (`tokenExchange: 'v1'`, the SCMS's
+`both` and `exchange` dispatch modes) is acked with an error. Set the origins on every worker of a
+job type before the SCMS dispatches that type in `both` or `exchange`.
+
+An exchange message also carries `tokenExchangeNonce`, the nonce the SCMS made for that dispatch;
+the worker sends it to the exchange and never logs it. A message without it is refused (in `both`
+the worker falls back to the `handshake`).
+
 ## Build
 
 ```bash

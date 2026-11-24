@@ -1,14 +1,14 @@
-import { error401, httpError, system } from '@curvenote/scms-core/server';
-import { SiteRole, type SystemRole } from '@curvenote/scms-db';
+import { error401, httpError, site as siteScope } from '@curvenote/scms-core/server';
+import type { SystemRole } from '@curvenote/scms-db';
 import { getConfig } from '../../app-config.server.js';
 import { sessionStorageFactory } from '../../session.server.js';
 import { authenticatorFactory } from '../../modules/auth/auth.server.js';
-import { Context } from '../context.server.js';
+import { Context, getUserById } from '../context.server.js';
 import { decodeTokenPayload } from '../jwt.context.server.js';
 import { validateSessionJWT } from '../loaders/tokens/session.server.js';
 import { validateUserJWT } from '../loaders/tokens/user.server.js';
 import { getPrismaClient } from '../prisma.server.js';
-import { getDefaultSystemRoleScopes } from '../roles.server.js';
+import { userHasSiteScopes } from '../scopes.helpers.server.js';
 
 export type EtlAuth = {
   userId: string;
@@ -48,7 +48,10 @@ export async function verifyEtlBearerUserId(request: Request): Promise<string> {
 }
 
 /**
- * JWT verify, then user + site (with admin membership) in parallel.
+ * JWT verify, then the user (as every route loads it) and the site in parallel. The user must be
+ * active and hold `site:submissions:create` and `site:submissions:publishing` on the site: a site
+ * ADMIN does, and a system admin through the bypass (read from the ADMIN `SystemRoleScope` row).
+ * Refusals are 401.
  */
 export async function authorizeEtlSite(
   request: Request,
@@ -58,22 +61,10 @@ export async function authorizeEtlSite(
   const prisma = await getPrismaClient();
 
   const [user, site] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, disabled: true, pending: true, system_role: true },
-    }),
+    getUserById(userId),
     prisma.site.findUnique({
       where: { name: siteName },
-      select: {
-        id: true,
-        name: true,
-        external: true,
-        site_users: {
-          where: { user_id: userId, role: SiteRole.ADMIN },
-          select: { id: true },
-          take: 1,
-        },
-      },
+      select: { id: true, name: true, external: true },
     }),
   ]);
 
@@ -81,11 +72,10 @@ export async function authorizeEtlSite(
   if (!site) throw httpError(404, 'Site not found');
   if (site.external) throw httpError(405, 'External sites do not accept submissions');
 
-  const auth: EtlAuth = { userId: user.id, systemRole: user.system_role };
-  const systemScopes = getDefaultSystemRoleScopes(auth.systemRole);
-  if (!systemScopes.includes(system.admin) && site.site_users.length === 0) {
+  if (!userHasSiteScopes(user, [siteScope.submissions.create, siteScope.publishing], site.id)) {
     throw error401('Site admin access required');
   }
 
+  const auth: EtlAuth = { userId: user.id, systemRole: user.system_role };
   return { auth, site: { id: site.id, name: site.name } };
 }

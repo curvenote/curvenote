@@ -9,12 +9,12 @@ const SetDoiCustomPrefixSchema = zfd.formData({
 });
 
 /**
- * Own DOI prefix is an Enterprise feature, switched per site by a Curvenote system admin.
- * The Advanced route only requires `site:update` and the menu entry is merely hidden from
- * site admins, so the system-admin check has to happen here, on the server.
+ * Own DOI prefix is an Enterprise feature, switched per site by a Curvenote system admin
+ * (`system:sites:doi-prefix:manage`). The Advanced route only requires `site:update`,
+ * which every site admin holds, so the check has to happen here, on the server.
  */
 export async function actionSetDoiCustomPrefixEnabled(ctx: SiteContext, formData: FormData) {
-  if (!userHasScope(ctx.user, scopes.system.admin)) {
+  if (!userHasScope(ctx.user, scopes.system.sites.doiPrefix.manage)) {
     return data(
       { error: 'Only a Curvenote system admin can change this setting.' },
       { status: 403 },

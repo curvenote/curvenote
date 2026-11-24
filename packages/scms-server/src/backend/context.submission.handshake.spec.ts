@@ -1,16 +1,30 @@
 /**
  * Handshake tokens must be able to update submission status (job callbacks)
  * without holding site:submissions:update on the site — matching withAPISiteContext.
+ *
+ * `withContext` is mocked to return a real `Context` whose handshake, CLI token or session was set
+ * by the real verifier from a real signed token (`@curvenote/scms-server/testing`); nothing here
+ * sets a private field on the context.
  */
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, test, expect, vi, beforeEach } from 'vitest';
-import { SiteRole } from '@curvenote/scms-db';
+import { SiteRole, SystemRole } from '@curvenote/scms-db';
 import { Context } from './context.server.js';
+import {
+  fakePrisma,
+  legacy,
+  makeUser,
+  testConfig,
+  userToken,
+  TEST_IDS,
+  type FixtureUser,
+} from '../testing/index.js';
 
 const withContext = vi.fn();
 const dbGetSite = vi.fn();
 const dbGetSubmission = vi.fn();
 const dbGetWork = vi.fn();
+const state = vi.hoisted(() => ({ prisma: undefined as unknown }));
 
 vi.mock('./context.server.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
@@ -19,6 +33,10 @@ vi.mock('./context.server.js', async (importOriginal) => {
     withContext: (...args: unknown[]) => withContext(...args),
   };
 });
+
+vi.mock('./prisma.server.js', () => ({
+  getPrismaClient: async () => state.prisma,
+}));
 
 vi.mock('./loaders/sites/get.server.js', () => ({
   dbGetSite: (...args: unknown[]) => dbGetSite(...args),
@@ -70,54 +88,39 @@ function makeArgs() {
   } as any;
 }
 
-function makeContext(
+/**
+ * The service account the handshake loads. It holds no site scopes (a SERVICE system role), so a
+ * handshake that falls through to the user path is refused on scopes, as before.
+ */
+function serviceAccount() {
+  return makeUser({ id: TEST_IDS.serviceAccount, system_role: SystemRole.SERVICE });
+}
+
+/**
+ * A real `Context` after the real verifier: a job handshake, a CLI session token for `user`, or a
+ * browser session for `user` (no CLI token).
+ */
+async function makeContext(
   request: Request,
-  opts: {
-    handshake?: boolean;
-    curvenote?: boolean;
-    user?: Record<string, unknown> | null;
-  } = {},
+  opts: { handshake?: boolean; curvenote?: boolean; user?: FixtureUser } = {},
 ) {
-  const ctx = new Context({ api: {}, app: {} } as any, {} as any, {} as any, request);
-  if (opts.user === null) {
-    ctx.user = undefined;
-  } else if (opts.user !== undefined) {
-    ctx.user = opts.user as any;
-  } else {
-    ctx.user = {
-      id: 'sa-1',
-      system_role: null,
-      site_roles: [],
-      work_roles: [],
-    } as any;
-  }
+  state.prisma = fakePrisma({ users: [serviceAccount(), ...(opts.user ? [opts.user] : [])] });
+  const ctx = new Context(testConfig(), {} as any, {} as any, request);
   if (opts.handshake) {
-    (ctx as any).$verifiedHandshakeToken = 'handshake-token';
-    (ctx as any).$handshakeClaims = {
-      audience: 'jobs',
-      expiry: Math.floor(Date.now() / 1000) + 3600,
-      jobId: 'job-1',
-    };
-  }
-  if (opts.curvenote) {
-    (ctx as any).$verifiedCurvenoteToken = 'curvenote-token';
+    await ctx.verifyHandshakeToken(legacy.jobToken('job-1', 'jobs'), { allowJobHandshake: true });
+  } else if (opts.user && opts.curvenote) {
+    await ctx.verifyCurvenoteSessionToken(userToken(opts.user));
+  } else if (opts.user) {
+    await ctx.verifySession({ get: () => ({ userId: opts.user!.id }) } as any);
   }
   return ctx;
 }
 
 function userWithSiteAdmin(siteId = 'site-1') {
-  return {
+  return makeUser({
     id: 'user-1',
-    system_role: null,
-    site_roles: [
-      { site_id: siteId, site: { name: 'test-site', id: siteId }, role: SiteRole.ADMIN },
-    ],
-    work_roles: [],
-    roles: [],
-    disabled: false,
-    pending: false,
-    ready_for_approval: false,
-  };
+    site_roles: [{ site: { id: siteId, name: 'test-site' }, role: SiteRole.ADMIN }],
+  });
 }
 
 describe('withAPISubmissionContext handshake', () => {
@@ -130,7 +133,7 @@ describe('withAPISubmissionContext handshake', () => {
 
   test('allows handshake without site scopes when allowHandshake is true', async () => {
     const args = makeArgs();
-    withContext.mockResolvedValue(makeContext(args.request, { handshake: true }));
+    withContext.mockResolvedValue(await makeContext(args.request, { handshake: true }));
 
     const ctx = await withAPISubmissionContext(args, [site.submissions.update], {
       allowHandshake: true,
@@ -143,7 +146,7 @@ describe('withAPISubmissionContext handshake', () => {
 
   test('rejects handshake when allowHandshake is not set', async () => {
     const args = makeArgs();
-    withContext.mockResolvedValue(makeContext(args.request, { handshake: true }));
+    withContext.mockResolvedValue(await makeContext(args.request, { handshake: true }));
 
     // Falls through to withAppSubmissionContext; SA has no site scopes → 404
     await expect(withAPISubmissionContext(args, [site.submissions.update])).rejects.toMatchObject({
@@ -155,7 +158,7 @@ describe('withAPISubmissionContext handshake', () => {
 
   test('still 404s when submission is missing even with handshake', async () => {
     const args = makeArgs();
-    withContext.mockResolvedValue(makeContext(args.request, { handshake: true }));
+    withContext.mockResolvedValue(await makeContext(args.request, { handshake: true }));
     dbGetSubmission.mockResolvedValue(null);
 
     await expect(
@@ -167,7 +170,7 @@ describe('withAPISubmissionContext handshake', () => {
 
   test('404 when submission belongs to a different site', async () => {
     const args = makeArgs();
-    withContext.mockResolvedValue(makeContext(args.request, { handshake: true }));
+    withContext.mockResolvedValue(await makeContext(args.request, { handshake: true }));
     dbGetSubmission.mockResolvedValue({ ...submissionRow, site_id: 'other-site' });
 
     await expect(
@@ -189,7 +192,7 @@ describe('withAPISubmissionContext user auth', () => {
   test('succeeds for curvenote-authorized user with matching site scope', async () => {
     const args = makeArgs();
     withContext.mockResolvedValue(
-      makeContext(args.request, {
+      await makeContext(args.request, {
         curvenote: true,
         user: userWithSiteAdmin(),
       }),
@@ -204,7 +207,7 @@ describe('withAPISubmissionContext user auth', () => {
   test('401 when curvenote token is missing', async () => {
     const args = makeArgs();
     withContext.mockResolvedValue(
-      makeContext(args.request, {
+      await makeContext(args.request, {
         curvenote: false,
         user: userWithSiteAdmin(),
       }),

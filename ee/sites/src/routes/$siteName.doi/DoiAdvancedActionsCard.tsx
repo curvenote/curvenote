@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import type { ReactNode } from 'react';
 import { useFetcher } from 'react-router';
 import {
   SITE_DOI_CONFIG_MODE,
@@ -8,18 +9,37 @@ import {
 } from '@curvenote/scms-core';
 import type { SiteDoiConfigDTO } from '../../backend/doi/types.js';
 import { DoiConfirmAction } from './DoiConfirmAction.js';
+import { ResetDoiSetupAction } from './ResetDoiSetupAction.js';
 import type { DoiActionData } from './doi.utils.js';
+
+type ActionRowProps = {
+  title: string;
+  description: string;
+  children: ReactNode;
+};
+
+function ActionRow({ title, description, children }: ActionRowProps) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex-1 min-w-64">
+        <div className="text-sm font-medium">{title}</div>
+        <p className="text-sm font-light">{description}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
 
 type DoiAdvancedActionsCardProps = {
   config: SiteDoiConfigDTO;
   siteTitle: string;
-  journalTitle?: string;
+  resetDescription: string;
 };
 
 export function DoiAdvancedActionsCard({
   config,
   siteTitle,
-  journalTitle,
+  resetDescription,
 }: DoiAdvancedActionsCardProps) {
   const fetcher = useFetcher<DoiActionData>();
   useEffect(() => {
@@ -43,29 +63,27 @@ export function DoiAdvancedActionsCard({
       </div>
       <div className="space-y-4 divide-y divide-stone-200 dark:divide-stone-700 [&>*+*]:pt-4">
         {canUnlink && (
-          <DoiConfirmAction
-            intent="unlink-role"
-            occ={config.occ}
+          <ActionRow
             title="Unlink the Crossref role"
             description="Returns the Site to “Waiting for Crossref role”. The prefix is kept and becomes editable again."
-            confirmTitle="Unlink the Crossref role?"
-            confirmDescription={`This will unlink the Crossref role "${config.role}" from "${siteTitle}". The prefix is kept and becomes editable again.`}
-            buttonLabel="Unlink role"
-            confirmVariant="default"
-            fetcher={fetcher}
-          />
+          >
+            <DoiConfirmAction
+              intent="unlink-role"
+              occ={config.occ}
+              confirmTitle="Unlink the Crossref role?"
+              confirmDescription={`This will unlink the Crossref role "${config.role}" from "${siteTitle}". The prefix is kept and becomes editable again.`}
+              buttonLabel="Unlink role"
+              confirmVariant="default"
+              fetcher={fetcher}
+            />
+          </ActionRow>
         )}
-        <DoiConfirmAction
-          intent="reset"
-          occ={config.occ}
+        <ActionRow
           title="Reset DOI setup"
-          description="Removes the prefix and role and returns the Site to the first-time setup. Only possible while the Site has no registered DOIs."
-          confirmTitle="Reset DOI setup?"
-          confirmDescription={`This will remove the prefix and role${journalTitle ? ` and the journal "${journalTitle}"` : ''} and return "${siteTitle}" to the first-time setup. Any unsaved changes will be lost.`}
-          buttonLabel="Reset setup"
-          confirmVariant="destructive"
-          fetcher={fetcher}
-        />
+          description="Removes the prefix and role and returns the Site to the first-time setup. Only possible while the Site has no DOIs at Crossref or being registered."
+        >
+          <ResetDoiSetupAction occ={config.occ} description={resetDescription} fetcher={fetcher} />
+        </ActionRow>
       </div>
     </ui.Card>
   );

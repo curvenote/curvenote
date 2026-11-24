@@ -2,7 +2,7 @@ import type { ActionFunctionArgs } from 'react-router';
 import { data } from 'react-router';
 import { FILE_UPLOAD_INTENTS, scopes } from '@curvenote/scms-core';
 import { uploadsStage, withAppScopedContext } from '@curvenote/scms-server';
-import { PHOTO_UPLOAD } from '../../../lib/profile-photo';
+import { PHOTO_ORIGINAL_UPLOAD, PHOTO_UPLOAD } from '../../../lib/profile-photo';
 import { actionCompletePhotoUpload, actionRemovePhoto } from '../../../lib/profile-photo.server';
 
 /**
@@ -11,7 +11,8 @@ import { actionCompletePhotoUpload, actionRemovePhoto } from '../../../lib/profi
  *
  *   POST /app/settings/account-photo
  *     intent=upload.stage, slot, files              -> { upload_items, cached_items, error_items }
- *     intent=upload.complete, slot, completedFiles  -> { ok, url }
+ *       (slot: the photo's, or its original's)
+ *     intent=upload.complete, slot, completedFiles[, original, framing]  -> { ok, url }
  *     intent=photo.remove                           -> { ok }
  *
  * The photo is stored in the private bucket under users/<userId>/profile/ (`app/lib/profile-photo.ts`).
@@ -21,7 +22,8 @@ export async function action(args: ActionFunctionArgs) {
   const formData = await args.request.formData();
   const intent = formData.get('intent');
   if (intent === FILE_UPLOAD_INTENTS.uploadStage) {
-    return uploadsStage(ctx, PHOTO_UPLOAD, formData, null);
+    const original = formData.get('slot') === PHOTO_ORIGINAL_UPLOAD.slot;
+    return uploadsStage(ctx, original ? PHOTO_ORIGINAL_UPLOAD : PHOTO_UPLOAD, formData, null);
   }
   if (intent === FILE_UPLOAD_INTENTS.uploadComplete) {
     return actionCompletePhotoUpload(ctx, formData);

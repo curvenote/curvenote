@@ -33,7 +33,7 @@ export type BindRoleInput = {
  * be a system admin, the role must authenticate, and the pair must be free.
  */
 export async function bindRole(deps: DoiDeps, input: BindRoleInput): Promise<DoiResult> {
-  if (!input.actor.isSystemAdmin) {
+  if (!input.actor.canManageDoiRoles) {
     return FORBIDDEN;
   }
   const existing = await dbGetDoiConfig(deps.prisma, input.siteId);
@@ -80,7 +80,7 @@ export type UnlinkRoleInput = {
 
 /** Registered DOIs, or a registration in progress, block it for everyone. */
 export async function unlinkRole(deps: DoiDeps, input: UnlinkRoleInput): Promise<DoiResult> {
-  if (!input.actor.isSystemAdmin) {
+  if (!input.actor.canManageDoiRoles) {
     return FORBIDDEN;
   }
   const existing = await dbGetDoiConfig(deps.prisma, input.siteId);
@@ -130,7 +130,7 @@ export async function resetConfig(deps: DoiDeps, input: ResetConfigInput): Promi
   }
   const roleLinkedByCurvenote =
     existing.mode === SITE_DOI_CONFIG_MODE.CUSTOM_PREFIX && existing.role !== null;
-  if (roleLinkedByCurvenote && !input.actor.isSystemAdmin) {
+  if (roleLinkedByCurvenote && !input.actor.canManageDoiRoles) {
     return FORBIDDEN;
   }
   if (await dbSiteHasLiveRegistrations(deps.prisma, input.siteId)) {

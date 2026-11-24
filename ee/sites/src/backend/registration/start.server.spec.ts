@@ -450,6 +450,28 @@ describe('startRegistration: write', () => {
     expect(mocks.dispatchJob).toHaveBeenCalledWith('job-1', 'CROSSREF_DEPOSIT');
   });
 
+  it('stores who started the attempt on the attempt', async () => {
+    await run();
+
+    expect(tx.doiDeposit.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ created_by_id: 'u1' }) }),
+    );
+  });
+
+  it('a Retry by another admin stores that admin on the new attempt', async () => {
+    existing('FAILED');
+
+    await startRegistration(
+      { $config: CONFIG } as any,
+      { prisma: p, creds },
+      { siteId: SITE, submissionId: 'sub-1', userId: 'u2' },
+    );
+
+    expect(tx.doiDeposit.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ created_by_id: 'u2' }) }),
+    );
+  });
+
   it('FAILED under an old prefix gets a new DOI and writes doi and prefix', async () => {
     existing('FAILED', '10.1111/old', '10.1111');
 

@@ -34,12 +34,24 @@ properties:
   notifyUrlAllowlist:
     type: array
     description: >
-      Optional allowlist of callback base URLs for `notify_url`. Each entry must be an
-      absolute http(s) URL and may include a path prefix. When set, upload requests and
-      recovered ingest notify URLs must match protocol + host + port + path prefix.
+      Required in practice: allowlist of callback base URLs for `notify_url`. Each entry must
+      be an absolute http(s) URL and may include a path prefix. Upload requests and recovered
+      ingest notify URLs must match protocol + host + port + path prefix of an entry. When
+      unset or empty, every `notify_url` is refused (uploads answer 400 "notify_url allowlist
+      is not configured"; ingest webhooks are not forwarded).
     items:
       type: string
       minLength: 1
+  notifySigningSecret:
+    type: string
+    minLength: 1
+    secret: true
+    description: >
+      Optional Standard Webhooks secret. When set, every notify the relay forwards carries
+      webhook-id, webhook-timestamp and webhook-signature (v1, HMAC-SHA256 over
+      "<id>.<timestamp>.<body>"); the SCMS checks them under app.checks.relayNotifySignatures with
+      the same value as app.checks.relayNotifySigningSecret. A value starting with whsec_ is a
+      base64 key; any other value is used as its UTF-8 bytes. When unset, notifies are unsigned.
   instances:
     type: object
     minProperties: 1

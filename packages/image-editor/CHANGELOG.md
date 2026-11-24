@@ -1,5 +1,11 @@
 # @curvenote/image-editor
 
+## 0.2.1
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The editor can reframe an image from the one first chosen, not only from the saved crop. An upload is given the image's `framing`, and `original()`, which makes the chosen image at most 2048 px on its long side, when a new one was chosen. Passed back as the editor's `original`, the dialog opens on that image, framed as it was saved. Editors that don't pass `original` work as before.
+
 ## 0.2.0
 
 ### Minor Changes

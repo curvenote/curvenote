@@ -33,6 +33,8 @@ function getRoutesForMountPoint(mountPoint: string): RouteConfigEntry[] {
 export default [
   // Resource Routes
   route('resources/set-theme', 'routes/resources.set-theme.tsx'),
+  // The machine token public keys for outside verifiers (404 unless publishJwks)
+  route('.well-known/jwks.json', 'routes/well-known.jwks.tsx'),
   route('app/resources/csp-report', 'routes/app/resources.csp-report.tsx'),
 
   // Build Routes
@@ -125,6 +127,7 @@ export default [
       route('analytics-dashboards', 'routes/app/system.analytics-dashboards/route.tsx'),
       route('csp-reports', 'routes/app/system.csp-reports/route.tsx'),
       route('roles', 'routes/app/system.roles/route.tsx'),
+      route('compute-hubs', 'routes/app/system.compute-hubs/route.tsx'),
     ]),
 
     // Platform Routes
@@ -166,6 +169,7 @@ export default [
         // index('routes/app/works.$workId._index/route.tsx'),
         route('upload/:workVersionId', 'routes/app/works.$workId.upload.$workVersionId/route.tsx'),
         route('details', 'routes/app/works.$workId.details/route.tsx'),
+        route('files', 'routes/app/works.$workId.files/route.tsx'),
         route('users', 'routes/app/works.$workId.users/route.tsx'),
         route('checks', 'routes/app/works.$workId.checks/route.tsx'),
         route('site', 'routes/app/route.works.$workId.site.tsx', [
@@ -278,8 +282,12 @@ export default [
     // Site-agnostic DOI resolution (no site name) — resolves across all public sites
     route('doi/:first/:second', 'routes/api/v1.doi.$first.$second.tsx'),
 
+    // What relates to a DOI through work relations, across all public sites
+    route('relations', 'routes/api/v1.relations/route.tsx'),
+
     // ETL API Routes
     route('etl/register-work', 'routes/api/v1.etl.register-work.tsx'),
+    route('etl/register-works', 'routes/api/v1.etl.register-works.tsx'),
 
     // Works API Routes
     route('works', 'routes/api/v1.works.tsx', [
@@ -305,6 +313,8 @@ export default [
     route('jobs/promote-scheduled', 'routes/api/v1.jobs.promote-scheduled/route.tsx'),
     route('cron/tick', 'routes/api/v1.cron.tick/route.tsx'),
     route('loopback', 'routes/api/v1.loopback/route.tsx'),
+    route('jobs/:jobId/token/exchange', 'routes/api/v1.jobs.$jobId.token.exchange.tsx'),
+    route('jobs/:jobId/token', 'routes/api/v1.jobs.$jobId.token.tsx'),
     route('jobs/:jobId', 'routes/api/v1.jobs.$jobId.tsx'),
 
     route('config', 'routes/api/v1.config.tsx'),

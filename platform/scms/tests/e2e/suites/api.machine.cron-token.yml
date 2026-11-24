@@ -1,0 +1,87 @@
+# API routes called with a cron token: the legacy endpoint-scoped handshake the cron runner signs,
+# and the scoped cron token (`scms-cron+jwt`).
+#
+# Both are honoured only by the endpoint they name. Every cron endpoint verifies with
+# `verifyCronRequest`, which accepts either, and `withContext` refuses a scoped cron token with
+# 401 on every other route, public ones included.
+#
+# `${LEGACY_CRON_TOKEN:<METHOD>:<path>}` is signed with the test config's handshake issuer and
+# secret; `${CRON_TOKEN:<METHOD>:<path>}` with its machine token keys.
+title: API routes with a cron token
+cases:
+  - title: Legacy cron token for POST /v1/loopback
+    headers:
+      Authorization: Bearer ${LEGACY_CRON_TOKEN:POST:/v1/loopback}
+      Content-Type: application/json
+    cases:
+      - title: The endpoint it names
+        url: /v1/loopback
+        method: POST
+        body: {}
+        status: 200
+        response:
+          endpoint_scope: string
+
+      - title: Another cron endpoint
+        url: /v1/jobs/promote-scheduled
+        method: POST
+        body: {}
+        status: 401
+
+      - title: Read the signed-in user
+        url: /v1/my/user
+        status: 401
+
+  - title: Scoped cron token for POST /v1/loopback
+    headers:
+      Authorization: Bearer ${CRON_TOKEN:POST:/v1/loopback}
+      Content-Type: application/json
+    cases:
+      - title: The endpoint it names
+        url: /v1/loopback
+        method: POST
+        body: {}
+        status: 200
+        response:
+          endpoint_scope: string
+
+      - title: Another cron endpoint
+        url: /v1/jobs/promote-scheduled
+        method: POST
+        body: {}
+        status: 401
+
+      - title: The job queue drain, another cron endpoint
+        url: /v1/jobs/push-to-drain
+        method: POST
+        body: {}
+        status: 401
+
+      - title: The endpoint it names, with another method
+        url: /v1/loopback
+        method: GET
+        status: 401
+
+      - title: API root (public, but withContext refuses a cron token)
+        url: /v1
+        status: 401
+
+      - title: Read the signed-in user
+        url: /v1/my/user
+        status: 401
+
+  # A scoped cron token names one method: GET /v1/loopback answers only a token for GET.
+  - title: Scoped cron token for GET /v1/loopback
+    headers:
+      Authorization: Bearer ${CRON_TOKEN:GET:/v1/loopback}
+    cases:
+      - title: The endpoint it names
+        url: /v1/loopback
+        status: 200
+        response:
+          endpoint_scope: string
+
+      - title: The same endpoint by POST
+        url: /v1/loopback
+        method: POST
+        status: 401

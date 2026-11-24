@@ -21,6 +21,7 @@ export * from './userLabel.js';
 export * from './plural.js';
 export * from './sleep.js';
 export * from './siteDoiConfig.js';
+export * from './computeHub.js';
 export * from './siteLogos.js';
 export * from './doiRegistration.js';
 export * from './status.js';

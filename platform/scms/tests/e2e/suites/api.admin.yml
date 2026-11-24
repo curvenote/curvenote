@@ -1,0 +1,55 @@
+# API routes as a system admin: the query params and actions a plain user can't reach.
+title: API Routes (System Admin)
+system_role: ADMIN
+headers:
+  Authorization: Bearer ${TOKEN}
+cases:
+  - title: 'Intents and query params'
+    cases:
+      - title: Site submissions listing returns a page for an admin
+        url: /v1/sites/science/submissions?limit=10&page=0
+        status: 200
+      - title: Site submissions listing filtered by key and collection
+        url: /v1/sites/science/submissions?key=e2e-no-such-key&collection=018b9034-d660-7a20-9135-5794c1eb0bfd
+        status: 200
+      - title: Site submissions listing refuses limit 0
+        url: /v1/sites/science/submissions?limit=0
+        status: 400
+      - title: Site submissions listing refuses a negative limit
+        url: /v1/sites/science/submissions?limit=-5
+        status: 400
+      - title: Site submissions listing refuses a limit over 500
+        url: /v1/sites/science/submissions?limit=501
+        status: 400
+      - title: Site submissions listing refuses a non-numeric limit
+        url: /v1/sites/science/submissions?limit=abc
+        status: 400
+      - title: Site submissions listing reads a limit with trailing junk as a number
+        url: /v1/sites/science/submissions?limit=10abc
+        status: 200
+      - title: Site submissions listing treats an empty limit as the default
+        url: /v1/sites/science/submissions?limit=
+        status: 200
+      - title: Site submissions listing refuses a negative page
+        url: /v1/sites/science/submissions?page=-1
+        status: 400
+      - title: Site submissions listing refuses a non-numeric page
+        url: /v1/sites/science/submissions?page=abc
+        status: 400
+      - title: Site submissions listing with a page past INT4 offset
+        url: /v1/sites/science/submissions?limit=500&page=4294968
+        status: 200
+      - title: Site submissions listing with page at Number.MAX_SAFE_INTEGER
+        url: /v1/sites/science/submissions?limit=500&page=9007199254740991
+        status: 200
+      - title: Site submissions listing refuses a page beyond Number.MAX_SAFE_INTEGER
+        url: /v1/sites/science/submissions?page=9007199254740992
+        status: 400
+      - title: Create a submission version is not found for an unknown submission (admin)
+        headers:
+          Content-Type: application/json
+        url: /v1/sites/science/submissions/does-not-exist/versions
+        method: POST
+        body:
+          work_version_id: cdd87129-6ea8-4ed5-8c9f-14aa94a60a01
+        status: 404

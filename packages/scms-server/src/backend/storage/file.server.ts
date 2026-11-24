@@ -40,7 +40,8 @@ export class File implements IFileObject {
    * @returns realtive path of the file, including a leading slash
    */
   relativePath(prefix: string) {
-    return this.id.replace(new RegExp(`^${prefix}`), '');
+    // A literal prefix: keys may hold regex characters (`.`, `(`, `+`)
+    return this.id.startsWith(prefix) ? this.id.slice(prefix.length) : this.id;
   }
 
   async exists(): Promise<boolean> {

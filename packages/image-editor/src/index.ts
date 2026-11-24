@@ -16,5 +16,6 @@ export {
   toDataUrl,
   type ImageUpload,
   type ImageUploadInfo,
+  type ImageFraming,
   type ImageEditorSettings,
 } from './upload.js';

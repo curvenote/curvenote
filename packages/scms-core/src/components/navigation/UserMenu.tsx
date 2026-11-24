@@ -2,10 +2,10 @@ import { Link } from 'react-router';
 // components
 import { useMyUser } from '../../providers/MyUserProvider.js';
 import { Caption } from '../primitives/Caption.js';
-import { User, Link2, KeyRound, Mail, LogOut } from 'lucide-react';
+import { User, Link2, KeyRound, LogOut } from 'lucide-react';
 import { cn } from '../../utils/cn.js';
 import { UserAvatar } from '../ui/user-avatar.js';
-import { scopes as scopeIds } from '../../scopes.js';
+import { userMenuSettings } from './userMenuItems.js';
 
 import {
   Menu,
@@ -21,16 +21,9 @@ function UserMenuPanel() {
 
   if (!user) return null;
 
-  const userScopes = user.scopes ?? [];
-  const isAdmin = userScopes.includes(scopeIds.system.admin);
-  const hasScope = (scope: string) => isAdmin || userScopes.includes(scope);
-
-  const canSeeAccount = hasScope(scopeIds.app.settings.account.read);
-  const canSeeLinkedAccounts = hasScope(scopeIds.app.settings.linkedAccounts.read);
-  const canSeeTokens = hasScope(scopeIds.app.settings.tokens.read);
-  const canSeeEmails = hasScope(scopeIds.app.settings.emails.read);
-
-  const hasAnySettings = canSeeAccount || canSeeLinkedAccounts || canSeeTokens || canSeeEmails;
+  // Email Preferences is a section of My Account, so it has no item here
+  const { canSeeAccount, canSeeLinkedAccounts, canSeeTokens } = userMenuSettings(user);
+  const hasAnySettings = canSeeAccount || canSeeLinkedAccounts || canSeeTokens;
 
   return (
     <>
@@ -64,14 +57,6 @@ function UserMenuPanel() {
           <Link to="/app/settings/tokens" className="flex items-center cursor-pointer">
             <KeyRound className="w-4 h-4 mr-3" />
             API tokens
-          </Link>
-        </MenuItem>
-      )}
-      {canSeeEmails && (
-        <MenuItem asChild>
-          <Link to="/app/settings/emails" className="flex items-center cursor-pointer">
-            <Mail className="w-4 h-4 mr-3" />
-            Email Preferences
           </Link>
         </MenuItem>
       )}

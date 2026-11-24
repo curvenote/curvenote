@@ -78,9 +78,7 @@ describe('DoiEligibleKindsCard', () => {
       { id: 'kind-post', title: 'Post', doiContentType: null, publishedCount: 5 },
       { id: 'kind-article', title: 'Research Article', doiContentType: null, publishedCount: 0 },
     ]);
-    expect(html).toContain(
-      'Choose which enabled Submission Kinds can receive DOIs and how they should be registered.',
-    );
+    expect(html).toContain('Which kinds get DOIs, and what they&#x27;re registered as.');
     expect(html).toMatch(/Submission Kind<\/div><div>Published<\/div><div>DOI content type<\/div>/);
     expect(html).toContain('5 published');
     expect(html).toContain('0 published');

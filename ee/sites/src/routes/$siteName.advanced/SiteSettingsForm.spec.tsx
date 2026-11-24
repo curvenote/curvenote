@@ -73,6 +73,7 @@ describe('SiteSettingsForm feedback', () => {
           siteWithAppData={siteWithAppData}
           liveDoiCount={0}
           canOverrideDoiLock={false}
+          canManageCompute={false}
         />,
       ),
     );
@@ -95,12 +96,36 @@ describe('SiteSettingsForm feedback', () => {
             siteWithAppData={siteWithAppData}
             liveDoiCount={1}
             canOverrideDoiLock={canOverrideDoiLock}
+            canManageCompute={canOverrideDoiLock}
           />,
         ),
       );
       const checkbox = container.querySelector('#private') as HTMLButtonElement;
       expect(checkbox.disabled).toBe(disabled);
       expect(container.textContent?.includes("so it can't be made private")).toBe(disabled);
+    },
+  );
+
+  it.each([
+    { who: 'a site admin', canManageCompute: false, disabled: true },
+    { who: 'a system admin', canManageCompute: true, disabled: false },
+  ])(
+    'lets only a system admin switch Compute, so $who sees it disabled=$disabled',
+    ({ canManageCompute, disabled }) => {
+      fetcher.data = undefined;
+      act(() =>
+        root.render(
+          <SiteSettingsForm
+            site={site}
+            siteWithAppData={siteWithAppData}
+            liveDoiCount={0}
+            canOverrideDoiLock={canManageCompute}
+            canManageCompute={canManageCompute}
+          />,
+        ),
+      );
+      const checkbox = container.querySelector('#computeEnabled') as HTMLButtonElement;
+      expect(checkbox.disabled).toBe(disabled);
     },
   );
 
@@ -114,6 +139,7 @@ describe('SiteSettingsForm feedback', () => {
           siteWithAppData={siteWithAppData}
           liveDoiCount={2}
           canOverrideDoiLock
+          canManageCompute
         />,
       ),
     );

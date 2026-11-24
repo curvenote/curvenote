@@ -1,8 +1,10 @@
 /**
  * Shared helpers for local MinIO asset seed / profile switch.
  */
+import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { parseEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
@@ -20,6 +22,21 @@ export const pubAssetsDir = path.join(assetsRoot, 'pub');
 export const staticAssetsDir = path.join(assetsRoot, 'static');
 
 export const DEFAULT_MINIO_ENDPOINT = 'http://127.0.0.1:9000';
+
+/**
+ * Local MinIO's S3 endpoint: MINIO_ENDPOINT, else :9000.
+ */
+export function localMinioEndpoint(): string {
+  if (process.env.MINIO_ENDPOINT) return process.env.MINIO_ENDPOINT;
+  try {
+    return (
+      parseEnv(readFileSync(path.join(repoRoot, '.env'), 'utf8')).MINIO_ENDPOINT ||
+      DEFAULT_MINIO_ENDPOINT
+    );
+  } catch {
+    return DEFAULT_MINIO_ENDPOINT;
+  }
+}
 export const DEFAULT_MINIO_BUCKET_PRV = 'cdn-private-curvenote-dev-1';
 export const DEFAULT_MINIO_BUCKET_PUB = 'cdn-pub-curvenote-dev-1';
 export const DEFAULT_MINIO_BUCKET_CDN = 'cdn-curvenote-dev-1';

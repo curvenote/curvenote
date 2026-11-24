@@ -1,0 +1,257 @@
+# Each System screen's action as a system admin. The admin passes the admin gate and the action's
+# own system: scope, then the action answers: a read-only intent, or a 400 for a form it cannot
+# use. Rows only where a screen had none (the GETs are in app.admin.yml and
+# app.routes.admin.yml).
+title: System Screens (System Admin)
+system_role: ADMIN
+headers:
+  Authorization: Bearer ${TOKEN}
+cases:
+  - title: System Actions Pass Both Gates (Admin)
+    cases:
+      - title: POST Users not-an-intent passes the admin gate and its scope
+        url: /app/system/users
+        method: POST
+        form:
+          intent: not-an-intent
+        status: 400
+
+      - title: POST Roles delete passes the admin gate and its scope
+        url: /app/system/roles
+        method: POST
+        form:
+          intent: delete
+        status: 400
+
+      - title: POST Add Site passes the admin gate and its scope
+        url: /app/system/add-site
+        method: POST
+        form: {}
+        status: 400
+
+      - title: POST Submissions date-published-from-work passes the admin gate and its scope
+        url: /app/system/submissions
+        method: POST
+        form:
+          formAction: date-published-from-work
+          site_name: does-not-exist
+        status: 200
+
+      - title: POST Storage query-by-key passes the admin gate and its scope
+        url: /app/system/storage
+        method: POST
+        form:
+          action: query-by-key
+        status: 400
+
+      - title: POST Migrate list-domains passes the admin gate and its scope
+        url: /app/system/migrate
+        method: POST
+        form:
+          action: list-domains
+        status: 200
+
+      - title: POST Email Test preview passes the admin gate and its scope
+        url: /app/system/email-test
+        method: POST
+        form:
+          intent: preview
+        status: 400
+
+      - title: POST Services checks-relay-test-connection passes the admin gate and its scope
+        url: /app/system/services
+        method: POST
+        form:
+          intent: checks-relay-test-connection
+        status: 200
+
+      - title: POST Jobs poll-job passes the admin gate and its scope
+        url: /app/system/jobs
+        method: POST
+        form:
+          intent: poll-job
+          jobId: does-not-exist
+        status: 200
+
+      - title: POST Cron create passes the admin gate and its scope
+        url: /app/system/cron
+        method: POST
+        form:
+          intent: create
+        status: 400
+
+      - title: POST Analytics Dashboards delete passes the admin gate and its scope
+        url: /app/system/analytics-dashboards
+        method: POST
+        form:
+          intent: delete
+        status: 400
+
+      - title: POST CSP Reports delete-one passes the admin gate and its scope
+        url: /app/system/csp-reports
+        method: POST
+        form:
+          intent: delete-one
+        status: 400
+
+  - title: 'System Actions Reach Each Intent (Admin)'
+    cases:
+      - title: System Roles refuses create without a name
+        url: /app/system/roles
+        method: POST
+        fetcher: true
+        form:
+          intent: create
+          name: ''
+          title: E2E Role
+          description: e2e
+          scopes: app:e2e:read
+        status: 400
+      - title: System Roles refuses update without an id
+        url: /app/system/roles
+        method: POST
+        fetcher: true
+        form:
+          intent: update
+          title: E2E Role
+          description: e2e
+          scopes: app:e2e:read
+        status: 400
+      - title: System Roles refuses system-role-delete without a role
+        url: /app/system/roles
+        method: POST
+        fetcher: true
+        form:
+          intent: system-role-delete
+        status: 400
+      - title: Analytics Dashboards refuses create without a URL
+        url: /app/system/analytics-dashboards
+        method: POST
+        fetcher: true
+        form:
+          intent: create
+          title: e2e-dashboard
+          type: PLATFORM
+        status: 400
+      - title: Analytics Dashboards refuses update without a type
+        url: /app/system/analytics-dashboards
+        method: POST
+        fetcher: true
+        form:
+          intent: update
+          id: e2e-does-not-exist
+          title: e2e-dashboard
+          url: https://example.com/e2e
+        status: 400
+      - title: Compute Hubs refuses create without a URL
+        url: /app/system/compute-hubs
+        method: POST
+        fetcher: true
+        form:
+          intent: create
+          kind: JUPYTERHUB
+          title: e2e-hub
+        status: 400
+      - title: Compute Hubs says a hub to update is not found
+        url: /app/system/compute-hubs
+        method: POST
+        fetcher: true
+        form:
+          intent: update
+          id: e2e-does-not-exist
+        status: 404
+      - title: Compute Hubs says a hub to check is not found
+        url: /app/system/compute-hubs
+        method: POST
+        fetcher: true
+        form:
+          intent: check-health
+          hubId: e2e-does-not-exist
+        status: 404
+      - title: Compute Hubs refuses check-health with no hub and no URL
+        url: /app/system/compute-hubs
+        method: POST
+        fetcher: true
+        form:
+          intent: check-health
+          kind: JUPYTERHUB
+        status: 400
+      - title: Compute Hubs says a hub to add to a site is not found
+        url: /app/system/compute-hubs
+        method: POST
+        fetcher: true
+        form:
+          intent: add-site
+          id: e2e-does-not-exist
+          siteId: e2e-does-not-exist
+        status: 404
+      - title: Compute Hubs says a hub to remove from a site is not found
+        url: /app/system/compute-hubs
+        method: POST
+        fetcher: true
+        form:
+          intent: remove-site
+          id: e2e-does-not-exist
+          siteId: e2e-does-not-exist
+        status: 404
+      - title: Cron toggle on a job that does not exist is not found
+        url: /app/system/cron
+        method: POST
+        fetcher: true
+        form:
+          intent: toggle
+          id: e2e-does-not-exist
+          enabled: 'false'
+        status: 404
+      - title: Cron run-now on a job that does not exist is not found
+        url: /app/system/cron
+        method: POST
+        fetcher: true
+        form:
+          intent: run-now
+          id: e2e-does-not-exist
+        status: 404
+      - title: Cron update-endpoint refuses a URL that is not allowed
+        url: /app/system/cron
+        method: POST
+        fetcher: true
+        form:
+          intent: update-endpoint
+          url: not-a-url
+        status: 400
+      - title: Cron push-secret writes the app-config secret to the tick config
+        url: /app/system/cron
+        method: POST
+        fetcher: true
+        form:
+          intent: push-secret
+        status: 200
+      - title: Cron restore-drain-backup schedules the pg_cron drain backup again
+        url: /app/system/cron
+        method: POST
+        fetcher: true
+        form:
+          intent: restore-drain-backup
+        status: 200
+      - title: Jobs redispatch-queued-job refuses a missing jobId
+        url: /app/system/jobs
+        method: POST
+        fetcher: true
+        form:
+          intent: redispatch-queued-job
+        status: 400
+      - title: Jobs redispatch-queued-job says a job is not found
+        url: /app/system/jobs
+        method: POST
+        fetcher: true
+        form:
+          intent: redispatch-queued-job
+          jobId: e2e-does-not-exist
+        status: 404
+      - title: Jobs push-secret writes the app-config secret to the drain config
+        url: /app/system/jobs
+        method: POST
+        fetcher: true
+        form:
+          intent: push-secret
+        status: 200

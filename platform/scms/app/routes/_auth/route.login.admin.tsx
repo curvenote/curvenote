@@ -1,5 +1,5 @@
 import type { Route } from './+types/route.login.admin';
-import { useDeploymentConfig, google, okta, orcid, firebase } from '@curvenote/scms-core';
+import { useDeploymentConfig, google, okta, orcid, firebase, email } from '@curvenote/scms-core';
 import { withContext } from '@curvenote/scms-server';
 import { redirect, useSearchParams } from 'react-router';
 import { useEffect, useState } from 'react';
@@ -61,13 +61,15 @@ export default function LoginArea() {
 
   const adminProviders = authProviders.filter((p) => p.adminLogin);
 
-  const showOrDivider =
-    adminProviders.length > 0 &&
-    adminProviders.map(({ provider }) => provider).includes('firebase');
   const firebaseProvider = adminProviders.find((p) => p.provider === 'firebase');
+  // Firebase's email and password form, unless the deployment turns it off.
+  const passwordLogin =
+    !!firebaseProvider && (firebaseProvider as { passwordLogin?: boolean }).passwordLogin !== false;
+  const showOrDivider = passwordLogin;
   const orcidProvider = adminProviders.find((p) => p.provider === 'orcid');
   const googleProvider = adminProviders.find((p) => p.provider === 'google');
   const oktaProvider = adminProviders.find((p) => p.provider === 'okta');
+  const emailProvider = adminProviders.find((p) => p.provider === 'email');
   return (
     <div className="flex flex-col items-center w-full space-y-10">
       <h1 className="mt-0 font-light text-center lg:text-2xl">Administrator Sign in</h1>
@@ -92,8 +94,13 @@ export default function LoginArea() {
         {oktaProvider && <okta.LoginUI disabled={submitting} setSubmitting={setSubmitting} />}
         {orcidProvider && <orcid.LoginUI disabled={submitting} setSubmitting={setSubmitting} />}
       </div>
+      {emailProvider && (
+        <div className="w-full max-w-xs">
+          <email.LoginUI disabled={submitting} setSubmitting={setSubmitting} />
+        </div>
+      )}
       {showOrDivider && <OrDivider />}
-      {firebaseProvider && (
+      {passwordLogin && (
         <firebase.FirebasePasswordLoginUI disabled={submitting} setSubmitting={setSubmitting} />
       )}
     </div>

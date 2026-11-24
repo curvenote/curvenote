@@ -6,10 +6,15 @@ import {
 } from '@curvenote/scms-server';
 import {
   PageFrame,
-  ui,
+  PageViewsLayout,
+  REPLACES_SECTION_MENU,
+  shouldRevalidatePageView,
   useDeploymentConfig,
   sanitizeExtensionAdminConfig,
+  usePageView,
+  type PageView,
 } from '@curvenote/scms-core';
+import { Globe } from 'lucide-react';
 import { extensions } from '../../../extensions/client';
 import { extensions as serverExtensions } from '../../../extensions/server';
 import { data } from 'react-router';
@@ -21,6 +26,9 @@ import { INSTALL_SITE_INTENT } from './ExtensionSitesPanel';
 import { installExtensionSite, loadExtensionSites } from './extensionSites.server';
 
 const EXTERNAL_SITES_TAB = 'external-sites';
+
+export const handle = REPLACES_SECTION_MENU;
+export const shouldRevalidate = shouldRevalidatePageView;
 
 const extensionActionSchema = zfd.formData({
   intent: zfd.text(z.string().min(1, 'Intent is required')),
@@ -110,39 +118,48 @@ export default function ExtensionsPage({ loaderData }: Route.ComponentProps) {
   const deploymentConfig = useDeploymentConfig();
   const extensionsConfig = deploymentConfig.extensions ?? {};
   const extensionEntries = Object.entries(extensionsConfig);
-  const defaultTab = extensionEntries[0]?.[0] ?? EXTERNAL_SITES_TAB;
+  // Each configured extension, then External Sites, each a view in the page's own menu
+  // (`?tab=<extension>`); an extension's id gives its icon.
+  const views: PageView[] = [
+    ...extensionEntries.map(([extensionId]) => ({
+      id: extensionId,
+      label: getExtensionTabLabel(extensionId),
+      icon: extensionId,
+    })),
+    { id: EXTERNAL_SITES_TAB, label: 'External Sites', icon: <Globe /> },
+  ];
+  const view = usePageView(views);
+  const extension = extensionsConfig[view];
 
   return (
-    <PageFrame
+    <PageViewsLayout
       title="Extensions"
-      subtitle="Manage extension configuration and external publishing sites"
+      icon="platform.extensions"
+      baseUrl="/app/platform/extensions"
+      back={{ label: 'Platform', url: '/app/platform' }}
+      views={views}
+      current={view}
+      extensions={extensions}
     >
-      <ui.Tabs defaultValue={defaultTab} className="space-y-2">
-        <ui.TabsList className="flex-wrap justify-start h-auto">
-          {extensionEntries.map(([extensionId]) => (
-            <ui.TabsTrigger key={extensionId} value={extensionId}>
-              {getExtensionTabLabel(extensionId)}
-            </ui.TabsTrigger>
-          ))}
-          <ui.TabsTrigger value={EXTERNAL_SITES_TAB}>External Sites</ui.TabsTrigger>
-        </ui.TabsList>
-
-        {extensionEntries.map(([extensionId, extension]) => (
-          <ui.TabsContent key={extensionId} value={extensionId} className="space-y-2">
+      <PageFrame
+        title="Extensions"
+        subtitle="Manage extension configuration and external publishing sites"
+      >
+        <div className="space-y-2">
+          {view !== EXTERNAL_SITES_TAB && extension ? (
             <ExtensionAdminTabContent
-              extensionId={extensionId}
+              key={view}
+              extensionId={view}
               extension={extension}
-              safeConfig={extensionAdminConfigs?.[extensionId]}
+              safeConfig={extensionAdminConfigs?.[view]}
               clientExtensions={extensions}
-              sites={extensionSites[extensionId]}
+              sites={extensionSites[view]}
             />
-          </ui.TabsContent>
-        ))}
-
-        <ui.TabsContent value={EXTERNAL_SITES_TAB} className="space-y-2">
-          <ExternalSitesTab sites={sites} />
-        </ui.TabsContent>
-      </ui.Tabs>
-    </PageFrame>
+          ) : (
+            <ExternalSitesTab sites={sites} />
+          )}
+        </div>
+      </PageFrame>
+    </PageViewsLayout>
   );
 }

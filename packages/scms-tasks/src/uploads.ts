@@ -118,12 +118,12 @@ function makeFileInfo(localPath: string): {
  */
 export async function stageUploadRequest(
   baseUrl: string,
-  getAuthHeaders: () => Promise<Record<string, string>>,
+  getAuthHeaders: (url: string) => Promise<Record<string, string>>,
   request: StageRequest,
   fetchFn: typeof fetch = dockerAwareFetch,
 ): Promise<UploadStagingDTO> {
   const url = `${baseUrl.replace(/\/$/, '')}/uploads/stage`;
-  const headers = await getAuthHeaders();
+  const headers = await getAuthHeaders(url);
   const response = await fetchFn(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
@@ -140,12 +140,12 @@ export async function stageUploadRequest(
  */
 export async function commitUploads(
   baseUrl: string,
-  getAuthHeaders: () => Promise<Record<string, string>>,
+  getAuthHeaders: (url: string) => Promise<Record<string, string>>,
   data: CommitRequest,
   fetchFn: typeof fetch = dockerAwareFetch,
 ): Promise<void> {
   const url = `${baseUrl.replace(/\/$/, '')}/uploads/commit`;
-  const headers = await getAuthHeaders();
+  const headers = await getAuthHeaders(url);
   const response = await fetchFn(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
@@ -231,23 +231,23 @@ async function doTheUpload(
 /**
  * Start resumable upload (POST x-goog-resumable: start), then PUT file with retries and optional resume.
  * When resume is true, on 308 uses Content-Range to upload only remaining bytes and retries.
+ *
+ * Every request goes to the storage host, where the signed URL is the credential: the worker's
+ * SCMS Authorization header is never sent there.
  */
 async function performResumableUpload(
   signedUrl: string,
   localPath: string,
   contentType: string,
   size: number,
-  getAuthHeaders: () => Promise<Record<string, string>>,
   fetchFn: typeof fetch,
   resume: boolean,
 ): Promise<void> {
-  const headers = await getAuthHeaders();
   const startResponse = await fetchFn(signedUrl, {
     method: 'POST',
     headers: {
       'x-goog-resumable': 'start',
       'content-type': contentType,
-      ...headers,
     },
   });
   if (!startResponse.ok) {
@@ -338,7 +338,8 @@ async function performSimplePutUpload(
 
 /**
  * Upload a single file to storage at {cdnKey}/{storagePath}: stage → upload → commit.
- * Requires cdn and cdnKey (e.g. from work version). Uses getAuthHeaders for API and upload start.
+ * Requires cdn and cdnKey (e.g. from work version). Uses getAuthHeaders for the SCMS calls (stage,
+ * commit) only; the storage host gets the signed URL and nothing else.
  *
  * Protocol-aware: uses the upload.protocol field from the staging response to decide
  * between GCS resumable upload and simple PUT (Azure SAS / S3 presigned).
@@ -348,7 +349,7 @@ async function performSimplePutUpload(
  */
 export async function uploadSingleFileToCdn(
   baseUrl: string,
-  getAuthHeaders: () => Promise<Record<string, string>>,
+  getAuthHeaders: (url: string) => Promise<Record<string, string>>,
   opts: {
     cdn: string;
     cdnKey: string;
@@ -381,7 +382,6 @@ export async function uploadSingleFileToCdn(
         localPath,
         contentType,
         size,
-        getAuthHeaders,
         fetchFn,
         resume,
       );
@@ -424,7 +424,7 @@ export type UploadFolderResult = {
  */
 export async function uploadFolderToCdn(
   baseUrl: string,
-  getAuthHeaders: () => Promise<Record<string, string>>,
+  getAuthHeaders: (url: string) => Promise<Record<string, string>>,
   opts: {
     cdn: string;
     cdnKey: string;
@@ -487,7 +487,6 @@ export async function uploadFolderToCdn(
         local.localPath,
         local.contentType,
         local.size,
-        getAuthHeaders,
         fetchFn,
         resume,
       );

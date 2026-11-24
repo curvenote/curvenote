@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { uploadTo } from '../src/upload.js';
 
-const info = { width: 256, height: 256, type: 'image/webp', kind: 'photo' };
+const info = {
+  width: 256,
+  height: 256,
+  type: 'image/webp',
+  kind: 'photo',
+  framing: { zoom: 1, x: 0, y: 0, background: null },
+};
 
 /** A fetch that records what it was sent and answers with `body`. */
 function fakeFetch(body: string, status = 200) {

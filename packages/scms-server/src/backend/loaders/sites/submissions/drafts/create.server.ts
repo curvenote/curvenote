@@ -13,7 +13,7 @@ import {
 import { uuidv7 as uuid } from 'uuidv7';
 import type { SiteContext } from '../../../../context.site.server.js';
 import { dbCreateNewSubmission } from '../create.server.js';
-import { dbUpdateDraftVersion } from './access.server.js';
+import { dbUpdateDraftMetadata, dbUpdateDraftVersion, errorDraftChanged } from './access.server.js';
 import { dbGetCategorizeData } from './categorizeData.server.js';
 
 export async function create(
@@ -71,25 +71,36 @@ export async function createOnSubmission(
   return { id: version.id };
 }
 
-type ReopenedDraft = { id: string; work_version_id: string; metadata?: unknown };
+type ReopenedDraft = { id: string; work_version_id: string };
+
+function withAnswersForNewWorkVersion(metadata: unknown): Prisma.InputJsonObject {
+  let next = (metadata ?? {}) as Prisma.InputJsonObject;
+  const files = readFilesAnswers(next);
+  if (files) {
+    next = withFilesAnswers(next, { ...files, certified: false });
+  }
+  if (Object.keys(readAcceptedStatements(next)).length > 0) {
+    next = withFormAnswers(next, { statements: {} });
+  }
+  return next;
+}
 
 export async function reopen(
   tx: Prisma.TransactionClient,
   draft: ReopenedDraft,
   workVersionId: string,
 ): Promise<{ id: string }> {
-  const data: Prisma.SubmissionVersionUncheckedUpdateManyInput = {
-    work_version_id: workVersionId,
-    date_modified: formatDate(),
-  };
-  const files = readFilesAnswers(draft.metadata);
-  if (files && draft.work_version_id !== workVersionId) {
-    data.metadata = withFilesAnswers(draft.metadata, { ...files, certified: false });
+  const data = { work_version_id: workVersionId, date_modified: formatDate() };
+  if (draft.work_version_id === workVersionId) {
+    await dbUpdateDraftVersion(tx, draft, data);
+  } else {
+    const updated = await dbUpdateDraftMetadata(tx, draft, {
+      metadata: withAnswersForNewWorkVersion,
+      data,
+    });
+    if (!updated) {
+      throw errorDraftChanged();
+    }
   }
-  const statements = readAcceptedStatements(draft.metadata);
-  if (Object.keys(statements).length > 0 && draft.work_version_id !== workVersionId) {
-    data.metadata = withFormAnswers(data.metadata ?? draft.metadata, { statements: {} });
-  }
-  await dbUpdateDraftVersion(tx, draft, data);
   return { id: draft.id };
 }

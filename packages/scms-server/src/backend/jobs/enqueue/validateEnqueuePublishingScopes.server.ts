@@ -36,7 +36,7 @@ async function assertPublishingJobScope(
  * dispatched via a handshake token that carries no scope information, so a
  * PUBLISH/UNPUBLISH dependent must be checked here too, against its own
  * payload.submission_version_id, or it would reach its handler unchecked.
- * Other job types are not gated here — POST /v1/jobs still requires an authenticated user.
+ * Other job types are not gated here — POST /v1/jobs creates only CLI_CHECK jobs.
  */
 export async function validateEnqueuePublishingScopes(params: EnqueueJobParams): Promise<void> {
   await assertPublishingJobScope(params.job_type, params.payload, params.invoked_by_id);

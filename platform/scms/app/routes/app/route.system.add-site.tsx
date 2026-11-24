@@ -1,7 +1,7 @@
 import type { Route } from './+types/route.system.add-site';
 import { data, useFetcher } from 'react-router';
 import { useEffect, useRef, useState } from 'react';
-import { withAppAdminContext, sites } from '@curvenote/scms-server';
+import { withAppSystemContext, sites } from '@curvenote/scms-server';
 import {
   SystemAdminBadge,
   ui,
@@ -9,6 +9,7 @@ import {
   useEditor,
   coerceToObject,
   PageFrame,
+  site,
 } from '@curvenote/scms-core';
 import type { JournalThemeConfig, SiteConfig } from '@curvenote/common';
 import { dump, load } from 'js-yaml';
@@ -89,9 +90,6 @@ const DEFAULT_SITE_CONFIG: { theme_config: Omit<JournalThemeConfig, 'secure'> } 
       tableOfContents: true,
       navigationBanner: false,
     },
-    jupyter: {
-      mecaBundle: true,
-    },
     landing: {
       grid: 'article-left-grid',
       hero: {
@@ -133,11 +131,6 @@ const DEFAULT_SITE_CONFIG: { theme_config: Omit<JournalThemeConfig, 'secure'> } 
       documentOutline: true,
       tableOfContents: false,
       supportingDocuments: true,
-      jupyter: {
-        launchBinder: true,
-        figureCompute: true,
-        notebookCompute: true,
-      },
     },
     manifest: {
       nav: [{ title: 'Articles', url: '/articles' }],
@@ -196,7 +189,7 @@ function sortKeys(a: string, b: string, obj: any): number {
 }
 
 export async function action(args: Route.ActionArgs) {
-  const ctx = await withAppAdminContext(args);
+  const ctx = await withAppSystemContext(args, [site.create]);
   const formData = await args.request.formData();
 
   const secure = formData.get('is_private') === 'on';

@@ -9,11 +9,14 @@ import {
   sites,
   jobs,
   siteWorkWorkVersionWithWorkSelect,
+  userHasSiteScope,
+  userHasWorkScope,
 } from '@curvenote/scms-server';
 import {
   primitives,
   cn,
   formatDate,
+  error404,
   httpError,
   coerceToObject,
   getStatusDotClasses,
@@ -21,6 +24,7 @@ import {
   useTheme,
   ThemeSwitcher,
   KnownJobTypes,
+  scopes,
 } from '@curvenote/scms-core';
 import { CurvenoteLogo, CurvenoteText } from '@curvenote/icons';
 import type { JobStatus } from '@curvenote/scms-db';
@@ -43,10 +47,14 @@ import {
 import type { SiteDTO } from '@curvenote/common';
 import { Link } from 'react-router';
 
-async function dbGetSubmissionVersion(submissionVersionId: string) {
+/**
+ * The submission version this job built: the one whose `job_id` is the job, read from the database. Never a version named in the job's results or payload, which the job's owner
+ * writes.
+ */
+async function dbGetSubmissionVersionForJob(jobId: string) {
   const prisma = await getPrismaClient();
   return prisma.submissionVersion.findUnique({
-    where: { id: submissionVersionId },
+    where: { job_id: jobId },
     include: {
       submission: {
         include: {
@@ -64,7 +72,34 @@ async function dbGetSubmissionVersion(submissionVersionId: string) {
   });
 }
 
-type DBO = Exclude<Awaited<ReturnType<typeof dbGetSubmissionVersion>>, null>;
+type DBO = Exclude<Awaited<ReturnType<typeof dbGetSubmissionVersionForJob>>, null>;
+
+/**
+ * The site the job's payload names (`site` or `journal`, written by the job's creator), only when
+ * it is public or the viewer holds `site:read` on it; otherwise undefined.
+ */
+async function getViewableSite(ctx: Context, siteName: unknown): Promise<SiteDTO | undefined> {
+  if (typeof siteName !== 'string' || !siteName) return undefined;
+  const dbo = await sites.dbGetSite(siteName);
+  if (!dbo || !dbo.metadata) return undefined;
+  if (dbo.private && !userHasSiteScope(ctx.user, scopes.site.read, dbo.id)) return undefined;
+  return sites.formatSiteDTO(ctx, dbo);
+}
+
+/**
+ * Whether the viewer may read the submission of the version linked to the job. Reading the job
+ * is not enough: the viewer must have submitted the submission (`Submission.submitted_by_id`, not
+ * the version's own submitter), hold read on its work, or hold `site:submissions:read` on its
+ * site (a system admin passes both helpers).
+ */
+function viewerMayReadSubmission(ctx: Context, dbo: DBO): boolean {
+  const user = ctx.user;
+  if (!user) return false;
+  const { submission } = dbo;
+  if (submission.submitted_by_id === user.id) return true;
+  if (userHasWorkScope(user, scopes.work.id.read, submission.work_id)) return true;
+  return userHasSiteScope(user, scopes.site.submissions.read, submission.site_id);
+}
 
 function formatSubmissionVersionDTO(ctx: Context, dbo: DBO) {
   const site = sites.formatSiteDTO(ctx, dbo.submission.site);
@@ -126,28 +161,47 @@ export async function loader(args: any) {
 
   const { jobId } = args.params;
   if (!jobId) throw httpError(400, 'Missing jobId');
+  const accessRow = await jobs.dbGetJobForAccess(jobId);
+  if (!accessRow) throw error404();
+
+  // Anyone who may not read the job sees its status and nothing more, taken from the access row:
+  // no DTO is built and nothing is signed for them. A handshake is never a reader here:
+  // this route does not opt in to job handshakes, and under `off` and `log` withContext still
+  // resolves one to the service account
+  if (ctx.authorized.handshake || !(await jobs.canReadJob(ctx, accessRow))) {
+    return {
+      job: {
+        id: accessRow.id,
+        job_type: accessRow.job_type,
+        status: accessRow.status,
+        date_created: accessRow.date_created,
+        date_modified: accessRow.date_modified,
+        payload: {},
+        results: {},
+        messages: [],
+      },
+      site: undefined,
+      submissionVersion: undefined,
+      canViewDetails: false,
+      signedIn: !!ctx.user,
+    };
+  }
+
   const job = await jobs.get(ctx, jobId);
-  if (!job) throw httpError(404, 'Job not found');
-
   const payload = coerceToObject(job.payload);
-  const results = coerceToObject(job.results);
+  const site = await getViewableSite(ctx, payload.site ?? payload.journal);
 
-  let site: SiteDTO | undefined;
-  if (payload.site || payload.journal) {
-    site = await sites.get(ctx, payload.site ?? payload.journal);
-  }
-
-  let submissionVersion: ReturnType<typeof formatSubmissionVersionDTO> | undefined;
-  if (results.submissionVersionId) {
-    const dbo = await dbGetSubmissionVersion(results.submissionVersionId);
-    if (dbo) submissionVersion = formatSubmissionVersionDTO(ctx, dbo);
-  }
+  // A reader of the job who may not read the linked submission gets the job's report only
+  const dbo = await dbGetSubmissionVersionForJob(job.id);
+  const submissionVersion =
+    dbo && viewerMayReadSubmission(ctx, dbo) ? formatSubmissionVersionDTO(ctx, dbo) : undefined;
 
   return {
-    scopes: ctx.scopes,
     job,
     site,
     submissionVersion,
+    canViewDetails: true,
+    signedIn: !!ctx.user,
   };
 }
 
@@ -224,7 +278,7 @@ function getRetentionPolicyText(cdn: string) {
 }
 
 export default function BuildScreen({ loaderData }: Route.ComponentProps) {
-  const { job, site, submissionVersion: sv } = loaderData;
+  const { job, site, submissionVersion: sv, canViewDetails, signedIn } = loaderData;
   const [adminTheme] = useTheme();
   const mystTheme: Theme = adminTheme === 'dark' ? Theme.dark : Theme.light;
 
@@ -371,6 +425,17 @@ export default function BuildScreen({ loaderData }: Route.ComponentProps) {
                   content={formatDate(job.date_modified ?? job.date_created, 'MMM dd, y HH:mm:ss')}
                 />
               </div>
+              {!canViewDetails && (
+                <div className="text-sm text-gray-600 dark:text-gray-200">
+                  {signedIn ? (
+                    <>You don&rsquo;t have access to this build&rsquo;s report</>
+                  ) : (
+                    <Link className="underline" to="/login">
+                      Sign in to see this build&rsquo;s report
+                    </Link>
+                  )}
+                </div>
+              )}
               <div>
                 <div className="font-light text-gray-600 dark:text-gray-200">Submission</div>
                 <div className="mt-1 space-y-2 text-gray-800 dark:text-gray-200">

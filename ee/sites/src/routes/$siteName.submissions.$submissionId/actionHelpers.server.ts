@@ -16,6 +16,29 @@ import type { SiteContextWithUser } from '@curvenote/scms-server';
 import { dbAddKindToCollection } from '../../backend/collectionKinds.db.server.js';
 import { planKindChange } from './kindChange.js';
 
+/**
+ * Whether the ids a form names agree with the URL: a `submission_id` must be the URL's
+ * submission and a `site_id` the URL's site. An id the form leaves out is taken from the URL.
+ * Every detail intent takes the submission and site from the URL.
+ */
+export function formIdsMatchUrl(
+  ctx: SiteContextWithUser,
+  submissionId: string,
+  formData: FormData,
+): boolean {
+  const formSubmissionId = formData.get('submission_id');
+  const formSiteId = formData.get('site_id');
+  return (
+    (formSubmissionId === null || formSubmissionId === submissionId) &&
+    (formSiteId === null || formSiteId === ctx.site.id)
+  );
+}
+
+/** Not found: a submission of another site, or a form id that names another submission or site. */
+export function submissionNotFound() {
+  return data({ error: 'Submission not found' }, { status: 404 });
+}
+
 export async function actionSetPrimarySlug(
   ctx: SiteContextWithUser,
   args: ActionFunctionArgs,
@@ -28,14 +51,17 @@ export async function actionSetPrimarySlug(
 
   console.log(args.request.method, 'setting slug as primary');
   const prisma = await getPrismaClient();
-  const dbo = await prisma.slug.findUnique({ where: { id: slug_id } });
+  // Only a slug of the submission in the URL
+  const dbo = await prisma.slug.findFirst({
+    where: { id: slug_id, submission_id: args.params.submissionId },
+  });
   if (!dbo) return data({ error: 'slug not found' }, { status: 404 });
 
   try {
     await prisma.$transaction(async (tx) => {
       const timestamp = new Date().toISOString();
       await tx.slug.update({
-        where: { id: slug_id },
+        where: { id: dbo.id },
         data: {
           primary: true,
           date_modified: timestamp,
@@ -47,7 +73,7 @@ export async function actionSetPrimarySlug(
         where: {
           submission_id: args.params.submissionId,
           id: {
-            not: slug_id,
+            not: dbo.id,
           },
           primary: true,
         },
@@ -92,19 +118,25 @@ export async function actionDeleteSlug(
   console.log(args.request.method, 'removing a slug');
 
   const prisma = await getPrismaClient();
-  const dbo = await prisma.slug.findUnique({ where: { id: slug_id } });
+  // Only a slug of the submission in the URL
+  const dbo = await prisma.slug.findFirst({
+    where: { id: slug_id, submission_id: args.params.submissionId },
+  });
   if (!dbo) return data({ error: 'slug not found' }, { status: 404 });
 
   try {
     await prisma.$transaction(async (tx) => {
       await tx.slug.delete({
-        where: { id: slug_id },
+        where: { id: dbo.id },
         select: { id: true },
       });
 
       if (dbo.primary) {
-        // reassign primary to most recent slug
-        const mostRecent = await tx.slug.findFirst({ orderBy: { date_created: 'desc' } });
+        // reassign primary to this submission's most recent slug
+        const mostRecent = await tx.slug.findFirst({
+          where: { submission_id: dbo.submission_id },
+          orderBy: { date_created: 'desc' },
+        });
         if (mostRecent) {
           await tx.slug.update({
             where: { id: mostRecent?.id },
@@ -154,21 +186,10 @@ export async function actionAddSlug(
     return data({ error: `stub too long, ${slug.length} chars (max 64)` }, { status: 400 });
   }
 
-  const submissionId = formData.get('submission_id') as string | null;
-  if (submissionId == null) {
-    return data({ error: 'missing submission_id' }, { status: 400 });
-  }
-  if (!looksLikeUUID(submissionId)) {
-    return data({ error: 'invalid submission_id' }, { status: 400 });
-  }
-
-  const siteId = formData.get('site_id') as string | null;
-  if (siteId == null) {
-    return data({ error: 'missing site_id' }, { status: 400 });
-  }
-  if (!looksLikeUUID(siteId)) {
-    return data({ error: 'invalid site_id' }, { status: 400 });
-  }
+  // The submission and site are the URL's; a form id that names another is not found
+  const submissionId = args.params.submissionId!;
+  if (!formIdsMatchUrl(ctx, submissionId, formData)) return submissionNotFound();
+  const siteId = ctx.site.id;
 
   const prisma = await getPrismaClient();
   const exists = await prisma.slug.findFirst({
@@ -216,7 +237,7 @@ export async function actionAddSlug(
         date_modified: timestamp,
         submission: {
           connect: {
-            id: args.params.submissionId!,
+            id: submissionId,
           },
         },
         site: {
@@ -359,11 +380,15 @@ export async function actionSetCollection(
     return data({ error: formatZodError(e) }, { status: 400 });
   }
 
-  const { submission_id, collection_id } = payload;
+  const { collection_id } = payload;
+  // The submission is the URL's, on the URL's site; a form id that names another is not found
+  const submission_id = args.params.submissionId!;
+  if (!formIdsMatchUrl(ctx, submission_id, formData)) return submissionNotFound();
 
   const prisma = await getPrismaClient();
-  const dbo = await prisma.collection.findUnique({
-    where: { id: collection_id },
+  // Only a collection of the site in the URL
+  const dbo = await prisma.collection.findFirst({
+    where: { id: collection_id, site_id: ctx.site.id },
     include: {
       kindsInCollection: true,
     },
@@ -371,7 +396,7 @@ export async function actionSetCollection(
   if (!dbo) return data({ error: 'collection not found' }, { status: 404 });
 
   const updated = await prisma.submission.update({
-    where: { id: submission_id },
+    where: { id: submission_id, site_id: ctx.site.id },
     data: {
       collection_id,
       date_modified: new Date().toISOString(),
@@ -412,11 +437,14 @@ export async function actionUpdateDatePublished(
     return data({ error: formatZodError(e) }, { status: 400 });
   }
 
-  const { submission_id, date_published } = payload;
+  const { date_published } = payload;
+  // The submission is the URL's, on the URL's site; a form id that names another is not found
+  const submission_id = args.params.submissionId!;
+  if (!formIdsMatchUrl(ctx, submission_id, formData)) return submissionNotFound();
 
   const prisma = await getPrismaClient();
-  const dbo = await prisma.submission.findUnique({
-    where: { id: submission_id },
+  const dbo = await prisma.submission.findFirst({
+    where: { id: submission_id, site_id: ctx.site.id },
   });
   if (!dbo) return data({ error: 'submission not found' }, { status: 404 });
 

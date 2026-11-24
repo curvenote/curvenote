@@ -65,6 +65,17 @@ describe('buildMenu', () => {
     expect(menu[0].menus.some((item) => item.name === 'work.submissions')).toBe(false);
   });
 
+  it('lists Files between Work Details and Checks', () => {
+    const menu = menuFor({ userScopes: [scopes.app.works.checks.feature] });
+
+    expect(menu[0].menus.slice(0, 3).map((item) => item.name)).toEqual([
+      'work.details',
+      'work.files',
+      'work.checks',
+    ]);
+    expect(menu[0].menus[1]).toMatchObject({ label: 'Files', url: `${baseUrl}/files` });
+  });
+
   it('includes the users item when the user can read work users', () => {
     const menu = menuFor({});
 

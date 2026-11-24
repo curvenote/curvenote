@@ -1,6 +1,20 @@
 import type { Response } from 'express';
 import fs from 'node:fs';
 import { dockerAwareFetch } from './dockerFetch.js';
+import { redact, redactString } from './redact.js';
+import { TokenDestinationRefused } from './origins.js';
+
+/**
+ * The token an SCMS request sends: the token itself, or a function that gives the one to send now
+ * to `url` (SCMSClient passes one that renews a job token first, and refuses a URL off the SCMS
+ * origin with `TokenDestinationRefused`).
+ */
+export type TokenSource = string | ((url: string) => Promise<string>);
+
+/** The token to send now to `url`. */
+export async function resolveToken(source: TokenSource, url: string): Promise<string> {
+  return typeof source === 'function' ? source(url) : source;
+}
 
 /**
  * Options for a single JSON request to the SCMS API (PATCH or PUT).
@@ -10,7 +24,7 @@ export type ScmsRequestOptions = {
   method: 'PATCH' | 'PUT';
   url: string;
   body: Record<string, unknown>;
-  authToken: string;
+  authToken: TokenSource;
   res: Response;
   /** Short label for logs and errors, e.g. "patching job" / "putting status" */
   contextLabel: string;
@@ -24,22 +38,35 @@ export type ScmsRequestOptions = {
  */
 export async function scmsRequest(options: ScmsRequestOptions): Promise<void> {
   const { method, url, body, authToken, res, contextLabel, loggingOnlyMode } = options;
-  console.log(`${method} ${url}`, JSON.stringify(body));
+  console.log(`${method} ${redactString(url)}`, JSON.stringify(redact(body)));
   if (loggingOnlyMode) {
     console.log('[loggingOnlyMode] Skipping request');
     return;
   }
   try {
+    let token: string;
+    try {
+      token = await resolveToken(authToken, url);
+    } catch (error: unknown) {
+      // A URL off the SCMS origin is never called, with or without the token
+      if (error instanceof TokenDestinationRefused) {
+        console.error(
+          `[scms-tasks] refused ${contextLabel}: ${error.origin} is not the SCMS origin`,
+        );
+        return;
+      }
+      throw error;
+    }
     const response = await dockerAwareFetch(url, {
       method,
       body: JSON.stringify(body),
       headers: {
         'Content-Type': 'application/json',
-        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
     });
     if (response.status === 200) {
-      console.log(`Successfully ${contextLabel}: ${url}`);
+      console.log(`Successfully ${contextLabel}: ${redactString(url)}`);
       return;
     }
     pubsubError(`Bad response ${contextLabel}: ${response.status} - ${response.statusText}`, res);
@@ -77,7 +104,7 @@ export function send(res: Response, status: number, body?: Record<string, any>) 
  */
 export function pubsubError(message: string, res: Response, retry = false) {
   const status = retry ? 400 : 200;
-  console.error(message);
+  console.error(redactString(message));
   return send(res, status, { errors: [message] });
 }
 

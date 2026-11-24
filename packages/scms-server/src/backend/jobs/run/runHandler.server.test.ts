@@ -13,6 +13,8 @@ vi.mock('../../context.server.js', () => ({
   getUserById: vi.fn(),
   withContext: vi.fn(async ({ request }: { request: Request }) => ({
     request,
+    // a queue run reads api.machineTokenFormats.inProcess from the context's config
+    $config: { api: {} },
     asBaseUrl: withBaseUrl(request),
     asApiUrl: withApiBaseUrl(request),
   })),

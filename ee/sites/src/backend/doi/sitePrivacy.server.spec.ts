@@ -11,7 +11,7 @@ const makingPublicSitePrivate = {
   siteId: 'site-1',
   wasPrivate: false,
   makePrivate: true,
-  isSystemAdmin: false,
+  canOverrideDoiLock: false,
 };
 
 describe('refuseMakingSitePrivate', () => {
@@ -34,7 +34,10 @@ describe('refuseMakingSitePrivate', () => {
     count.mockResolvedValue(1);
 
     expect(
-      await refuseMakingSitePrivate(client, { ...makingPublicSitePrivate, isSystemAdmin: true }),
+      await refuseMakingSitePrivate(client, {
+        ...makingPublicSitePrivate,
+        canOverrideDoiLock: true,
+      }),
     ).toBeNull();
   });
 

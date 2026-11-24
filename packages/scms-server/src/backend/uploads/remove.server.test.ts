@@ -115,3 +115,62 @@ describe('workVersionUploadRemove', () => {
     expect(mockFileDelete).toHaveBeenCalled();
   });
 });
+
+/**
+ * The remove step deletes the stored file only when its path is a file under the version's key
+ * that `commitDestination` accepts, as the complete step checks the path it writes. The metadata
+ * entry still goes.
+ */
+describe('workVersionUploadRemove deletes only a plain path under the key', () => {
+  const ctx = {
+    work: { id: 'work-1', versions: [{ id: 'wv-latest', cdn_key: 'new-key' }] },
+    trackEvent: vi.fn(),
+  } as never;
+
+  function withMetadataFor(path: string) {
+    mockGetPrismaClient.mockResolvedValue({
+      workVersion: {
+        findUnique: vi.fn().mockResolvedValue({
+          metadata: { files: { [path]: { slot: 'manuscript' } } },
+        }),
+      },
+    });
+  }
+
+  async function remove(path: string) {
+    withMetadataFor(path);
+    const formData = new FormData();
+    formData.set('path', path);
+    formData.set('slot', 'manuscript');
+    return workVersionUploadRemove(ctx, formData, 'wv-latest', 'cdn://x');
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSafeWorkVersionJsonUpdate.mockResolvedValue(undefined);
+    mockFileExists.mockResolvedValue(true);
+    mockFileDelete.mockResolvedValue(undefined);
+  });
+
+  it('still removes an own file: the stored file and its metadata entry', async () => {
+    expect(await remove('new-key/manuscript/paper.pdf')).toEqual({ success: true });
+    expect(mockFileDelete).toHaveBeenCalledTimes(1);
+    expect(mockSafeWorkVersionJsonUpdate).toHaveBeenCalled();
+  });
+
+  for (const path of [
+    'new-key/../other-key/a.pdf',
+    'new-key/%2e%2e/other-key/a.pdf',
+    'new-key/manuscript/..',
+    'new-key//a.pdf',
+    'new-key/a%2f..%2fb.pdf',
+    'new-key/a\\..\\b.pdf',
+    'new-key/',
+  ]) {
+    it(`path ${JSON.stringify(path)} deletes nothing from storage`, async () => {
+      await remove(path);
+      expect(mockFileDelete).not.toHaveBeenCalled();
+      expect(mockSafeWorkVersionJsonUpdate).toHaveBeenCalled();
+    });
+  }
+});

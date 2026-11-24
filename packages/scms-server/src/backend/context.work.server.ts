@@ -9,8 +9,7 @@ import {
   formatWorkDTO,
   getCanonicalOrLatestVersion,
 } from './loaders/works/get.server.js';
-import { getUserScopesSet, userHasWorkScope } from './scopes.helpers.server.js';
-import { SystemRole } from '@curvenote/scms-db';
+import { getUserScopesSet, userHasGlobalScope, userHasWorkScope } from './scopes.helpers.server.js';
 import type { MyUserDBO } from './db.types.js';
 import type { AllTrackEvent, EventOptions } from '@curvenote/scms-core';
 
@@ -151,8 +150,8 @@ export async function withAppWorkContext<T extends LoaderFunctionArgs | ActionFu
 
   // Check if user is disabled - treat as authentication failure
   if (ctx.user.disabled) throw error401();
-  // User has no permission on the work
-  if (ctx.user.system_role !== SystemRole.ADMIN && ctx.user.work_roles.length === 0) {
+  // User has no permission on the work, and none of the route's scopes on every work
+  if (!userHasGlobalScope(ctx.user, scopes, 'work') && ctx.user.work_roles.length === 0) {
     throw throwRedirectOr404(opts);
   }
   // User does not have a correct scope on the work

@@ -81,6 +81,21 @@ describe('normalizeWorkRelationIdentifier', () => {
     expect(normalizeWorkRelationIdentifier('doi', ' ')).toBeNull();
   });
 
+  it('drops a bioRxiv or medRxiv version, and keeps a trailing v on other DOIs', () => {
+    expect(
+      normalizeWorkRelationIdentifier('doi', 'https://doi.org/10.1101/2019.12.13.875419v2'),
+    ).toBe('10.1101/2019.12.13.875419');
+    expect(normalizeWorkRelationIdentifier('doi', 'doi:10.1101/2019.12.13.875419V1')).toBe(
+      '10.1101/2019.12.13.875419',
+    );
+    expect(normalizeWorkRelationIdentifier('doi', '10.64898/2026.07.28.740369v1')).toBe(
+      '10.64898/2026.07.28.740369',
+    );
+    expect(normalizeWorkRelationIdentifier('doi', '10.0000/journal.123v2')).toBe(
+      '10.0000/journal.123v2',
+    );
+  });
+
   it('only trims other identifiers', () => {
     expect(normalizeWorkRelationIdentifier('uri', ' https://Example.org/A ')).toBe(
       'https://Example.org/A',

@@ -16,9 +16,21 @@ vi.mock('../../context.server.js', () => ({
 }));
 
 const { validateEnqueueLiveDoi } = await import('./validateEnqueueLiveDoi.server.js');
+const { setAuthzEnforceForTests } = await import('../../authz/shadow.server.js');
 
 const siteAdmin = { id: 'u', system_role: 'USER', system_scopes: [], site_roles: [] };
-const systemAdmin = { ...siteAdmin, system_role: 'ADMIN', system_scopes: [scopes.system.admin] };
+// The lock is overridden with system:doi:override-lock, which the ADMIN list holds: the actor
+// is an admin as the migrated ADMIN row makes it, not system:admin alone
+const systemAdmin = {
+  ...siteAdmin,
+  system_role: 'ADMIN',
+  system_scopes: [scopes.system.admin, scopes.system.doi.overrideLock],
+};
+const adminWithoutOverride = {
+  ...siteAdmin,
+  system_role: 'ADMIN',
+  system_scopes: [scopes.system.admin],
+};
 
 function unpublishJob(submissionVersionId: string) {
   return {
@@ -87,6 +99,20 @@ describe('validateEnqueueLiveDoi', () => {
     mockGetUserById.mockResolvedValue(systemAdmin);
 
     await validateEnqueueLiveDoi(unpublishJob('sv-1'));
+  });
+
+  it('in general scopes mode, system:doi:override-lock is what lets an admin through', async () => {
+    setAuthzEnforceForTests({ general: 'scopes' });
+    try {
+      mockLiveDoi.mockResolvedValue(DOI);
+      mockGetUserById.mockResolvedValue(systemAdmin);
+      await validateEnqueueLiveDoi(unpublishJob('sv-1'));
+      mockGetUserById.mockResolvedValue(adminWithoutOverride);
+      const err = await rejection(validateEnqueueLiveDoi(unpublishJob('sv-1')));
+      expect((err as Response).status).toBe(409);
+    } finally {
+      setAuthzEnforceForTests(null);
+    }
   });
 
   it('looks nothing up for jobs that do not unpublish', async () => {

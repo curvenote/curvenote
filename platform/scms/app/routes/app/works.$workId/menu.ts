@@ -47,6 +47,11 @@ export function buildMenu({
       url: `${baseUrl}/details`,
       end: true,
     });
+    menus.push({
+      name: 'work.files',
+      label: 'Files',
+      url: `${baseUrl}/files`,
+    });
     if (userScopes.includes(scopes.app.works.checks.feature)) {
       menus.push({
         name: 'work.checks',

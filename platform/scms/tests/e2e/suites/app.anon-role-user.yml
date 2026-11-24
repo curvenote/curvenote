@@ -1,0 +1,32 @@
+# Tests for the signed-in-only app routes as a real user whose system role is ANON
+# Such a user holds no scope, so the routes that ask for a scope refuse it.
+title: App Routes (User With System Role ANON)
+system_role: ANON
+headers:
+  Authorization: Bearer ${TOKEN}
+cases:
+  - title: Signed-in App Routes Refuse A User With System Role ANON
+    cases:
+      - title: User search is refused
+        url: /app/search/users
+        method: POST
+        form:
+          query: abc
+        status: 403
+
+      - title: Help request is refused
+        url: /app/request-help
+        method: POST
+        form: {}
+        status: 403
+
+      - title: New submission for a site is refused
+        url: /app/works/new/site/science
+        status: 403
+
+      - title: Starting a submission for a site is refused
+        url: /app/works/new/site/science
+        method: POST
+        form:
+          intent: start
+        status: 403

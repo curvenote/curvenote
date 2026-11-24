@@ -1,22 +1,28 @@
 import type { Route } from './+types/route';
-import { withAppAdminContext } from '@curvenote/scms-server';
+import { withAppSystemContext } from '@curvenote/scms-server';
 import {
   PageFrame,
+  PageViewsLayout,
+  REPLACES_SECTION_MENU,
+  shouldRevalidatePageView,
   SystemAdminBadge,
+  usePageView,
+  type PageView,
+  type Workflow,
   ui,
   primitives,
   FrameHeader,
   resolveExtensionDesignLoaderData,
   ExtensionDesignTabLoaderDataProvider,
+  system,
 } from '@curvenote/scms-core';
-import type { Workflow } from '@curvenote/scms-core';
 import { Palette, ExternalLink } from 'lucide-react';
 import { useLoaderData } from 'react-router';
 import { extensions as clientExtensions } from '../../../extensions/client';
 import { extensions as serverExtensions } from '../../../extensions/server';
 
 export async function loader(args: Route.LoaderArgs) {
-  const ctx = await withAppAdminContext(args);
+  const ctx = await withAppSystemContext(args, [system.design.read]);
   const extensionDesignLoaderData = await resolveExtensionDesignLoaderData(ctx, serverExtensions);
   return { extensionDesignLoaderData };
 }
@@ -24,6 +30,9 @@ export async function loader(args: Route.LoaderArgs) {
 export const meta: Route.MetaFunction = () => {
   return [{ title: 'Design System - Curvenote' }];
 };
+
+export const handle = REPLACES_SECTION_MENU;
+export const shouldRevalidate = shouldRevalidatePageView;
 
 function ComponentSection({
   id,
@@ -226,36 +235,43 @@ function getExtensionDesignTabs(): ExtensionDesignTab[] {
 export default function SystemDesign() {
   const { extensionDesignLoaderData } = useLoaderData<typeof loader>();
   const extensionTabs = getExtensionDesignTabs();
+  // Core, then each extension's designs, each a view in the page's own menu (`?tab=<extension>`)
+  const views: PageView[] = [
+    { id: 'core', label: 'Core', icon: 'palette' },
+    ...extensionTabs.map(({ id, label }) => ({ id, label, icon: id })),
+  ];
+  const view = usePageView(views);
+  const extensionTab = extensionTabs.find(({ id }) => id === view);
 
   return (
-    <PageFrame
+    <PageViewsLayout
       title="Design"
-      header={<FrameHeader icon={<Palette />} title="Design" subtitle="Standard UI components" />}
+      icon="admin.design"
+      baseUrl="/app/system/design"
+      back={{ label: 'System Settings', url: '/app/system' }}
+      views={views}
+      current={view}
+      extensions={clientExtensions}
     >
-      <SystemAdminBadge />
+      <PageFrame
+        title="Design"
+        header={<FrameHeader icon={<Palette />} title="Design" subtitle="Standard UI components" />}
+      >
+        <SystemAdminBadge />
 
-      <ui.Tabs defaultValue="core" className="mx-auto w-full max-w-7xl">
-        <ui.TabsList>
-          <ui.TabsTrigger value="core">Core</ui.TabsTrigger>
-          {extensionTabs.map((tab) => (
-            <ui.TabsTrigger key={tab.id} value={tab.id}>
-              {tab.label}
-            </ui.TabsTrigger>
-          ))}
-        </ui.TabsList>
-
-        <ui.TabsContent value="core" className="mt-6">
-          <CoreDesigns />
-        </ui.TabsContent>
-        {extensionTabs.map((tab) => (
-          <ui.TabsContent key={tab.id} value={tab.id} className="mt-6">
-            <ExtensionDesignTabLoaderDataProvider loaderData={extensionDesignLoaderData?.[tab.id]}>
-              <tab.Component />
+        <div className="mx-auto mt-6 w-full max-w-7xl">
+          {extensionTab ? (
+            <ExtensionDesignTabLoaderDataProvider
+              loaderData={extensionDesignLoaderData?.[extensionTab.id]}
+            >
+              <extensionTab.Component />
             </ExtensionDesignTabLoaderDataProvider>
-          </ui.TabsContent>
-        ))}
-      </ui.Tabs>
-    </PageFrame>
+          ) : (
+            <CoreDesigns />
+          )}
+        </div>
+      </PageFrame>
+    </PageViewsLayout>
   );
 }
 

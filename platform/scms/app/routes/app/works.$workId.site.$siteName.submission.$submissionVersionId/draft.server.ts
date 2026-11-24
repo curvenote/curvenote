@@ -327,10 +327,14 @@ export async function draftAction(
       ? nextStepIndex(ctx, draft, { step: template.steps[stepIndex], index: stepIndex })
       : stepIndex;
   if (intent !== 'submit') {
-    await sites.submissions.drafts.saveResumeStep(siteCtx, params.submissionVersionId, {
-      index: resumeAt,
-      version: template.version,
-    });
+    const resumed = await sites.submissions.drafts.saveResumeStep(
+      siteCtx,
+      params.submissionVersionId,
+      { index: resumeAt, version: template.version },
+    );
+    if (!resumed.ok) {
+      return { error: resumed.message };
+    }
   }
   if (intent === 'next' || intent === 'save') {
     return redirect(draftHref(params, resumeAt));

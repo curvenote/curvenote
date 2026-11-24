@@ -257,6 +257,9 @@ export async function action(args: ActionFunctionArgs) {
   const { formName, siteName } = args.params;
   if (!formName) throw httpError(400, 'Missing form name');
   if (!siteName) throw httpError(400, 'Missing site name');
+  // Every intent needs a form that exists on this site (404 otherwise), the lookups included:
+  // they call ORCID and ROR, and shouldn't run for a form nobody can open.
+  const form = await dbGetForm(formName, ctx.site.id);
 
   const formData = await args.request.formData();
   const intent = formData.get('intent') as string;
@@ -378,7 +381,6 @@ export async function action(args: ActionFunctionArgs) {
     if (fieldErrors.length > 0) {
       return data({ error: { message: fieldErrors[0].message } }, { status: 400 });
     }
-    const form = await dbGetForm(formName!, ctx.site.id);
     const collectionId =
       (fields.collectionId as string)?.trim() ||
       (form.collections?.length === 1 ? form.collections[0].collection.id : undefined) ||

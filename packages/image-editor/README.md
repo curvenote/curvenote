@@ -52,7 +52,14 @@ Without an upload, `onChange` gets a data URL. To store images somewhere, give a
 ```ts
 type ImageUpload = (
   image: Blob,
-  info: { width: number; height: number; type: string; kind: string },
+  info: {
+    width: number;
+    height: number;
+    type: string;
+    kind: string;
+    framing: ImageFraming; // how it was framed: see Reframing later
+    original?: () => Promise<Blob>; // the image as chosen, when a new one was
+  },
 ) => Promise<string>;
 ```
 
@@ -76,10 +83,35 @@ While it uploads, Save shows that it's saving. If the upload throws, its message
 the dialog, which stays open to try again. Removing an image calls `onChange(null)`: delete
 it on your backend there, if you keep it.
 
+## Reframing later
+
+The saved image is the crop, so what was cut off is gone. To let people reframe it later
+from the image as they chose it, keep the original and its framing beside the crop:
+
+- `info.original()`, given when a new image was chosen (not when one was reframed), makes
+  that image at most 2048 px on its long side: WebP, else JPEG for a JPEG, else PNG. It's
+  only made when it's called.
+- `info.framing` is how it was framed: `{ zoom, x, y, background }`, its move a share of the
+  frame, so it holds at any frame size.
+
+Pass them back as `original`, and the dialog opens on the original, framed as it was saved.
+The picture still shows `src`, the crop. A save that only reframed gives no `original()`:
+keep the one you have, with the new framing.
+
+```tsx
+<ImageEditor
+  src={user.avatar}
+  original={user.avatarOriginal && { src: user.avatarOriginal, framing: user.avatarFraming }}
+  upload={uploadAvatarAndOriginal}
+  onChange={setAvatar}
+  fallback={<Initials />}
+/>
+```
+
 ## The dialog alone
 
 `ImageCropDialog` is the dialog without the picture, for a trigger of your own: `open`,
-the `current` image, an optional dropped `file`, the same `shape`, `aspect`, `output`,
+the `current` image and its `framing`, an optional dropped `file`, the same `shape`, `aspect`, `output`,
 `words` and `upload`, and `onSave` / `onClose`.
 
 ## Styling

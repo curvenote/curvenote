@@ -132,7 +132,7 @@ export async function loadSubmissionDetailPage(
       ctx.site.id,
       submissionVersions.map((v) => v.id),
     ),
-    dbListMagicLinksForSubmission(submissionId),
+    dbListMagicLinksForSubmission(ctx.site.name, submissionId),
     dbGetSubmissionCheckServiceRunsByWorkVersionIds(
       submissionVersions.map((version) => version.site_work.version_id),
     ),

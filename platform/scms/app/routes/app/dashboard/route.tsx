@@ -1,6 +1,6 @@
 import type { Route } from './+types/route';
 import React from 'react';
-import { getUserScopesSet, withAppScopedContext } from '@curvenote/scms-server';
+import { scopeHolderFor, withAppScopedContext } from '@curvenote/scms-server';
 import {
   MainWrapper,
   PageFrame,
@@ -30,15 +30,16 @@ export async function loader(args: Route.LoaderArgs) {
 
   // Return map of extension IDs to arrays of allowed task IDs
   // Tasks are filtered based on extension config (task: true) and user scopes
+  // The user's scopes and admin_bypass, as the browser sees them
+  const holder = scopeHolderFor(ctx.user);
   const taskConfig: Record<string, string[]> = getAvailableScopedTasks(
     reducedExtensionConfigs,
     serverExtensions,
-    Array.from(getUserScopesSet(ctx.user)), // TODO: We cannot rely on this being on context yet
+    holder,
   );
 
-  const userScopes = Array.from(getUserScopesSet(ctx.user));
   const builtinsConfig = ctx.$config?.app?.dashboard?.tasks?.builtins;
-  const allowedBuiltinTaskIds = getAllowedBuiltinTaskIds(builtinsConfig, userScopes);
+  const allowedBuiltinTaskIds = getAllowedBuiltinTaskIds(builtinsConfig, holder);
 
   return { taskConfig, allowedBuiltinTaskIds };
 }

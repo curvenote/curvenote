@@ -1,12 +1,34 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
-import { beforeAll, describe, expect, test } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
-import { load } from 'js-yaml';
-import { createTestUser, generateTestToken, loadTestConfig } from './helpers';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { adminRoleScopeStore, createTestUser, generateTestToken, loadTestConfig } from './helpers';
 import { logRouteRequest } from '../route-coverage/route-log';
-import type { UserDBO } from '@curvenote/scms-server';
-import { SystemRole, SiteRole, WorkRole } from '@curvenote/scms-db';
+import { ADMIN_SYSTEM_SCOPES, type UserDBO } from '@curvenote/scms-server';
+import { SystemRole, SiteRole } from '@curvenote/scms-db';
+import {
+  loadSuite,
+  needsUserAuth,
+  resolveHeaders,
+  suiteFiles,
+  suiteMachineFixtures,
+  type TestCase,
+  type TestFile,
+  type TestGroup,
+} from '../matrix/suites';
+import {
+  assertJobTokenProfiles,
+  placeholdersInSuites,
+  resolvePlaceholders,
+} from '../matrix/placeholders';
+import {
+  cleanupMachineFixtures,
+  machinePlaceholderValues,
+  machineTokenProfiles,
+  machineValuesForRow,
+  seedMachineFixtures,
+  type MachineFixture,
+} from './machinePrincipals';
+import { withoutAdminScopes } from '../matrix/adminScopesWithout';
+import { enforceRun, expectedOutcome } from '../matrix/enforced';
 
 const PORT = '3032';
 
@@ -143,79 +165,20 @@ const TEST_CONFIG: {
   only: testConfig.only || '',
 };
 
-type TestGroup = {
-  title: string;
-  skip?: boolean;
-  only?: boolean;
-  url?: string;
-  method?: string;
-  headers?: Record<string, string>;
-  cases: TestCase[];
-};
-
-type TestFile = {
-  title: string;
-  /** The extension whose routes the suite tests; the suite runs only when it is enabled. */
-  extension?: string;
-  url?: string;
-  method?: string;
-  status?: number;
-  system_role?: SystemRole;
-  site_roles?: { name: string; role: string }[];
-  roles?: string[]; // Array of role names to assign to the user
-  headers?: Record<string, string>;
-  cases: (TestCase | TestGroup)[];
-};
-
-type TestCase = {
-  title?: string;
-  skip?: boolean;
-  only?: boolean;
-  url?: string;
-  method?: string;
-  status?: number;
-  location?: string;
-  followRedirects?: boolean;
-  body?: Record<string, any>;
-  /** Sent as a urlencoded form, as a browser form or fetcher would; use it for an action's intent. */
-  form?: Record<string, string | number | boolean>;
-  response?: Record<string, any>;
-  responseContains?: string;
-  headers?: Record<string, string>;
-};
-
 // Suites live with the code they test: core SCMS here, and each extension (ee/sites and every
 // package under extensions) in its own `tests/e2e/suites`. They all run in this one
-// sweep, against one server and test database, with the same personas.
-const CURVENOTE_ROOT = path.join(__dirname, '../../../..');
-function extensionSuiteDirs(): string[] {
-  const dirs = [path.join(CURVENOTE_ROOT, 'ee/sites/tests/e2e/suites')];
-  const extensionsRoot = path.join(CURVENOTE_ROOT, 'extensions');
-  for (const ext of fs.existsSync(extensionsRoot) ? fs.readdirSync(extensionsRoot) : []) {
-    const packagesDir = path.join(extensionsRoot, ext, 'packages');
-    if (!fs.existsSync(packagesDir)) continue;
-    for (const pkg of fs.readdirSync(packagesDir)) {
-      dirs.push(path.join(packagesDir, pkg, 'tests/e2e/suites'));
-    }
-  }
-  return dirs.filter((dir) => fs.existsSync(dir));
-}
-const suiteDirs = [path.join(__dirname, 'suites'), ...extensionSuiteDirs()];
-const files = suiteDirs.flatMap((dir) =>
-  fs
-    .readdirSync(dir)
-    .filter((file) => file.endsWith('.yml'))
-    .filter(
-      (file) =>
-        !TEST_CONFIG.filterFiles || TEST_CONFIG.filesToRun.includes(file.replace('.yml', '')),
-    )
-    .map((file) => path.join(dir, file)),
-);
+// sweep, against one server and test database, with the same personas (tests/matrix/suites.ts).
+const files = suiteFiles({ only: TEST_CONFIG.filterFiles ? TEST_CONFIG.filesToRun : undefined });
 
 // A suite that names its extension runs only when the test config enables that extension.
 const testAppConfig = (await loadTestConfig(
   process.env.NODE_ENV !== 'production' ? process.env.NODE_ENV : undefined,
 )) as { fullConfig: { app?: { extensions?: Record<string, { enabled?: boolean } | undefined> } } };
+// The test config's api.authzEnforce (bypass unless SCMS_TEST_AUTHZ_ENFORCE=scopes). A
+// row's `enforced` expectations apply only in the enforced run.
+const run = enforceRun(testAppConfig.fullConfig as { api?: { authzEnforce?: unknown } });
+if (run !== 'bypass')
+  console.log(`🔐 api.authzEnforce: ${run} (rows read their enforced expectations)`);
 function extensionEnabled(id: string): boolean {
   const ext = testAppConfig.fullConfig.app?.extensions?.[id];
   return !!ext && ext.enabled !== false;
@@ -279,13 +242,9 @@ ${actualStatus !== 200 ? bodyToShow : '<response-omitted>'}${validationInfo}
 }
 
 const casesList = files
-  .map((file) => ({
-    filename: path.basename(file, '.yml'),
-    data: fs.readFileSync(file).toString(),
-  }))
-  .map((file) => {
-    const tests = load(file.data) as TestFile;
-    tests.title = `${file.filename} - ${tests.title ?? 'Tests'}`;
+  .map(loadSuite)
+  .map(({ filename, data: tests }) => {
+    tests.title = `${filename} - ${tests.title ?? 'Tests'}`;
     return tests;
   })
   .filter((tests) => {
@@ -295,6 +254,28 @@ const casesList = files
     );
     return false;
   });
+
+// Machine principals: every job, cron and legacy token and queue stamp the loaded suites
+// name, and the jobs their urls name. A ${JOB_TOKEN:<TYPE>} for a type with no token profile fails
+// here, when the suites load. The jobs are seeded and the tokens minted once, before any test, and
+// removed after the last one; headers and urls are resolved when each test runs, and the tokens
+// whose meaning depends on the time (machineTokens.ts, isMintedWhenUsed) are minted again then.
+const machinePlaceholders = placeholdersInSuites(casesList.map((data) => ({ data })));
+assertJobTokenProfiles(machinePlaceholders, new Set(machineTokenProfiles().keys()));
+let machineValues: ReadonlyMap<string, string> = new Map();
+const machineFixtures = new Map<string, MachineFixture>();
+if (machinePlaceholders.length > 0) {
+  beforeAll(async () => {
+    // What each suite says its job types name (the states a job names)
+    await seedMachineFixtures(
+      machinePlaceholders,
+      machineFixtures,
+      suiteMachineFixtures(casesList),
+    );
+    machineValues = await machinePlaceholderValues(machinePlaceholders, machineFixtures);
+  }, 60_000);
+  afterAll(() => cleanupMachineFixtures(machineFixtures), 60_000);
+}
 
 // Helper function to validate response structure
 function validateResponseStructure(response: any, expected: Record<string, any>) {
@@ -377,6 +358,58 @@ function validateResponseStructure(response: any, expected: Record<string, any>)
   }
 }
 
+/** The intent a row's form sends (the first, when it sends several values). */
+function formIntent(form: TestCase['form']): string | undefined {
+  const intent = form?.intent;
+  if (intent === undefined) return undefined;
+  return String(Array.isArray(intent) ? intent[0] : intent);
+}
+
+/**
+ * A row's form as a urlencoded body, as a browser form or fetcher sends it: a list sends its key
+ * once per value (what an action reads with formData.getAll).
+ */
+function formBody(form: NonNullable<TestCase['form']>, resolve: (value: string) => string) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(form)) {
+    for (const item of Array.isArray(value) ? value : [value])
+      params.append(key, resolve(String(item)));
+  }
+  return params.toString();
+}
+
+/**
+ * A row's request, sent as a page would send it. A `fetcher` row goes to the route's single-fetch
+ * URL (`/path.data`), as a fetcher or a client navigation does: the action runs alone, so the
+ * status is the action's own. A document POST also runs the page's loaders, and a loader that
+ * redirects or 404s replaces the action's status. A single-fetch redirect (202, its target in the
+ * body) reads as the 302 the page would follow, so rows expect the same either way.
+ */
+async function sendRow(url: string, fetcher: boolean | undefined, init: RequestInit) {
+  const target = fetcher ? dataUrl(url) : url;
+  const resp = await fetch(`http://localhost:${PORT}/${target}`, init);
+  const body = await resp.text();
+  let status = resp.status;
+  let location = resp.headers.get('location');
+  if (fetcher && status === 202) {
+    const redirect = /"redirect","([^"]*)"/.exec(body);
+    const code = /"status",(\d{3})/.exec(body);
+    if (redirect) {
+      location = redirect[1];
+      status = code ? Number(code[1]) : 302;
+    }
+  }
+  return { status, location, body, headers: resp.headers, url: resp.url };
+}
+
+/** The single-fetch URL of a route URL (no leading slash): `a/b?x` is `a/b.data?x`, `/` is `_root.data`. */
+function dataUrl(url: string): string {
+  const [path, query] = url.split(/\?(.*)/s, 2);
+  const trimmed = path.replace(/\/+$/, '');
+  const data = `${trimmed === '' ? '_root' : trimmed}.data`;
+  return query !== undefined ? `${data}?${query}` : data;
+}
+
 // Helper function to run test cases
 function runTestCases(tests: TestFile[]) {
   for (const {
@@ -424,25 +457,8 @@ function runTestCases(tests: TestFile[]) {
       let testUser: UserDBO | undefined;
       let testToken: string | undefined;
 
-      // Check if any test case requires authentication
-      const needsAuth =
-        casesToUse.some((c) => {
-          if ('cases' in c) {
-            return (
-              c.cases &&
-              c.cases.some(
-                (tc) =>
-                  tc.headers?.Authorization?.includes('${') ||
-                  tc.headers?.Authorization?.includes('TOKEN'),
-              )
-            );
-          }
-          return (
-            c.headers?.Authorization?.includes('${') || c.headers?.Authorization?.includes('TOKEN')
-          );
-        }) ||
-        fileHeaders?.Authorization?.includes('${') ||
-        fileHeaders?.Authorization?.includes('TOKEN');
+      // A test user only for a user placeholder (${TOKEN} and friends), never a machine one
+      const needsAuth = needsUserAuth({ title, headers: fileHeaders, cases: casesToUse });
 
       // Use beforeAll for async setup (runs before tests execute)
       if (needsAuth) {
@@ -490,30 +506,52 @@ function runTestCases(tests: TestFile[]) {
               )
             : [];
 
-          if (groupCases.length === 0) continue;
+          // Listed as skipped in the results, so the sweep still shows the endpoint
+          const skippedGroupCases = (group.cases ?? []).filter((c) => c.skip);
+
+          if (groupCases.length === 0 && skippedGroupCases.length === 0) continue;
 
           describe(group.title, () => {
+            // The ADMIN row without these system: scopes while this group runs, then put
+            // back exactly (or deleted, when there was none)
+            const without = group.admin_scopes_without ?? [];
+            if (without.length > 0) {
+              let restore: (() => Promise<void>) | undefined;
+              beforeAll(async () => {
+                restore = await withoutAdminScopes(
+                  adminRoleScopeStore,
+                  without,
+                  ADMIN_SYSTEM_SCOPES,
+                );
+              });
+              afterAll(async () => {
+                await restore?.();
+              });
+            }
+
+            if (skippedGroupCases.length > 0) {
+              test.skip.each(skippedGroupCases.map((c): [string, TestCase] => [titleFn(c), c]))(
+                '%s',
+                () => {},
+              );
+            }
+
             test.each(groupCases.map((c): [string, TestCase] => [titleFn(c), c]))(
               '%s',
-              async (
-                testTitle,
-                {
+              async (testTitle, testCase) => {
+                const {
                   url: caseUrl,
                   method: caseMethod,
-                  status: caseStatus,
-                  location: caseLocation,
                   followRedirects,
                   body,
                   form,
                   response,
                   responseContains,
                   headers,
-                },
-              ) => {
+                } = testCase;
                 let url = caseUrl ?? group.url ?? fileUrl;
                 const method = caseMethod ?? group.method ?? fileMethod ?? 'GET';
-                const status = caseStatus ?? fileStatus;
-                const location = caseLocation;
+                const { status, location } = expectedOutcome(testCase, run, fileStatus);
                 if (!url || !method || !status) {
                   const missing = [
                     url ? '' : 'url',
@@ -522,51 +560,52 @@ function runTestCases(tests: TestFile[]) {
                   ].filter((m) => m !== '');
                   throw Error(`Test case "${testTitle}" does not define ${missing.join(', ')}`);
                 }
+                // Headers in order of precedence: case > group > file
+                const rowHeaders = { ...fileHeaders, ...group.headers, ...headers };
+                // Tokens are minted again as the row runs: a late suite gets what an early one
+                // does, however long the sweep has taken
+                const rowValues = await machineValuesForRow(
+                  [
+                    url,
+                    body ? JSON.stringify(body) : undefined,
+                    form ? JSON.stringify(form) : undefined,
+                    ...Object.values(rowHeaders),
+                  ],
+                  machinePlaceholders,
+                  machineValues,
+                  machineFixtures,
+                );
+                url = resolvePlaceholders(url, rowValues);
                 if (url.startsWith('/')) url = url.slice(1);
+                // Machine placeholders may name ids in the body or form too (such as cdn and
+                // cdnKey); a form is posted as an app route action reads it
                 const requestBody = form
-                  ? new URLSearchParams(
-                      Object.entries(form).map(([key, value]) => [key, String(value)]),
-                    ).toString()
+                  ? formBody(form, (value) => resolvePlaceholders(value, rowValues))
                   : body
-                    ? JSON.stringify(body)
+                    ? resolvePlaceholders(JSON.stringify(body), rowValues)
                     : undefined;
 
-                // Process headers and replace token placeholder
-                const processedHeaders: Record<string, string> = {};
-                // Merge headers in order of precedence: case > group > file
-                const mergedHeaders = { ...fileHeaders, ...group.headers, ...headers };
-                for (const [key, value] of Object.entries(mergedHeaders)) {
-                  let processedValue = value;
-                  // Replace different token placeholders
-                  if (processedValue.includes('${TOKEN}')) {
-                    processedValue = processedValue.replace('${TOKEN}', testToken ?? '');
-                  }
-                  if (processedValue.includes('${PENDING_TOKEN}')) {
-                    processedValue = processedValue.replace('${PENDING_TOKEN}', testToken ?? '');
-                  }
-                  if (processedValue.includes('${DISABLED_TOKEN}')) {
-                    processedValue = processedValue.replace('${DISABLED_TOKEN}', testToken ?? '');
-                  }
-                  processedHeaders[key] = processedValue;
-                }
+                const processedHeaders = resolveHeaders(rowHeaders, testToken, rowValues);
 
                 if (form) processedHeaders['Content-Type'] = 'application/x-www-form-urlencoded';
 
-                logRouteRequest({
-                  source: 'persona',
-                  method,
-                  url: `/${url}`,
-                  intent: form?.intent !== undefined ? String(form.intent) : body?.intent,
-                });
-
-                const resp = await fetch(`http://localhost:${PORT}/${url}`, {
+                const resp = await sendRow(url, testCase.fetcher ?? group.fetcher, {
                   method,
                   body: requestBody,
                   headers: processedHeaders,
                   redirect: followRedirects ? 'follow' : 'manual',
                 });
-                const responseBody = await resp.text();
-                const actualLocation = resp.headers.get('location');
+                const responseBody = resp.body;
+                const actualLocation = resp.location;
+                // Logged with the response, so coverage can tell a refused request from one that ran
+                logRouteRequest({
+                  source: 'persona',
+                  method,
+                  url: `/${url}`,
+                  intent: formIntent(form) ?? body?.intent,
+                  status: resp.status,
+                  location: actualLocation ?? undefined,
+                });
 
                 try {
                   expect(resp.status).toEqual(status);
@@ -596,18 +635,19 @@ function runTestCases(tests: TestFile[]) {
                     throw error;
                   }
                   // Otherwise format it as a general error
-                  throw new Error();
-                  // formatError(
-                  //   testTitle,
-                  //   url,
-                  //   method,
-                  //   status,
-                  //   resp.status,
-                  //   location,
-                  //   followRedirects ? resp.url : actualLocation,
-                  //   responseBody,
-                  //   resp.headers,
-                  // ),
+                  throw new Error(
+                    formatError(
+                      testTitle,
+                      url,
+                      method,
+                      status,
+                      resp.status,
+                      location,
+                      followRedirects ? resp.url : actualLocation,
+                      responseBody,
+                      resp.headers,
+                    ),
+                  );
                 }
               },
             );
@@ -618,8 +658,6 @@ function runTestCases(tests: TestFile[]) {
             const {
               url: caseUrl,
               method: caseMethod,
-              status: caseStatus,
-              location: caseLocation,
               followRedirects,
               body,
               form,
@@ -630,8 +668,7 @@ function runTestCases(tests: TestFile[]) {
 
             let url = caseUrl ?? fileUrl;
             const method = caseMethod ?? fileMethod ?? 'GET';
-            const status = caseStatus ?? fileStatus;
-            const location = caseLocation;
+            const { status, location } = expectedOutcome(testCase, run, fileStatus);
             if (!url || !method || !status) {
               const missing = [
                 url ? '' : 'url',
@@ -640,51 +677,51 @@ function runTestCases(tests: TestFile[]) {
               ].filter((m) => m !== '');
               throw Error(`Test case "${testCase.title}" does not define ${missing.join(', ')}`);
             }
+            // Headers in order of precedence: case > file
+            const rowHeaders = { ...fileHeaders, ...headers };
+            // Tokens are minted again as the row runs
+            const rowValues = await machineValuesForRow(
+              [
+                url,
+                body ? JSON.stringify(body) : undefined,
+                form ? JSON.stringify(form) : undefined,
+                ...Object.values(rowHeaders),
+              ],
+              machinePlaceholders,
+              machineValues,
+              machineFixtures,
+            );
+            url = resolvePlaceholders(url, rowValues);
             if (url.startsWith('/')) url = url.slice(1);
+            // Machine placeholders may name ids in the body or form too (such as cdn and
+            // cdnKey); a form is posted as an app route action reads it
             const requestBody = form
-              ? new URLSearchParams(
-                  Object.entries(form).map(([key, value]) => [key, String(value)]),
-                ).toString()
+              ? formBody(form, (value) => resolvePlaceholders(value, rowValues))
               : body
-                ? JSON.stringify(body)
+                ? resolvePlaceholders(JSON.stringify(body), rowValues)
                 : undefined;
 
-            // Process headers and replace token placeholder
-            const processedHeaders: Record<string, string> = {};
-            // Merge headers in order of precedence: case > file
-            const mergedHeaders = { ...fileHeaders, ...headers };
-            for (const [key, value] of Object.entries(mergedHeaders)) {
-              let processedValue = value;
-              // Replace different token placeholders
-              if (processedValue.includes('${TOKEN}')) {
-                processedValue = processedValue.replace('${TOKEN}', testToken ?? '');
-              }
-              if (processedValue.includes('${PENDING_TOKEN}')) {
-                processedValue = processedValue.replace('${PENDING_TOKEN}', testToken ?? '');
-              }
-              if (processedValue.includes('${DISABLED_TOKEN}')) {
-                processedValue = processedValue.replace('${DISABLED_TOKEN}', testToken ?? '');
-              }
-              processedHeaders[key] = processedValue;
-            }
+            const processedHeaders = resolveHeaders(rowHeaders, testToken, rowValues);
 
             if (form) processedHeaders['Content-Type'] = 'application/x-www-form-urlencoded';
 
-            logRouteRequest({
-              source: 'persona',
-              method,
-              url: `/${url}`,
-              intent: form?.intent !== undefined ? String(form.intent) : body?.intent,
-            });
-
-            const resp = await fetch(`http://localhost:${PORT}/${url}`, {
+            const resp = await sendRow(url, testCase.fetcher, {
               method,
               body: requestBody,
               headers: processedHeaders,
               redirect: followRedirects ? 'follow' : 'manual',
             });
-            const responseBody = await resp.text();
-            const actualLocation = resp.headers.get('location');
+            const responseBody = resp.body;
+            const actualLocation = resp.location;
+            // Logged with the response, so coverage can tell a refused request from one that ran
+            logRouteRequest({
+              source: 'persona',
+              method,
+              url: `/${url}`,
+              intent: formIntent(form) ?? body?.intent,
+              status: resp.status,
+              location: actualLocation ?? undefined,
+            });
 
             try {
               expect(resp.status).toEqual(status);

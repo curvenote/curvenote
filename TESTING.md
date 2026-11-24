@@ -27,8 +27,10 @@ dev database.
 - The cases cover each persona the route treats differently: at least signed out, a signed-in user
   with no role on the resource, and each role that is allowed in. Where a role is refused, a case
   says so (401, 403, 404 or the redirect).
-- The sweep doesn't yet exercise each intent an action handles or each query param a loader reads:
-  extending it to do so is planned.
+- Each intent an action handles and each query param a loader reads has a case as a persona the
+  route lets in: a refused request (401, 403, a redirect to sign in) doesn't count toward them. Send
+  an action's rows with `fetcher: true`, so the status is the action's own and not that of the
+  page's loaders.
 - Behaviour that needs data set up first, or a sequence of requests, goes in an E2E spec as well.
   Check what was stored, not only the status code: a redirect can hide a write the action made.
 

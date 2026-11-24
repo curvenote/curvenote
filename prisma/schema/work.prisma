@@ -25,23 +25,25 @@ model WorkUser {
 }
 
 model Work {
-  id                 String        @id
+  id                 String         @id
   date_created       String
   date_modified      String
-  contains           String[]      @default(["myst"])
+  contains           String[]       @default(["myst"])
   doi                String?
   versions           WorkVersion[]
   work_users         WorkUser[]
-  created_by         User          @relation(fields: [created_by_id], references: [id])
+  created_by         User           @relation(fields: [created_by_id], references: [id])
   created_by_id      String
-  key                String?       @unique
+  key                String?        @unique
   activity           Activity[]
   submissions        Submission[]
   landingContentSite Site[]
   access             Access[]
   /// Set aside by an owner. Reversible. When and who are on the WORK_ARCHIVED and WORK_UNARCHIVED
   /// activities. SCMS only records and shows it; nothing filters on it yet.
-  archived           Boolean       @default(false)
+  archived           Boolean        @default(false)
+  relationsFrom      WorkRelation[] @relation("WorkRelationFrom")
+  relationsTo        WorkRelation[] @relation("WorkRelationTo")
 
   /// Equality lookup for DOI resolution (`GET /v1/sites/:siteName/doi/...`).
   /// Btree for `doi = ?`; GIN trgm for submissions search ILIKE (migration
@@ -77,6 +79,8 @@ model WorkVersion {
   submissionActivity Activity[]
   checkServiceRuns   CheckServiceRun[]
   linkedJobs         LinkedJob[]
+  relationsFrom      WorkRelation[]      @relation("WorkRelationFromVersion")
+  relationsTo        WorkRelation[]      @relation("WorkRelationToVersion")
   occ                Int                 @default(0)
 
   /// Equality lookup for DOI resolution (`GET /v1/sites/:siteName/doi/...`).
@@ -97,30 +101,101 @@ model WorkVersion {
   @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "WorkVersion_title_trgm_idx")
 }
 
+/// A directed, typed link from one work to another: a review `isReviewOf` a preprint, an author
+/// response `isReplyTo` a review. Only the forward edge is stored; the inverse (`hasReview`) is
+/// read from the `to_*` side. Types are Crossref relation terms, listed with their inverses and
+/// DataCite equivalents in `@curvenote/common` `workRelations`.
+///
+/// The edge is between works, so it outlives new versions. The version on each side is the one
+/// current when the edge was made (what was actually reviewed), kept as a record: whether it still
+/// applies to a later version is for whoever reads it to decide. Edges are made as soon as both
+/// works exist (a review's edge when the review is submitted), so the version is simply the
+/// latest at that moment.
+///
+/// An edge has no visibility of its own: it shows only to someone who can see the works at both
+/// ends (`works.dbWorksVisibleToUser` in scms-server). An identifier end, for a work we don't host,
+/// is public.
+///
+/// Each end is a hosted work (`*_work_id`) or an identifier for something we don't host
+/// (`*_identifier`, e.g. a journal DOI), never both, and at least one end is hosted. Either end can
+/// be the external one: a review we host of a preprint we don't, or a preprint we host with a
+/// review we don't (stored forward, the review is the `from` end). Ends are what the edge was made
+/// with: an identifier end stays an identifier even if a work with that DOI is hosted later.
+///
+/// Raw SQL in migration `20261118120000_add_work_relation` adds what Prisma can't express:
+/// - `WorkRelation_hosted_key`: unique (from_work_id, type, to_work_id) where both are set
+/// - `WorkRelation_to_external_key`: unique (from_work_id, type, to_identifier_type,
+///   to_identifier) where only from_work_id is set
+/// - `WorkRelation_from_external_key`: unique (from_identifier_type, from_identifier, type,
+///   to_work_id) where only to_work_id is set
+/// - CHECKs that each end is a work or an identifier (not both, not neither), that one end is
+///   hosted, and that the edge doesn't point a work at itself
+/// A plain unique over every end column would not stop duplicates: the work or the identifier of
+/// an end is often null, and Postgres treats nulls as distinct.
+model WorkRelation {
+  id                   String       @id
+  date_created         String
+  date_modified        String
+  /// Crossref relation term, forward direction only (`isReviewOf`, not `hasReview`).
+  type                 String
+  from_work            Work?        @relation("WorkRelationFrom", fields: [from_work_id], references: [id], onDelete: Cascade)
+  from_work_id         String?
+  from_work_version    WorkVersion? @relation("WorkRelationFromVersion", fields: [from_work_version_id], references: [id], onDelete: SetNull)
+  from_work_version_id String?
+  /// External source, e.g. a review's DOI, when `from_work_id` is null. Set with `from_identifier_type`.
+  from_identifier      String?
+  /// `doi` | `pmid` | `pmcid` | `arxiv` | `uri` | … (Crossref identifier types).
+  from_identifier_type String?
+  to_work              Work?        @relation("WorkRelationTo", fields: [to_work_id], references: [id], onDelete: Cascade)
+  to_work_id           String?
+  to_work_version      WorkVersion? @relation("WorkRelationToVersion", fields: [to_work_version_id], references: [id], onDelete: SetNull)
+  to_work_version_id   String?
+  /// External target, e.g. "10.7554/eLife.12345", when `to_work_id` is null. Set with `to_identifier_type`.
+  to_identifier        String?
+  /// `doi` | `pmid` | `pmcid` | `arxiv` | `uri` | … (Crossref identifier types).
+  to_identifier_type   String?
+  created_by           User         @relation(fields: [created_by_id], references: [id])
+  created_by_id        String
+
+  /// A work's outgoing edges ("what this review reviews").
+  @@index([from_work_id])
+  /// A work's incoming edges by type ("reviews of this preprint").
+  @@index([to_work_id, type])
+  /// Edges from an external source, read by its identifier (`dbGetRelationsOfIdentifier`).
+  @@index([from_identifier_type, from_identifier])
+  /// Edges to an external target, read by its identifier ("reviews of this preprint DOI").
+  @@index([to_identifier_type, to_identifier])
+  /// Back the `SetNull` when a (draft) version is deleted.
+  @@index([from_work_version_id])
+  @@index([to_work_version_id])
+}
+
 model CheckServiceRun {
-  id              String            @id
-  date_created    String
-  date_modified   String
-  kind            String
-  data            Json?
-  status          String?
-  attempt         Int               @default(1)
-  retried         Boolean           @default(false)
-  retried_at      String?
-  retry_of_id     String?
-  successor_id    String?
-  failed_at       String?
+  id                 String            @id
+  date_created       String
+  date_modified      String
+  kind               String
+  data               Json?
+  status             String?
+  attempt            Int               @default(1)
+  retried            Boolean           @default(false)
+  retried_at         String?
+  retry_of_id        String?
+  successor_id       String?
+  failed_at          String?
   /// When true, platform cron / auto-retry sweeps must not retry this run (manual retry unaffected).
-  no_auto_retry   Boolean           @default(false)
-  work_version    WorkVersion       @relation(fields: [work_version_id], references: [id], onDelete: Cascade)
-  work_version_id String
-  occ             Int               @default(0)
-  created_by      User?             @relation("CheckServiceRunCreator", fields: [created_by_id], references: [id])
-  created_by_id   String?
-  retry_of        CheckServiceRun?  @relation("CheckRetry", fields: [retry_of_id], references: [id], onDelete: SetNull)
-  retries         CheckServiceRun[] @relation("CheckRetry")
-  superseded_by   CheckServiceRun?  @relation("CheckSuccessor", fields: [successor_id], references: [id], onDelete: SetNull)
-  successors      CheckServiceRun[] @relation("CheckSuccessor")
+  no_auto_retry      Boolean           @default(false)
+  /// SHA-256 hex of the run's notify capability. Never the value; null when none was minted or it was revoked.
+  notify_secret_hash String?
+  work_version       WorkVersion       @relation(fields: [work_version_id], references: [id], onDelete: Cascade)
+  work_version_id    String
+  occ                Int               @default(0)
+  created_by         User?             @relation("CheckServiceRunCreator", fields: [created_by_id], references: [id])
+  created_by_id      String?
+  retry_of           CheckServiceRun?  @relation("CheckRetry", fields: [retry_of_id], references: [id], onDelete: SetNull)
+  retries            CheckServiceRun[] @relation("CheckRetry")
+  superseded_by      CheckServiceRun?  @relation("CheckSuccessor", fields: [successor_id], references: [id], onDelete: SetNull)
+  successors         CheckServiceRun[] @relation("CheckSuccessor")
 
   @@index([work_version_id])
   @@index([kind])

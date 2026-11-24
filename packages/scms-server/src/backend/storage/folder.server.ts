@@ -20,8 +20,17 @@ export class Folder {
     this.bucket = bucket;
   }
 
+  /**
+   * The prefix that lists this folder's objects: its id with one trailing slash, so the folder
+   * `abc` never lists `abcd/…` or `abc-other`. An id given with a trailing
+   * slash is not doubled.
+   */
+  get prefix(): string {
+    return `${this.id.replace(/\/+$/, '')}/`;
+  }
+
   async exists(): Promise<boolean> {
-    const files = await this.backend.provider.listObjects(this.bucket, this.id, {
+    const files = await this.backend.provider.listObjects(this.bucket, this.prefix, {
       maxResults: 1,
     });
     return files.length > 0;
@@ -33,13 +42,13 @@ export class Folder {
   }
 
   async contents(opts: { recursive: boolean } = { recursive: true }): Promise<string[]> {
-    return this.backend.provider.listObjects(this.bucket, this.id, {
+    return this.backend.provider.listObjects(this.bucket, this.prefix, {
       delimiter: opts?.recursive ? '' : '/',
     });
   }
 
   async listFiles(): Promise<File[]> {
-    const keys = await this.backend.provider.listObjects(this.bucket, this.id);
+    const keys = await this.backend.provider.listObjects(this.bucket, this.prefix);
     return keys.map((key) => new File(this.backend, key, this.bucket));
   }
 

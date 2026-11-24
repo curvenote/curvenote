@@ -7,6 +7,35 @@ import {
 import { KnownBuckets } from './constants.server.js';
 import type { KnownBucketInfo } from './types.js';
 
+/** The known buckets by their `cdn` URL, as configured (`knownBucketInfoMap`). */
+function knownBucketsByCdn(bucketInfo: Record<KnownBuckets, KnownBucketInfo>) {
+  return Object.values(KnownBuckets).reduce(
+    (acc, name) => {
+      const cdn = bucketInfo[name]?.cdn;
+      if (!cdn) return acc;
+      return { ...acc, [cdn]: name };
+    },
+    {} as Record<string, KnownBuckets>,
+  );
+}
+
+/** The known bucket a CDN URL (with or without a trailing slash) serves, or null. */
+export function knownBucketFromCdnIn(
+  knownBucketByCdn: Record<string, KnownBuckets>,
+  cdnMaybeWithSlash: string,
+) {
+  const cdn = cdnMaybeWithSlash.replace(/\/$/, '');
+  return knownBucketByCdn[cdn] ?? knownBucketByCdn[`${cdn}/`] ?? null;
+}
+
+/** `knownBucketFromCDN` from the config alone, without connecting to a storage provider. */
+export function knownBucketLookup(bucketInfo: Record<KnownBuckets, KnownBucketInfo>) {
+  const byCdn = knownBucketsByCdn(bucketInfo);
+  return {
+    knownBucketFromCDN: (cdn: string) => knownBucketFromCdnIn(byCdn, cdn),
+  };
+}
+
 export class StorageBackend {
   provider: IStorageProvider;
   $bucketInfo: Record<KnownBuckets, KnownBucketInfo>;
@@ -16,14 +45,7 @@ export class StorageBackend {
   constructor(ctx: Context, connectTo: KnownBuckets[] = [KnownBuckets.tmp], concurrency = 50) {
     this.concurrency = concurrency;
     this.$bucketInfo = ctx.$config.api.knownBucketInfoMap;
-    this.$knownBucketByCdn = Object.values(KnownBuckets).reduce(
-      (acc, name) => {
-        const { cdn } = this.$bucketInfo[name];
-        if (!cdn) return acc;
-        return { ...acc, [cdn]: name };
-      },
-      {} as Record<string, KnownBuckets>,
-    );
+    this.$knownBucketByCdn = knownBucketsByCdn(this.$bucketInfo);
 
     // Resolve storage config (new style or legacy)
     const storageConfig = resolveStorageConfig(ctx.$config.api);
@@ -68,8 +90,7 @@ export class StorageBackend {
   }
 
   knownBucketFromCDN(cdnMaybeWithSlash: string) {
-    const cdn = cdnMaybeWithSlash.replace(/\/$/, '');
-    return this.$knownBucketByCdn[cdn] ?? this.$knownBucketByCdn[`${cdn}/`] ?? null;
+    return knownBucketFromCdnIn(this.$knownBucketByCdn, cdnMaybeWithSlash);
   }
 
   cdnFromKnownBucket(bucket: KnownBuckets) {

@@ -10,7 +10,7 @@ import {
 } from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../../../../prisma.server.js';
 import type { SiteContext } from '../../../../context.site.server.js';
-import { dbUpdateDraftVersion, getOwnedFormDraft } from './access.server.js';
+import { getOwnedFormDraft, saveDraftMetadata } from './access.server.js';
 
 export async function dbGetDraftWorkFiles(workVersionId: string): Promise<WorkFile[]> {
   const prisma = await getPrismaClient();
@@ -42,12 +42,8 @@ export async function saveFiles(
   if (!check.ok) {
     return check;
   }
-  const prisma = await getPrismaClient();
-  await prisma.$transaction((tx) =>
-    dbUpdateDraftVersion(tx, draft, {
-      date_modified: formatDate(),
-      metadata: withFilesAnswers(draft.metadata, check.answers),
-    }),
-  );
-  return { ok: true };
+  return saveDraftMetadata(draft, {
+    metadata: (current) => withFilesAnswers(current, check.answers),
+    data: { date_modified: formatDate() },
+  });
 }

@@ -178,6 +178,7 @@ export async function commitStart(
       xml_path: xmlPath,
       status: DOI_DEPOSIT_STATUS.PENDING,
       job_id: job.jobId,
+      created_by_id: userId,
     },
     select: { id: true },
   });

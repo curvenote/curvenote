@@ -12,8 +12,9 @@ import {
 } from '../loaders/sites/submissions/liveDoi.server.js';
 import type { UserWithRolesDBO } from '../db.types.js';
 
+/** Who may unpublish the only published version carrying a live DOI: `system:doi:override-lock`. */
 export function canOverrideLiveDoiLock(user: UserWithRolesDBO | null | undefined) {
-  return userHasScope(user, scopes.system.admin);
+  return userHasScope(user, scopes.system.doi.overrideLock);
 }
 
 export async function assertLiveDoiAllowsUnpublish({

@@ -1,0 +1,33 @@
+# Tests for the signed-in-only app routes as a SERVICE user, with its token
+# SERVICE holds every scope a USER is given for a route it could reach, so asking
+# for scopes doesn't change its answers.
+title: App Routes (Service User)
+system_role: SERVICE
+headers:
+  Authorization: Bearer ${TOKEN}
+cases:
+  - title: Signed-in App Routes Ask For Scopes - Service User
+    cases:
+      - title: User search finds users for a query of three characters
+        url: /app/search/users
+        method: POST
+        form:
+          query: abc
+        status: 200
+
+      - title: Help request without a message is a bad request
+        url: /app/request-help
+        method: POST
+        form: {}
+        status: 400
+
+      - title: New submission for a site renders its start page
+        url: /app/works/new/site/science
+        status: 200
+
+      - title: Starting a submission for a site with no upload option is not found
+        url: /app/works/new/site/science
+        method: POST
+        form:
+          intent: start
+        status: 404

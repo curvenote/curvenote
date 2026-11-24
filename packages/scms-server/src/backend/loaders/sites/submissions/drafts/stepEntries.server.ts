@@ -9,9 +9,8 @@ import {
   type StepCheck,
   type StepEntriesCheck,
 } from '@curvenote/scms-core/server';
-import { getPrismaClient } from '../../../../prisma.server.js';
 import type { SiteContext } from '../../../../context.site.server.js';
-import { dbUpdateDraftVersion, getOwnedFormDraft } from './access.server.js';
+import { getOwnedFormDraft, saveDraftMetadata } from './access.server.js';
 
 type SaveStepEntries = {
   submissionVersionId: string;
@@ -27,14 +26,10 @@ async function saveStepEntries(
   if (!check.ok) {
     return check;
   }
-  const prisma = await getPrismaClient();
-  await prisma.$transaction((tx) =>
-    dbUpdateDraftVersion(tx, draft, {
-      date_modified: formatDate(),
-      metadata: withStepEntries(draft.metadata, step, check.entries),
-    }),
-  );
-  return { ok: true };
+  return saveDraftMetadata(draft, {
+    metadata: (current) => withStepEntries(current, step, check.entries),
+    data: { date_modified: formatDate() },
+  });
 }
 
 type SaveQuestions = {

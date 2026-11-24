@@ -1,12 +1,16 @@
 import { Lock } from 'lucide-react';
 import { ui } from '@curvenote/scms-core';
-import { CONTACT_SALES_URL } from './doi.utils.js';
+import { CONTACT_SALES_URL, EXAMPLE_OWN_PREFIX, exampleDoi } from './doi.utils.js';
 
 /**
  * Shown only to sites without the own-prefix flag: Curvenote-managed is the one choice, and the
  * own prefix is listed locked so the Enterprise option stays visible.
  */
-export function RegistrationMethodPicker() {
+type RegistrationMethodPickerProps = {
+  curvenotePrefix: string;
+};
+
+export function RegistrationMethodPicker({ curvenotePrefix }: RegistrationMethodPickerProps) {
   return (
     <ui.RadioGroup value="curvenote" className="grid gap-3">
       <label
@@ -20,7 +24,11 @@ export function RegistrationMethodPicker() {
             <ui.Badge variant="neutral">Included</ui.Badge>
           </span>
           <span className="block text-sm font-light">
-            Register DOIs using Curvenote&apos;s prefix. No Crossref account is required.
+            Uses Curvenote&apos;s prefix. No Crossref account needed.
+          </span>
+          <span className="block text-xs text-muted-foreground">
+            Your DOIs will look like{' '}
+            <span className="font-mono">{exampleDoi(curvenotePrefix)}</span>
           </span>
         </span>
       </label>
@@ -32,8 +40,11 @@ export function RegistrationMethodPicker() {
             Use your own DOI prefix
             <ui.Badge variant="primary">Enterprise</ui.Badge>
           </div>
-          <p className="text-sm font-light">
-            Register DOIs using your organization&apos;s own prefix and Crossref account.
+          <p className="text-sm font-light">Requires a Crossref account.</p>
+          <p className="text-xs text-muted-foreground">
+            Your DOIs will look like{' '}
+            <span className="font-mono">{exampleDoi(EXAMPLE_OWN_PREFIX)}</span>, with your prefix in
+            place of {EXAMPLE_OWN_PREFIX}.
           </p>
           <ui.Button asChild variant="outline" size="sm">
             <a href={CONTACT_SALES_URL} target="_blank" rel="noopener noreferrer">

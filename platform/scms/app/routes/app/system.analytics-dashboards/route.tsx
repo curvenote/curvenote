@@ -1,6 +1,12 @@
 import type { Route } from './+types/route';
-import { withAppAdminContext, withValidFormData } from '@curvenote/scms-server';
-import { PageFrame, getBrandingFromMetaMatches, joinPageTitle, ui } from '@curvenote/scms-core';
+import { requireScopes, withAppSystemContext, withValidFormData } from '@curvenote/scms-server';
+import {
+  PageFrame,
+  getBrandingFromMetaMatches,
+  joinPageTitle,
+  system,
+  ui,
+} from '@curvenote/scms-core';
 import { useActionData } from 'react-router';
 import { useEffect } from 'react';
 import {
@@ -47,7 +53,7 @@ const AnalyticsDashboardSchema = zfd
   );
 
 export async function loader(args: Route.LoaderArgs) {
-  const ctx = await withAppAdminContext(args, { redirectTo: '/app' });
+  const ctx = await withAppSystemContext(args, [system.analytics.read], { redirectTo: '/app' });
   const [dashboards, sites] = await Promise.all([dbGetAnalyticsDashboards(), dbGetSites()]);
 
   return {
@@ -57,9 +63,15 @@ export async function loader(args: Route.LoaderArgs) {
   };
 }
 
+const INTENTS = new Set(['create', 'update', 'delete']);
+
 export async function action(args: Route.ActionArgs) {
-  await withAppAdminContext(args);
+  const ctx = await withAppSystemContext(args, []);
   const formData = await args.request.formData();
+  // Each intent's own scope, before the form is validated; an unknown one keeps its 400
+  if (INTENTS.has(String(formData.get('intent')))) {
+    requireScopes(ctx.user, [system.analytics.manage]);
+  }
 
   return withValidFormData(AnalyticsDashboardSchema, formData, async (payload) => {
     switch (payload.intent) {

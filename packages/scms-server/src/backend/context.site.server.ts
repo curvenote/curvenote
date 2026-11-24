@@ -5,10 +5,10 @@ import { getSitePublicKey } from './sign.private.server.js';
 import jwt from 'jsonwebtoken';
 import { withAppContext, withContext, Context } from './context.server.js';
 import { dbGetSite, formatSiteDTO, type DBO as SiteDBO } from './loaders/sites/get.server.js';
-import { SiteRole, SystemRole } from '@curvenote/scms-db';
+import { SiteRole } from '@curvenote/scms-db';
 import type { AllTrackEvent, EventOptions } from '@curvenote/scms-core';
 import { hasSiteScope } from './roles.server.js';
-import { getUserScopesSet, userHasSiteScope } from './scopes.helpers.server.js';
+import { getUserScopesSet, userHasGlobalScope, userHasSiteScope } from './scopes.helpers.server.js';
 import { formatDate } from '@curvenote/common';
 import type { MyUserDBO } from './db.types.js';
 
@@ -116,6 +116,12 @@ export class SiteContextWithUser extends SiteContext {
   }
 
   set user(user: MyUserDBO & { email_verified: boolean }) {
+    // A job token's context has no user and no user scopes
+    if (!user) {
+      this.$user = user;
+      this.scopes = [];
+      return;
+    }
     // TODO: when we complete signup flow we will need to hook in email verification
     // fully, for now we just assume our early users are verified
     this.$user = { ...user, email_verified: true };
@@ -123,9 +129,10 @@ export class SiteContextWithUser extends SiteContext {
   }
 
   constructor(ctx: Context, site: SiteDBO) {
-    if (!ctx.user) throw error401();
+    // A verified job token acts with no user: only a route that opted in has one
+    if (!ctx.user && !ctx.authorized.job) throw error401();
     super(ctx, site);
-    this.$user = ctx.user;
+    this.$user = ctx.user as NonNullable<Context['$user']>;
   }
 }
 
@@ -199,15 +206,15 @@ export async function withAppSiteContext<T extends LoaderFunctionArgs | ActionFu
   const siteCtx = new SiteContextWithUser(ctx, site);
   addPublicSiteRoles(ctx.user, site);
 
+  // One of the route's scopes on every site (the scope decides, not the system role;
+  // in bypass mode that is the holder of system:admin)
+  const onEverySite = userHasGlobalScope(ctx.user, scopes, 'site');
   // User has no permission on the site
-  if (ctx.user.system_role !== SystemRole.ADMIN && ctx.user.site_roles.length === 0) {
+  if (!onEverySite && ctx.user.site_roles.length === 0) {
     throw throwRedirectOr404(opts);
   }
   // User does not have a correct scope on the site
-  if (
-    ctx.user.system_role !== SystemRole.ADMIN &&
-    !scopes.find((scope) => userHasSiteScope(ctx.user, scope, site.id))
-  ) {
+  if (!onEverySite && !scopes.find((scope) => userHasSiteScope(ctx.user, scope, site.id))) {
     console.warn(
       'withAppSiteContext',
       args.request.url,
@@ -260,8 +267,8 @@ export async function withAPISiteContext<T extends LoaderFunctionArgs | ActionFu
   if (ctx.user.disabled) throw error401();
 
   addPublicSiteRoles(ctx.user, site);
-  // User has no permission on the site
-  if (ctx.user.system_role !== SystemRole.ADMIN && ctx.user.site_roles.length === 0) {
+  // User has no permission on the site, and none of the route's scopes on every site
+  if (!userHasGlobalScope(ctx.user, scopes, 'site') && ctx.user.site_roles.length === 0) {
     throw error404();
   }
   // User does not have a correct scope on the site

@@ -149,6 +149,56 @@ cases:
         status: 302
         location: /new-account/pending
 
+      - title: My Account confirm email (Blocked)
+        url: /app/settings/account
+        form:
+          intent: verify-email-send
+          email: e2e-confirm@example.com
+        status: 302
+        location: /new-account/pending
+
+      - title: My Account add an email address (Blocked)
+        url: /app/settings/account
+        form:
+          intent: email-add
+          email: e2e-addresses@example.com
+        status: 302
+        location: /new-account/pending
+
+      - title: My Account make an address primary (Blocked)
+        url: /app/settings/account
+        form:
+          intent: email-make-primary
+          email: e2e-addresses@example.com
+        status: 302
+        location: /new-account/pending
+
+      - title: My Account remove an address (Blocked)
+        url: /app/settings/account
+        form:
+          intent: email-remove
+          email: e2e-addresses@example.com
+        status: 302
+        location: /new-account/pending
+
+      - title: My Account send a code to prove an address (Blocked)
+        url: /app/settings/account
+        form:
+          intent: email-prove-send
+          email: e2e-addresses@example.com
+          code: '000000'
+        status: 302
+        location: /new-account/pending
+
+      - title: My Account prove an address (Blocked)
+        url: /app/settings/account
+        form:
+          intent: email-prove
+          email: e2e-addresses@example.com
+          code: '000000'
+        status: 302
+        location: /new-account/pending
+
       - title: Linked Accounts unlink (Blocked)
         url: /app/settings/linked-accounts
         form:
@@ -380,3 +430,86 @@ cases:
         url: /app/nonexistent-route?redirect=/app/dashboard
         status: 302
         location: /new-account/pending
+
+  - title: 'Intents and query params'
+    cases:
+      - title: Sign-up refuses to finish while steps are incomplete
+        url: /new-account/pending
+        method: POST
+        fetcher: true
+        form:
+          intent: complete-signup
+        status: 422
+      - title: Sign-up refuses account details with no display name
+        url: /new-account/pending
+        method: POST
+        fetcher: true
+        form:
+          intent: complete-data-collection
+          displayName: ''
+          email: not-an-address
+        status: 400
+      - title: Sign-up reverts the account details step
+        url: /new-account/pending
+        method: POST
+        fetcher: true
+        form:
+          intent: revert-data-collection
+        status: 200
+      - title: Sign-up un-accepts the agreement when it was accepted before
+        url: /new-account/pending
+        method: POST
+        fetcher: true
+        form:
+          intent: complete-agreement
+          agreedToTerms: 'true'
+        status: 200
+      - title: Sign-up refuses to link a provider that isn't configured
+        url: /new-account/pending
+        method: POST
+        fetcher: true
+        form:
+          intent: update-link-providers
+          linkingProvider: not-a-provider
+        status: 400
+      - title: Sign-up skips linking providers
+        url: /new-account/pending
+        method: POST
+        fetcher: true
+        form:
+          intent: skip-link-providers
+        status: 200
+      - title: Sign-up un-skips linking providers
+        url: /new-account/pending
+        method: POST
+        fetcher: true
+        form:
+          intent: unskip-link-providers
+        status: 200
+      - title: Sign-up refuses to send a code to something that isn't an address
+        url: /new-account/pending
+        method: POST
+        fetcher: true
+        form:
+          intent: verify-email-send
+          email: not-an-address
+        status: 400
+      - title: Sign-up refuses a confirmation code for an address no code was sent to
+        url: /new-account/pending
+        method: POST
+        fetcher: true
+        form:
+          intent: verify-email-confirm
+          email: e2e-never-sent@example.com
+          code: 0
+        status: 400
+      - title: Sign-up refuses an unknown intent
+        url: /new-account/pending
+        method: POST
+        fetcher: true
+        form:
+          intent: nope
+        status: 400
+      - title: Sign-up page shows a failed provider link
+        url: /new-account/pending?error=true&provider=github&message=e2e
+        status: 200

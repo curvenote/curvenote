@@ -3,6 +3,8 @@ import type { CheckDefinition } from '@curvenote/check-definitions';
 import type { Context } from './context.server.js';
 import type { MyUserWithAccountsDTO } from '@curvenote/scms-core';
 import { error404 } from '@curvenote/scms-core/server';
+import { userAdminBypass } from './scopes.helpers.server.js';
+import { authzEnforceMode } from './authz/shadow.server.js';
 
 export function formatFooterLinks(footer_links?: FooterLink[][]): FooterLink[][] | undefined {
   const formatted = footer_links?.map((links: FooterLink[]): FooterLink[] =>
@@ -58,6 +60,10 @@ export function formatMyUserDTO(ctx: Context): MyUserWithAccountsDTO {
     links: {
       self: ctx.asApiUrl('/my/user'),
     },
+    // The browser mirrors the server's bypass through this flag
+    admin_bypass: userAdminBypass(user),
+    // ...and its site mode, for a question about one site
+    site_mode: authzEnforceMode('site'),
   };
 }
 

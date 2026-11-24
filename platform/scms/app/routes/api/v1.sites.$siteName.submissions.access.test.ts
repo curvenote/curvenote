@@ -1,6 +1,7 @@
 /* eslint-disable import/no-extraneous-dependencies */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { SystemRole, WorkRole } from '@curvenote/scms-db';
+import { makeUser, routeCtx } from '@curvenote/scms-server/testing';
 
 const withSecureSiteContext = vi.fn();
 const findWorkByVersion = vi.fn();
@@ -39,17 +40,18 @@ const WORK_VERSION_ID = '0190c3a4-0000-7000-8000-000000000001';
 
 const { action } = await import('./v1.sites.$siteName.submissions');
 
-function makeUser(system_role: SystemRole | null = null) {
-  return { id: 'user-1', system_role, site_roles: [], work_roles: [], roles: [] };
+function user(system_role?: SystemRole) {
+  return makeUser({ id: 'user-1', system_role });
 }
 
-function makeCtx(user = makeUser(), handshake = false) {
-  return {
+/** A CLI token context on site-1, as `withSecureSiteContext` leaves it. */
+function makeCtx(u = user()) {
+  return routeCtx({
+    user: u,
+    curvenote: true,
     site: { name: 'site-1', external: false },
-    $config: { app: { extensions: {} } },
-    user,
-    authorized: { handshake, curvenote: !handshake },
-  };
+    config: { app: { extensions: {} } },
+  });
 }
 
 function workRoles(role: WorkRole) {
@@ -108,14 +110,7 @@ describe('POST /v1/sites/:siteName/submissions action', () => {
   });
 
   it('creates the submission for a system admin with no role on the work', async () => {
-    withSecureSiteContext.mockResolvedValue(makeCtx(makeUser(SystemRole.ADMIN)));
-    const response = await action(args());
-    expect(response.status).toBe(201);
-    expect(createSubmission).toHaveBeenCalledOnce();
-  });
-
-  it('creates the submission for a handshake (service account) call', async () => {
-    withSecureSiteContext.mockResolvedValue(makeCtx(makeUser(SystemRole.SYSTEM_SERVICE), true));
+    withSecureSiteContext.mockResolvedValue(makeCtx(user(SystemRole.ADMIN)));
     const response = await action(args());
     expect(response.status).toBe(201);
     expect(createSubmission).toHaveBeenCalledOnce();

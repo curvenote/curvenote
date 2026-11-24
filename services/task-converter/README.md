@@ -37,7 +37,7 @@ cp .env.sample .env
 | ------------- | ------------------------------------------------------------------------------------------------- |
 | `./local.sh`  | Build package, copy assets here, build Docker image, then run container (uses `.env` if present). |
 | `./build.sh`  | Remote Docker build on GCP (requires assets already copied; run `bun run build:service` first).  |
-| `./deploy.sh` | Deploy current image to Cloud Run (uses `.env`).                                                  |
+| `./deploy.sh` | Deploy current image to Cloud Run (uses `.env`, else the environment).                            |
 | `./run.sh`    | Run the local image `task-converter-local` (port 8080).                                           |
 
 ## Scripts (run from this directory)
@@ -54,7 +54,7 @@ cp .env.sample .env
 
 **Local:** `./local.sh` or `bun run dev` → build package, copy assets, build image, run container.
 
-**Deploy:** From this directory, run `bun run build` (build:service + remote build), then `bun run deploy` (or `./deploy.sh`).
+**Deploy:** From this directory, run `bun run build` (build:service + remote build), then `bun run deploy` (or `./deploy.sh`). Both read `GCP_PROJECT`, `GCP_REGION` and `SCMS_ALLOWED_ORIGINS` from `.env` when it exists, else from the environment.
 
 **First-time Pub/Sub setup** (after the Cloud Run service exists): see the `pubsub/` section below.
 
@@ -71,7 +71,11 @@ cp .env.sample .env
 
 Then configure SCMS for that environment: `converterTopic`, `converterSASecretKeyfile`, and `pubsubProjectId` (see script output and `.app-config.schema.yml`). Use the same `workspace-storage-checks` key for `checkSASecretKeyfile`, `converterSASecretKeyfile`, and `storageSASecretKeyfile`.
 
-The script is idempotent — safe to re-run after redeploys if the Cloud Run URL changes.
+The script is idempotent — safe to re-run after redeploys if the Cloud Run URL changes. The service's invokers and the subscription survive every redeploy, and the URL stays the same.
+
+The account the subscription pushes as (`--push-auth-service-account`) must be the one holding `roles/run.invoker` on the service; `pubsub.sh` sets both to the same account. If they differ, every push is refused with 403 before it reaches the converter.
+
+Delivery: a failed push is retried with exponential backoff from `MIN_RETRY_DELAY` (10s) to `MAX_RETRY_DELAY` (600s). After `MAX_DELIVERY_ATTEMPTS` (10) failures the message moves to the dead-letter topic `<TOPIC_NAME>DeadLetter`, kept for 7 days in its pull subscription `<TOPIC_NAME>DeadLetterSub`. An undelivered message on the main subscription is dropped after `MESSAGE_RETENTION` (1d), so a conversion never runs days after it was asked for. Read dead-lettered messages with `gcloud pubsub subscriptions pull <TOPIC_NAME>DeadLetterSub --project <PROJECT_ID> --limit 10`. A dead-lettered message never reaches the converter, so nothing reports back on its SCMS job: the job stays RUNNING unless the stale-job reaper (`api.jobReaper`, off by default) is set up for `CONVERTER_TASK`.
 
 If Pub/Sub was set up with a stray invoker SA (e.g. `storage-pubsub`), run `./migrate-to-workspace-storage-checks.sh` (dry-run first, then `CONFIRM=1`).
 

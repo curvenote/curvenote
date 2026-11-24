@@ -1,5 +1,13 @@
 import type { Route } from './+types/route';
-import { withAppPlatformAdminContext, getRoles, withValidFormData } from '@curvenote/scms-server';
+import {
+  DisableNotAllowedError,
+  LastAdminError,
+  getRoles,
+  mayDisableUser,
+  withAppPlatformAdminContext,
+  withValidFormData,
+} from '@curvenote/scms-server';
+import { data } from 'react-router';
 import {
   PageFrame,
   getBrandingFromMetaMatches,
@@ -44,6 +52,20 @@ export async function loader(args: Route.LoaderArgs) {
   };
 }
 
+/**
+ * The answer for a refused disable or reject: 403 without system:users:manage, 409 for the last
+ * active admin; null for any other error.
+ */
+function disableRefusal(error: unknown) {
+  if (error instanceof DisableNotAllowedError) {
+    return data({ error: { type: 'general', message: error.message } }, { status: 403 });
+  }
+  if (error instanceof LastAdminError) {
+    return data({ error: { type: 'general', message: error.message } }, { status: 409 });
+  }
+  return null;
+}
+
 export async function action(args: Route.ActionArgs) {
   const ctx = await withAppPlatformAdminContext(args, { redirectTo: '/app' });
   const formData = await args.request.formData();
@@ -61,7 +83,17 @@ export async function action(args: Route.ActionArgs) {
         return { success: true };
       }
       case 'reject-user': {
-        const user = await dbRejectUser(payload.userId, ctx.user.id);
+        // Rejecting disables the user, so the same guards apply, inside the transaction
+        let user: Awaited<ReturnType<typeof dbRejectUser>>;
+        try {
+          user = await dbRejectUser(payload.userId, ctx.user.id, (target) =>
+            mayDisableUser(ctx.user, target, ctx.$config),
+          );
+        } catch (error) {
+          const refusal = disableRefusal(error);
+          if (refusal) return refusal;
+          throw error;
+        }
         await runPlatformUserAnalytics(ctx, payload.userId, async () => {
           await ctx.trackEvent(TrackEvent.USER_REJECTED, {
             targetUserId: payload.userId,
@@ -76,7 +108,21 @@ export async function action(args: Route.ActionArgs) {
         if (payload.disabled === undefined) {
           throw new Error('disabled field is required for toggle-disabled intent');
         }
-        const user = await dbToggleUserDisabled(payload.userId, payload.disabled, ctx.user.id);
+        // Only system:users:manage disables an admin or the service account,
+        // decided inside the transaction that writes, on the row as locked there
+        let user: Awaited<ReturnType<typeof dbToggleUserDisabled>>;
+        try {
+          user = await dbToggleUserDisabled(
+            payload.userId,
+            payload.disabled,
+            ctx.user.id,
+            (target) => mayDisableUser(ctx.user, target, ctx.$config),
+          );
+        } catch (error) {
+          const refusal = disableRefusal(error);
+          if (refusal) return refusal;
+          throw error;
+        }
         await runPlatformUserAnalytics(ctx, payload.userId, async () => {
           await ctx.trackEvent(
             payload.disabled ? TrackEvent.USER_DISABLED : TrackEvent.USER_ENABLED,

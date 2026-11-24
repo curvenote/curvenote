@@ -3,12 +3,17 @@ import { z } from 'zod';
 import {
   ensureJsonBodyFromMethod,
   validate,
-  withAPISecureContext,
+  withAPIWorkerContext,
+  countJobActivity,
+  registerExtensionJobs,
+  requireJobGrant,
   getPrismaClient,
+  assertHandshakeBoundToJob,
   mergeWorkContains,
 } from '@curvenote/scms-server';
-import { error401, error404, error405, httpError } from '@curvenote/scms-core';
+import { error401, error404, error405, httpError, machine } from '@curvenote/scms-core';
 import { JobStatus } from '@curvenote/scms-db';
+import { extensions } from '../../extensions/server';
 
 /** PATCH body: labels to merge into Work.contains and WorkVersion.contains. */
 const MergeContainsPatchBodySchema = z.object({
@@ -23,19 +28,31 @@ export async function loader() {
  * PATCH /v1/works/:workId/versions/:workVersionId/contains
  *
  * Merge labels into Work.contains and WorkVersion.contains (union, deduped).
- * Requires handshake; jobId must be linked to this work version and QUEUED/RUNNING.
+ * Requires a legacy job handshake whose job is linked to this work version and QUEUED/RUNNING, or
+ * a scoped job token holding contains:write on this version.
  */
 export async function action(args: Route.ActionArgs) {
-  const ctx = await withAPISecureContext(args);
+  // A scoped job token is a credential here, decided by its work version grant
+  const ctx = await withAPIWorkerContext(args, {
+    allowJobHandshake: true,
+    allowJobToken: true,
+    extensionJobs: registerExtensionJobs(extensions),
+  });
   if (args.request.method !== 'PATCH') throw error404();
 
-  if (!ctx.authorized.handshake) throw error401();
+  const byJobToken = ctx.authorized.job;
+  if (!ctx.authorized.handshake && !byJobToken) throw error401();
   const handshakeJobId = ctx.$handshakeClaims?.jobId;
-  if (!handshakeJobId) throw error401();
+  if (!byJobToken && !handshakeJobId) throw error401();
 
   const { workId, workVersionId } = args.params;
   if (!workId) throw httpError(400, 'workId is required');
   if (!workVersionId) throw httpError(400, 'workVersionId is required');
+  // A job token must hold this grant on the URL's version, decided before any lookup (403)
+  requireJobGrant(ctx, machine.workVersionContainsWrite, {
+    kind: 'work_version',
+    id: workVersionId,
+  });
 
   const prisma = await getPrismaClient();
 
@@ -46,13 +63,18 @@ export async function action(args: Route.ActionArgs) {
   if (!workVersion) throw httpError(404, 'work version not found');
   if (workVersion.work_id !== workId) throw httpError(404, 'work version not found');
 
-  const linked = await prisma.linkedJob.findFirst({
-    where: { work_version_id: workVersionId, job_id: handshakeJobId },
-    include: { job: { select: { id: true, status: true } } },
-  });
-  if (!linked) throw httpError(403, 'job not linked to this work version');
-  if (linked.job.status !== JobStatus.QUEUED && linked.job.status !== JobStatus.RUNNING) {
-    throw httpError(403, 'job must be QUEUED or RUNNING to update contains');
+  // A legacy handshake: its job must be linked to this version and still QUEUED or RUNNING. A
+  // job token's grant already names the version, and its job is active or it did not verify
+  if (!byJobToken) {
+    const linked = await prisma.linkedJob.findFirst({
+      where: { work_version_id: workVersionId, job_id: handshakeJobId! },
+      include: { job: { select: { id: true, status: true, job_type: true } } },
+    });
+    if (!linked) throw httpError(403, 'job not linked to this work version');
+    assertHandshakeBoundToJob(ctx, linked.job);
+    if (linked.job.status !== JobStatus.QUEUED && linked.job.status !== JobStatus.RUNNING) {
+      throw httpError(403, 'job must be QUEUED or RUNNING to update contains');
+    }
   }
 
   const body = await ensureJsonBodyFromMethod(args.request, ['PATCH']);
@@ -79,6 +101,8 @@ export async function action(args: Route.ActionArgs) {
     }),
   ]);
 
+  // Reaper activity: a job's own token or handshake keeps its job alive while the reaper is on
+  await countJobActivity(ctx);
   return Response.json(
     {
       id: workVersionId,

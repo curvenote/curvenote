@@ -13,7 +13,9 @@ import { WorkDetailsTopBar } from './WorkDetailsTopBar';
 import { ArchivedBadge, WorkActionsMenu } from './WorkArchiveControls';
 import { WorkDetailsContentCard } from './WorkDetailsContentCard';
 import { SubmittedToBar } from './SubmittedToBar';
+import { WorkContentKinds } from './WorkContentKinds';
 import { SubmitToVenueDialog } from './SubmitToVenueDialog';
+import type { WorkRelationTimelineRow } from '../works.$workId/relations.server';
 import type {
   SubmissionWithVersionsAndSite,
   SubmitToVenue,
@@ -47,6 +49,7 @@ type LoaderData = {
   linkedJobsByWorkVersionId: Promise<LinkedJobsByWorkVersionId>;
   workOwnerName: string | null;
   activities: WorkActivityRow[];
+  relations: WorkRelationTimelineRow[];
   checkServiceRunsByWorkVersionId: Record<string, CheckServiceRunRow[]>;
   canUpload: boolean;
   canResumeDraft: boolean;
@@ -81,6 +84,7 @@ export default function WorkDetailRoute() {
     linkedJobsByWorkVersionId,
     workOwnerName,
     activities,
+    relations,
     checkServiceRunsByWorkVersionId,
     canUpload,
     canResumeDraft,
@@ -140,6 +144,14 @@ export default function WorkDetailRoute() {
               submitToVenue={submitToVenue}
             />
           </SubmittedToBar>
+          {latestNonDraftContentCard && latestNonDraftContentCard.contentKinds.length > 0 && (
+            <div className="flex justify-end pt-3">
+              <WorkContentKinds
+                kinds={latestNonDraftContentCard.contentKinds}
+                filesUrl={`${basePath}/files`}
+              />
+            </div>
+          )}
         </div>
         <div>
           <WorkVersionTimeline
@@ -157,6 +169,7 @@ export default function WorkDetailRoute() {
             canDispatchChecks={canDispatchChecks}
             linkedJobsByWorkVersionId={linkedJobsByWorkVersionId}
             activities={activities}
+            relations={relations}
             checkServiceRunsByWorkVersionId={checkServiceRunsByWorkVersionId}
             checkServices={checkServices}
             registeredTimelineItems={registeredTimelineItems}

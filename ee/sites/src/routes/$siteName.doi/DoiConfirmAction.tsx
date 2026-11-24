@@ -6,8 +6,6 @@ import type { DoiActionData } from './doi.utils.js';
 export type DoiConfirmActionProps = {
   intent: 'unlink-role' | 'reset';
   occ: number;
-  title: string;
-  description: string;
   confirmTitle: string;
   confirmDescription: string;
   buttonLabel: string;
@@ -16,14 +14,12 @@ export type DoiConfirmActionProps = {
 };
 
 /**
- * One confirm-guarded action row: a title, what it does, and a button behind a dialog. It shares
- * the card's fetcher, so whichever card holds it shows the error or the confirmation.
+ * A button behind a confirm dialog. It shares the card's fetcher, so whichever card holds it shows
+ * the error or the confirmation.
  */
 export function DoiConfirmAction({
   intent,
   occ,
-  title,
-  description,
   confirmTitle,
   confirmDescription,
   buttonLabel,
@@ -37,11 +33,7 @@ export function DoiConfirmAction({
     fetcher.submit({ intent, occ }, { method: 'POST' });
   };
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      <div className="flex-1 min-w-64">
-        <div className="text-sm font-medium">{title}</div>
-        <p className="text-sm font-light">{description}</p>
-      </div>
+    <>
       <ui.StatefulButton
         type="button"
         variant="outline"
@@ -69,6 +61,6 @@ export function DoiConfirmAction({
           </ui.DialogFooter>
         </ui.DialogContent>
       </ui.Dialog>
-    </div>
+    </>
   );
 }

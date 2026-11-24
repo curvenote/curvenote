@@ -4,16 +4,14 @@
 
 set -e
 
-if [ ! -f ".env" ]; then
-    echo "Error: .env file not found!"
-    echo "Copy .env.sample to .env and set GCP_PROJECT (and optionally GCP_REGION)."
-    exit 1
+# Settings come from .env when it exists, else from the environment.
+if [ -f ".env" ]; then
+    source .env
 fi
 
-source .env
-
 if [ -z "$GCP_PROJECT" ]; then
-    echo "Error: GCP_PROJECT must be set in .env"
+    echo "Error: GCP_PROJECT is not set."
+    echo "Copy .env.sample to .env and set GCP_PROJECT (and optionally GCP_REGION), or export them."
     exit 1
 fi
 
@@ -31,6 +29,8 @@ gcloud run deploy task-converter \
   --min-instances 0 \
   --max-instances 10 \
   --region "${GCP_REGION:-us-central1}" \
-  --no-allow-unauthenticated
+  --no-allow-unauthenticated \
+  ${GCP_RUNTIME_SERVICE_ACCOUNT:+--service-account "$GCP_RUNTIME_SERVICE_ACCOUNT"} \
+  ${SCMS_ALLOWED_ORIGINS:+--update-env-vars "^|^SCMS_ALLOWED_ORIGINS=$SCMS_ALLOWED_ORIGINS"}
 
 echo "Deployment complete!"

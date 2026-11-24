@@ -18,15 +18,15 @@ import {
   DEFAULT_MINIO_BUCKET_CDN,
   DEFAULT_MINIO_BUCKET_PRV,
   DEFAULT_MINIO_BUCKET_PUB,
-  DEFAULT_MINIO_ENDPOINT,
   ensureAssetsLayout,
+  localMinioEndpoint,
   prvAssetsDir,
   pubAssetsDir,
   staticAssetsDir,
 } from './assets.shared.mts';
 
 function parseArgs(argv: string[]) {
-  let endpoint = process.env.MINIO_ENDPOINT ?? DEFAULT_MINIO_ENDPOINT;
+  let endpoint = localMinioEndpoint();
   let accessKeyId = process.env.MINIO_ACCESS_KEY ?? 'curvenote';
   let secretAccessKey = process.env.MINIO_SECRET_KEY ?? 'curvenote';
   let prvBucket = process.env.MINIO_PRV_BUCKET ?? DEFAULT_MINIO_BUCKET_PRV;

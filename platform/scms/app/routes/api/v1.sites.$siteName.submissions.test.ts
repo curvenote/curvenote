@@ -93,6 +93,31 @@ describe('POST /v1/sites/:siteName/submissions', () => {
     );
   });
 
+  it('passes the body job_id to create, where the job link is checked before it is written', async () => {
+    collectionWorkflow = 'SIMPLE';
+    requestBody.job_id = '01a17d67-8df8-7c9d-b627-64665848acc6';
+    const response = await post();
+    expect(response.status).toBe(201);
+    expect(create).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      requestBody.work_version_id,
+      'kind-1',
+      false,
+      requestBody.job_id,
+      'col-1',
+      undefined,
+      undefined,
+    );
+  });
+
+  it('a refused job link is 403, not turned into a 422', async () => {
+    collectionWorkflow = 'SIMPLE';
+    requestBody.job_id = '01a17d67-8df8-7c9d-b627-64665848acc6';
+    create.mockRejectedValueOnce(new Response(null, { status: 403, statusText: 'Forbidden' }));
+    await expect(post()).rejects.toMatchObject({ status: 403 });
+  });
+
   it('accepts a draft where the workflow has INCOMPLETE', async () => {
     collectionWorkflow = 'SIMPLE';
     requestBody.draft = true;

@@ -7,7 +7,7 @@ import {
   isRoleNameUnique,
   isSystemScope,
 } from '@curvenote/scms-server';
-import { getInvalidScopes, parseScopes } from './scopeValidation';
+import { getInvalidScopes, parseScopes, workerScopesResponse } from './scopeValidation';
 
 /**
  * Validate scope format - must be lowercase letters separated by colons (a:b or a:b:c)
@@ -87,6 +87,8 @@ export async function handleCreateRole(ctx: SecureContext, formData: FormData) {
 
   const systemScopesError = systemScopesResponse(scopes);
   if (systemScopesError) return systemScopesError;
+  const workerScopesError = workerScopesResponse(scopes, 'Custom roles');
+  if (workerScopesError) return workerScopesError;
 
   // Check if name is unique
   const isUnique = await isRoleNameUnique(name);
@@ -180,6 +182,8 @@ export async function handleUpdateRole(ctx: SecureContext, formData: FormData) {
 
   const systemScopesError = systemScopesResponse(scopes);
   if (systemScopesError) return systemScopesError;
+  const workerScopesError = workerScopesResponse(scopes, 'Custom roles');
+  if (workerScopesError) return workerScopesError;
 
   try {
     const role = await updateRole(

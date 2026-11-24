@@ -4,9 +4,11 @@ import {
   StorageBackend,
   KnownBuckets,
   cdnWorkVersionSelect,
+  dbListMyWorkIds,
+  type MyWorksListingQuery,
+  type SecureContext,
 } from '@curvenote/scms-server';
-import type { WorkRole, WorkVersion } from '@curvenote/scms-db';
-import type { SecureContext } from '@curvenote/scms-server';
+import type { WorkVersion } from '@curvenote/scms-db';
 import {
   allPreviewCacheObjectIdsForCleanup,
   isUnfinishedVersionStatus,
@@ -19,25 +21,20 @@ import {
   isWorkListCheckRunVisible,
 } from './getWorkListCheckServices.server';
 
-export async function dbGetWorksAndSubmissionVersions(userId: string, config: AppConfig) {
+/**
+ * One page of My Works: the works the user holds a role on, minus the ones the Drafts page lists
+ * (`draftWorkSql`), matching the search and site filter. The page's order comes from the SQL.
+ */
+export async function dbGetWorksAndSubmissionVersions(
+  userId: string,
+  config: AppConfig,
+  query: MyWorksListingQuery,
+) {
+  const { ids, total } = await dbListMyWorkIds(userId, query);
   const prisma = await getPrismaClient();
-  const works = await prisma.work.findMany({
-    where: {
-      work_users: {
-        some: {
-          user_id: userId,
-        },
-      },
-    },
+  const unordered = await prisma.work.findMany({
+    where: { id: { in: ids } },
     include: {
-      work_users: {
-        where: {
-          user_id: userId,
-        },
-        select: {
-          role: true,
-        },
-      },
       activity: {
         orderBy: {
           date_created: 'desc',
@@ -80,17 +77,12 @@ export async function dbGetWorksAndSubmissionVersions(userId: string, config: Ap
         },
       },
     },
-    orderBy: {
-      date_created: 'desc',
-    },
-    take: 50,
   });
+  const byId = new Map(unordered.map((work) => [work.id, work]));
+  const works = ids.flatMap((id) => byId.get(id) ?? []);
 
-  // Transform works to include the user's role with precedence handling
+  // Drop draft versions and list each work's sites
   const mapped = works.map((work) => {
-    // Capture raw submission count before we filter (used for exclusion rule below)
-    const rawSubmissionCount = work.submissions.length;
-
     // Remove draft submission versions and drop submissions that only have drafts.
     // This keeps listings consistent with the "don't show draft submissions/versions" rule.
     const visibleSubmissions = work.submissions
@@ -106,51 +98,23 @@ export async function dbGetWorksAndSubmissionVersions(userId: string, config: Ap
       })
       .filter((s): s is NonNullable<typeof s> => !!s);
 
-    // Exclude from listing: single work version + single submission with only unfinished versions.
-    // (We already exclude "all versions draft" in the route loader.)
-    const excludeAsSingleDraftSubmissionWork =
-      work.versions.length === 1 && rawSubmissionCount === 1 && visibleSubmissions.length === 0;
-
-    // Get the highest precedence role: OWNER > CONTRIBUTOR > VIEWER
-    const userRoles = work.work_users.map((wu) => wu.role);
-    let userRole: WorkRole | 'ORPHANED' = 'ORPHANED';
-
-    if (userRoles.includes('OWNER')) {
-      userRole = 'OWNER';
-    } else if (userRoles.includes('CONTRIBUTOR')) {
-      userRole = 'CONTRIBUTOR';
-    } else if (userRoles.includes('VIEWER')) {
-      userRole = 'VIEWER';
-    }
-
     // Extract unique sites for filter counting
     const sites = [...new Set(visibleSubmissions.map((sub) => sub.site.name))].filter(Boolean);
 
     return {
       ...work,
       submissions: visibleSubmissions,
-      userRole,
       sites,
-      excludeAsSingleDraftSubmissionWork,
     };
   });
 
-  // Drop works that are single-version + single unfinished-only submission (no visible submissions)
-  const visibleWorks = mapped
-    .filter((w) => !w.excludeAsSingleDraftSubmissionWork)
-    .map((work) => {
-      const { excludeAsSingleDraftSubmissionWork, ...visibleWork } = work;
-      void excludeAsSingleDraftSubmissionWork;
-      return visibleWork;
-    });
-
-  const nonDraftVersionIds = visibleWorks.flatMap((work) =>
+  const nonDraftVersionIds = mapped.flatMap((work) =>
     work.versions.filter((version) => !version.draft).map((version) => version.id),
   );
   const runsByVersionId = await dbGetCheckServiceRunsByWorkVersionIds(nonDraftVersionIds);
   const workListCheckServices = getWorkListCheckServices(config);
 
-  return visibleWorks.map((work) => {
+  const items = mapped.map((work) => {
     const nonDraftVersions = work.versions.filter((version) => !version.draft);
     const checkRunSummary = getCheckRunSummaryByKind(nonDraftVersions, runsByVersionId);
     const workListCheckRunsByServiceKind = selectWorkListVisibleRunsByServiceKind(
@@ -162,6 +126,7 @@ export async function dbGetWorksAndSubmissionVersions(userId: string, config: Ap
       workListCheckRunsByServiceKind,
     };
   });
+  return { items, total };
 }
 
 /**
@@ -200,6 +165,20 @@ async function deleteWorkVersionFiles(ctx: SecureContext, workVersions: WorkVers
       console.error(`Error deleting folder ${cdnKey} for work version ${workVersion.id}:`, error);
       // Continue with other work versions even if one fails
     }
+  }
+}
+
+/**
+ * Why a draft can't be deleted, with the status the action answers: 404 when the work isn't there
+ * or isn't the caller's to delete, 400 when it can't be deleted (submitted, published, empty).
+ */
+export class DraftDeleteRefusedError extends Error {
+  constructor(
+    message: string,
+    readonly status: 400 | 404,
+  ) {
+    super(message);
+    this.name = 'DraftDeleteRefusedError';
   }
 }
 
@@ -269,22 +248,22 @@ export async function dangerouslyDeleteDraftWork(
   });
 
   if (!work) {
-    throw new Error('Work not found or access denied');
+    throw new DraftDeleteRefusedError('Work not found or access denied', 404);
   }
 
   // Safety check: Don't delete works with submissions
   if (work.submissions.length > 0) {
-    throw new Error('Cannot delete work with submissions');
+    throw new DraftDeleteRefusedError('Cannot delete work with submissions', 400);
   }
 
   // Safety check: Only delete if all versions are drafts
   const allVersionsAreDraft = work.versions.every((v) => v.draft === true);
   if (!allVersionsAreDraft) {
-    throw new Error('Cannot delete work with non-draft versions');
+    throw new DraftDeleteRefusedError('Cannot delete work with non-draft versions', 400);
   }
 
   if (work.versions.length === 0) {
-    throw new Error('No work versions found to delete');
+    throw new DraftDeleteRefusedError('No work versions found to delete', 400);
   }
 
   // Store versions for file deletion after transaction

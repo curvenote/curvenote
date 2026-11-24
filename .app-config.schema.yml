@@ -24,6 +24,13 @@ properties:
             description: Display name for the auth provider shown in UI
           actionTitle:
             type: string
+          passwordLogin:
+            type: boolean
+            default: true
+            description: >-
+              Whether Firebase's email and password sign-in is offered, beside Google. When false,
+              the sign-in pages don't show it and the server refuses a password sign-in; Google
+              through Firebase is unaffected.
           provisionNewUser:
             type: boolean
             default: false
@@ -146,6 +153,65 @@ properties:
           adminLogin:
             type: boolean
             default: false
+      email:
+        type: object
+        description: >-
+          Sign in with a six-digit code (or a link) sent by email. No passwords. Existing users
+          reach their account through an email linked account, or an address Google or Okta
+          verified; see platform/scms/docs/auth.email.md.
+        properties:
+          displayName:
+            type: string
+            description: Display name for the auth provider shown in UI
+          allowLogin:
+            type: boolean
+            default: false
+          provisionNewUser:
+            type: boolean
+            default: false
+            description: Create a pending user for an address no account holds.
+          allowLinking:
+            type: boolean
+            default: false
+            description: Let signed-in users turn on email sign-in in Settings › Linked accounts.
+          adminLogin:
+            type: boolean
+            default: false
+            description: >-
+              Let system admins sign in with an email code, and show it on /login/admin. Off,
+              admins sign in another way.
+          ssoOnly:
+            type: array
+            items:
+              type: string
+            description: >-
+              Providers (e.g. okta) whose accounts never sign in by email, so they keep that
+              provider's SSO and MFA.
+          blockedDomains:
+            type: array
+            items:
+              type: string
+            description: Address domains (e.g. example.org) that never sign in by email.
+          limits:
+            type: object
+            description: >-
+              Hourly limits on email codes across addresses, on top of each address's own (one
+              email a minute, ten a day, five wrong codes an hour). A request over a limit is
+              refused like any other: no email, or a code that didn't work. Raise them for a
+              deployment whose people share an IP, such as one institution's.
+            properties:
+              sendsPerIp:
+                type: integer
+                default: 100
+                description: Codes one IP (an IPv6 /64) can have sent, to any addresses, an hour.
+              wrongCodesPerIp:
+                type: integer
+                default: 50
+                description: Wrong codes one IP (an IPv6 /64) can enter, against any addresses, an hour.
+              sends:
+                type: integer
+                default: 500
+                description: Codes sent from everywhere, an hour.
       github:
         type: object
         required:
@@ -401,6 +467,354 @@ properties:
         description: Issuer (`iss`) claim on preview JWTs.
       handshakeIssuer:
         type: string
+      handshakeRouteGuard:
+        type: string
+        enum: [off, log, enforce]
+        default: log
+        description: >-
+          Which routes accept a job handshake token. off: every route. log: every
+          route, but a handshake on a route that has not opted in, a handshake with the wrong claim
+          shape, or one whose aud is not its job's type is logged (route and job type, never the
+          token). enforce: those requests get 401.
+      authzShadow:
+        type: string
+        enum: [off, log]
+        default: off
+        description: >-
+          Compares the scope helpers with authorize(). off: nothing. log: each call to userHasScope,
+          userHasSiteScope and userHasWorkScope is also decided by authorize(), and a disagreement is
+          logged as one [authz-shadow] line (route path, principal kind, user id, system role, scope,
+          resource, both answers, a reason). The helpers return their own answer in both modes.
+      authzEnforce:
+        type: object
+        additionalProperties: false
+        description: >-
+          Which answer the scope helpers return. bypass: system:admin passes
+          every check. scopes: authorize() over the principal's explicit grants,
+          with no bypass (ignoreSystemAdmin has nothing to ignore). One entry per helper so they can
+          be switched one at a time (work, then site, then general). Any missing or unknown value
+          means bypass. Set a helper to scopes only once the service account no longer relies on
+          system:admin.
+        properties:
+          work:
+            type: string
+            enum: [bypass, scopes]
+            default: bypass
+            description: userHasWorkScope, and userHasGlobalScope for works.
+          site:
+            type: string
+            enum: [bypass, scopes]
+            default: bypass
+            description: userHasSiteScope, and userHasGlobalScope for sites.
+          general:
+            type: string
+            enum: [bypass, scopes]
+            default: bypass
+            description: userHasScope(s), and userHasGlobalScope for jobs and the platform.
+      machineTokens:
+        type: object
+        description: >-
+          Keys for the scoped machine tokens. Job and cron tokens are signed with an Ed25519 key
+          (EdDSA) named by kid; the queue stamp with its own HS256 secret. Optional: with no block
+          nothing can be minted or verified. Rotation, one stage per deploy:
+          0. steady, kid/privateKeyPem A; 1. stage the new key, A signs and previousPublicKeys
+          holds B (public only), so every instance and outside verifier (which caches the JWKS
+          for 5 minutes) knows B before any B token exists; 2. switch signing, kid/privateKeyPem B
+          and previousPublicKeys holds A; 3. retire, remove A, at least a day (the longest job
+          token) plus 5 minutes (renewal grace) after stage 2. The queue stamp secret moves the
+          same way with previousQueueStampSecrets, but a stamp has no expiry: keep the old
+          secret until no queued message was stamped with it.
+        properties:
+          issuer:
+            type: string
+            description: 'iss of job and cron tokens. Default: api.url.'
+          audience:
+            type: string
+            description: 'aud of job and cron tokens. Default: api.url.'
+          kid:
+            type: string
+            pattern: '^[A-Za-z0-9._-]{1,64}$'
+          privateKeyPem:
+            type: string
+            secret: true
+            description: Ed25519 private key, PKCS#8 PEM.
+          previousPublicKeys:
+            type: array
+            maxItems: 4
+            description: >-
+              Public keys that still verify (never sign): both the staged next key and retired
+              ones, each with its own kid and its own key.
+            items:
+              type: object
+              required: [kid, publicKeyPem]
+              properties:
+                kid:
+                  type: string
+                  pattern: '^[A-Za-z0-9._-]{1,64}$'
+                publicKeyPem:
+                  type: string
+          queueStampSecret:
+            type: string
+            secret: true
+          previousQueueStampSecrets:
+            type: array
+            maxItems: 2
+            items:
+              type: string
+              secret: true
+            description: >-
+              Queue stamp secrets that still verify (never sign). A stamp has no expiry, so keep
+              an old secret until no queued message was stamped with it.
+          publishJwks:
+            type: boolean
+            default: false
+            description: >-
+              Serve GET /.well-known/jwks.json with the current and previous public keys. Off:
+              404.
+      jobsApiLimits:
+        type: object
+        description: >-
+          Limits on the jobs API: body size (payload) and request rate (rateLimit). Each defaults
+          to off: nothing changes until a mode is set; log records what enforce would refuse, for
+          measuring before enforcing.
+        properties:
+          payload:
+            type: object
+            description: >-
+              Body caps on POST /v1/jobs and PATCH /v1/jobs/:jobId, read after the access checks.
+              Content-Length over the cap, or more bytes than the cap while streaming, is 413;
+              JSON nested deeper than maxDepth, or a PATCH message longer than maxMessageChars,
+              is 400.
+            properties:
+              mode:
+                type: string
+                enum: [off, log, enforce]
+                default: off
+              maxBytes:
+                type: object
+                properties:
+                  createJob:
+                    type: integer
+                    minimum: 1
+                    default: 262144
+                    description: 256 KiB, POST /v1/jobs.
+                  updateJob:
+                    type: integer
+                    minimum: 1
+                    default: 1048576
+                    description: 1 MiB, PATCH /v1/jobs/:jobId.
+                  tokenRoutes:
+                    type: integer
+                    minimum: 1
+                    default: 16384
+                    description: >-
+                      16 KiB, job token renewal and exchange (the exchange enforces it in every
+                      mode).
+              maxDepth:
+                type: integer
+                minimum: 1
+                default: 32
+              maxMessageChars:
+                type: integer
+                minimum: 1
+                default: 4096
+          rateLimit:
+            type: object
+            description: >-
+              Requests per principal per fixed window on POST /v1/jobs (createJob), PATCH
+              /v1/jobs/:jobId (updateJob), job token renewal (renewToken) and the token exchange
+              (exchangeToken). A legacy handshake and a job token count by their job, a
+              user by id, an exchange by the worker's service account and by the job;
+              unauthenticated requests are not counted. enforce answers 429 with Retry-After; a
+              store error lets the request through.
+            properties:
+              mode:
+                type: string
+                enum: [off, log, enforce]
+                default: off
+              store:
+                type: string
+                enum: [postgres, memory]
+                default: postgres
+                description: >-
+                  postgres (the RateLimitCounter table) holds across serverless instances. memory
+                  is per process: for tests and local runs only.
+              windowSeconds:
+                type: integer
+                minimum: 10
+                maximum: 3600
+                default: 60
+              limits:
+                type: object
+                description: Requests per window, per route group and principal kind.
+                properties:
+                  createJob:
+                    type: object
+                    properties:
+                      user: { type: integer, minimum: 1, default: 30 }
+                  updateJob:
+                    type: object
+                    properties:
+                      user: { type: integer, minimum: 1, default: 120 }
+                      job: { type: integer, minimum: 1, default: 300 }
+                  renewToken:
+                    type: object
+                    properties:
+                      job: { type: integer, minimum: 1, default: 12 }
+                  exchangeToken:
+                    type: object
+                    properties:
+                      job: { type: integer, minimum: 1, default: 12 }
+                      workload: { type: integer, minimum: 1, default: 600 }
+      jobReaper:
+        type: object
+        description: >-
+          Marks RUNNING jobs with no update for longer than their type's threshold as FAILED and
+          revokes their job tokens. Runs as the REAP_STALE_JOBS job from the built-in
+          cron row stale-job-reaper (seeded disabled). Job types not listed are never touched;
+          QUEUED, BLOCKED and SCHEDULED jobs never are. Any one of mode off, no thresholds or the
+          cron row disabled keeps it inert. While mode is not off, a job token renewal counts as
+          activity.
+        properties:
+          mode:
+            type: string
+            enum: [off, dry-run, on]
+            default: off
+            description: >-
+              off: reads nothing. dry-run: lists what it would reap in the job's results and writes
+              nothing. on: fails and revokes.
+          thresholdsMinutes:
+            type: object
+            additionalProperties:
+              type: integer
+              minimum: 15
+            default: {}
+            description: >-
+              Minutes without an update, per job type. Suggested starting values: CONVERTER_TASK
+              180, CHECK 180, PUBLISH 60, UNPUBLISH 60; choose a value for each worker extension's
+              job types to suit the job. Leave out job types that wait days for a
+              person and those with a reaper of their own. REAP_STALE_JOBS and JOB_FAILED_DEFAULT
+              are refused.
+          maxPerRun:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+      machineTokenFormats:
+        type: object
+        description: >-
+          Which token each machine flow mints (and, for inProcess, how in-process handlers are
+          authorized). Every flow defaults to legacy. Tokens of a new format are
+          accepted whenever api.machineTokens is set, whatever these say.
+        properties:
+          queue:
+            type: string
+            enum: [legacy, stamp]
+            default: legacy
+          cron:
+            type: string
+            enum: [legacy, scoped]
+            default: legacy
+          inProcess:
+            type: string
+            enum: [legacy, recheck]
+            default: legacy
+            description: >-
+              recheck: in-process handlers run with no handshake flag and PUBLISH/UNPUBLISH
+              re-check the invoking user's scopes at run time
+          jobs:
+            type: object
+            additionalProperties:
+              type: string
+              enum: [legacy, scoped]
+            default: {}
+      platformIdentity:
+        type: object
+        description: >-
+          Cloud Run workers exchange a Google-signed identity token for their job token
+          (POST /v1/jobs/:jobId/token/exchange), so a job can be dispatched with no
+          bearer in its Pub/Sub attributes. Off (the route answers 404 and every dispatch is
+          bearer) unless audiences and workers are both non-empty. The exchange mints exactly the
+          grants written to the job at dispatch, or fewer.
+        properties:
+          audiences:
+            type: array
+            items:
+              type: string
+            default: []
+            description: >-
+              Exact aud values accepted: the SCMS v1 base a worker derives from its job URL (the
+              origin of api.tasksCallbackUrl or api.url, plus /v1), e.g. https://scms.example.org/v1.
+          issuers:
+            type: array
+            items:
+              type: string
+            default: [https://accounts.google.com, accounts.google.com]
+          jwksUri:
+            type: string
+            default: https://www.googleapis.com/oauth2/v3/certs
+            description: Google's identity token keys; must be https.
+          testJwks:
+            type: object
+            description: >-
+              Tests and local runs only: an inline JWK Set of RSA public keys trusted instead of
+              jwksUri. The build refuses it outside test, ci-test and development, and the SCMS
+              refuses it under NODE_ENV=production.
+          workers:
+            type: array
+            default: []
+            items:
+              type: object
+              required: [email, jobTypes]
+              properties:
+                email:
+                  type: string
+                  description: Service account email; must end in .gserviceaccount.com.
+                sub:
+                  type: string
+                  description: >-
+                    Service account unique id. Set it: a deleted account's email can be reused by a
+                    new account, which gets a new id.
+                jobTypes:
+                  type: array
+                  items:
+                    type: string
+                  minItems: 1
+                  description: Job types this worker may exchange for (each must have a token profile).
+          dispatch:
+            type: object
+            additionalProperties:
+              type: string
+              enum: [bearer, both, exchange]
+            default: {}
+            description: >-
+              Per job type. bearer (the default): the handshake attribute only. both:
+              the handshake and tokenExchange; the worker tries the exchange first and falls back
+              to the handshake. exchange: tokenExchange only. both and exchange need the type's
+              api.machineTokenFormats.jobs entry to be scoped and a workers rule listing it, or
+              they read bearer. In both and exchange each dispatch also publishes
+              tokenExchangeNonce, which the exchange asks for (only its SHA-256 is stored), and
+              the type's workers must have their SCMS origins configured (scms-tasks scmsOrigins
+              or SCMS_ALLOWED_ORIGINS) or they refuse the message. A job is exchanged for only
+              while its type still reads both or exchange: setting it back to bearer stops the
+              exchange for jobs already dispatched.
+      notifyCapabilities:
+        type: string
+        enum: [off, log, enforce]
+        default: off
+        description: >-
+          Notify capabilities on check run hooks (Proofig, text integrity). off: notify URLs carry no
+          capability and the hooks check none. log: each new run's notify URL
+          carries a random capability (stored hashed); a notify without the right one is accepted
+          and logged (run id and path, never the capability). enforce: as log, but such a notify
+          gets 401.
+      notifyCapabilitySecret:
+        type: string
+        secret: true
+        description: >-
+          Optional. When set, a check run's notify capability is HMAC-SHA256 of the run id with this
+          secret, so a job retry rebuilds the URL it sent before. Unset: a random capability,
+          minted once per run. A signing secret: its own value, at least 32 characters.
       userTokenAudience:
         type: string
       sessionTokenAudience:
@@ -732,6 +1146,37 @@ properties:
             type: string
             secret: true
             description: API key sent as Authorization Bearer when SCMS calls checks-relay /api/v1/services/*
+          relayNotifySignatures:
+            type: string
+            enum: [off, log, enforce]
+            default: off
+            description: >-
+              Standard Webhooks signatures on the notifies checks-relay forwards. off: not
+              checked. log: checked and one line logged per notify (outcome and run
+              id, never the signature). enforce: a notify without a valid, fresh signature gets 401.
+          relayNotifySigningSecret:
+            type: string
+            secret: true
+            description: >-
+              Secret checks-relay signs forwarded notifies with (the relay's notifySigningSecret). A
+              value starting with whsec_ is a base64 key; any other value is used as its UTF-8 bytes.
+              A key shorter than 32 bytes is no secret (every notify reads no_secret).
+          relayNotifyRunBinding:
+            type: string
+            enum: [off, log, enforce]
+            default: off
+            description: >-
+              Whether a relay notify's webhook-id names the run in its URL (the relay sends
+              msg_<random>.<run id>, and the signature covers it). off: not checked. log: checked and
+              one line logged per notify (outcome and run id). enforce: a notify whose webhook-id does
+              not name the run gets 401; a relay that sends a random id with no run id is refused
+              too, so turn it on with relayNotifySignatures enforce, once the relay sends run ids.
+          relayNotifySigningSecretPrevious:
+            type: string
+            secret: true
+            description: >-
+              The relay's previous signing secret, kept while the secret is rotated: a
+              notify signed with it is accepted too. Remove it once the relay signs with the new one.
       extensions:
         type: object
         description: Per-extension configuration; unknown extension keys are allowed for forward compatibility
@@ -739,6 +1184,19 @@ properties:
         properties:
           sites:
             $ref: './ee/sites/extension.schema.yml'
+      emailVerification:
+        type: object
+        description: >-
+          Confirming email addresses with a code: adding and confirming them in My Account. A
+          verified address is an email linked account that isn't pending. To verify during signup,
+          add a `verify-email` step to `signup.steps`.
+        properties:
+          enabled:
+            type: boolean
+            default: false
+            description: >-
+              Turn on confirming email addresses. Off, My Account lists the addresses with no way
+              to add or confirm one.
       signin:
         type: object
         description: Configuration for sign-in page behavior
@@ -809,7 +1267,7 @@ properties:
               properties:
                 type:
                   type: string
-                  enum: ['link-providers', 'data-collection', 'agreement']
+                  enum: ['link-providers', 'data-collection', 'agreement', 'verify-email']
                   description: Type of signup step
                 title:
                   type: string

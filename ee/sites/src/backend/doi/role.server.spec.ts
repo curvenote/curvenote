@@ -16,8 +16,8 @@ vi.mock('@curvenote/scms-db', () => ({
   ActivityType: { SITE_DOI_CONFIG_UPDATED: 'SITE_DOI_CONFIG_UPDATED' },
 }));
 
-const admin = { userId: 'admin-1', isSystemAdmin: true };
-const siteAdmin = { userId: 'user-1', isSystemAdmin: false };
+const admin = { userId: 'admin-1', canManageDoiRoles: true };
+const siteAdmin = { userId: 'user-1', canManageDoiRoles: false };
 const uniqueViolation = Object.assign(new Error('unique'), { code: 'P2002' });
 const ownerOk = { status: 200, body: okPrefixBody('EMS (renamed)') };
 const roleOk = { status: 200, body: roleOkBody };

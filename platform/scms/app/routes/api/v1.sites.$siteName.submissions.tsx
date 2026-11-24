@@ -142,7 +142,8 @@ export async function action(args: Route.ActionArgs) {
   }
 
   // The caller must be able to submit the work: Owners and Contributors can, Viewers cannot.
-  // System admins and handshake calls (service account) pass via the system.admin scope.
+  // System admins and handshake calls (service account) pass through the scope helper's admin
+  // bypass in bypass mode; in scopes mode, through work grants.
   if (!ctx.user) throw error401();
   const work = await findWorkByVersion(work_version_id);
   if (!work) throw error404('Work version not found');
@@ -166,6 +167,8 @@ export async function action(args: Route.ActionArgs) {
     );
     return Response.json(dto, { status: 201 });
   } catch (error: any) {
+    // A refusal keeps its status: a job_id the caller may not link is 403
+    if (error instanceof Response) throw error;
     console.error('422', error.message);
     throw httpError(422, `Could not create a new submission - ${error.message}`);
   }

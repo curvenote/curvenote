@@ -16,7 +16,7 @@ For how jobs work, including dependent jobs and how to add a job type, see [`doc
 
 A message that fails its handler past `MAX_JOB_QUEUE_DELIVERY_ATTEMPTS` is **dead-lettered**: archived to `pgmq.a_job` and the job marked `FAILED`, so a poison message never blocks the queue.
 
-If a backlog gets stuck (e.g. the dev server was down when wakes fired), the **Queues** tab (`/app/system/jobs?tab=queues`) has a **Drain now** button that processes up to 10 messages in-process without relying on the `pg_net` wake.
+If a backlog gets stuck (e.g. the dev server was down when wakes fired), **Jobs › Queues** (`/app/system/jobs?tab=queues`) has a **Drain now** button that processes up to 10 messages in-process without relying on the `pg_net` wake.
 
 **Queue drain auth:** `api.queueConsumerSecret` in app-config (e.g. `.app-config.secrets.development.yml` locally, staging/prod secrets YAML on deployed envs) secures **`POST /v1/jobs/push-to-drain`**. Job execution still uses the **handshake JWT** inside the queue message.
 

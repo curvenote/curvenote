@@ -101,6 +101,20 @@ export type SubmissionEditorCollectionRow = {
   }[];
 };
 
+/**
+ * Whether the submission is on the site. Every action of this page takes the submission id from
+ * the URL, so it can name another site's submission: that is not found (404), as for the site's
+ * other actions.
+ */
+export async function dbSubmissionIsOnSite(siteId: string, submissionId: string): Promise<boolean> {
+  const prisma = await getPrismaClient();
+  const submission = await prisma.submission.findFirst({
+    where: { id: submissionId, site_id: siteId },
+    select: { id: true },
+  });
+  return !!submission;
+}
+
 export async function dbListSiteKinds(siteId: string) {
   const prisma = await getPrismaClient();
   return dbGetSiteKinds(prisma, siteId);
@@ -294,13 +308,18 @@ export async function dbShouldPollSubmissionVersions(
   });
 }
 
+/** The site's magic links for one of its submissions: made on this site, naming this submission. */
 export async function dbListMagicLinksForSubmission(
+  siteName: string,
   submissionId: string,
 ): Promise<MagicLinkWithAccessCount[]> {
   const prisma = await getPrismaClient();
   const links = await prisma.magicLink.findMany({
     where: {
-      data: { path: ['submissionId'], equals: submissionId },
+      AND: [
+        { data: { path: ['submissionId'], equals: submissionId } },
+        { data: { path: ['siteName'], equals: siteName } },
+      ],
     },
     orderBy: { date_created: 'desc' },
     select: {

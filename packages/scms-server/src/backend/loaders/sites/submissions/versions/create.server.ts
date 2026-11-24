@@ -13,6 +13,7 @@ import { uuidv7 as uuid } from 'uuidv7';
 import type { SiteContext } from '../../../../context.site.server.js';
 import { dbGetWorkflowForSubmission } from '../../../../../workflow/utils.server.js';
 import { SlackEventType } from '../../../../services/slack.server.js';
+import { assertCanLinkJobToSubmissionVersion } from '../../../jobs/access.server.js';
 
 /**
  * Adds a new submission to the database, also making the same entry in the submission history.
@@ -35,6 +36,8 @@ export async function dbCreateNewSubmissionVersionOnExistingSubmission(
 ) {
   if (!ctx.user) throw error401();
   const user = ctx.user;
+  // The job id comes from the request: link only a CLI job the caller started (403 otherwise)
+  if (jobId) await assertCanLinkJobToSubmissionVersion(ctx, jobId);
 
   const date_created = formatDate();
   const prisma = await getPrismaClient();

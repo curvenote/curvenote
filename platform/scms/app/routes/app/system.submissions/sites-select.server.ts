@@ -1,4 +1,9 @@
-import { getPrismaClient, hasSiteScope, type Context } from '@curvenote/scms-server';
+import {
+  getPrismaClient,
+  hasSiteScope,
+  userHasGlobalScope,
+  type Context,
+} from '@curvenote/scms-server';
 import type { SiteRole } from '@curvenote/scms-db';
 import { scopes } from '@curvenote/scms-core';
 
@@ -15,7 +20,8 @@ export async function dbListSitesForSelect(ctx: Context): Promise<SiteSelectOpti
 
   const prisma = await getPrismaClient();
 
-  if ((ctx.user.system_scopes ?? []).includes(scopes.system.admin)) {
+  // site:list on every site (in bypass mode the holder of the system admin scope)
+  if (userHasGlobalScope(ctx.user, [scopes.site.list], 'site')) {
     return prisma.site.findMany({
       select: { id: true, name: true },
       orderBy: { name: 'asc' },

@@ -15,7 +15,13 @@ import { SiteContextWithUser } from './context.site.server.js';
 import { dbGetSite, dbGetUserSiteRoles, type DBO as SiteDBO } from './loaders/sites/get.server.js';
 import { dbGetSubmission, formatSubmissionDTO } from './loaders/sites/submissions/get.server.js';
 import { formatSubmissionVersionDTO } from './loaders/sites/submissions/versions/get.server.js';
-import type { AllTrackEvent, ClientExtension, EventOptions } from '@curvenote/scms-core';
+import type {
+  AllTrackEvent,
+  ClientExtension,
+  EventOptions,
+  JobRegistration,
+} from '@curvenote/scms-core';
+import { requireJobGrant } from './jobTokenContext.server.js';
 
 type SubmissionAndVersionsDBO = Exclude<Awaited<ReturnType<typeof dbGetSubmission>>, null>;
 
@@ -202,6 +208,29 @@ export async function withAppSubmissionContext<T extends LoaderFunctionArgs | Ac
 }
 
 /**
+ * The site, the submission in that site and its work, for a context whose credential is a job's
+ * (a legacy handshake or a job token): 404 when any is missing or the submission is another
+ * site's, so a token cannot build a context across sites.
+ */
+async function workerSubmissionContext(
+  ctx: Context,
+  siteName: string,
+  submissionId: string,
+): Promise<SubmissionContext> {
+  const site = await dbGetSite(siteName);
+  const submission = await dbGetSubmission({ id: submissionId });
+  if (!site || !site.metadata || !submission) throw error404();
+  // URL site must own the submission — prevents cross-site context via handshake
+  if (submission.site_id !== site.id) throw error404();
+
+  const workId = submission.work_id ?? submission.versions[0]?.work_version?.work_id;
+  const work = await dbGetWork(workId);
+  if (!work) throw error404();
+
+  return new SubmissionContext(ctx, site, work, submission);
+}
+
+/**
  * Context wrapper for /v1/sites/{siteName}/submissions endpoints in the api
  *
  * Validates the user is defined and has correctly scoped access to the submission, either
@@ -209,32 +238,41 @@ export async function withAppSubmissionContext<T extends LoaderFunctionArgs | Ac
  *
  * When `allowHandshake` is true, a valid job handshake token may act without site scopes
  * (same pattern as `withAPISiteContext`) so workers can call status callbacks.
+ *
+ * With the job token opt-in, a scoped job token builds the same context, with no user,
+ * when it holds `jobScope` on the submission the URL names. The grant is decided before the site
+ * or the submission is looked up (a bare 403, the same whether the submission exists); a route
+ * that names no `jobScope` gives a job token nothing. `extensionJobs` lets an extension's job
+ * types verify (their token profiles).
  */
 export async function withAPISubmissionContext<T extends LoaderFunctionArgs | ActionFunctionArgs>(
   args: T,
   scopes: string[],
-  opts?: { allowHandshake?: boolean },
+  opts?: {
+    allowHandshake?: boolean;
+    allowJobToken?: boolean;
+    jobScope?: string;
+    extensionJobs?: JobRegistration[];
+  },
 ): Promise<SubmissionContext> {
-  // Only resolve context here when the handshake shortcut is possible — otherwise
+  // Only resolve context here when a job's shortcut is possible — otherwise
   // withAppSubmissionContext would call withContext a second time (JWT + DB + provision).
-  if (opts?.allowHandshake) {
-    const ctx = await withContext(args);
-    if (ctx.authorized.handshake) {
+  if (opts?.allowHandshake || opts?.allowJobToken) {
+    const ctx = await withContext(args, {
+      allowJobHandshake: !!opts.allowHandshake,
+      allowJobToken: !!opts.allowJobToken,
+      extensionJobs: opts.extensionJobs,
+    });
+    if (ctx.authorized.job || ctx.authorized.handshake) {
       const { siteName, submissionId } = args.params;
       if (!siteName) throw httpError(400, 'Missing site name');
       if (!submissionId) throw httpError(400, 'Missing submission ID');
-
-      const site = await dbGetSite(siteName);
-      const submission = await dbGetSubmission({ id: submissionId });
-      if (!site || !site.metadata || !submission) throw error404();
-      // URL site must own the submission — prevents cross-site context via handshake
-      if (submission.site_id !== site.id) throw error404();
-
-      const workId = submission.work_id ?? submission.versions[0]?.work_version?.work_id;
-      const work = await dbGetWork(workId);
-      if (!work) throw error404();
-
-      return new SubmissionContext(ctx, site, work, submission);
+      if (ctx.authorized.job) {
+        // The token's grant decides before anything is looked up
+        if (!opts.jobScope) throw error403();
+        requireJobGrant(ctx, opts.jobScope, { kind: 'submission', id: submissionId });
+      }
+      return workerSubmissionContext(ctx, siteName, submissionId);
     }
   }
 

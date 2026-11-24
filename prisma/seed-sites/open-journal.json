@@ -1,0 +1,39 @@
+{
+  "url": "https://open-journal.curve.space",
+  "private": false,
+  "site": {
+    "id": "01a1ea39-d325-79fe-bcdd-39564d152e3e",
+    "name": "open-journal",
+    "title": "Open Journal",
+    "description": "A public journal that accepts submissions from any signed-in user",
+    "restricted": false,
+    "submission_cdn": "https://prv.curvenote.example/",
+    "kinds": [
+      {
+        "id": "01a1ea39-d352-7112-8d6e-1eb2d803605a",
+        "name": "Original",
+        "content": {
+          "title": "Original Research",
+          "description": "Original research articles"
+        },
+        "default": true,
+        "checks": []
+      }
+    ],
+    "collections": [
+      {
+        "id": "01a1ea39-d368-72b3-9f47-6601d2cb1095",
+        "name": "articles",
+        "slug": "",
+        "workflow": "SIMPLE",
+        "content": {
+          "title": "Articles",
+          "description": "Research articles"
+        },
+        "open": true,
+        "default": true
+      }
+    ]
+  },
+  "works": []
+}

@@ -189,3 +189,57 @@ describe('handleCreateCronJob', () => {
     expect(dbCreateCronJob).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * The create action checks the row against the registered cron endpoints. Under
+ * `cron: scoped` an unregistered target_scope is a 400 in the route action shape and nothing is
+ * saved; under `legacy` it is saved with one warning, as today.
+ */
+describe('handleCreateCronJob and the registered cron endpoints', () => {
+  const REGISTERED = new Set<string>(Object.values(CronEndpointScopes));
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+  function withCron(cron: 'legacy' | 'scoped') {
+    vi.mocked(getConfig).mockResolvedValue({
+      api: { url: API_URL, machineTokenFormats: { cron } },
+    } as unknown as Awaited<ReturnType<typeof getConfig>>);
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(dbCreateCronJob).mockResolvedValue({} as Awaited<ReturnType<typeof dbCreateCronJob>>);
+  });
+
+  it('an unregistered target_scope is refused under scoped and saved with a warning under legacy', async () => {
+    withCron('scoped');
+    const form = () =>
+      createFormData({
+        target_path: '/v1/custom-endpoint',
+        target_scope: 'POST:/v1/custom-endpoint',
+      });
+    const refused = await handleCreateCronJob(ctx, form(), { cronEndpoints: REGISTERED });
+    expect(refused).toMatchObject({
+      data: {
+        error: { type: 'general', message: 'target_scope is not a registered cron endpoint' },
+      },
+      init: { status: 400 },
+    });
+    expect(dbCreateCronJob).not.toHaveBeenCalled();
+
+    withCron('legacy');
+    const saved = await handleCreateCronJob(ctx, form(), { cronEndpoints: REGISTERED });
+    expect(saved).toEqual({ success: true, message: 'Cron job created successfully' });
+    expect(dbCreateCronJob).toHaveBeenCalledOnce();
+    expect(warn).toHaveBeenCalledWith(
+      '[cron] unregistered target_scope',
+      expect.objectContaining({ target_scope: 'POST:/v1/custom-endpoint' }),
+    );
+  });
+
+  it('a registered target_scope is saved under scoped', async () => {
+    withCron('scoped');
+    const result = await handleCreateCronJob(ctx, createFormData(), { cronEndpoints: REGISTERED });
+    expect(result).toEqual({ success: true, message: 'Cron job created successfully' });
+    expect(dbCreateCronJob).toHaveBeenCalledOnce();
+  });
+});

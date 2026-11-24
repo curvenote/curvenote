@@ -25,7 +25,11 @@ type WorkVersionCdnContents = {
   contains?: string[] | null;
 };
 
-export function hasMystCdnPackage<T extends WorkVersionCdnContents>(
+/**
+ * Whether a work version contains MyST: a Curvenote web package, stored on the CDN at
+ * `cdn` + `cdn_key`. A legacy upload without `contains` is MyST.
+ */
+export function workContainsMyst<T extends WorkVersionCdnContents>(
   version: T,
 ): version is T & { cdn: string; cdn_key: string } {
   return (

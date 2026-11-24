@@ -1,5 +1,6 @@
 export * from './ClientOnly.js';
 export * from './CreateWorkDropdown.js';
+export * from './ComputeHubHealth.js';
 export * from './EmptyMessage.js';
 export * from './FrameHeader.js';
 export * from './GlobalErrorBoundary.js';
@@ -20,6 +21,7 @@ export * from './SubmissionVersionSiteChip.js';
 export * from './SystemAdminBadge.js';
 export * from './ThemeSwitcher.js';
 export * from './UserCard.js';
+export * from './VersionMenu.js';
 export * from './authors/index.js';
 export * from './doc-preview/index.js';
 export * from './layout/index.js';

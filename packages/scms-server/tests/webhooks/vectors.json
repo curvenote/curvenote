@@ -1,0 +1,37 @@
+{
+  "description": "Standard Webhooks signatures. The relay (platform/relay/tests/notify-signing.test.ts) and the SCMS (tests/webhooks/standardWebhook.test.ts) must both produce `signature` from secret, id, timestamp and body. A secret starting with whsec_ is a base64 key; any other secret is used as its UTF-8 bytes.",
+  "vectors": [
+    {
+      "name": "relay envelope, plain secret",
+      "secret": "test-relay-notify-signing-secret-for-local-tests-only",
+      "id": "msg_2KWPBgLlAfxdpx2AI54pPJ85f4W",
+      "timestamp": 1763126400,
+      "body": "{\"event\":\"UPLOAD_COMPLETE\",\"check_id\":\"ext-1\",\"client_id\":\"run-1\",\"service_name\":\"checker\",\"occurred_at\":\"2025-11-14T13:20:00.000Z\",\"payload\":{\"upload_status\":\"COMPLETE\"}}",
+      "signature": "v1,QHEoHSXHa5GWFVq6pqok5oFB0TPHpkEwzX2N1KY8E/I="
+    },
+    {
+      "name": "empty body",
+      "secret": "test-relay-notify-signing-secret-for-local-tests-only",
+      "id": "msg_empty",
+      "timestamp": 1763126401,
+      "body": "",
+      "signature": "v1,pHUtTl7vxtNz3zrLoukLXAnExnXfQxO7yKlJHQTwhOE="
+    },
+    {
+      "name": "unicode body",
+      "secret": "another-secret",
+      "id": "msg_unicode",
+      "timestamp": 1763126402,
+      "body": "{\"title\":\"Résumé — 研究 ✓\"}",
+      "signature": "v1,Jd0bY256K9yJ4trifwXVCoj6UIpaShzFJU/3dGBz8mY="
+    },
+    {
+      "name": "Standard Webhooks whsec_ secret (base64 key)",
+      "secret": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+      "id": "msg_p5jXN8AQM9LWM0D4loKWxJek",
+      "timestamp": 1614265330,
+      "body": "{\"test\": 2432232314}",
+      "signature": "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="
+    }
+  ]
+}

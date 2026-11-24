@@ -71,6 +71,31 @@ cases:
     method: POST
     body: {}
     status: 405
+  - title: POST /app/sites/:siteName/submissions/:submissionId/?index (the detail's action)
+    url: /app/sites/science/submissions/does-not-exist?index
+    method: POST
+    form:
+      formAction: slug-add
+    status: 404
+  - title: POST /app/sites (the sites list's action, check-site-name)
+    url: /app/sites
+    method: POST
+    form:
+      intent: check-site-name
+      name: no-such-site-x
+    status: 200
+  - title: POST /app/sites/:siteName/domains with an unknown intent
+    url: /app/sites/science/domains
+    method: POST
+    form:
+      intent: not-an-intent
+    status: 400
+  - title: POST /app/sites/:siteName/website with an unknown intent
+    url: /app/sites/science/website
+    method: POST
+    form:
+      intent: not-an-intent
+    status: 200
   - title: GET /app/sites/:siteName/submissions/:submissionId/versions
     url: /app/sites/science/submissions/does-not-exist/versions
     status: 404
@@ -80,3 +105,176 @@ cases:
   - title: GET /app/sites/:siteName/analytics
     url: /app/sites/science/analytics
     status: 200
+
+  - title: 'Intents and query params'
+    cases:
+      - title: Sites refuses create-site with a too-short name
+        url: /app/sites
+        method: POST
+        fetcher: true
+        form:
+          intent: create-site
+          name: ab
+          title: E2E sweep site
+          hostname: e2e-sweep-site.example.com
+        status: 400
+      - title: DOI page reads the submission it was opened from
+        url: /app/sites/science/doi?submission=00000000-0000-4000-8000-000000000000
+        status: 200
+      # REVIEW: a deployment without DOI configured answers 500 rather than a 4xx that says so.
+      - title: DOI answers an empty journal search without calling Crossref
+        url: /app/sites/science/doi
+        method: POST
+        fetcher: true
+        form:
+          intent: search-journal
+          query: ''
+        status: 500
+      - title: Forms refuses create-form with an invalid name
+        url: /app/sites/science/forms
+        method: POST
+        fetcher: true
+        form:
+          intent: create-form
+          name: Bad Name!
+          title: E2E bad
+        status: 400
+      - title: Forms creates the e2e-sweep-form
+        url: /app/sites/science/forms
+        method: POST
+        fetcher: true
+        form:
+          intent: create-form
+          name: e2e-sweep-form
+          title: E2E sweep form
+        status: 200
+      - title: Forms refuses delete-form with a form id that is not a uuid
+        url: /app/sites/science/forms
+        method: POST
+        fetcher: true
+        form:
+          intent: delete-form
+          formId: e2e-missing
+        status: 400
+      - title: Form refuses update-form-title with no value
+        url: /app/sites/science/forms/e2e-sweep-form
+        method: POST
+        fetcher: true
+        form:
+          intent: update-form-title
+        status: 400
+      - title: Form refuses update-form-description with no value
+        url: /app/sites/science/forms/e2e-sweep-form
+        method: POST
+        fetcher: true
+        form:
+          intent: update-form-description
+        status: 400
+      - title: Form refuses update-form-name with an invalid name
+        url: /app/sites/science/forms/e2e-sweep-form
+        method: POST
+        fetcher: true
+        form:
+          intent: update-form-name
+          value: Bad Name!
+        status: 400
+      - title: Form refuses update-form-kind with no kind
+        url: /app/sites/science/forms/e2e-sweep-form
+        method: POST
+        fetcher: true
+        form:
+          intent: update-form-kind
+        status: 400
+      - title: Form refuses update-form-collection with no collection
+        url: /app/sites/science/forms/e2e-sweep-form
+        method: POST
+        fetcher: true
+        form:
+          intent: update-form-collection
+          value: 'true'
+        status: 400
+      - title: Public form page reads the link-error and expand params
+        url: /forms/science/e2e-sweep-form/authors?error=true&message=e2e&provider=orcid&expandAuthor=0&expandAffiliation=0
+        status: 200
+      - title: Public form success page ignores a work the user does not own
+        url: /forms/science/e2e-sweep-form/success?workId=9235b6bf-ccea-4a3d-9bd0-ef27730eb20a
+        status: 200
+      - title: Public form (e2e-sweep-form) refuses fetch-orcid with a malformed ORCID
+        url: /forms/science/e2e-sweep-form
+        method: POST
+        fetcher: true
+        form:
+          intent: fetch-orcid
+          orcid: not-an-orcid
+        status: 400
+      - title: Public form (e2e-sweep-form) answers an empty ORCID search without calling ORCID
+        url: /forms/science/e2e-sweep-form
+        method: POST
+        fetcher: true
+        form:
+          intent: search-orcid
+          q: ''
+        status: 200
+      - title: Public form (e2e-sweep-form) refuses search-orcid-by-id with a malformed ORCID
+        url: /forms/science/e2e-sweep-form
+        method: POST
+        fetcher: true
+        form:
+          intent: search-orcid-by-id
+          orcid: not-an-orcid
+        status: 400
+      - title: Public form (e2e-sweep-form) answers an empty ROR search without calling ROR
+        url: /forms/science/e2e-sweep-form
+        method: POST
+        fetcher: true
+        form:
+          intent: search-ror
+          q: ''
+        status: 200
+      - title: Public form (e2e-sweep-form) refuses save-fields with no payload
+        url: /forms/science/e2e-sweep-form
+        method: POST
+        fetcher: true
+        form:
+          intent: save-fields
+        status: 400
+      - title: Public form (e2e-sweep-form) refuses submit with no draft
+        url: /forms/science/e2e-sweep-form
+        method: POST
+        fetcher: true
+        form:
+          intent: submit
+        status: 400
+      - title: Public form (e2e-sweep-form) starts ORCID linking for the signed-in user
+        url: /forms/science/e2e-sweep-form
+        method: POST
+        fetcher: true
+        form:
+          intent: link-orcid
+        status: 200
+      - title: Form answers 404 to delete-form of a form that does not exist
+        url: /app/sites/science/forms/e2e-missing
+        method: POST
+        fetcher: true
+        form:
+          intent: delete-form
+        status: 404
+      - title: Form deletes the e2e-sweep-form and goes back to the list
+        url: /app/sites/science/forms/e2e-sweep-form
+        method: POST
+        fetcher: true
+        form:
+          intent: delete-form
+        status: 302
+        location: /app/sites/science/forms
+      - title: Crossref callback answers 200 to a GET with no external id
+        url: /crossref/callback
+        status: 200
+      # REVIEW: the Crossref callback answers 200 for an external id it does not know.
+      - title: Crossref callback answers 200 to a POST with an unknown external id
+        headers:
+          CROSSREF-EXTERNAL-ID: e2e-missing
+        url: /crossref/callback
+        method: POST
+        fetcher: true
+        status: 200

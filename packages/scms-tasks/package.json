@@ -1,6 +1,6 @@
 {
   "name": "@curvenote/scms-tasks",
-  "version": "0.36.0",
+  "version": "0.37.0",
   "description": "SCMS tasks library: job client and helpers for cloud runners",
   "type": "module",
   "engines": {
@@ -36,7 +36,7 @@
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
-    "@curvenote/common": "^0.13.0"
+    "@curvenote/common": "^0.13.1"
   },
   "peerDependencies": {
     "express": ">=4"

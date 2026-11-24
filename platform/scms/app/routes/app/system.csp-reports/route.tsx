@@ -1,8 +1,14 @@
 import type { Route } from './+types/route';
 import { Form, useActionData } from 'react-router';
 import { useEffect } from 'react';
-import { withAppAdminContext, withValidFormData } from '@curvenote/scms-server';
-import { PageFrame, getBrandingFromMetaMatches, joinPageTitle, ui } from '@curvenote/scms-core';
+import { requireScopes, withAppSystemContext, withValidFormData } from '@curvenote/scms-server';
+import {
+  PageFrame,
+  getBrandingFromMetaMatches,
+  joinPageTitle,
+  system,
+  ui,
+} from '@curvenote/scms-core';
 import { Trash2, ShieldAlert } from 'lucide-react';
 import { z } from 'zod';
 import { zfd } from 'zod-form-data';
@@ -25,7 +31,7 @@ export const meta: Route.MetaFunction = ({ matches }) => {
 };
 
 export async function loader(args: Route.LoaderArgs) {
-  await withAppAdminContext(args, { redirectTo: '/app' });
+  await withAppSystemContext(args, [system.cspReports.read], { redirectTo: '/app' });
   const [reports, total] = await Promise.all([
     dbGetCspViolationReports(),
     dbCountCspViolationReports(),
@@ -34,8 +40,13 @@ export async function loader(args: Route.LoaderArgs) {
 }
 
 export async function action(args: Route.ActionArgs) {
-  await withAppAdminContext(args);
+  const ctx = await withAppSystemContext(args, []);
   const formData = await args.request.formData();
+  // Each intent's own scope, before the form is validated; an unknown one keeps its 400
+  const intent = String(formData.get('intent'));
+  if (intent === 'delete-one' || intent === 'clear-all') {
+    requireScopes(ctx.user, [system.cspReports.manage]);
+  }
   return withValidFormData(FormSchema, formData, async (payload) => {
     switch (payload.intent) {
       case 'delete-one': {

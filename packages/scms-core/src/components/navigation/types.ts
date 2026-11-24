@@ -27,6 +27,13 @@ export type MenuContents = {
     label: string;
     url: string;
     end?: boolean;
+    /** Active or not, when the address alone can't tell (a view in the query, say). */
+    active?: boolean;
     subMenus?: MenuSubItem[];
+    /**
+     * Scopes the user needs, all of them, to see this item. Only an extension's
+     * navigation reads it, through `registerExtensionNavigation`'s `canSee`.
+     */
+    scopes?: string[];
   }[];
 }[];

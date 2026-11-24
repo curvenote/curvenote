@@ -1,7 +1,7 @@
 {
   "name": "@curvenote/scms-server",
   "private": true,
-  "version": "0.36.0",
+  "version": "0.37.0",
   "description": "Server-side library for Curvenote SCMS applications",
   "author": "Rowan Cockett <rowan@curvenote.com>",
   "homepage": "https://github.com/curvenote/curvenote",
@@ -13,6 +13,11 @@
     ".": {
       "node": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "node": "./dist/testing/index.js",
+      "default": "./dist/testing/index.js"
     }
   },
   "types": "./dist/index.d.ts",
@@ -56,13 +61,13 @@
     "@aws-sdk/client-s3": "^3.1012.0",
     "@aws-sdk/s3-request-presigner": "^3.1012.0",
     "@azure/storage-blob": "^12.31.0",
-    "@curvenote/cdn": "^0.13.0",
-    "@curvenote/check-definitions": "^0.19.1",
-    "@curvenote/common": "^0.13.0",
+    "@curvenote/cdn": "^0.13.1",
+    "@curvenote/check-definitions": "^0.19.2",
+    "@curvenote/common": "^0.13.1",
     "@curvenote/remix-auth-google": "^3.0.0",
     "@curvenote/remix-auth-okta": "^3.0.0",
-    "@curvenote/scms-core": "0.36.0",
-    "@curvenote/scms-db": "0.36.0",
+    "@curvenote/scms-core": "0.37.0",
+    "@curvenote/scms-db": "0.37.0",
     "@google-cloud/pubsub": "^5.2.0",
     "@google-cloud/storage": "^7.17.3",
     "@react-email/components": "0.5.7",

@@ -9,6 +9,15 @@ import { intentFromBody, logRouteRequest } from '../route-coverage/route-log';
  */
 export const test = base.extend({
   context: async ({ context, baseURL }, use) => {
+    // The dev server's DevBar floats over the bottom of every page, where it can cover the
+    // button a test clicks: hide it as its Hide button does.
+    await context.addInitScript(() => {
+      try {
+        window.localStorage.setItem('scms-dev-bar:hidden', '1');
+      } catch {
+        // No storage: the bar shows, as it would anyway.
+      }
+    });
     context.on('request', (request) => {
       if (!baseURL || !request.url().startsWith(baseURL)) return;
       if (!['document', 'fetch', 'xhr'].includes(request.resourceType())) return;

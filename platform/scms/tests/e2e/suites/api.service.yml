@@ -1,0 +1,68 @@
+# Tests for the signed-in-only API routes as a SERVICE user (a site service account)
+# SERVICE holds every scope a USER is given for a route it could reach, so asking
+# for scopes doesn't change its answers.
+title: API Routes (Service User)
+system_role: SERVICE
+headers:
+  Authorization: Bearer ${TOKEN}
+  Content-Type: application/json
+cases:
+  - title: Signed-in API Routes Ask For Scopes - Service User
+    cases:
+      - title: My works endpoint returns the service user's works
+        url: /v1/my/works
+        status: 200
+        response:
+          items: array
+          links: object
+
+      - title: Work key returns false for non-existent key
+        url: /v1/works/key/does-not-exist
+        status: 200
+        response:
+          exists: boolean
+          exact:
+            exists: false
+
+      - title: Work create from a title alone succeeds for a service user
+        url: /v1/works
+        method: POST
+        status: 201
+        body:
+          title: A work from the persona sweep
+
+      - title: Work create with an empty body is a bad request
+        url: /v1/works
+        method: POST
+        status: 400
+        body: {}
+
+      - title: Work by ID returns 404 for non-existent work
+        url: /v1/works/does-not-exist
+        status: 404
+
+      - title: Upload stage endpoint returns 400 for invalid request
+        url: /v1/uploads/stage
+        method: POST
+        status: 400
+        body: {}
+
+      - title: Upload commit endpoint returns 400 for invalid request
+        url: /v1/uploads/commit
+        method: POST
+        status: 400
+        body: {}
+
+      - title: Router create with an empty body is a bad request
+        url: /v1/routers
+        method: POST
+        status: 400
+        body: {}
+
+      - title: Job create of a CLI_CHECK job succeeds for a service user
+        url: /v1/jobs
+        method: POST
+        status: 201
+        body:
+          job_type: CLI_CHECK
+          payload: {}

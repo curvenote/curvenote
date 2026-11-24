@@ -24,6 +24,9 @@ model Job {
   results           Json?
   messages          String[]
   invoked_by_id     String?
+  token_version     Int                @default(1)
+  /// the job token's grants and token_version at dispatch, for a worker's exchange. Server-only: never in a DTO.
+  token_details     Json?
   activity_type     String?
   depends_on_job_id String?
   trigger_on        JobTriggerOn?

@@ -11,6 +11,13 @@
 #   6. Updates push endpoint + push auth on existing subscriptions (idempotent re-run after redeploy)
 #   7. Sets the subscription expiration policy to 'never' so it does not auto-delete
 #      after 31 days of inactivity (GCP Pub/Sub default).
+#   8. Retries a failed push with exponential backoff (MIN_RETRY_DELAY to MAX_RETRY_DELAY) instead
+#      of at once, and keeps an undelivered message for MESSAGE_RETENTION, not the 7-day default,
+#      so a conversion is never run days after it was asked for.
+#   9. Dead-letters a message after MAX_DELIVERY_ATTEMPTS failed pushes: creates DEAD_LETTER_TOPIC
+#      and a pull subscription on it (${DEAD_LETTER_TOPIC}Sub) to inspect them, and grants the
+#      Pub/Sub service agent publisher on that topic and subscriber on the push subscription,
+#      which dead-lettering needs.
 #
 # Idempotent: safe to re-run; uses existing topic and subscription if present.
 #
@@ -33,6 +40,11 @@
 # Optional (defaults shown):
 #   SERVICE_ACCOUNT_NAME   - Shared workspace SA (default: workspace-storage-checks)
 #   ACK_DEADLINE          - Subscription ack deadline in seconds (default: 600)
+#   MIN_RETRY_DELAY       - First retry after a failed push (default: 10s)
+#   MAX_RETRY_DELAY       - Longest gap between retries (default: 600s)
+#   MESSAGE_RETENTION     - How long an undelivered message is kept (default: 1d)
+#   MAX_DELIVERY_ATTEMPTS - Failed pushes before a message is dead-lettered, 5-100 (default: 10)
+#   DEAD_LETTER_TOPIC     - Topic for dead-lettered messages (default: ${TOPIC_NAME}DeadLetter)
 #
 # The script does NOT create the project, the Cloud Run service, or the service account.
 # Run from services/task-converter/pubsub/: ./pubsub.sh
@@ -59,6 +71,10 @@ TOPIC_NAME="${TOPIC_NAME:-}"
 SUBSCRIPTION_NAME="${SUBSCRIPTION_NAME:-}"
 SERVICE_ACCOUNT_NAME="${SERVICE_ACCOUNT_NAME:-workspace-storage-checks}"
 ACK_DEADLINE="${ACK_DEADLINE:-600}"
+MIN_RETRY_DELAY="${MIN_RETRY_DELAY:-10s}"
+MAX_RETRY_DELAY="${MAX_RETRY_DELAY:-600s}"
+MESSAGE_RETENTION="${MESSAGE_RETENTION:-1d}"
+MAX_DELIVERY_ATTEMPTS="${MAX_DELIVERY_ATTEMPTS:-10}"
 
 missing=()
 [[ -z "$PROJECT_ID" ]]     && missing+=(PROJECT_ID)
@@ -84,6 +100,8 @@ if [[ ${#missing[@]} -gt 0 ]]; then
   exit 1
 fi
 
+DEAD_LETTER_TOPIC="${DEAD_LETTER_TOPIC:-${TOPIC_NAME}DeadLetter}"
+DEAD_LETTER_SUBSCRIPTION="${DEAD_LETTER_TOPIC}Sub"
 SA_EMAIL="${SERVICE_ACCOUNT_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
 PUBSUB_SA_EMAIL="service-${PROJECT_NUMBER}@gcp-sa-pubsub.iam.gserviceaccount.com"
 
@@ -119,31 +137,75 @@ else
   gcloud pubsub topics create "${TOPIC_NAME}" --project "${PROJECT_ID}"
 fi
 
+if gcloud pubsub topics describe "${DEAD_LETTER_TOPIC}" --project "${PROJECT_ID}" &>/dev/null; then
+  echo "Using existing dead-letter topic: ${DEAD_LETTER_TOPIC}"
+else
+  echo "Creating dead-letter topic: ${DEAD_LETTER_TOPIC}"
+  gcloud pubsub topics create "${DEAD_LETTER_TOPIC}" --project "${PROJECT_ID}"
+fi
+
+# A topic with no subscription drops what it receives, so dead-lettered messages need one to be
+# kept. Pull only, read by a person; kept for the 7-day maximum.
+if gcloud pubsub subscriptions describe "${DEAD_LETTER_SUBSCRIPTION}" --project "${PROJECT_ID}" &>/dev/null; then
+  echo "Using existing dead-letter subscription: ${DEAD_LETTER_SUBSCRIPTION}"
+else
+  echo "Creating dead-letter subscription: ${DEAD_LETTER_SUBSCRIPTION}"
+  gcloud pubsub subscriptions create "${DEAD_LETTER_SUBSCRIPTION}" \
+    --topic "${DEAD_LETTER_TOPIC}" \
+    --message-retention-duration=7d \
+    --expiration-period=never \
+    --project "${PROJECT_ID}"
+fi
+
+# Retry, retention and dead-letter settings, the same on create and update
+DELIVERY_FLAGS=(
+  --ack-deadline="${ACK_DEADLINE}"
+  --expiration-period=never
+  --min-retry-delay="${MIN_RETRY_DELAY}"
+  --max-retry-delay="${MAX_RETRY_DELAY}"
+  --message-retention-duration="${MESSAGE_RETENTION}"
+  --dead-letter-topic="projects/${PROJECT_ID}/topics/${DEAD_LETTER_TOPIC}"
+  --max-delivery-attempts="${MAX_DELIVERY_ATTEMPTS}"
+  --push-endpoint="${PUSH_ENDPOINT}"
+  --push-auth-service-account="${SA_EMAIL}"
+)
+
 if gcloud pubsub subscriptions describe "${SUBSCRIPTION_NAME}" --project "${PROJECT_ID}" &>/dev/null; then
   echo "Updating existing push subscription: ${SUBSCRIPTION_NAME}"
   gcloud pubsub subscriptions update "${SUBSCRIPTION_NAME}" \
-    --topic "${TOPIC_NAME}" \
-    --ack-deadline="${ACK_DEADLINE}" \
-    --expiration-period=never \
-    --push-endpoint="${PUSH_ENDPOINT}" \
-    --push-auth-service-account="${SA_EMAIL}" \
+    "${DELIVERY_FLAGS[@]}" \
     --project "${PROJECT_ID}"
 else
   echo "Creating push subscription: ${SUBSCRIPTION_NAME}"
   gcloud pubsub subscriptions create "${SUBSCRIPTION_NAME}" \
     --topic "${TOPIC_NAME}" \
-    --ack-deadline="${ACK_DEADLINE}" \
-    --expiration-period=never \
-    --push-endpoint="${PUSH_ENDPOINT}" \
-    --push-auth-service-account="${SA_EMAIL}" \
+    "${DELIVERY_FLAGS[@]}" \
     --project "${PROJECT_ID}"
 fi
+
+# Dead-lettering is done by the Pub/Sub service agent: it publishes the message to the
+# dead-letter topic and acks it on the push subscription. Without both grants, messages are
+# retried until MESSAGE_RETENTION instead.
+echo "Granting Pub/Sub service agent publisher on ${DEAD_LETTER_TOPIC}"
+gcloud pubsub topics add-iam-policy-binding "${DEAD_LETTER_TOPIC}" \
+  --member="serviceAccount:${PUBSUB_SA_EMAIL}" \
+  --role=roles/pubsub.publisher \
+  --project "${PROJECT_ID}"
+
+echo "Granting Pub/Sub service agent subscriber on ${SUBSCRIPTION_NAME}"
+gcloud pubsub subscriptions add-iam-policy-binding "${SUBSCRIPTION_NAME}" \
+  --member="serviceAccount:${PUBSUB_SA_EMAIL}" \
+  --role=roles/pubsub.subscriber \
+  --project "${PROJECT_ID}"
 
 echo ""
 echo "Done. Add to your app config (same SA key for check, converter, and storage):"
 echo "  pubsubProjectId: ${PROJECT_ID}"
 echo "  converterTopic: projects/${PROJECT_ID}/topics/${TOPIC_NAME}"
 echo "  checkSASecretKeyfile / converterSASecretKeyfile / storageSASecretKeyfile: key for ${SA_EMAIL}"
+echo ""
+echo "Dead-lettered messages (read without acking):"
+echo "  gcloud pubsub subscriptions pull ${DEAD_LETTER_SUBSCRIPTION} --project ${PROJECT_ID} --limit 10"
 echo ""
 echo "Test publish (optional):"
 echo "  gcloud pubsub topics publish ${TOPIC_NAME} --project ${PROJECT_ID} --attribute 'jobUrl=...,statusUrl=...,handshake=...,successState=...,failureState=...,userId=...' --message '\$(echo '{\"taskId\":\"test\"}' | base64)'"

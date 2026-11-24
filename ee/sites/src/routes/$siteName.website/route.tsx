@@ -1,7 +1,8 @@
 import { withAppSiteContext, siteUploadsStage, siteUploadsComplete } from '@curvenote/scms-server';
 import {
   PageFrame,
-  clientCheckSiteScopes,
+  clientHasScope,
+  useMyUser,
   site as siteScopes,
   coerceToObject,
   getBrandingFromMetaMatches,
@@ -314,7 +315,12 @@ export default function WebsiteAndDesign({ loaderData }: { loaderData: LoaderDat
   const primaryColorTimeoutRef = useRef<NodeJS.Timeout>(undefined);
   const secondaryColorTimeoutRef = useRef<NodeJS.Timeout>(undefined);
 
-  const canEdit = clientCheckSiteScopes(scopes, [siteScopes.update], site.name);
+  const myUser = useMyUser();
+  const canEdit = clientHasScope(
+    { scopes: scopes, admin_bypass: myUser?.admin_bypass, site_mode: myUser?.site_mode },
+    siteScopes.update,
+    { siteName: site.name },
+  );
 
   // Which accordion sections differ from what is saved, compared against the same
   // defaults the state is initialized with so an untouched page shows no indicators

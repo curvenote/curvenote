@@ -2,7 +2,7 @@ import { Prisma } from '@curvenote/scms-db';
 import {
   dbCreateDraftFileWork,
   getPrismaClient,
-  getUserScopesSet,
+  scopeHolderFor,
   metadataForNewDraftFileWorkVersion,
   SiteContextWithUser,
   sites,
@@ -45,11 +45,10 @@ function notTakingUploads(site: sites.DBO): StartRefusal {
 }
 
 function isAvailable(ctx: SecureContext, option: WorkCreateOption): boolean {
-  const userScopes = Array.from(getUserScopesSet(ctx.user));
   const available = getExtensionWorkCreateOptions(
     getEnabledExtensionConfigs(ctx.$config),
     extensions,
-    userScopes,
+    scopeHolderFor(ctx.user),
   );
   return available.some(
     ({ id, extensionId }) => id === option.id && extensionId === option.extensionId,

@@ -7,7 +7,8 @@ import {
   ui,
   formatAuthProviderDisplayName,
 } from '@curvenote/scms-core';
-import { withContext } from '@curvenote/scms-server';
+import { hasVerifiedEmail, updateSignupStep, withContext } from '@curvenote/scms-server';
+import { verifyEmailAction } from '../../lib/verify-email.server';
 import { SignupProgress } from './SignupProgress';
 import { useEffect, useRef, useState } from 'react';
 import type { UserData } from '@curvenote/scms-core';
@@ -55,6 +56,20 @@ export async function loader(args: Route.LoaderArgs) {
     await checkAccountsLinkedStatus(ctx);
   }
 
+  // Someone who signed up by email (or verified earlier) has nothing left to do in verify-email
+  const hasVerifyEmailStep = ctx.$config?.app?.signup?.steps?.some(
+    (step) => step.type === 'verify-email',
+  );
+  if (
+    hasVerifyEmailStep &&
+    !signupData?.steps?.['verify-email']?.completed &&
+    hasVerifiedEmail(ctx.user)
+  ) {
+    await updateSignupStep(ctx.user.id, 'verify-email', { type: 'verify-email' }, true);
+    await setNextStep(ctx);
+    throw redirect(args.request.url);
+  }
+
   const currentStep = signupData?.currentStep ?? ctx.$config?.app?.signup?.steps?.[0]?.type;
 
   const url = new URL(args.request.url);
@@ -72,6 +87,29 @@ export async function loader(args: Route.LoaderArgs) {
   };
 }
 
+/**
+ * Sending a verification code changes nothing on the checklist, and reloading it would reopen
+ * the current step over the one the person is using. Confirming the code reloads it too, but
+ * only after the step has said the address is verified (`VerifyEmailStep`).
+ */
+export function shouldRevalidate({
+  formData,
+  defaultShouldRevalidate,
+}: {
+  formData?: FormData;
+  defaultShouldRevalidate: boolean;
+}) {
+  const intent = formData?.get('intent');
+  if (intent === 'verify-email-send' || intent === 'verify-email-confirm') return false;
+  return defaultShouldRevalidate;
+}
+
+/** A step helper's refusal: a data() response with a 4xx or 5xx status. */
+function isRefusal(result: unknown): result is ReturnType<typeof data> {
+  const init = (result as { init?: { status?: number } } | null | undefined)?.init;
+  return typeof init?.status === 'number' && init.status >= 400;
+}
+
 export async function action(args: ActionFunctionArgs) {
   const ctx = await withContext(args);
 
@@ -83,13 +121,15 @@ export async function action(args: ActionFunctionArgs) {
   const formData = await args.request.formData();
   const intent = formData.get('intent') as string;
 
+  // A step that refuses (a 4xx from its helper) answers with that refusal and doesn't move on
+  let outcome: unknown;
   switch (intent) {
     case 'complete-agreement': {
       const agreementUrls =
         ctx.$config.app?.signup?.steps?.find((step) => step.type === 'agreement')?.agreementUrls ??
         [];
       const previousState = formData.get('agreedToTerms') === 'true';
-      await completeAgreementStep(
+      outcome = await completeAgreementStep(
         ctx,
         agreementUrls.map((item) => item.url),
         !previousState,
@@ -97,20 +137,35 @@ export async function action(args: ActionFunctionArgs) {
       break;
     }
     case 'complete-data-collection':
-      await completeDataCollectionStep(ctx, formData);
+      outcome = await completeDataCollectionStep(ctx, formData);
       break;
     case 'revert-data-collection':
-      await revertDataCollectionStep(ctx);
+      outcome = await revertDataCollectionStep(ctx);
       break;
     case 'update-link-providers':
-      await updateLinkProvidersStep(ctx, formData);
+      outcome = await updateLinkProvidersStep(ctx, formData);
       break;
     case 'skip-link-providers':
-      await updateSkipLinkProvidersStep(ctx, true);
+      outcome = await updateSkipLinkProvidersStep(ctx, true);
       break;
     case 'unskip-link-providers':
-      await updateSkipLinkProvidersStep(ctx, false);
+      outcome = await updateSkipLinkProvidersStep(ctx, false);
       break;
+    case 'verify-email-send':
+      return verifyEmailAction(ctx, args.request, formData);
+    case 'verify-email-confirm': {
+      const result = await verifyEmailAction(ctx, args.request, formData);
+      if ('verified' in result.data && result.data.verified) {
+        await updateSignupStep(
+          ctx.user.id,
+          'verify-email',
+          { type: 'verify-email', email: result.data.email },
+          true,
+        );
+        await setNextStep(ctx);
+      }
+      return result;
+    }
     case 'complete-signup': {
       const retval = await completeSignup(ctx);
       if (retval.success) {
@@ -131,6 +186,7 @@ export async function action(args: ActionFunctionArgs) {
         { status: 400 },
       );
   }
+  if (isRefusal(outcome)) return outcome;
   await setNextStep(ctx);
 
   return { success: true, message: 'Signup step completed successfully.' };

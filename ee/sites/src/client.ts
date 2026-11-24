@@ -12,6 +12,7 @@ import { registerNavigation } from './navigation.js';
 import { getIcons } from './icons.js';
 import ExtensionAdminCard from './ExtensionAdminCard.js';
 import { curvenoteArticleTemplate } from './forms/curvenote-article.generated.js';
+import { getEmailTemplates } from './backend/emails/emailTest.js';
 
 export const id = 'sites';
 export const name = 'Sites';
@@ -40,6 +41,7 @@ export const extension: ClientExtension = {
   name,
   description,
   getAnalyticsEvents,
+  getEmailTemplates,
   getFormTemplates,
   getIcons,
   getExtensionAdminCard,

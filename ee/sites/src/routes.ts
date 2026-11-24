@@ -128,6 +128,10 @@ export async function registerRoutes(appConfig: AppConfig): Promise<RouteRegistr
                 'website',
                 resolveRoutePath(import.meta.url, 'routes/$siteName.website/route.tsx'),
               ),
+              route(
+                'compute',
+                resolveRoutePath(import.meta.url, 'routes/$siteName.compute/route.tsx'),
+              ),
             ]),
           ]),
         ] satisfies RouteConfigEntry[],

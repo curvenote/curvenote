@@ -73,7 +73,8 @@ export type DoiDeps = {
   creds: CrossrefCredentials;
   fetch?: typeof fetch;
 };
-export type DoiActor = { userId: string; isSystemAdmin: boolean };
+/** Who acts, and whether they hold system:doi:roles:manage, read from their scopes only. */
+export type DoiActor = { userId: string; canManageDoiRoles: boolean };
 export type DoiTx = Prisma.TransactionClient;
 
 /** What the activity log keeps of a kind whose DOI content type a write changed. */

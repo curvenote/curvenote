@@ -1,0 +1,438 @@
+# An admin whose ADMIN row lacks one system: scope. Each group's
+# admin_scopes_without rewrites the shared ADMIN SystemRoleScope row without that scope while the group
+# runs, and puts it back after (tests/matrix/adminScopesWithout.ts). One group per system: scope but
+# system:admin (the System area's gate), each with the screen's GET and one POST that asks the
+# scope where one does (a request that fails before any write).
+#
+# While api.authzEnforce is bypass (the default) the admin still holds system:admin, so every row
+# answers as it does for an admin with every scope. The shadow report proves each group's
+# authorize() answer would refuse exactly the missing scope: those admin_bypass records are
+# expected.
+#
+# With every helper in scopes mode (SCMS_TEST_AUTHZ_ENFORCE=scopes, the enforced sweep) a row that
+# asks the missing scope is refused: its `enforced` status (and location, for a redirect) is what
+# that run expects (tests/matrix/enforced.ts). A document POST whose action answers 400 is then
+# redirected by the screen's loader when that loader redirects (Users, Analytics Dashboards, CSP
+# Reports), so those POSTs expect the loader's redirect. The DOI groups' rows ask none of the DOI scopes (the
+# loaders only read them as flags), so they keep their status in both runs.
+title: System Screens (Admin Without One Scope)
+system_role: ADMIN
+headers:
+  Authorization: Bearer ${TOKEN}
+cases:
+  - title: Without system:users:read
+    admin_scopes_without: [system:users:read]
+    cases:
+      - title: GET Users without system:users:read
+        url: /app/system/users
+        status: 200
+        enforced:
+          status: 302
+          location: /app
+      - title: POST Users an intent that asks no scope, without system:users:read
+        url: /app/system/users
+        method: POST
+        form:
+          intent: not-an-intent
+        status: 400
+        enforced:
+          status: 302
+          location: /app
+
+  - title: Without system:users:manage
+    admin_scopes_without: [system:users:manage]
+    cases:
+      - title: GET Users without system:users:manage
+        url: /app/system/users
+        status: 200
+      - title: POST Users updateSystemRole with no user or role (400 before any write), without system:users:manage
+        url: /app/system/users
+        method: POST
+        form:
+          intent: updateSystemRole
+        status: 400
+        enforced:
+          status: 302
+          location: /app
+
+  - title: Without system:roles:read
+    admin_scopes_without: [system:roles:read]
+    cases:
+      - title: GET Roles without system:roles:read
+        url: /app/system/roles
+        status: 200
+        enforced:
+          status: 403
+      - title: POST Roles an intent that asks no scope, without system:roles:read
+        url: /app/system/roles
+        method: POST
+        form:
+          intent: not-an-intent
+        status: 400
+
+  - title: Without system:roles:manage
+    admin_scopes_without: [system:roles:manage]
+    cases:
+      - title: GET Roles without system:roles:manage
+        url: /app/system/roles
+        status: 200
+      - title: POST Roles delete with no role, without system:roles:manage
+        url: /app/system/roles
+        method: POST
+        form:
+          intent: delete
+        status: 400
+        enforced:
+          status: 403
+
+  - title: Without system:system-roles:manage
+    admin_scopes_without: [system:system-roles:manage]
+    cases:
+      - title: GET Roles without system:system-roles:manage
+        url: /app/system/roles
+        status: 200
+      - title: POST Roles system-role-update with no role, without system:system-roles:manage
+        url: /app/system/roles
+        method: POST
+        form:
+          intent: system-role-update
+        status: 400
+        enforced:
+          status: 403
+
+  - title: Without system:submissions:manage
+    admin_scopes_without: [system:submissions:manage]
+    cases:
+      - title: GET Submissions without system:submissions:manage
+        url: /app/system/submissions
+        status: 200
+        enforced:
+          status: 403
+      - title: POST Submissions date-published-from-work on a site that does not exist, without system:submissions:manage
+        url: /app/system/submissions
+        method: POST
+        form:
+          formAction: date-published-from-work
+          site_name: does-not-exist
+        status: 200
+        enforced:
+          status: 403
+
+  - title: Without system:works:users:manage
+    admin_scopes_without: [system:works:users:manage]
+    cases:
+      - title: GET Submissions without system:works:users:manage
+        url: /app/system/submissions
+        status: 200
+      - title: POST Submissions add-work-user with no work or user (400 before any write), without system:works:users:manage
+        url: /app/system/submissions
+        method: POST
+        form:
+          formAction: add-work-user
+        status: 400
+        enforced:
+          status: 403
+
+  - title: Without system:storage:read
+    admin_scopes_without: [system:storage:read]
+    cases:
+      - title: GET Storage without system:storage:read
+        url: /app/system/storage
+        status: 200
+        enforced:
+          status: 403
+      - title: POST Storage query-by-key with no key, without system:storage:read
+        url: /app/system/storage
+        method: POST
+        form:
+          action: query-by-key
+        status: 400
+        enforced:
+          status: 403
+
+  - title: Without system:storage:manage
+    admin_scopes_without: [system:storage:manage]
+    cases:
+      - title: GET Storage without system:storage:manage
+        url: /app/system/storage
+        status: 200
+      - title: POST Storage update-cdn-reference with no reference, without system:storage:manage
+        url: /app/system/storage
+        method: POST
+        form:
+          action: update-cdn-reference
+        status: 400
+        enforced:
+          status: 403
+
+  - title: Without system:migrate:run
+    admin_scopes_without: [system:migrate:run]
+    cases:
+      - title: GET Migrate without system:migrate:run
+        url: /app/system/migrate
+        status: 200
+        enforced:
+          status: 302
+          location: /app
+      - title: POST Migrate list-domains (read-only), without system:migrate:run
+        url: /app/system/migrate
+        method: POST
+        form:
+          action: list-domains
+        status: 200
+        enforced:
+          status: 403
+
+  - title: Without system:email:test
+    admin_scopes_without: [system:email:test]
+    cases:
+      - title: GET Email Test without system:email:test
+        url: /app/system/email-test
+        status: 200
+        enforced:
+          status: 403
+      - title: POST Email Test preview with no template, without system:email:test
+        url: /app/system/email-test
+        method: POST
+        form:
+          intent: preview
+        status: 400
+        enforced:
+          status: 403
+
+  - title: Without system:services:test
+    admin_scopes_without: [system:services:test]
+    cases:
+      - title: GET Services without system:services:test
+        url: /app/system/services
+        status: 200
+        enforced:
+          status: 302
+          location: /app
+      - title: POST Services the checks relay connection test, without system:services:test
+        url: /app/system/services
+        method: POST
+        form:
+          intent: checks-relay-test-connection
+        status: 200
+        enforced:
+          status: 403
+
+  - title: Without system:jobs:read
+    admin_scopes_without: [system:jobs:read]
+    cases:
+      - title: GET Jobs without system:jobs:read
+        url: /app/system/jobs
+        status: 200
+        enforced:
+          status: 403
+      - title: POST Jobs poll-job for a job that does not exist, without system:jobs:read
+        url: /app/system/jobs
+        method: POST
+        form:
+          intent: poll-job
+          jobId: does-not-exist
+        status: 200
+        enforced:
+          status: 403
+
+  - title: Without system:jobs:manage
+    admin_scopes_without: [system:jobs:manage]
+    cases:
+      - title: GET Jobs without system:jobs:manage
+        url: /app/system/jobs
+        status: 200
+      - title: POST Jobs update-endpoint with no endpoint (400 before any write), without system:jobs:manage
+        url: /app/system/jobs
+        method: POST
+        form:
+          intent: update-endpoint
+        status: 400
+        enforced:
+          status: 403
+
+  - title: Without system:cron:read
+    admin_scopes_without: [system:cron:read]
+    cases:
+      - title: GET Cron without system:cron:read
+        url: /app/system/cron
+        status: 200
+        enforced:
+          status: 403
+      - title: POST Cron an intent that asks no scope, without system:cron:read
+        url: /app/system/cron
+        method: POST
+        form:
+          intent: not-an-intent
+        status: 400
+
+  - title: Without system:cron:manage
+    admin_scopes_without: [system:cron:manage]
+    cases:
+      - title: GET Cron without system:cron:manage
+        url: /app/system/cron
+        status: 200
+      - title: POST Cron create with no fields, without system:cron:manage
+        url: /app/system/cron
+        method: POST
+        form:
+          intent: create
+        status: 400
+        enforced:
+          status: 403
+
+  - title: Without system:design:read
+    admin_scopes_without: [system:design:read]
+    cases:
+      - title: GET Design without system:design:read
+        url: /app/system/design
+        status: 200
+        enforced:
+          status: 403
+      - title: POST Design the screen has no action, without system:design:read
+        url: /app/system/design
+        method: POST
+        form:
+          intent: not-an-intent
+        status: 405
+
+  - title: Without system:analytics:read
+    admin_scopes_without: [system:analytics:read]
+    cases:
+      - title: GET Analytics Dashboards without system:analytics:read
+        url: /app/system/analytics-dashboards
+        status: 200
+        enforced:
+          status: 302
+          location: /app
+      - title: POST Analytics Dashboards an intent that asks no scope, without system:analytics:read
+        url: /app/system/analytics-dashboards
+        method: POST
+        form:
+          intent: not-an-intent
+        status: 400
+        enforced:
+          status: 302
+          location: /app
+
+  - title: Without system:analytics:manage
+    admin_scopes_without: [system:analytics:manage]
+    cases:
+      - title: GET Analytics Dashboards without system:analytics:manage
+        url: /app/system/analytics-dashboards
+        status: 200
+      - title: POST Analytics Dashboards delete with no id, without system:analytics:manage
+        url: /app/system/analytics-dashboards
+        method: POST
+        form:
+          intent: delete
+        status: 400
+        enforced:
+          status: 403
+
+  - title: Without system:csp-reports:read
+    admin_scopes_without: [system:csp-reports:read]
+    cases:
+      - title: GET CSP Reports without system:csp-reports:read
+        url: /app/system/csp-reports
+        status: 200
+        enforced:
+          status: 302
+          location: /app
+      - title: POST CSP Reports an intent that asks no scope, without system:csp-reports:read
+        url: /app/system/csp-reports
+        method: POST
+        form:
+          intent: not-an-intent
+        status: 400
+        enforced:
+          status: 302
+          location: /app
+
+  - title: Without system:csp-reports:manage
+    admin_scopes_without: [system:csp-reports:manage]
+    cases:
+      - title: GET CSP Reports without system:csp-reports:manage
+        url: /app/system/csp-reports
+        status: 200
+      - title: POST CSP Reports delete-one with no id, without system:csp-reports:manage
+        url: /app/system/csp-reports
+        method: POST
+        form:
+          intent: delete-one
+        status: 400
+        enforced:
+          status: 403
+
+  - title: Without system:compute-hubs:read
+    admin_scopes_without: [system:compute-hubs:read]
+    cases:
+      - title: GET Compute Hubs without system:compute-hubs:read
+        url: /app/system/compute-hubs
+        status: 200
+        enforced:
+          status: 302
+          location: /app
+      - title: POST Compute Hubs an intent that asks no scope, without system:compute-hubs:read
+        url: /app/system/compute-hubs
+        method: POST
+        form:
+          intent: not-an-intent
+        status: 400
+        enforced:
+          status: 302
+          location: /app
+
+  - title: Without system:compute-hubs:manage
+    admin_scopes_without: [system:compute-hubs:manage]
+    cases:
+      - title: GET Compute Hubs without system:compute-hubs:manage
+        url: /app/system/compute-hubs
+        status: 200
+      - title: POST Compute Hubs delete with no id, without system:compute-hubs:manage
+        url: /app/system/compute-hubs
+        method: POST
+        form:
+          intent: delete
+        status: 404
+        enforced:
+          status: 403
+
+  - title: Without system:doi:override-lock
+    admin_scopes_without: [system:doi:override-lock]
+    cases:
+      - title: GET Site Advanced without system:doi:override-lock
+        url: /app/sites/science/advanced
+        status: 200
+      - title: POST Site Advanced an unknown form action, without system:doi:override-lock
+        url: /app/sites/science/advanced
+        method: POST
+        form:
+          formAction: not-an-action
+        status: 400
+
+  - title: Without system:doi:roles:manage
+    admin_scopes_without: [system:doi:roles:manage]
+    cases:
+      - title: GET Site DOI without system:doi:roles:manage
+        url: /app/sites/science/doi
+        status: 200
+      - title: POST Site DOI an intent the screen does not know, without system:doi:roles:manage
+        url: /app/sites/science/doi
+        method: POST
+        form:
+          intent: not-an-intent
+        status: 400
+
+  - title: Without system:sites:doi-prefix:manage
+    admin_scopes_without: [system:sites:doi-prefix:manage]
+    cases:
+      - title: GET Site Advanced without system:sites:doi-prefix:manage
+        url: /app/sites/science/advanced
+        status: 200
+      - title: POST Site DOI an intent the screen does not know, without system:sites:doi-prefix:manage
+        url: /app/sites/science/doi
+        method: POST
+        form:
+          intent: not-an-intent
+        status: 400

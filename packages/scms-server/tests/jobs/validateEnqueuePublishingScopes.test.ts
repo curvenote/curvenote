@@ -14,9 +14,8 @@ vi.mock('../../src/backend/jobs/handlers/utils.server.js', () => ({
     mockAssertSitePublishingScopesForUser(...args),
 }));
 
-const { validateEnqueuePublishingScopes } = await import(
-  '../../src/backend/jobs/enqueue/validateEnqueuePublishingScopes.server.js'
-);
+const { validateEnqueuePublishingScopes } =
+  await import('../../src/backend/jobs/enqueue/validateEnqueuePublishingScopes.server.js');
 
 describe('validateEnqueuePublishingScopes', () => {
   beforeEach(() => {

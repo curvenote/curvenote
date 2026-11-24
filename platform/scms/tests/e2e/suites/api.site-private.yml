@@ -1,0 +1,32 @@
+# Tests for the private site's read endpoints as a MEMBER of the private site
+# Private-site reads ask for site:read, which a site MEMBER holds on its site.
+title: API Routes (Private Site Member)
+system_role: USER
+site_roles:
+  - name: private
+    role: MEMBER
+headers:
+  Authorization: Bearer ${TOKEN}
+cases:
+  - title: Private Site Routes - Site Member
+    cases:
+      - title: Private site collections endpoint returns the site collections
+        url: /v1/sites/private/collections
+        status: 200
+        response:
+          items: array
+          links: object
+
+      - title: Private site kinds endpoint returns the site kinds
+        url: /v1/sites/private/kinds
+        status: 200
+        response:
+          items: array
+          links: object
+
+      - title: Private site works endpoint returns the site works
+        url: /v1/sites/private/works
+        status: 200
+        response:
+          items: array
+          links: object

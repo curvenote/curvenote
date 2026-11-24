@@ -6,7 +6,8 @@ import type {
 } from 'react-router';
 import { data } from 'react-router';
 import {
-  clientCheckSiteScopes,
+  clientHasScope,
+  useMyUser,
   error401,
   error404,
   PageFrame,
@@ -17,7 +18,12 @@ import {
   TrackEvent,
   scopes,
 } from '@curvenote/scms-core';
-import { withAppSiteContext, userHasScope, assertUserDefined } from '@curvenote/scms-server';
+import {
+  withAppSiteContext,
+  userHasSiteScope,
+  userHasScope,
+  assertUserDefined,
+} from '@curvenote/scms-server';
 import { formatPublicationDate } from '../../publicationDateCalendar.js';
 import { loadSubmissionDetailPage } from './loader.server.js';
 import type { SubmissionDetailPageData } from './loader.server.js';
@@ -28,7 +34,10 @@ import {
   actionSetKind,
   actionSetPrimarySlug,
   actionUpdateDatePublished,
+  formIdsMatchUrl,
+  submissionNotFound,
 } from './actionHelpers.server.js';
+import { dbSubmissionIsOnSite } from './db.server.js';
 import { actionAssignTag, actionRemoveTag } from './tags.server.js';
 import { actionRegisterDoi } from './doi.server.js';
 import {
@@ -61,7 +70,8 @@ export const loader = async (args: LoaderFunctionArgs): Promise<SubmissionDetail
   if (!siteName) throw new Error('Missing siteName');
   if (!submissionId) throw new Error('Missing submissionId');
   if (!ctx.user) throw error401();
-  if (!clientCheckSiteScopes(ctx.scopes, [scopes.site.submissions.read], siteName)) {
+  // The server asks userHasSiteScope, as withAppSiteContext does
+  if (!userHasSiteScope(ctx.user, scopes.site.submissions.read, ctx.site.id)) {
     throw error401();
   }
 
@@ -106,6 +116,12 @@ export async function action(args: ActionFunctionArgs) {
   if (typeof formAction !== 'string' || formAction.length === 0) {
     return data({ error: 'Form action not set' }, { status: 400 });
   }
+
+  // Every intent acts on the submission in the URL, which must be on the site in the URL; a form
+  // id that names another submission or site is not found too.
+  // The helpers take these ids from the URL, not the form.
+  const onSite = await dbSubmissionIsOnSite(ctx.site.id, submissionId);
+  if (!onSite || !formIdsMatchUrl(ctx, submissionId, formData)) return submissionNotFound();
 
   if (formAction === 'slug-remove') {
     return actionDeleteSlug(ctx, args, formData);
@@ -200,10 +216,11 @@ export default function SubmissionDetailRoute({
     setEnabled(poll);
   }, [poll]);
 
-  const canUpdateStatus = clientCheckSiteScopes(
-    userScopes,
-    [scopes.site.submissions.update],
-    site.name,
+  const myUser = useMyUser();
+  const canUpdateStatus = clientHasScope(
+    { scopes: userScopes, admin_bypass: myUser?.admin_bypass, site_mode: myUser?.site_mode },
+    scopes.site.submissions.update,
+    { siteName: site.name },
   );
 
   const breadcrumbs = [
@@ -233,7 +250,12 @@ export default function SubmissionDetailRoute({
             <HeaderRegisterDoi
               doiRow={doiRow}
               canRegister={canRegisterDoi}
-              details={registerDoiDialogDetails({ ...loaderData, baseUrl })}
+              details={registerDoiDialogDetails({
+                ...loaderData,
+                baseUrl,
+                adminBypass: myUser?.admin_bypass,
+                siteMode: myUser?.site_mode,
+              })}
             />
           }
         />

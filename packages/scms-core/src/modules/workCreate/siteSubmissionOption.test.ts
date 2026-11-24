@@ -50,17 +50,28 @@ describe('siteSubmissionWorkCreateOption', () => {
     });
   });
 
-  it("needs the scopes to create a work and upload its files, and the extension's own scopes", () => {
+  it("needs the scopes to create a draft work and upload its files, and the extension's own scopes", () => {
+    // app:works:create-draft, not work:create: every USER holds work:create
     expect(testSiteUpload.scopes).toEqual([
-      scopes.work.create,
+      scopes.app.works.createDraft,
       scopes.app.works.upload,
       'ext:test-site-bridge:feature',
     ]);
   });
 
+  it('is not offered for work:create alone, which every USER holds', () => {
+    const config = { 'test-site-bridge': { routes: true } };
+    const offered = (userScopes: string[]) =>
+      getExtensionWorkCreateOptions(config, [testSiteBridge], userScopes).map(({ id }) => id);
+
+    expect(
+      offered([scopes.work.create, scopes.app.works.upload, 'ext:test-site-bridge:feature']),
+    ).toEqual([]);
+  });
+
   it("is offered only to users with every scope it needs, including the extension's", () => {
     const config = { 'test-site-bridge': { routes: true } };
-    const canCreate = [scopes.work.create, scopes.app.works.upload];
+    const canCreate = [scopes.app.works.createDraft, scopes.app.works.upload];
     const offered = (userScopes: string[]) =>
       getExtensionWorkCreateOptions(config, [testSiteBridge], userScopes).map(({ id }) => id);
 

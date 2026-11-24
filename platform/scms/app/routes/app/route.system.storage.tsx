@@ -4,7 +4,8 @@ import classNames from 'classnames';
 import {
   Folder,
   File,
-  withAppAdminContext,
+  withAppSystemContext,
+  requireScopes,
   getPrismaClient,
   StorageBackend,
   sites as sitesLoader,
@@ -18,12 +19,13 @@ import {
   formatDate,
   PageFrame,
   useDeploymentConfig,
+  system,
 } from '@curvenote/scms-core';
 import type { Context, KnownBucketInfo } from '@curvenote/scms-server';
 import pLimit from 'p-limit';
 
 export async function loader(args: Route.LoaderArgs) {
-  const ctx = await withAppAdminContext(args);
+  const ctx = await withAppSystemContext(args, [system.storage.read]);
   const sites = await sitesLoader.list(ctx);
   try {
     const backend = new StorageBackend(ctx);
@@ -288,13 +290,23 @@ async function actionUpdateCdnReference(ctx: Context, formData: FormData) {
   return { cdn: new_cdn, warning };
 }
 
+/** The scope each form action asks for; an unknown one is answered as today. */
+const FORM_ACTION_SCOPES = new Map<string, string>([
+  ['query-by-key', system.storage.read],
+  ['manage-submissions', system.storage.manage],
+  ['publish-to-cdn', system.storage.manage],
+  ['update-cdn-reference', system.storage.manage],
+]);
+
 export async function action(args: Route.ActionArgs) {
-  const ctx = await withAppAdminContext(args);
+  const ctx = await withAppSystemContext(args, []);
 
   const formData = await args.request.formData();
   const formAction = formData.get('action');
 
   if (typeof formAction !== 'string') throw data({ error: 'Invalid form action' }, { status: 400 });
+  const scope = FORM_ACTION_SCOPES.get(formAction);
+  if (scope) requireScopes(ctx.user, [scope]);
 
   if (formAction === 'query-by-key') {
     return actionQueryByKey(ctx, formData);

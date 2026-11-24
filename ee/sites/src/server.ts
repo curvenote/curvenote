@@ -5,6 +5,7 @@ import { crossrefDepositHandler } from './backend/jobs/crossrefDeposit.server.js
 import { crossrefPollHandler } from './backend/jobs/crossrefPoll.server.js';
 import { doiServiceAddHandler } from './backend/jobs/doiServiceAdd.server.js';
 import { doiDepositFailHandler } from './backend/jobs/failedJob.server.js';
+import { doiNotifyHandler } from './backend/jobs/doiNotify.server.js';
 import { DoiJobTypes } from './backend/jobs/names.js';
 import { registerRoutes } from './routes.js';
 import { extension as clientExtension } from './client.js';
@@ -15,6 +16,7 @@ function getJobs(): JobRegistration[] {
     { jobType: DoiJobTypes.CROSSREF_POLL, handler: crossrefPollHandler },
     { jobType: DoiJobTypes.DOI_DEPOSIT_FAIL, handler: doiDepositFailHandler },
     { jobType: DoiJobTypes.DOI_SERVICE_ADD, handler: doiServiceAddHandler },
+    { jobType: DoiJobTypes.DOI_NOTIFY, handler: doiNotifyHandler },
   ];
 }
 

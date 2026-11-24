@@ -1,5 +1,5 @@
 import type { Context } from '../../context.server.js';
-import type { CreateJob } from '@curvenote/scms-core';
+import type { CreateJob, ProfileJob } from '@curvenote/scms-core';
 import { JobStatus } from '@curvenote/scms-db';
 import { httpError, KnownJobTypes, coerceToObject } from '@curvenote/scms-core/server';
 import type {
@@ -10,7 +10,9 @@ import type {
 import { filterFilesToMystWebPackage, resolveMystWebSourcesPrefix } from '@curvenote/common';
 import { uuidv7 } from 'uuidv7';
 import { getPrismaClient } from '../../prisma.server.js';
-import { createHandshakeToken } from '../../sign.handshake.server.js';
+import { CORE_TOKEN_PROFILES } from '../profiles/core.js';
+import { issueJobCredential } from '../profiles/issue.server.js';
+import { dispatchTokenAttributes } from '../tokenExchange/dispatch.server.js';
 import { startConverterService } from '../processing/index.js';
 import { workerJobUrl } from '../workerJobUrl.server.js';
 import { signFilesInMetadata } from '../../files-metadata.server.js';
@@ -121,6 +123,29 @@ function deriveExportFilenameFromMetadata(
 }
 
 /**
+ * The CONVERTER_TASK profile job, from database rows only: the job row and the work
+ * version row it converts. The token reaches the job, the version (files and contains) and, when
+ * the version stores files, uploads under its `cdn_key/`. No invoker → `invokedBy` '' (no person
+ * to delegate: refused under `scoped`).
+ */
+export function converterProfileJob(
+  job: { id: string; invoked_by_id: string | null },
+  workVersion: { id: string; work_id: string; cdn: string | null; cdn_key: string | null },
+): ProfileJob {
+  return {
+    id: job.id,
+    type: KnownJobTypes.CONVERTER_TASK,
+    invokedBy: job.invoked_by_id ?? '',
+    workId: workVersion.work_id,
+    workVersionId: workVersion.id,
+    upload:
+      workVersion.cdn && workVersion.cdn_key
+        ? { cdn: workVersion.cdn, keyPrefix: workVersion.cdn_key }
+        : undefined,
+  };
+}
+
+/**
  * Converter-task job handler (async pattern).
  * Payload specifies target (e.g. pdf) and conversion_type; this implementation
  * handles PDF export (Docx → PDF).
@@ -130,6 +155,12 @@ function deriveExportFilenameFromMetadata(
  * 3. Builds converter payload (snake_case workVersion) and publishes to converter Pub/Sub.
  * 4. Updates job with rollingLog and messageId; returns job DBO.
  * Worker later PATCHes the job (status/results) using the handshake token.
+ *
+ * The worker's credential comes from `issueJobCredential`: a legacy handshake under the
+ * default `api.machineTokenFormats.jobs.CONVERTER_TASK: legacy`, a job token under `scoped`. A
+ * delegation refusal under `scoped` throws before anything is published, so the job fails with
+ * its message. How it travels is `dispatchTokenAttributes`'s: the `handshake`
+ * attribute by default, or `tokenExchange` when the worker exchanges its identity for it.
  */
 export async function converterTaskHandler(ctx: Context, data: CreateJob) {
   const rollingLog: { message: string; data: unknown }[] = [];
@@ -210,18 +241,22 @@ export async function converterTaskHandler(ctx: Context, data: CreateJob) {
   };
   rollingLog.push(rollingLogEntry('converter payload built', { taskId: job.id }));
 
-  const handshake = createHandshakeToken(
-    job.id,
-    KnownJobTypes.CONVERTER_TASK,
-    ctx.$config.api.handshakeIssuer,
-    ctx.$config.api.handshakeSigningSecret,
-  );
   const jobUrl = workerJobUrl(ctx, `/jobs/${job.id}`);
   if (!ctx.user?.id) {
     throw httpError(401, 'Converter task job requires an authenticated user');
   }
+  const profile = CORE_TOKEN_PROFILES.CONVERTER_TASK;
+  const profileJob = converterProfileJob(job, workVersionRow);
+  // The handshake attribute (bearer, the default), or tokenExchange for a worker that
+  // exchanges its identity for the job token (both, exchange)
+  const tokenAttributes = await dispatchTokenAttributes({
+    ctx,
+    profile,
+    profileJob,
+    mintBearer: async () => (await issueJobCredential(ctx, profileJob, profile)).token,
+  });
   const attributes = {
-    handshake,
+    ...tokenAttributes,
     jobUrl,
     userId: ctx.user.id,
   };

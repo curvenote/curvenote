@@ -28,6 +28,7 @@ const {
   withSecureWorkContext,
   cloneDraftWorkVersionFromSource,
   getUserScopesSet,
+  scopeHolderFor,
   executeRaw,
   mockServerExtensions,
   createReturningVersion,
@@ -59,6 +60,8 @@ const {
   withSecureWorkContext: vi.fn(),
   cloneDraftWorkVersionFromSource: vi.fn(),
   getUserScopesSet: vi.fn(() => new Set(['app:works:upload'])),
+  // What the browser sees, built from the mocked scopes (no admin in these tests)
+  scopeHolderFor: vi.fn(() => ({ scopes: ['app:works:upload'], admin_bypass: false })),
   executeRaw: vi.fn(),
   mockServerExtensions: [] as Array<
     Pick<ScmsCore.ServerExtension, 'id'> & Partial<ScmsCore.ServerExtension>
@@ -106,6 +109,7 @@ vi.mock('@curvenote/scms-server', () => ({
   metadataForNewDraftFileWorkVersion: vi.fn(),
   cloneDraftWorkVersionFromSource,
   getUserScopesSet,
+  scopeHolderFor,
   userCanSubmitToSite,
   userHasScope,
   userHasWorkScope,
@@ -181,6 +185,8 @@ vi.mock('@curvenote/scms-core', async () => {
     defaultCategorizeChoice,
     isFormDraft,
     getSiteFormTemplate,
+    WORK_VERSION_DOCX_MIME,
+    workContainsMyst,
   } = await vi.importActual<typeof ScmsCore>('@curvenote/scms-core');
   return {
     MainWrapper: vi.fn(),
@@ -246,6 +252,8 @@ vi.mock('@curvenote/scms-core', async () => {
     buildWorkVersionNumberByIdMap,
     compareWorkVersionsByDateCreatedDesc,
     siteLogosFromMetadata,
+    WORK_VERSION_DOCX_MIME,
+    workContainsMyst,
   };
 });
 
@@ -307,6 +315,10 @@ vi.mock('../../../extensions/server', () => ({
 
 vi.mock('./actionHelpers.server', () => ({
   exportToPdfAction: vi.fn(),
+}));
+
+vi.mock('./relations.server', () => ({
+  loadWorkRelationsForTimeline: vi.fn(async () => []),
 }));
 
 const { action, loader } = await import('./route');

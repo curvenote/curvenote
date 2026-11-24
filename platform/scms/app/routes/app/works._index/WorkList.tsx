@@ -1,104 +1,111 @@
 import { ui } from '@curvenote/scms-core';
 import { WorkListItem } from './WorkListItem';
 import type { WorkListCheckService } from './WorkCheckSummaries';
-import { WorksClientSearch } from './WorksClientSearch';
+import { ROLE_LABELS } from './ClientListingHelpers';
+import type { MyWorksItem } from './ClientListingHelpers';
 import {
-  filterWorks,
-  getRoleLabel,
-  sortWorksInGroup,
-  getWorkGroupKey,
-  generateSiteFilters,
-  transformWorksForFilterBar,
-} from './ClientListingHelpers';
+  MY_WORKS_LISTING_FILTERS,
+  MY_WORKS_PAGING,
+  MY_WORKS_ROLE_IDS,
+  MY_WORKS_SORT_DEFAULT,
+  MY_WORKS_SORTS,
+} from './listingParams';
 
-import type { WorkWithRole } from './ClientListingHelpers';
+export type WorkListSite = { name: string; title: string };
 
+/**
+ * One page of My Works, in the loader's order. Search, the site and role filters, sort and paging
+ * live in the URL.
+ */
 export function WorkList({
   items,
+  page,
+  perPage,
+  total,
+  sites,
   workflows,
   checkServices,
   hasChecksFeature,
   hasArchiveFeature,
 }: {
-  items: Promise<WorkWithRole[]>;
+  items: MyWorksItem[];
+  page: number;
+  perPage: number;
+  total: number;
+  sites: WorkListSite[];
   workflows: Record<string, any>;
   checkServices: WorkListCheckService[];
   hasChecksFeature: boolean;
   hasArchiveFeature: boolean;
 }) {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const renderItem = (work: WorkWithRole, _globalIndex: number, _localIndex?: number) => (
-    <WorkListItem
-      work={work}
-      workflows={workflows}
-      checkServices={checkServices}
-      hasChecksFeature={hasChecksFeature}
-      hasArchiveFeature={hasArchiveFeature}
-    />
+  const filters = ui.useListingFilters(MY_WORKS_LISTING_FILTERS);
+
+  const pagination = (
+    <ui.ListingPagination page={page} perPage={perPage} total={total} paging={MY_WORKS_PAGING} />
   );
 
-  const renderGroup = (
-    groupKey: string,
-    groupItems: WorkWithRole[],
-    renderItemFn: (item: WorkWithRole, globalIndex: number, localIndex: number) => React.ReactNode,
-  ) => {
-    // Sort items within the group by date created (newest first)
-    const sortedItems = sortWorksInGroup(groupItems);
-
-    return (
-      <ui.GroupedItems
-        groupKey={getRoleLabel(groupKey as any)}
-        groupItems={sortedItems}
-        globalStartIndex={0}
-        renderItem={renderItemFn}
-        getItemKey={(item) => item.id}
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        headerContent={(roleGroupKey, _count, _items) => (
-          <div className="px-6 pt-6 pb-1 border-b border-gray-200 dark:border-gray-700">
-            <h3 className="font-medium text-gray-700 text-md dark:text-gray-300">{roleGroupKey}</h3>
-          </div>
-        )}
-      />
-    );
-  };
-
   return (
-    <ui.ClientFilterableList
-      items={items}
-      filters={[]} // Will be dynamically set based on resolved items
-      searchComponent={(searchTerm, setSearchTerm) => (
-        <WorksClientSearch searchTerm={searchTerm} onSearchChange={setSearchTerm} />
-      )}
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      filterBar={(resolvedItems, activeFilters, setActiveFilters, _filterDefinitions) => {
-        // Generate site filters dynamically from the resolved items
-        const siteFilters = generateSiteFilters(resolvedItems);
-
-        // Only show filter bar if there are sites to filter by
-        if (siteFilters.length === 0) {
-          return null;
-        }
-
-        return (
-          <ui.ClientFilterBar
-            items={transformWorksForFilterBar(resolvedItems)}
-            filters={siteFilters}
-            activeFilters={activeFilters}
-            setActiveFilters={setActiveFilters}
+    <div className="flex flex-col gap-2">
+      <ui.ListingToolbar
+        total={total}
+        filters={MY_WORKS_LISTING_FILTERS}
+        search={
+          <ui.ListingSearchInput
+            className="flex-1"
+            placeholder="Search by title, authors, or DOI..."
+            ariaLabel="Search works"
           />
-        );
-      }}
-      filterItems={(works, searchTerm, activeFilters) => {
-        // Generate filters dynamically for the filtering logic
-        const siteFilters = generateSiteFilters(works);
-        return filterWorks(works, searchTerm, activeFilters, siteFilters);
-      }}
-      groupBy={getWorkGroupKey}
-      renderGroup={renderGroup}
-      renderItem={renderItem}
-      getItemKey={(work) => work.id}
-      emptyMessage="No items to show"
-      persist={true}
-    />
+        }
+      >
+        <ui.ListingMultiSelectChip
+          paramKey="roles"
+          label="Role"
+          allLabel="All"
+          searchable={false}
+          options={MY_WORKS_ROLE_IDS.map((id) => ({ id, name: ROLE_LABELS[id] }))}
+        />
+        <ui.ListingMultiSelectChip
+          paramKey="sites"
+          label="Site"
+          allLabel="All"
+          searchPlaceholder="Search sites..."
+          noResultsLabel="No matching sites."
+          options={sites.map(({ name, title }) => ({ id: name, name: title || name }))}
+        />
+        <ui.ListingSortMenu
+          options={MY_WORKS_SORTS}
+          defaultValue={MY_WORKS_SORT_DEFAULT}
+          className="ml-auto"
+        />
+      </ui.ListingToolbar>
+      {items.length === 0 ? (
+        filters.active ? (
+          <ui.ListingFilteredEmpty noun="works" filters={MY_WORKS_LISTING_FILTERS} />
+        ) : (
+          <div className="py-12 text-center text-gray-500 dark:text-gray-400">No items to show</div>
+        )
+      ) : (
+        <>
+          {pagination}
+          <div className="overflow-hidden bg-white rounded-sm border border-gray-200 dark:border-gray-700 dark:bg-gray-900">
+            {items.map((work) => (
+              <div
+                key={work.id}
+                className="w-full border-b border-gray-200 dark:border-gray-700 last:border-b-0"
+              >
+                <WorkListItem
+                  work={work}
+                  workflows={workflows}
+                  checkServices={checkServices}
+                  hasChecksFeature={hasChecksFeature}
+                  hasArchiveFeature={hasArchiveFeature}
+                />
+              </div>
+            ))}
+          </div>
+          {pagination}
+        </>
+      )}
+    </div>
   );
 }

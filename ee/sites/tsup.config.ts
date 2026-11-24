@@ -7,7 +7,7 @@ export default defineConfig({
   },
   format: ['esm'],
   dts: true,
-  splitting: false,
+  splitting: true,
   sourcemap: true,
   clean: false, // Don't clean - tsc compiles server code, we only bundle client
   loader: {

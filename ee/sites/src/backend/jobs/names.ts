@@ -7,4 +7,6 @@ export const DoiJobTypes = {
   DOI_SERVICE_ADD: 'DOI_SERVICE_ADD',
   /** Fail the DOI attempt of a Crossref deposit or poll job that failed; runs as that job's failure dependent. */
   DOI_DEPOSIT_FAIL: 'DOI_DEPOSIT_FAIL',
+  /** Email the attempt's starter its outcome. */
+  DOI_NOTIFY: 'DOI_NOTIFY',
 } as const;

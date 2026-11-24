@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 const { dbCreateSite } = vi.hoisted(() => ({ dbCreateSite: vi.fn() }));
 
 vi.mock('@curvenote/scms-server', () => ({
-  withAppAdminContext: async () => ({}),
+  withAppSystemContext: async () => ({}),
   sites: { dbCreateSite },
 }));
 

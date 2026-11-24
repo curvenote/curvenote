@@ -23,12 +23,12 @@ const OPTIONS: { value: SiteType; label: string; description: string }[] = [
   {
     value: 'basic',
     label: 'General Site',
-    description: 'Publish and share content from a lab, research group, or organization.',
+    description: 'Content from a lab, group or organization.',
   },
   {
     value: 'journal',
     label: 'Journal',
-    description: 'Publish journal articles and preprints. Requires journal details.',
+    description: 'Articles in one Crossref journal, and preprints.',
   },
 ];
 
@@ -67,8 +67,8 @@ function JournalSummary({
         <p className="flex items-center gap-1.5 text-sm font-light">
           <Lock className="w-3 h-3" aria-hidden />
           {locked
-            ? 'Title, DOI and ISSNs are locked because Crossref has received a Journal Article in this journal.'
-            : 'Title, DOI and ISSNs lock once the first Journal Article is registered.'}
+            ? 'Site type, journal title, DOI and ISSNs are locked because Crossref has received a Journal Article in this journal.'
+            : 'Site type, journal title, DOI and ISSNs lock once the first Journal Article is registered.'}
         </p>
         <ui.Button type="button" variant="outline" onClick={onEdit}>
           Edit Crossref journal
@@ -119,14 +119,13 @@ export function DoiSiteTypeCard({
 
   return (
     <ui.Card className="px-6 py-4 space-y-4">
-      <div className="space-y-1">
-        <h2>Site type</h2>
-        <p className="text-sm font-light">
-          Choose how this Site is used so we can show the relevant DOI registration settings.
-        </p>
-      </div>
-      <div className="text-sm font-medium">How will you use this Site?</div>
-      <ui.RadioGroup value={value} onValueChange={onValueChange} className="grid grid-cols-2 gap-3">
+      <h2>Site type</h2>
+      <ui.RadioGroup
+        aria-label="Site type"
+        value={value}
+        onValueChange={onValueChange}
+        className="grid grid-cols-2 gap-3"
+      >
         {OPTIONS.map((option) => (
           <label
             key={option.value}
@@ -150,10 +149,6 @@ export function DoiSiteTypeCard({
           </label>
         ))}
       </ui.RadioGroup>
-      <p className="text-sm font-light">
-        The Site type can&apos;t be changed once Crossref has received a Journal Article in this
-        journal.
-      </p>
       {kindsHoldJournal && !locked && (
         <p className="text-sm font-light">{journalKindsMapped(journalKinds)}</p>
       )}

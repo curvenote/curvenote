@@ -1,8 +1,13 @@
 import { getConfig } from '../../../app-config.server.js';
-import { sendJobPubSubMessage } from '../pubsub.server.js';
+import { devTaskConverterUrl, sendJobPubSubMessage } from '../pubsub.server.js';
 
 export type CheckMessageAttributes = {
-  handshake: string;
+  /** The bearer (absent when the job is dispatched for exchange). */
+  handshake?: string;
+  /** `v1` when the worker exchanges its identity for its job token. */
+  tokenExchange?: 'v1';
+  /** The dispatch's nonce, sent to the exchange with the identity token (with tokenExchange). */
+  tokenExchangeNonce?: string;
   job_url?: string;
 } & Record<string, string>;
 
@@ -13,7 +18,7 @@ export type CheckMessageAttributes = {
  *
  * Routing (handled by sendJobPubSubMessage):
  *  - test → fake ID, no publish
- *  - development → HTTP stub POST to localhost:8080
+ *  - development → HTTP stub POST to the local task converter (devTaskConverterUrl)
  *  - production → real GCP Pub/Sub
  */
 export async function startCheckProcessingService(
@@ -30,6 +35,6 @@ export async function startCheckProcessingService(
       credentialsJson: config.api.checkSASecretKeyfile ?? '{}',
       topicName: config.api.checkTopic ?? 'scmsCheckTopic',
     },
-    devLocalPush: { url: 'http://127.0.0.1:8080/' },
+    devLocalPush: { url: devTaskConverterUrl() },
   });
 }

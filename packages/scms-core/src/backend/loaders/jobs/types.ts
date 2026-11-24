@@ -50,6 +50,13 @@ export type EnqueueJobParams = {
   /** Initial results (e.g. CLI_CHECK check report at POST). */
   results?: Record<string, unknown>;
   dependents?: DependentJobSpec[];
+  /**
+   * What to do when a job with `job_id` already exists. `'return'` (the default) keeps the
+   * idempotent insert internal retries rely on: the existing row is kept and the parent dispatched.
+   * `'reject'` throws a 409 before anything is inserted or dispatched (POST /v1/jobs, where the id
+   * is the caller's).
+   */
+  onExistingId?: 'return' | 'reject';
 };
 
 export type EnqueueJobResult = {

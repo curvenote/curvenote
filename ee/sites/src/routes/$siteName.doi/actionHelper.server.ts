@@ -79,7 +79,7 @@ async function dispatch(
   // The form never says who the caller is: the scope check is the only source.
   const actor = {
     userId: ctx.user.id,
-    isSystemAdmin: userHasScope(ctx.user, scopes.system.admin),
+    canManageDoiRoles: userHasScope(ctx.user, scopes.system.doi.roles.manage),
   };
   switch (intent) {
     case 'configure-curvenote':

@@ -14,6 +14,7 @@ import { ActivityType, type Prisma } from '@curvenote/scms-db';
 import { uuidv7 as uuid } from 'uuidv7';
 import type { SiteContext } from '../../../context.site.server.js';
 import { SlackEventType } from '../../../services/slack.server.js';
+import { assertCanLinkJobToSubmissionVersion } from '../../jobs/access.server.js';
 
 /**
  * Status of a new submission's first version: PENDING when it is sent, INCOMPLETE for a CLI
@@ -29,6 +30,8 @@ export type NewSubmissionStatus = 'PENDING' | 'INCOMPLETE' | 'DRAFT';
  * @param workVersionId
  * @param kind
  * @param status - the status of the submission's first version
+ * @param jobId - linked to the new version unchecked: a job id from a request goes through
+ *   `createSubmissionRecord`, which checks it first
  * @returns
  */
 export async function dbCreateNewSubmission(
@@ -215,6 +218,8 @@ async function createSubmissionRecord({
   tx,
 }: CreateSubmissionArgs) {
   if (!ctx.user) throw error401();
+  // The job id comes from the request: link only a CLI job the caller started (403 otherwise)
+  if (jobId) await assertCanLinkJobToSubmissionVersion(ctx, jobId);
   // `draft` here is a CLI preview, not a form draft, which `drafts.create` makes as DRAFT
   return dbCreateNewSubmission(
     ctx.user,

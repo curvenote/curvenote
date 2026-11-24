@@ -1,8 +1,11 @@
 import { checkCLIHandler, checkHandler } from './check.server.js';
 import { converterTaskHandler } from './converter-task.server.js';
+
+export { converterProfileJob } from './converter-task.server.js';
 import { jobFailedDefaultHandler } from './job-failed-default.server.js';
 import { loopbackHandler } from './loopback.server.js';
 import { publishHandler } from './publish.server.js';
+import { reapStaleJobsHandler } from './reap-stale-jobs.server.js';
 import { unpublishHandler } from './unpublish.server.js';
 import type { Context } from '../../context.server.js';
 import type { CreateJob, JobRegistration } from '@curvenote/scms-core';
@@ -23,6 +26,7 @@ export const coreHandlers: Record<string, JobHandler> = {
   [KnownJobTypes.CONVERTER_TASK]: converterTaskHandler,
   [KnownJobTypes.LOOPBACK]: loopbackHandler,
   [KnownJobTypes.JOB_FAILED_DEFAULT]: jobFailedDefaultHandler,
+  [KnownJobTypes.REAP_STALE_JOBS]: reapStaleJobsHandler,
 };
 
 export function getHandlers(extensionJobs: JobRegistration[]): Record<string, JobHandler> {

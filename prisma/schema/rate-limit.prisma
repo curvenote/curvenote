@@ -1,0 +1,12 @@
+/// Fixed-window request counters for the jobs API rate limit. The table is UNLOGGED
+/// (set in its migration; Prisma does not model it): a database crash empties it, which only
+/// resets the windows.
+model RateLimitCounter {
+  key          String
+  window_start BigInt
+  count        Int
+  expires_at   BigInt
+
+  @@id([key, window_start])
+  @@index([expires_at])
+}

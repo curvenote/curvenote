@@ -6,6 +6,7 @@ import { registerFirebaseStrategy } from './firebase/register.server.js';
 import { registerOktaStrategy } from './okta/register.server.js';
 import { registerOrcidStrategy } from './orcid/register.server.js';
 import { registerBlueskyStrategy } from './bluesky/register.server.js';
+import { registerEmailStrategy } from './email/register.server.js';
 import type { AuthenticatedUserWithProviderCookie } from '../../session.server.js';
 
 export type AppAuthenticator = Authenticator<AuthenticatedUserWithProviderCookie>;
@@ -43,6 +44,9 @@ export async function authenticatorFactory() {
     }
     if (provider === 'bluesky') {
       await registerBlueskyStrategy(config, next);
+    }
+    if (provider === 'email') {
+      registerEmailStrategy(config, next);
     }
   }
   authenticator = next;

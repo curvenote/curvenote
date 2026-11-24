@@ -47,6 +47,11 @@ function completed(outcome: Outcome, records: { status: Outcome; message: string
 }
 
 const resultXmlPath = 'crossref/results/dep-1.xml';
+const notify = {
+  jobType: 'DOI_NOTIFY',
+  payload: { depositId: 'dep-1', siteId: 'site-a', attempt: 1 },
+  scheduledAt: expect.any(String),
+};
 
 let p: any;
 beforeEach(() => {
@@ -96,6 +101,17 @@ describe('failDeposit', () => {
     expect(activity.writeRegistrationActivity).not.toHaveBeenCalled();
   });
 
+  it('schedules the email in the transaction that fails the registration', async () => {
+    await failDeposit(p, { deposit, error: 'internal_error', userId: 'sa-1' });
+    expect(schedule.insertJobRow).toHaveBeenCalledExactlyOnceWith(p, notify);
+  });
+
+  it('schedules no email when the registration had already left SUBMITTING', async () => {
+    p.doiRegistration.updateMany.mockResolvedValue({ count: 0 });
+    await failDeposit(p, { deposit, error: 'internal_error', userId: 'sa-1' });
+    expect(schedule.insertJobRow).not.toHaveBeenCalled();
+  });
+
   it('is a no-op when the attempt already has a result (redelivery)', async () => {
     p.doiDeposit.updateMany.mockResolvedValue({ count: 0 });
     await failDeposit(p, { deposit, error: 'internal_error', userId: 'sa-1' });
@@ -130,14 +146,24 @@ describe('applyDepositResult', () => {
     expect(schedule.insertJobRow).not.toHaveBeenCalled();
   });
 
-  it('schedules nothing when Crossref rejected the deposit', async () => {
+  it('schedules only the email when Crossref rejected the deposit', async () => {
     await applyDepositResult(p, {
       deposit,
       result: completed('failure', [{ status: 'failure', message: 'bad' }]),
       resultXmlPath,
       userId: 'sa-1',
     });
-    expect(schedule.insertJobRow).not.toHaveBeenCalled();
+    expect(schedule.insertJobRow).toHaveBeenCalledExactlyOnceWith(p, notify);
+  });
+
+  it('schedules the email in the transaction that registers the DOI', async () => {
+    await applyDepositResult(p, {
+      deposit,
+      result: completed('success', [{ status: 'success', message: 'ok' }]),
+      resultXmlPath,
+      userId: 'sa-1',
+    });
+    expect(schedule.insertJobRow).toHaveBeenCalledWith(p, notify);
   });
 
   it('registers on success: attempt SUCCEEDED, registration REGISTERED, Submission.doi set, activity written', async () => {

@@ -3,6 +3,9 @@
  * Base URL derivation and add-files-to-work-version.
  */
 
+import { redactUrl } from './redact.js';
+import { resolveToken, type TokenSource } from './utils.js';
+
 export type AttributesLike = {
   jobUrl?: string;
   statusUrl?: string;
@@ -48,7 +51,7 @@ export async function addFilesToWorkVersion(
   workId: string,
   workVersionId: string,
   files: WorkVersionFileEntry[],
-  handshake: string,
+  handshake: TokenSource,
   baseUrl: string,
   fetchFn: typeof fetch = fetch,
   loggingOnlyMode = false,
@@ -56,14 +59,19 @@ export async function addFilesToWorkVersion(
   if (files.length === 0) return;
   const url = `${baseUrl.replace(/\/$/, '')}/works/${workId}/versions/${workVersionId}/files`;
   if (loggingOnlyMode) {
-    console.log('[loggingOnlyMode] Skipping PATCH add files to work version', url, files.length);
+    console.log(
+      '[loggingOnlyMode] Skipping PATCH add files to work version',
+      redactUrl(url),
+      files.length,
+    );
     return;
   }
+  const token = await resolveToken(handshake, url);
   const response = await fetchFn(url, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
-      ...(handshake ? { Authorization: `Bearer ${handshake}` } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: JSON.stringify({ files }),
   });
@@ -82,7 +90,7 @@ export async function mergeContainsIntoWorkAndVersion(
   workId: string,
   workVersionId: string,
   contains: string[],
-  handshake: string,
+  handshake: TokenSource,
   baseUrl: string,
   fetchFn: typeof fetch = fetch,
   loggingOnlyMode = false,
@@ -90,14 +98,15 @@ export async function mergeContainsIntoWorkAndVersion(
   if (contains.length === 0) return;
   const url = `${baseUrl.replace(/\/$/, '')}/works/${workId}/versions/${workVersionId}/contains`;
   if (loggingOnlyMode) {
-    console.log('[loggingOnlyMode] Skipping PATCH merge contains', url, contains);
+    console.log('[loggingOnlyMode] Skipping PATCH merge contains', redactUrl(url), contains);
     return;
   }
+  const token = await resolveToken(handshake, url);
   const response = await fetchFn(url, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
-      ...(handshake ? { Authorization: `Bearer ${handshake}` } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: JSON.stringify({ contains }),
   });

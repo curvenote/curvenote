@@ -1,5 +1,5 @@
 import type { ClientExtension, ExtensionTask } from './types.js';
-import { scopes } from '../../scopes.js';
+import { clientHasScope, toScopeHolder, type ScopeHolder } from '../../scopes.js';
 
 /**
  * Gets available scoped tasks from extensions, filtered by extension config and user scopes.
@@ -10,32 +10,26 @@ import { scopes } from '../../scopes.js';
  *
  * @param config - Map of extension IDs to their config (with task flag)
  * @param clientExtensions - Array of client extensions
- * @param userScopes - Array of scopes the user has
+ * @param userScopes - The user's scopes and admin_bypass, or a bare scope list
  * @returns Map of extension IDs to arrays of allowed task IDs
  */
 export function getAvailableScopedTasks(
   config: Record<string, { task?: boolean }>,
   clientExtensions: ClientExtension[],
-  userScopes: string[],
+  userScopes: ScopeHolder | string[],
 ): Record<string, string[]> {
+  const holder = toScopeHolder(userScopes);
   const taskConfig: Record<string, string[]> = {};
   for (const ext of clientExtensions) {
     const extConfig = config[ext.id as keyof typeof config];
     if (extConfig?.task === true && ext.getTasks) {
       const tasks = ext.getTasks();
       taskConfig[ext.id] = tasks
-        .filter((task: ExtensionTask) => {
-          const taskScopes = task.scopes || [];
-          // System admins can see all tasks
-          if (userScopes.includes(scopes.system.admin)) return true;
-          // If task has scopes defined, user must have all of them
-          if (task.scopes && task.scopes.length > 0) {
-            if (userScopes.length === 0) return false;
-            return taskScopes.every((s) => userScopes.includes(s));
-          }
-          // Tasks without scopes are always included (backward compatibility)
-          return true;
-        })
+        // The user must hold every scope a task names (clientHasScope: an admin passes only
+        // through admin_bypass); a task without scopes is always included
+        .filter((task: ExtensionTask) =>
+          (task.scopes ?? []).every((s) => clientHasScope(holder, s)),
+        )
         .map((task) => task.id);
     }
   }

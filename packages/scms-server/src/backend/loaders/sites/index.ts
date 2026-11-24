@@ -13,3 +13,4 @@ export { default as doi } from './doi.server.js';
 export type { SiteDoiResolveOptions } from './doi.server.js';
 export { default as update } from './update.server.js';
 export * from './create.server.js';
+export * from './signAccess.server.js';

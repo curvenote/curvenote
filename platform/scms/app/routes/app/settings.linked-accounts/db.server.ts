@@ -1,4 +1,4 @@
-import { getPrismaClient } from '@curvenote/scms-server';
+import { dbAddConfirmedEmailAddress, getPrismaClient } from '@curvenote/scms-server';
 
 export async function dbGetLinkedAccountsByUserId(userId: string) {
   const prisma = await getPrismaClient();
@@ -31,4 +31,12 @@ export async function dbSetPrimaryProvider(userId: string, provider: string) {
     where: { id: userId },
     data: { primaryProvider: provider, date_modified: new Date().toISOString() },
   });
+}
+
+/**
+ * Turns on email sign-in for a confirmed address: it's added to the account as a confirmed
+ * address (any confirmed address signs in), and becomes primary only if there's none yet.
+ */
+export function dbSetEmailSignIn(userId: string, email: string) {
+  return dbAddConfirmedEmailAddress(userId, email);
 }

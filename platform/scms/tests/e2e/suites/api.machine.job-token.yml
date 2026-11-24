@@ -1,0 +1,541 @@
+# API routes called with a scoped job token (`scms-job+jwt`), as each job type's worker sends it
+# once its format flag is `scoped`.
+#
+# A job token is a credential only on the routes that opt in (`allowJobToken: true`):
+# `PATCH /v1/jobs/:jobId` and `POST /v1/jobs/:jobId/token`. On every other route that reads tokens,
+# public ones included, it is 401. A verified token for another job is 403 on the
+# job routes, decided before that job is looked up. `GET /v1/jobs/:jobId` does not
+# opt in.
+#
+# The converter's routes opt in too, each deciding by the token's grants: stage needs an
+# upload `stage` grant on some prefix and stages under `jobs/<jobId>`; commit needs the upload
+# `commit` grant on every destination and a key its version alone uses; files and contains need the
+# work version grant on the URL's version. A legacy handshake takes the older handshake path on
+# each.
+#
+# For job types with a work placeholder the own job is linked to a fresh work version (a UUID
+# cdn_key on the test config's public CDN), and the other job to a second one on another work:
+# `${WORK_ID|WORK_VERSION_ID|CDN|CDN_KEY:<TYPE>[:other-job]}`. The own token's upload grant is
+# `<CDN_KEY>/`, the other job's `<CDN_KEY:other-job>/`.
+#
+# `${JOB_TOKEN:<TYPE>[:variant]}` is minted by tests/e2e/machinePrincipals.ts with the test config's
+# machine token keys, for a job of that type seeded RUNNING and invoked by a fresh user. Variants:
+# other-job (a token for a second RUNNING job), expired (60 seconds ago, so still inside the
+# five-minute renewal grace), finished-job (a token for a COMPLETED job), other-key (signed with a
+# key the server does not trust), revoked (a version 1 token for a job whose token_version is 2).
+# The token profile is the type's own (getTokenProfiles); a type without one fails when the suite
+# loads.
+title: API routes with a scoped job token
+cases:
+  - title: CONVERTER_TASK job token, own job
+    headers:
+      Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK}
+      Content-Type: application/json
+    cases:
+      - title: Update its job
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}
+        method: PATCH
+        body:
+          status: RUNNING
+        status: 200
+        response:
+          id: string
+          status: string
+
+      # In log mode (the test config) results nested deeper than the cap get through
+      - title: Update its job with results nested deeper than the cap, in log mode
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}
+        method: PATCH
+        body:
+          status: RUNNING
+          results:
+            {
+              a:
+                {
+                  a:
+                    {
+                      a:
+                        {
+                          a:
+                            {
+                              a:
+                                {
+                                  a:
+                                    {
+                                      a:
+                                        {
+                                          a:
+                                            {
+                                              a:
+                                                {
+                                                  a:
+                                                    {
+                                                      a:
+                                                        {
+                                                          a:
+                                                            {
+                                                              a:
+                                                                {
+                                                                  a:
+                                                                    {
+                                                                      a:
+                                                                        {
+                                                                          a:
+                                                                            {
+                                                                              a:
+                                                                                {
+                                                                                  a:
+                                                                                    {
+                                                                                      a:
+                                                                                        {
+                                                                                          a:
+                                                                                            {
+                                                                                              a:
+                                                                                                {
+                                                                                                  a:
+                                                                                                    {
+                                                                                                      a:
+                                                                                                        {
+                                                                                                          a:
+                                                                                                            {
+                                                                                                              a:
+                                                                                                                {
+                                                                                                                  a:
+                                                                                                                    {
+                                                                                                                      a:
+                                                                                                                        {
+                                                                                                                          a:
+                                                                                                                            {
+                                                                                                                              a:
+                                                                                                                                {
+                                                                                                                                  a:
+                                                                                                                                    {
+                                                                                                                                      a:
+                                                                                                                                        {
+                                                                                                                                          a:
+                                                                                                                                            {
+                                                                                                                                              a:
+                                                                                                                                                {
+                                                                                                                                                  a:
+                                                                                                                                                    {
+                                                                                                                                                      a: 1,
+                                                                                                                                                    },
+                                                                                                                                                },
+                                                                                                                                            },
+                                                                                                                                        },
+                                                                                                                                    },
+                                                                                                                                },
+                                                                                                                            },
+                                                                                                                        },
+                                                                                                                    },
+                                                                                                                },
+                                                                                                            },
+                                                                                                        },
+                                                                                                    },
+                                                                                                },
+                                                                                            },
+                                                                                        },
+                                                                                    },
+                                                                                },
+                                                                            },
+                                                                        },
+                                                                    },
+                                                                },
+                                                            },
+                                                        },
+                                                    },
+                                                },
+                                            },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            }
+        status: 200
+
+      - title: Read its job (not opted in)
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}
+        status: 401
+
+      - title: Renew its token
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}/token
+        method: POST
+        body: {}
+        status: 200
+        response:
+          token: string
+          expires_at: number
+
+      - title: GET is not a renewal
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}/token
+        method: GET
+        status: 405
+
+      - title: Stage uploads
+        url: /v1/uploads/stage
+        method: POST
+        body:
+          files: []
+        status: 200
+
+      - title: Commit into its version's key
+        url: /v1/uploads/commit
+        method: POST
+        body:
+          cdn: ${CDN:CONVERTER_TASK}
+          cdnKey: ${CDN_KEY:CONVERTER_TASK}
+          files: []
+        status: 200
+
+      - title: Commit into another version's key (outside its upload grant)
+        url: /v1/uploads/commit
+        method: POST
+        body:
+          cdn: ${CDN:CONVERTER_TASK:other-job}
+          cdnKey: ${CDN_KEY:CONVERTER_TASK:other-job}
+          files: []
+        status: 403
+
+      - title: Commit a path that climbs out of its key (traversal refused, 400)
+        url: /v1/uploads/commit
+        method: POST
+        body:
+          cdn: ${CDN:CONVERTER_TASK}
+          cdnKey: ${CDN_KEY:CONVERTER_TASK}
+          files:
+            - path: ../${CDN_KEY:CONVERTER_TASK:other-job}/index.html
+              content_type: text/html
+              md5: d41d8cd98f00b204e9800998ecf8427e
+              size: 0
+        status: 400
+
+      - title: Add files to its work version (authorized; the body is invalid)
+        url: /v1/works/${WORK_ID:CONVERTER_TASK}/versions/${WORK_VERSION_ID:CONVERTER_TASK}/files
+        method: PATCH
+        body: {}
+        status: 400
+
+      - title: Merge contains into its work version (authorized; the body is invalid)
+        url: /v1/works/${WORK_ID:CONVERTER_TASK}/versions/${WORK_VERSION_ID:CONVERTER_TASK}/contains
+        method: PATCH
+        body: {}
+        status: 400
+
+      - title: Add files to another job's work version
+        url: /v1/works/${WORK_ID:CONVERTER_TASK:other-job}/versions/${WORK_VERSION_ID:CONVERTER_TASK:other-job}/files
+        method: PATCH
+        body: {}
+        status: 403
+
+      - title: Merge contains into another job's work version
+        url: /v1/works/${WORK_ID:CONVERTER_TASK:other-job}/versions/${WORK_VERSION_ID:CONVERTER_TASK:other-job}/contains
+        method: PATCH
+        body: {}
+        status: 403
+
+      - title: Its own version under another work's URL (grant first, then 404)
+        url: /v1/works/${WORK_ID:CONVERTER_TASK:other-job}/versions/${WORK_VERSION_ID:CONVERTER_TASK}/files
+        method: PATCH
+        body: {}
+        status: 404
+
+      - title: Read the signed-in user (not opted in)
+        url: /v1/my/user
+        status: 401
+
+      - title: Create a job (not opted in)
+        url: /v1/jobs
+        method: POST
+        body:
+          job_type: CHECK
+          payload: {}
+        status: 401
+
+      - title: Update a site (not opted in)
+        url: /v1/sites/science
+        method: PATCH
+        body:
+          title: from a job
+        status: 401
+
+      - title: API root (public, but it reads tokens)
+        url: /v1
+        status: 401
+
+  - title: CONVERTER_TASK job token, refused variants
+    method: PATCH
+    headers:
+      Content-Type: application/json
+    cases:
+      - title: Token for another job (403, before the job is looked up)
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}
+        headers:
+          Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK:other-job}
+        body:
+          status: RUNNING
+        status: 403
+
+      - title: Expired token
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}
+        headers:
+          Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK:expired}
+        body:
+          status: RUNNING
+        status: 401
+
+      - title: Token for a finished job
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK:finished-job}
+        headers:
+          Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK:finished-job}
+        body:
+          status: RUNNING
+        status: 401
+
+      - title: Token signed with a key the server does not trust
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}
+        headers:
+          Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK:other-key}
+        body:
+          status: RUNNING
+        status: 401
+
+      - title: Revoked token (token_version bumped)
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK:revoked}
+        headers:
+          Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK:revoked}
+        body:
+          status: RUNNING
+        status: 401
+
+      - title: A cron token (wrong type)
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}
+        headers:
+          Authorization: Bearer ${CRON_TOKEN:POST:/v1/loopback}
+        body:
+          status: RUNNING
+        status: 401
+
+      - title: A queue stamp for the job (wrong type)
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}
+        headers:
+          Authorization: Bearer ${QUEUE_STAMP:CONVERTER_TASK}
+        body:
+          status: RUNNING
+        status: 401
+
+      - title: The legacy handshake still updates the same job (both formats side by side)
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}
+        headers:
+          Authorization: Bearer ${LEGACY_HANDSHAKE:CONVERTER_TASK}
+        body:
+          status: RUNNING
+        status: 200
+
+  - title: CONVERTER_TASK job token on the upload and work version routes, refused variants
+    headers:
+      Content-Type: application/json
+    cases:
+      - title: Another job's token on this job's work version files (403)
+        url: /v1/works/${WORK_ID:CONVERTER_TASK}/versions/${WORK_VERSION_ID:CONVERTER_TASK}/files
+        method: PATCH
+        headers:
+          Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK:other-job}
+        body: {}
+        status: 403
+
+      - title: Another job's token committing into this job's key (403)
+        url: /v1/uploads/commit
+        method: POST
+        headers:
+          Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK:other-job}
+        body:
+          cdn: ${CDN:CONVERTER_TASK}
+          cdnKey: ${CDN_KEY:CONVERTER_TASK}
+          files: []
+        status: 403
+
+      - title: Expired token, stage
+        url: /v1/uploads/stage
+        method: POST
+        headers:
+          Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK:expired}
+        body:
+          files: []
+        status: 401
+
+      - title: Expired token, files
+        url: /v1/works/${WORK_ID:CONVERTER_TASK}/versions/${WORK_VERSION_ID:CONVERTER_TASK}/files
+        method: PATCH
+        headers:
+          Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK:expired}
+        body: {}
+        status: 401
+
+      - title: Token for a finished job, stage
+        url: /v1/uploads/stage
+        method: POST
+        headers:
+          Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK:finished-job}
+        body:
+          files: []
+        status: 401
+
+      - title: Token for a finished job, commit
+        url: /v1/uploads/commit
+        method: POST
+        headers:
+          Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK:finished-job}
+        body:
+          cdn: ${CDN:CONVERTER_TASK}
+          cdnKey: ${CDN_KEY:CONVERTER_TASK}
+          files: []
+        status: 401
+
+      - title: Revoked token, contains
+        url: /v1/works/${WORK_ID:CONVERTER_TASK}/versions/${WORK_VERSION_ID:CONVERTER_TASK}/contains
+        method: PATCH
+        headers:
+          Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK:revoked}
+        body: {}
+        status: 401
+
+      - title: Token signed with a key the server does not trust, commit
+        url: /v1/uploads/commit
+        method: POST
+        headers:
+          Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK:other-key}
+        body:
+          cdn: ${CDN:CONVERTER_TASK}
+          cdnKey: ${CDN_KEY:CONVERTER_TASK}
+          files: []
+        status: 401
+
+      - title: A queue stamp (wrong type), stage
+        url: /v1/uploads/stage
+        method: POST
+        headers:
+          Authorization: Bearer ${QUEUE_STAMP:CONVERTER_TASK}
+        body:
+          files: []
+        status: 401
+
+      - title: A cron token (wrong type), files
+        url: /v1/works/${WORK_ID:CONVERTER_TASK}/versions/${WORK_VERSION_ID:CONVERTER_TASK}/files
+        method: PATCH
+        headers:
+          Authorization: Bearer ${CRON_TOKEN:POST:/v1/loopback}
+        body: {}
+        status: 401
+
+      - title: The legacy handshake still commits into its linked version's key (both formats)
+        url: /v1/uploads/commit
+        method: POST
+        headers:
+          Authorization: Bearer ${LEGACY_HANDSHAKE:CONVERTER_TASK}
+        body:
+          cdn: ${CDN:CONVERTER_TASK}
+          cdnKey: ${CDN_KEY:CONVERTER_TASK}
+          files: []
+        status: 200
+
+      - title: The legacy handshake still reaches its linked version's files (authorized; body invalid)
+        url: /v1/works/${WORK_ID:CONVERTER_TASK}/versions/${WORK_VERSION_ID:CONVERTER_TASK}/files
+        method: PATCH
+        headers:
+          Authorization: Bearer ${LEGACY_HANDSHAKE:CONVERTER_TASK}
+        body: {}
+        status: 400
+
+      - title: The legacy handshake is still refused on another version's key
+        url: /v1/uploads/commit
+        method: POST
+        headers:
+          Authorization: Bearer ${LEGACY_HANDSHAKE:CONVERTER_TASK}
+        body:
+          cdn: ${CDN:CONVERTER_TASK:other-job}
+          cdnKey: ${CDN_KEY:CONVERTER_TASK:other-job}
+          files: []
+        status: 403
+
+  - title: CONVERTER_TASK token renewal, refused variants
+    method: POST
+    headers:
+      Content-Type: application/json
+    cases:
+      - title: Token for another job (403)
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}/token
+        headers:
+          Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK:other-job}
+        body: {}
+        status: 403
+
+      - title: Expired 60 seconds ago, inside the renewal grace (200)
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}/token
+        headers:
+          Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK:expired}
+        body: {}
+        status: 200
+
+      - title: Token for a finished job
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK:finished-job}/token
+        headers:
+          Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK:finished-job}
+        body: {}
+        status: 401
+
+      - title: Revoked token
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK:revoked}/token
+        headers:
+          Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK:revoked}
+        body: {}
+        status: 401
+
+      - title: Token signed with a key the server does not trust
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}/token
+        headers:
+          Authorization: Bearer ${JOB_TOKEN:CONVERTER_TASK:other-key}
+        body: {}
+        status: 401
+
+      - title: A legacy handshake is never renewed
+        url: /v1/jobs/${JOB_ID:CONVERTER_TASK}/token
+        headers:
+          Authorization: Bearer ${LEGACY_HANDSHAKE:CONVERTER_TASK}
+        body: {}
+        status: 401
+
+  - title: CHECK job token, own job
+    headers:
+      Authorization: Bearer ${JOB_TOKEN:CHECK}
+      Content-Type: application/json
+    cases:
+      - title: Update its job
+        url: /v1/jobs/${JOB_ID:CHECK}
+        method: PATCH
+        body:
+          status: RUNNING
+        status: 200
+
+      - title: Renew its token (CHECK is not renewable)
+        url: /v1/jobs/${JOB_ID:CHECK}/token
+        method: POST
+        body: {}
+        status: 401
+
+      - title: Stage uploads (opted in, no upload grant)
+        url: /v1/uploads/stage
+        method: POST
+        body:
+          files: []
+        status: 403
+
+      - title: Read its job (not opted in)
+        url: /v1/jobs/${JOB_ID:CHECK}
+        status: 401
+
+      - title: Read the signed-in user
+        url: /v1/my/user
+        status: 401

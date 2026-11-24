@@ -120,16 +120,19 @@ const UpdateSiteSettingsSchema = zfd.formData({
   description: zfd.text(z.string().optional()),
   private: zfd.checkbox({ trueValue: 'private' }),
   magicLinksEnabled: zfd.checkbox({ trueValue: 'magicLinksEnabled' }),
+  computeEnabled: zfd.checkbox({ trueValue: 'computeEnabled' }),
 });
 
 export async function actionUpdateSiteSettings(ctx: SiteContext, formData: FormData) {
   return withValidFormData(UpdateSiteSettingsSchema, formData, async (payload) => {
     const prisma = await getPrismaClient();
+    // The scope that manages the compute hubs registry also switches compute on for a site
+    const canManageCompute = userHasScope(ctx.user, scopes.system.computeHubs.manage);
     const refusal = await refuseMakingSitePrivate(prisma, {
       siteId: ctx.site.id,
       wasPrivate: ctx.site.private,
       makePrivate: payload.private,
-      isSystemAdmin: userHasScope(ctx.user, scopes.system.admin),
+      canOverrideDoiLock: userHasScope(ctx.user, scopes.system.doi.overrideLock),
     });
     if (refusal) return data({ error: refusal }, { status: 409 });
 
@@ -144,6 +147,9 @@ export async function actionUpdateSiteSettings(ctx: SiteContext, formData: FormD
       const updatedData = {
         ...existingData,
         magicLinksEnabled: payload.magicLinksEnabled,
+        // Compute comes with the site's plan, so only a system admin switches it; for anyone
+        // else the (disabled) checkbox isn't submitted and the stored value stays.
+        ...(canManageCompute ? { computeEnabled: payload.computeEnabled } : {}),
       };
 
       await prisma.site.update({

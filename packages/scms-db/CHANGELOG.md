@@ -1,5 +1,23 @@
 # @curvenote/scms-db
 
+## 0.37.0
+
+### Minor Changes
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - Works can relate to each other: a `WorkRelation` is a directed edge (a review `isReviewOf` a preprint) in Crossref's vocabulary, between two works, or between a work and an external identifier such as a DOI, at either end: a review we host of a preprint we don't, or a preprint we host with a review we don't. It records the version each end was at when it was made. It uses the vocabulary in `@curvenote/common`. `@curvenote/scms-server` has helpers to make an edge once however often it is asserted, from either end's term (`hasReview` is stored as `isReviewOf`), remove it, and read a work's edges from its own end. `works.dbWorksVisibleToUser` says which works a viewer can see (with `work:read`, or published on a public site that isn't external), so an edge shows only to someone who can see both its works.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - SCMS can sign people in with a six-digit code or link sent by email, behind the new `auth.email` config; Settings › Linked accounts turns it on after confirming an address. Sessions now carry a revocable `User.session_version`, and every provider's `returnTo` must be a same-site path. Adds the `EmailSignIn` table and the email sign-in template for the code and link.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - SCMS can verify users' email addresses with a code: a `verify-email` signup step, and Confirm in Settings › My Account. An `email` linked account is pending until its address is verified, and the verified one is the user's new `User.primary_email`. Signed-in users aren't asked to verify: they confirm an address in My Account when they choose to. My Account shows the address as Confirmed or Not confirmed, and Confirm sends a code and checks it on the server.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - SCMS users can have several email addresses, each an `email` linked account: Settings › My Account adds one and confirms it with a code, makes a confirmed one primary, and removes any but the primary. Any confirmed address signs in by email, and Linked Accounts lists each one. Adding an address first asks for a code sent to one already confirmed on the account.
+
+  Confirming addresses is off unless `app.emailVerification.enabled` is set: until then My Account lists the addresses with no way to add or confirm one.
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - When a DOI registration attempt ends, the site admin who started it with Register or Retry gets an email: the DOI is registered (with Crossref's warning when there is one), or the registration did not complete, with the reason and a link to the submission. Both are drawn in the brand frame (`BrandEmail` from `@curvenote/email`, gradient edge), with the DOI, submission and site as details and the text written for each failure reason; `ee/sites` now depends on `@curvenote/email`, which is now in `packages/email`, so every deploy tree already carries it. A new `DOI_NOTIFY` job sends it, scheduled in the transaction that closes the registration. `DoiDeposit` gains `created_by_id` (who started the attempt) and `notified_at` (set before sending, so an attempt is emailed once); the migration must be applied before this code runs. A registration already in progress when this deploys has no recorded starter, so it ends without an email. Both emails are on the Email Test page (System › Email Test): type a failure code or Crossref's message and the preview shows the email written for it. The extension's client entry lists them and loads the templates on the first preview, so its build now splits chunks.
+
 ## 0.36.0
 
 ## 0.35.0

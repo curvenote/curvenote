@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useFetcher } from 'react-router';
 import { ui } from '@curvenote/scms-core';
-import { CROSSREF_MEMBERSHIP_URL } from './doi.utils.js';
+import { CROSSREF_MEMBERSHIP_URL, EXAMPLE_OWN_PREFIX, exampleDoi } from './doi.utils.js';
 import type { DoiActionData } from './doi.utils.js';
 import { normalizePrefix } from '../../backend/crossref/prefix.js';
 import { RegistrationMethodPicker } from './RegistrationMethodPicker.js';
@@ -9,13 +9,14 @@ import { usePrefixFieldError } from './usePrefixFieldError.js';
 
 type DoiSetupProps = {
   customPrefixEnabled: boolean;
+  curvenotePrefix: string;
 };
 
 /**
  * First-time setup. A site with the own-prefix flag registers under its own prefix by default,
  * so it goes straight to the prefix form; every other site picks Curvenote-managed registration.
  */
-export function DoiSetup({ customPrefixEnabled }: DoiSetupProps) {
+export function DoiSetup({ customPrefixEnabled, curvenotePrefix }: DoiSetupProps) {
   const fetcher = useFetcher<DoiActionData>();
   const busy = fetcher.state !== 'idle';
   const prefixError = usePrefixFieldError(fetcher);
@@ -37,10 +38,7 @@ export function DoiSetup({ customPrefixEnabled }: DoiSetupProps) {
       <ui.Card className="px-6 py-4 space-y-4">
         <ui.Badge variant="outline-muted">Not configured</ui.Badge>
         <h2>Set up DOI registration</h2>
-        <p className="text-sm font-light">
-          Choose how this Site will register DOIs for published Works.
-        </p>
-        <RegistrationMethodPicker />
+        <RegistrationMethodPicker curvenotePrefix={curvenotePrefix} />
         <div className="flex justify-end">
           <ui.StatefulButton type="button" onClick={onContinue} busy={busy} overlayBusy>
             Continue
@@ -55,7 +53,7 @@ export function DoiSetup({ customPrefixEnabled }: DoiSetupProps) {
       <ui.Badge variant="outline-muted">Not configured</ui.Badge>
       <h2>Connect your organization&apos;s Crossref account</h2>
       <p className="text-sm font-light">
-        Register DOIs using your organization&apos;s own prefix and Crossref account.
+        Uses your organization&apos;s own prefix. Requires a Crossref account.
       </p>
       <fetcher.Form method="POST" className="m-0 space-y-4">
         <input type="hidden" name="intent" value="configure-custom" />
@@ -76,32 +74,37 @@ export function DoiSetup({ customPrefixEnabled }: DoiSetupProps) {
             disabled={busy}
             required
             aria-invalid={!!prefixError.error}
-            aria-describedby={prefixError.error ? 'doi-setup-prefix-error' : undefined}
+            aria-describedby={
+              prefixError.error
+                ? 'doi-setup-prefix-error doi-setup-prefix-hint doi-setup-prefix-example'
+                : 'doi-setup-prefix-hint doi-setup-prefix-example'
+            }
           />
           {prefixError.error && (
             <p id="doi-setup-prefix-error" className="text-sm text-destructive">
               {prefixError.error}
             </p>
           )}
-          <p className="text-xs text-muted-foreground">
+          <p id="doi-setup-prefix-hint" className="text-xs text-muted-foreground">
             The DOI prefix assigned to your organization by Crossref.
           </p>
-        </div>
-        <div className="p-4 space-y-1 text-sm border rounded-sm border-stone-200 bg-stone-50 dark:border-stone-700 dark:bg-stone-800">
-          <p className="font-medium">Don&apos;t have a Crossref account?</p>
-          <p className="font-light">
-            Your organization must become a Crossref member to receive its own DOI prefix and
-            account credentials.
+          <p id="doi-setup-prefix-example" className="text-xs text-muted-foreground">
+            Your DOIs will look like{' '}
+            <span className="font-mono">{exampleDoi(EXAMPLE_OWN_PREFIX)}</span>, with your prefix in
+            place of {EXAMPLE_OWN_PREFIX}.
           </p>
+        </div>
+        <p className="text-sm font-light">
+          No Crossref account yet?{' '}
           <a
-            className="inline-block underline"
+            className="text-primary hover:underline"
             href={CROSSREF_MEMBERSHIP_URL}
             target="_blank"
             rel="noopener noreferrer"
           >
-            View Crossref&apos;s member setup guide
+            See Crossref&apos;s member guide
           </a>
-        </div>
+        </p>
         <div className="flex justify-end">
           <ui.StatefulButton type="submit" busy={busy} overlayBusy>
             Continue

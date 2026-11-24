@@ -1,0 +1,34 @@
+# API routes called with a queue stamp (`scms-queue+jwt`), the token a job's queue message
+# carries when the server writes stamps (`queue: stamp`).
+#
+# A stamp has no `aud`, so withContext's token decode refuses it with 401 on every route that reads
+# tokens, public ones included. It is only ever meant for the queue consumer, never as a bearer.
+#
+# `${QUEUE_STAMP:<TYPE>}` is signed with the test config's queue stamp secret for the RUNNING job of
+# that type seeded by tests/e2e/machinePrincipals.ts.
+title: API routes with a queue stamp
+headers:
+  Authorization: Bearer ${QUEUE_STAMP:CONVERTER_TASK}
+  Content-Type: application/json
+cases:
+  - title: API root (public, but it reads tokens)
+    url: /v1
+    status: 401
+
+  - title: Read the signed-in user
+    url: /v1/my/user
+    status: 401
+
+  - title: Update the job
+    url: /v1/jobs/${JOB_ID:CONVERTER_TASK}
+    method: PATCH
+    body:
+      status: RUNNING
+    status: 401
+
+  - title: Stage uploads
+    url: /v1/uploads/stage
+    method: POST
+    body:
+      files: []
+    status: 401

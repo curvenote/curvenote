@@ -22,6 +22,7 @@ describe('MystPackagePages', () => {
             { title: 'Methods', level: 1 },
             { title: 'Supplementary data', level: 1 },
           ],
+          files: [],
         }}
       />,
     );
@@ -30,7 +31,7 @@ describe('MystPackagePages', () => {
   });
 
   it('shows only Abstract for a package without other pages', () => {
-    const html = renderToStaticMarkup(<MystPackagePages result={{ pages: [] }} />);
+    const html = renderToStaticMarkup(<MystPackagePages result={{ pages: [], files: [] }} />);
     expect(html.match(/<li/g)).toHaveLength(1);
     expect(html).toContain('Abstract');
   });
@@ -43,6 +44,7 @@ describe('MystPackagePages', () => {
             { title: 'Methods', level: 1 },
             { title: 'Supplementary data', level: 1 },
           ],
+          files: [],
         }}
       />,
     );
@@ -50,7 +52,7 @@ describe('MystPackagePages', () => {
   });
 
   it('counts a package with only Abstract as one page', () => {
-    expect(renderToStaticMarkup(<MystPackagePages result={{ pages: [] }} />)).toContain(
+    expect(renderToStaticMarkup(<MystPackagePages result={{ pages: [], files: [] }} />)).toContain(
       '1 page in this package',
     );
   });
@@ -63,6 +65,7 @@ describe('MystPackagePages', () => {
             { title: 'Supplementary data', level: 1 },
             { title: 'Table S1', level: 2 },
           ],
+          files: [],
         }}
       />,
     );

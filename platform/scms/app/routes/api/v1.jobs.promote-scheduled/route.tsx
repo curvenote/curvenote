@@ -2,7 +2,7 @@ import {
   CronEndpointScopes,
   getConfig,
   promoteScheduledJobs,
-  verifyEndpointScopedHandshake,
+  verifyCronRequest,
 } from '@curvenote/scms-server';
 import { waitUntil } from '@vercel/functions';
 import type { Route } from './+types/route';
@@ -19,7 +19,7 @@ export function loader() {
 export async function action(args: Route.ActionArgs) {
   const appConfig = await getConfig();
   try {
-    verifyEndpointScopedHandshake(
+    await verifyCronRequest(
       args.request.headers.get('Authorization'),
       appConfig,
       CronEndpointScopes.PROMOTE_SCHEDULED,

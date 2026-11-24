@@ -10,10 +10,11 @@
 #   UI_DB=journals_ui_2 UI_PORT=3043 bun run test:ui  # a second run alongside the first
 #   bun run test:ui -- --grep Settings  # arguments go to playwright test
 #
-# Needs Postgres and the Firebase Auth emulator up (bun run dx:up, or docker compose up postgres
-# firebase-auth), the dev config and the local users' passwords (bun run config:scms), and the
-# packages built. Only the UI database (journals_ui, or UI_DB) is dropped and recreated: never the dev
-# database (journals).
+# Needs Postgres, the Firebase Auth emulator and Mailpit up (bun run dx:up, or docker compose up
+# postgres firebase-auth mailpit; the signup tests read their codes from Mailpit), the dev config
+# (see DEVELOPMENT.md), the local users' passwords in prisma/.local-users.secrets.json (a JSON
+# object of passwords by profile name, see prisma/local-users.mts), and the packages built. Only the
+# UI database (journals_ui, or UI_DB) is dropped and recreated: never the dev database (journals).
 set -Eeuo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -22,6 +23,10 @@ db=${UI_DB:-journals_ui}
 [[ $db =~ ^journals_ui[a-z0-9_]*$ ]] || { echo "UI_DB=$db: must start with journals_ui (letters, digits, _)" >&2; exit 1; }
 export UI_DATABASE_URL="postgresql://journals:curvenote@localhost:5432/$db?statement_cache_size=0"
 export UI_PORT=${UI_PORT:-3033}
+# The dev server finds the config schema through .env (VITE_APP_CONFIG_SCHEMA_DIRECTORY), as
+# scripts/cli-smoke.sh sets it up. Without this, a run with no .env times out waiting for the
+# server.
+[[ -f .env ]] || cp .env.sample .env
 
 if [[ -z "${UI_SKIP_DB:-}" ]]; then
   echo "==> Fresh $db: migrate and seed with the dev seed"

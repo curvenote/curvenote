@@ -1,169 +1,221 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Info, Loader2, MailCheck } from 'lucide-react';
-import { cn, ui } from '@curvenote/scms-core';
-import { sendFakeCode, updateBrowserProfile, useBrowserProfile } from './browser-profile';
-import { relative } from './profile';
+import { useEffect, useState } from 'react';
+import { useFetcher } from 'react-router';
+import { CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
+import { ui } from '@curvenote/scms-core';
+import { VERIFIED_PAUSE_MS, type VerifyEmailResult } from '../../../components/VerifyEmailForm';
 
 const LENGTH = 6;
-const RESEND_AFTER = 30;
-const EXPIRES_AFTER = 15 * 60 * 1000;
+
+/** Seconds until `iso`, counting down while `active`; 0 once it has passed. */
+function useSecondsUntil(iso: string | null, active: boolean) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!iso || !active) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [iso, active]);
+  return iso ? Math.max(0, Math.ceil((Date.parse(iso) - now) / 1000)) : 0;
+}
 
 /**
- * Confirm the address: we've sent a 6-digit code; type or paste it.
+ * Confirm the address: we've sent a 6-digit code; type or paste it. The code is checked on the
+ * server (`intent=verify-email-confirm` on this page's action). A right one says so for a moment,
+ * as every code dialog does, then the dialog closes. Jane's design from the profile demo (Early
+ * Access, `scms-profile/dialogs.tsx`).
  *
- * A preview, switched off (`EMAIL_CONFIRMATION`): nothing is sent. The code is made in the browser
- * and shown in the dialog, and a right code marks the address confirmed in this browser only
- * (`browser-profile.ts`).
+ * With `onProved` it asks for a fresh proof instead (`intent=email-prove`), before another address
+ * can be added: first it says what's about to happen, and Continue sends the code to `address`,
+ * one already confirmed on the account (`intent=email-prove-send`). A right code calls `onProved`
+ * straight away.
  */
 export function ConfirmEmailDialog({
-  userId,
   address,
   open,
+  resendAt,
+  onResent,
   onClose,
+  onProved,
 }: {
-  userId: string;
   address: string;
   open: boolean;
+  /** When another code may be sent. */
+  resendAt: string | null;
+  onResent: (resendAt: string | null) => void;
   onClose: () => void;
+  /** Ask for a fresh proof of this address, and call this once the code is right. */
+  onProved?: () => void;
 }) {
-  const local = useBrowserProfile(userId);
-  const [code, setCode] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
-  const input = useRef<HTMLInputElement>(null);
+  const proving = !!onProved;
+  const confirm = useFetcher<VerifyEmailResult>();
+  const resend = useFetcher<VerifyEmailResult>();
+  const first = useFetcher<VerifyEmailResult>();
+  const [confirmed, setConfirmed] = useState(false);
+  // Proving starts by saying why, and sends the code only on Continue.
+  const [explaining, setExplaining] = useState(proving);
+  const wait = useSecondsUntil(resendAt, open);
+  const busy = confirm.state !== 'idle';
+  const error =
+    confirm.state === 'idle'
+      ? (confirm.data?.error?.message ?? resend.data?.error?.message)
+      : undefined;
 
   useEffect(() => {
     if (!open) return;
-    setCode('');
-    setError(null);
-    setNow(Date.now());
-    // Tick the resend countdown while the dialog is open.
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
+    setConfirmed(false);
+    setExplaining(proving);
   }, [open]);
 
-  const sentAt = local.codeSentAt ? new Date(local.codeSentAt).getTime() : 0;
-  const wait = Math.max(0, RESEND_AFTER - Math.floor((now - sentAt) / 1000));
-  const expired = now - sentAt > EXPIRES_AFTER;
+  useEffect(() => {
+    if (first.state !== 'idle' || !first.data?.sent) return;
+    onResent(first.data.resendAt ?? null);
+    setExplaining(false);
+  }, [first.state, first.data]);
 
-  const check = (value: string) => {
-    if (value.length !== LENGTH || busy) return;
-    setBusy(true);
-    setError(null);
-    setTimeout(() => {
-      setBusy(false);
-      if (expired) {
-        setError('That code has expired. Send a new code and use the one in the new email.');
-        setCode('');
-      } else if (value === local.code) {
-        updateBrowserProfile(userId, {
-          confirmed: address,
-          code: undefined,
-          codeSentAt: undefined,
-        });
-        ui.toastSuccess(`${address} confirmed`);
-        onClose();
-      } else {
-        setError('That code doesn’t match. Check the latest email, or send a new code.');
-        setCode('');
-        input.current?.focus();
-      }
-    }, 400);
-  };
+  useEffect(() => {
+    if (confirm.state !== 'idle' || !onProved || !confirm.data?.proved) return;
+    onProved();
+  }, [confirm.state, confirm.data]);
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    check(code);
-  };
+  useEffect(() => {
+    if (confirm.state !== 'idle' || !confirm.data?.verified) return;
+    setConfirmed(true);
+    const timer = setTimeout(onClose, VERIFIED_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [confirm.state, confirm.data]);
+
+  useEffect(() => {
+    if (resend.state !== 'idle' || !resend.data?.sent) return;
+    onResent(resend.data.resendAt ?? null);
+    ui.toastSuccess(`New code sent to ${address}`);
+  }, [resend.state, resend.data]);
 
   return (
-    <ui.Dialog open={open} onOpenChange={(o) => !o && !busy && onClose()}>
-      <ui.DialogContent className="max-w-md">
-        <form onSubmit={submit} noValidate className="grid gap-4">
-          <ui.DialogHeader>
-            <ui.DialogTitle>Confirm your email</ui.DialogTitle>
-            <ui.DialogDescription>
-              We sent a {LENGTH}-digit code to <span className="text-foreground">{address}</span>
-              {local.codeSentAt && <> {relative(local.codeSentAt)}</>}.
-            </ui.DialogDescription>
-          </ui.DialogHeader>
-          <div className="space-y-3">
-            <div className="flex gap-3 items-center">
-              <MailCheck className="size-5 shrink-0 text-muted-foreground" />
-              <input
-                ref={input}
-                autoFocus
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                aria-label="Confirmation code"
-                aria-invalid={!!error || undefined}
-                value={code}
-                disabled={busy}
-                maxLength={LENGTH}
-                placeholder={'·'.repeat(LENGTH)}
-                onChange={(e) => {
-                  const next = e.target.value.replace(/\D/g, '').slice(0, LENGTH);
-                  setCode(next);
-                  setError(null);
-                  if (next.length === LENGTH) check(next);
-                }}
-                className={cn(
-                  'h-12 w-full rounded-md border border-input bg-white px-3 text-center font-mono text-2xl tracking-[0.5em] shadow-xs outline-none focus-visible:ring-1 focus-visible:ring-ring dark:bg-input/30',
-                  error && 'border-destructive',
-                )}
-              />
+    <ui.Dialog open={open} onOpenChange={(o) => !o && !busy && first.state === 'idle' && onClose()}>
+      <ui.DialogContent className="sm:max-w-xl">
+        {explaining ? (
+          <div className="grid gap-4">
+            <ui.DialogHeader className="items-center pt-2 text-center sm:text-center">
+              <div className="flex justify-center items-center mb-2 rounded-full size-14 bg-primary/10">
+                <ShieldCheck className="size-7 text-primary" aria-hidden />
+              </div>
+              <ui.DialogTitle className="text-xl">Confirm it’s you</ui.DialogTitle>
+              <ui.DialogDescription className="text-base text-foreground">
+                Before you add an email address, we check that it’s really you.
+              </ui.DialogDescription>
+            </ui.DialogHeader>
+            <div className="space-y-3 text-sm text-center">
+              <p className="text-muted-foreground">
+                We’ll send a 6-digit code to{' '}
+                <span className="font-medium text-foreground">{address}</span>.
+              </p>
+              {first.state === 'idle' && first.data?.error ? (
+                <p role="alert" className="text-destructive">
+                  {first.data.error.message}
+                </p>
+              ) : null}
             </div>
-            <p role={error ? 'alert' : undefined} className="text-xs text-muted-foreground">
-              {error ? (
-                <span className="text-destructive">{error}</span>
-              ) : expired ? (
-                <span className="text-amber-700 dark:text-amber-400">
-                  That code has expired. Send a new one.
-                </span>
-              ) : (
-                'The code works for 15 minutes. It may take a minute to arrive.'
-              )}
-            </p>
-            {/* The preview shows the code, since no email is sent. */}
-            <p className="flex gap-1.5 items-start px-3 py-2 text-xs rounded-sm border border-dashed border-stone-300 text-muted-foreground">
-              <Info className="mt-px size-3.5 shrink-0" />
-              <span>
-                Not connected yet: no email is sent. The code is{' '}
-                <code className="font-mono text-foreground">{local.code}</code>.
-              </span>
-            </p>
-          </div>
-          <ui.DialogFooter className="items-center sm:justify-between">
-            <ui.Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={wait > 0 || busy}
-              onClick={() => {
-                sendFakeCode(userId);
-                setNow(Date.now());
-                ui.toastSuccess(`New code sent to ${address}`);
-              }}
-            >
-              {wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
-            </ui.Button>
-            <div className="flex gap-2">
+            <ui.DialogFooter>
               <ui.Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={onClose}
-                disabled={busy}
+                disabled={first.state !== 'idle'}
               >
-                Later
+                Cancel
               </ui.Button>
-              <ui.Button type="submit" size="sm" disabled={code.length !== LENGTH || busy}>
-                {busy && <Loader2 className="animate-spin" />} Confirm
-              </ui.Button>
+              <ui.StatefulButton
+                type="button"
+                size="sm"
+                autoFocus
+                busy={first.state !== 'idle'}
+                busyMessage="Sending code"
+                onClick={() =>
+                  first.submit({ intent: 'email-prove-send', email: address }, { method: 'post' })
+                }
+              >
+                Continue
+              </ui.StatefulButton>
+            </ui.DialogFooter>
+          </div>
+        ) : confirmed ? (
+          <div
+            role="status"
+            className="flex flex-col gap-2 items-center py-6 text-center duration-300 animate-in fade-in-0 zoom-in-95"
+          >
+            <ui.DialogTitle className="sr-only">Email confirmed</ui.DialogTitle>
+            <CheckCircle2 className="text-emerald-600 size-10" aria-hidden />
+            <p className="text-base font-semibold">Email confirmed</p>
+            <p className="text-sm text-muted-foreground">
+              <span className="text-foreground">{address}</span> is confirmed.
+            </p>
+          </div>
+        ) : (
+          <confirm.Form method="post" noValidate className="grid gap-4">
+            <ui.DialogHeader>
+              <ui.DialogTitle>{proving ? 'Confirm it’s you' : 'Confirm your email'}</ui.DialogTitle>
+              <ui.DialogDescription>
+                {proving
+                  ? 'Before you add an address, enter the code we sent to '
+                  : 'We sent a 6-digit code to '}
+                <span className="text-foreground">{address}</span>.
+              </ui.DialogDescription>
+            </ui.DialogHeader>
+            <input
+              type="hidden"
+              name="intent"
+              value={proving ? 'email-prove' : 'verify-email-confirm'}
+            />
+            <input type="hidden" name="email" value={address} />
+            <div className="space-y-3">
+              <ui.CodeField
+                label="Confirmation code"
+                name="code"
+                length={LENGTH}
+                autoFocus
+                disabled={busy}
+                error={error}
+                resetKey={confirm.data}
+              />
+              {error ? null : (
+                <p className="text-xs text-muted-foreground">
+                  The code works for 15 minutes. It may take a minute to arrive.
+                </p>
+              )}
             </div>
-          </ui.DialogFooter>
-        </form>
+            <ui.DialogFooter className="items-center sm:justify-between">
+              <ui.Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={wait > 0 || busy || resend.state !== 'idle'}
+                onClick={() =>
+                  resend.submit(
+                    { intent: proving ? 'email-prove-send' : 'verify-email-send', email: address },
+                    { method: 'post' },
+                  )
+                }
+              >
+                {wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
+              </ui.Button>
+              <div className="flex gap-2">
+                <ui.Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onClose}
+                  disabled={busy}
+                >
+                  Later
+                </ui.Button>
+                <ui.Button type="submit" size="sm" disabled={busy}>
+                  {busy && <Loader2 className="animate-spin" />} Confirm
+                </ui.Button>
+              </div>
+            </ui.DialogFooter>
+          </confirm.Form>
+        )}
       </ui.DialogContent>
     </ui.Dialog>
   );

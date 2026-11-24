@@ -27,6 +27,7 @@ const stepValidators: Record<string, StepValidator> = {
   'link-providers': validateLinkProvidersStep,
   'data-collection': validateDataCollectionStep,
   agreement: validateAgreementStep,
+  'verify-email': validateVerifyEmailStep,
 };
 
 /**
@@ -196,4 +197,20 @@ async function validateAgreementStep(
   }
 
   return { isValid: true };
+}
+
+/**
+ * Validate verify-email step: the user has proved an email address with a code, so they have an
+ * `email` linked account that isn't pending.
+ */
+async function validateVerifyEmailStep(
+  _stepData: unknown,
+  user: MyUserDBO,
+): Promise<{ isValid: boolean; error?: string }> {
+  const prisma = await getPrismaClient();
+  const verified = await prisma.userLinkedAccount.findFirst({
+    where: { user_id: user.id, provider: 'email', pending: false },
+    select: { id: true },
+  });
+  return verified ? { isValid: true } : { isValid: false, error: 'Email address not confirmed' };
 }

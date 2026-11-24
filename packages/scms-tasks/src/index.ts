@@ -6,3 +6,6 @@ export * from './uploads.js';
 export * from './jobs.js';
 export * from './submissions.js';
 export * from './dockerFetch.js';
+export * from './redact.js';
+export * from './identity.js';
+export * from './origins.js';

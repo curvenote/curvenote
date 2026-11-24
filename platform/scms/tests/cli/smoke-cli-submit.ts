@@ -7,13 +7,17 @@ import { fileURLToPath } from 'node:url';
 import { dump, load } from 'js-yaml';
 import { uuidv7 } from 'uuidv7';
 import { getConfig } from '@curvenote/scms-server';
+import { getLowLevelPrismaClient, SiteRole } from '@curvenote/scms-db';
 import type { MySubmissionsListingDTO } from '@curvenote/common';
-import { signSteveToken } from './token.js';
+import { createUser, signUserToken } from './token.js';
 
 const CURVENOTE_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const CLI = path.join(CURVENOTE_ROOT, 'packages/curvenote/dist/curvenote.cjs');
 const EXAMPLE = path.join(CURVENOTE_ROOT, '../examples/textonly-article');
-const SITE = 'science';
+
+/** science restricts submissions to its members; Open Journal takes them from anyone. */
+const RESTRICTED_SITE = 'science';
+const OPEN_SITE = 'open-journal';
 
 type SubmissionShape = { draft: boolean; versions: number };
 
@@ -75,30 +79,82 @@ async function listSubmissions({ api, userToken, key }: ListSubmissionsArgs) {
   return [...items].sort((a, b) => a.date_created.localeCompare(b.date_created));
 }
 
-const { api } = await getConfig();
-const token = await signSteveToken(api);
-const { dir, key } = copyExampleWithFreshKey();
-console.log(`Submitting ${dir} with work key ${key}`);
-
-let firstSubmissionId: string | undefined;
-for (const { name, flags, expected } of cases) {
+function submit(dir: string, site: string, token: string, flags: string[]) {
   const run = spawnSync(
     process.execPath,
-    [CLI, 'submit', SITE, '--collection', 'articles', '--kind', 'Original', '--yes', ...flags],
-    { cwd: dir, env: { ...process.env, CURVENOTE_TOKEN: token }, stdio: 'inherit' },
+    [CLI, 'submit', site, '--collection', 'articles', '--kind', 'Original', '--yes', ...flags],
+    { cwd: dir, env: { ...process.env, CURVENOTE_TOKEN: token }, encoding: 'utf8' },
   );
-  assert.equal(run.status, 0, `${name}: curvenote submit exited with ${run.status}`);
+  process.stdout.write(run.stdout);
+  process.stderr.write(run.stderr);
+  return run;
+}
 
+/** Runs every case in turn on one fresh work, checking the submissions after each. */
+async function runCases(api: AppConfig['api'], label: string, site: string, token: string) {
+  const { dir, key } = copyExampleWithFreshKey();
+  console.log(`\n=== ${label} → ${site}: submitting ${dir} with work key ${key}`);
+  let firstSubmissionId: string | undefined;
+  for (const { name, flags, expected } of cases) {
+    const where = `${label} → ${site}, ${name}`;
+    const run = submit(dir, site, token, flags);
+    assert.equal(run.status, 0, `${where}: curvenote submit exited with ${run.status}`);
+
+    const items = await listSubmissions({ api, userToken: token, key });
+    const actual = items.map(({ status, num_versions }) => ({
+      draft: status === 'INCOMPLETE',
+      versions: num_versions,
+    }));
+    assert.deepEqual(actual, expected, `${where}: got ${JSON.stringify(actual)}`);
+
+    firstSubmissionId ??= items[0].id;
+    assert.equal(items[0].id, firstSubmissionId, `${where}: the first submission changed`);
+    const workIds = new Set(items.map(({ active_version }) => active_version.work_id));
+    assert.equal(workIds.size, 1, `${where}: submissions are on more than one work`);
+    console.log(`✓ ${where}`);
+  }
+}
+
+/** A user without the right to submit is turned away before anything is uploaded. */
+async function expectRefused(api: AppConfig['api'], label: string, site: string, token: string) {
+  const { dir, key } = copyExampleWithFreshKey();
+  const where = `${label} → ${site}, refused`;
+  console.log(`\n=== ${where}`);
+  const run = submit(dir, site, token, []);
+  assert.notEqual(run.status, 0, `${where}: curvenote submit succeeded`);
+  assert.match(
+    run.stdout + run.stderr,
+    /permission to submit/,
+    `${where}: refused for another reason`,
+  );
   const items = await listSubmissions({ api, userToken: token, key });
-  const actual = items.map(({ status, num_versions }) => ({
-    draft: status === 'INCOMPLETE',
-    versions: num_versions,
-  }));
-  assert.deepEqual(actual, expected, `${name}: got ${JSON.stringify(actual)}`);
+  assert.equal(items.length, 0, `${where}: made ${items.length} submission(s)`);
+  console.log(`✓ ${where}`);
+}
 
-  firstSubmissionId ??= items[0].id;
-  assert.equal(items[0].id, firstSubmissionId, `${name}: the first submission changed`);
-  const workIds = new Set(items.map(({ active_version }) => active_version.work_id));
-  assert.equal(workIds.size, 1, `${name}: submissions are on more than one work`);
-  console.log(`✓ ${name}`);
+const { api } = await getConfig();
+
+// Seeded users are admins of every seeded site; the others are created here.
+const accounts = [
+  { label: 'site admin', id: '17WdmI3lFHfXjIiWY56FSbxYRkS2', mayUseRestricted: true },
+  {
+    label: 'site admin, platform admin',
+    id: '3gb5jtpcLuZLAqO2cYEgvmrymlN2',
+    mayUseRestricted: true,
+  },
+  { label: 'system admin', id: 'mVkwApbQbKQ0ClO9A8ixYOP74JV2', mayUseRestricted: true },
+  {
+    label: 'site submitter',
+    id: await createUser('submitter', { siteName: RESTRICTED_SITE, role: SiteRole.SUBMITTER }),
+    mayUseRestricted: true,
+  },
+  { label: 'author, no site role', id: await createUser('author'), mayUseRestricted: false },
+];
+const tokens = await Promise.all(accounts.map(({ id }) => signUserToken(api, id)));
+await (await getLowLevelPrismaClient()).$disconnect();
+
+for (const [i, { label, mayUseRestricted }] of accounts.entries()) {
+  if (mayUseRestricted) await runCases(api, label, RESTRICTED_SITE, tokens[i]);
+  else await expectRefused(api, label, RESTRICTED_SITE, tokens[i]);
+  await runCases(api, label, OPEN_SITE, tokens[i]);
 }

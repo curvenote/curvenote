@@ -1,5 +1,14 @@
 # @curvenote/scms-tasks
 
+## 0.37.0
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Workers get their identity token for the job token exchange from the metadata server's `instance/service-accounts/default/identity` path. The old path answered 404 on Cloud Run, so every exchange failed.
+
+- Updated dependencies:
+  - @curvenote/common@0.13.1
+
 ## 0.36.0
 
 ### Patch Changes

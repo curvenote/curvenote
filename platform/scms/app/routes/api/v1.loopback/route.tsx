@@ -1,5 +1,5 @@
 import { cronEndpointScope, version } from '@curvenote/scms-core';
-import { getConfig, verifyEndpointScopedHandshake } from '@curvenote/scms-server';
+import { getConfig, verifyCronRequest } from '@curvenote/scms-server';
 import type { Route } from './+types/route';
 
 const LOOPBACK_PATH = '/v1/loopback';
@@ -20,20 +20,16 @@ async function handleLoopback(request: Request): Promise<Response> {
   const expectedScope = cronEndpointScope(request.method, LOOPBACK_PATH);
   const appConfig = await getConfig();
   try {
-    const claims = verifyEndpointScopedHandshake(
-      request.headers.get('Authorization'),
-      appConfig,
-      expectedScope,
-    );
-    return Response.json(loopbackPayload(claims.endpoint_scope ?? expectedScope));
+    await verifyCronRequest(request.headers.get('Authorization'), appConfig, expectedScope);
+    return Response.json(loopbackPayload(expectedScope));
   } catch {
     return unauthorized();
   }
 }
 
 /**
- * /v1/loopback — scoped-handshake echo for cron job testing.
- * Accepts any HTTP method; token endpoint_scope must match METHOD:/v1/loopback.
+ * /v1/loopback — cron token echo for cron job testing.
+ * Accepts any HTTP method; a cron token or legacy scoped handshake for METHOD:/v1/loopback.
  */
 export async function loader(args: Route.LoaderArgs) {
   return handleLoopback(args.request);

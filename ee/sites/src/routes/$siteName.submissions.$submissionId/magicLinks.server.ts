@@ -11,6 +11,7 @@ import {
 import { TrackEvent, formatZodError } from '@curvenote/scms-core';
 import { z } from 'zod';
 import { zfd } from 'zod-form-data';
+import { dbSubmissionIsOnSite } from './db.server.js';
 
 // Zod schemas for magic link form validation
 const CreateMagicLinkSchema = zfd.formData({
@@ -34,6 +35,10 @@ const CreateMagicLinkSchema = zfd.formData({
 const MagicLinkActionSchema = zfd.formData({
   linkId: zfd.text(z.string().uuid('Invalid link ID')),
 });
+
+function submissionNotFound() {
+  return data({ error: 'Submission not found' }, { status: 404 });
+}
 
 /**
  * Verifies that a magic link belongs to the specified submission and site
@@ -76,6 +81,8 @@ export async function actionCreateMagicLink(
   if (!ctx.user) {
     return data({ error: 'Unauthorized' }, { status: 401 });
   }
+
+  if (!(await dbSubmissionIsOnSite(ctx.site.id, submissionId))) return submissionNotFound();
 
   // Validate form data with Zod
   let payload;
@@ -152,6 +159,8 @@ export async function actionRevokeMagicLink(
 
   const { linkId } = payload;
 
+  if (!(await dbSubmissionIsOnSite(ctx.site.id, submissionId))) return submissionNotFound();
+
   try {
     // Verify the magic link belongs to this submission and site
     const verification = await verifyMagicLinkOwnership(linkId, submissionId, ctx.site.name);
@@ -209,6 +218,8 @@ export async function actionReactivateMagicLink(
 
   const { linkId } = payload;
 
+  if (!(await dbSubmissionIsOnSite(ctx.site.id, submissionId))) return submissionNotFound();
+
   try {
     // Verify the magic link belongs to this submission and site
     const verification = await verifyMagicLinkOwnership(linkId, submissionId, ctx.site.name);
@@ -265,6 +276,8 @@ export async function actionDeleteMagicLink(
   }
 
   const { linkId } = payload;
+
+  if (!(await dbSubmissionIsOnSite(ctx.site.id, submissionId))) return submissionNotFound();
 
   try {
     // Verify the magic link belongs to this submission and site

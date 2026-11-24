@@ -10,10 +10,13 @@ export function CurvenoteSupportDialog({
   title,
   prompt,
   description,
+  defaultMessage,
 }: HelpRequest & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   description?: string;
+  /** Message the form starts with */
+  defaultMessage?: string;
 }) {
   return (
     <RequestHelpDialog
@@ -22,6 +25,7 @@ export function CurvenoteSupportDialog({
       title={title}
       prompt={prompt}
       description={description}
+      defaultMessage={defaultMessage}
       actionUrl="/app/request-help"
     />
   );

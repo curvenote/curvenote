@@ -10,6 +10,7 @@ const databaseUrl = process.env.UI_DATABASE_URL;
 if (!databaseUrl) throw new Error('UI_DATABASE_URL is not set: run the tests with bun run test:ui');
 
 export const baseURL = `http://localhost:${port}`;
+export const BLOCKED_DOMAIN = 'blocked.example.org';
 
 export default defineConfig({
   testDir: '.',
@@ -46,7 +47,11 @@ export default defineConfig({
     env: {
       VITE_PORT: String(port),
       DATABASE_URL: databaseUrl,
-      APP_CONFIG_EXTEND: JSON.stringify({ api: { databaseUrl } }),
+      // A made-up domain that never signs in by email, for signup-email.pw.ts.
+      APP_CONFIG_EXTEND: JSON.stringify({
+        api: { databaseUrl },
+        auth: { email: { blockedDomains: [BLOCKED_DOMAIN] } },
+      }),
     },
   },
 });

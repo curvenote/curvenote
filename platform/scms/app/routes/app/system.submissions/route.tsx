@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { withAppAdminContext, getPrismaClient } from '@curvenote/scms-server';
+import {
+  getPrismaClient,
+  requireScopes,
+  withAppSystemContext,
+  withValidFormData,
+} from '@curvenote/scms-server';
+import { z } from 'zod';
+import { zfd } from 'zod-form-data';
 import {
   PageFrame,
   SystemAdminBadge,
@@ -11,6 +18,7 @@ import {
   SectionWithHeading,
   EmptyMessage,
   LoadingSpinner,
+  system,
 } from '@curvenote/scms-core';
 import type { Route } from './+types/route';
 import { data, Link, useFetcher } from 'react-router';
@@ -27,7 +35,7 @@ import { uuidv7 } from 'uuidv7';
 import { dbListSitesForSelect } from './sites-select.server.js';
 
 export async function loader(args: Route.LoaderArgs) {
-  const ctx = await withAppAdminContext(args);
+  const ctx = await withAppSystemContext(args, [system.submissions.manage]);
   const prisma = await getPrismaClient();
   const [users, sites] = await Promise.all([
     prisma?.user.findMany({
@@ -45,20 +53,47 @@ export async function loader(args: Route.LoaderArgs) {
   return { users, sites };
 }
 
+/**
+ * The scope each form action asks for. No form action is the site lookup, a read of the
+ * screen, so it asks for the screen's scope.
+ */
+const FORM_ACTION_SCOPES = new Map<string, string>([
+  ['date-published-from-work', system.submissions.manage],
+  ['date-published-from-version', system.submissions.manage],
+  ['add-work-user', system.works.users.manage],
+  ['remove-work-user', system.works.users.manage],
+]);
+
+/** add-work-user's fields: all are needed, and the role is a work role. */
+const AddWorkUserSchema = zfd.formData({
+  workId: zfd.text(z.string()),
+  userId: zfd.text(z.string()),
+  role: zfd.text(z.nativeEnum(WorkRole)),
+});
+
 export async function action(args: Route.ActionArgs) {
-  await withAppAdminContext(args);
+  const ctx = await withAppSystemContext(args, []);
   const formData = await args.request.formData();
   const siteName = formData.get('site_name');
   const formAction = formData.get('formAction');
+  requireScopes(ctx.user, [
+    FORM_ACTION_SCOPES.get(String(formAction ?? '')) ?? system.submissions.manage,
+  ]);
 
   if (formAction === 'date-published-from-work') {
     await dbUpdateDatePublishedFromWork(siteName as string);
   } else if (formAction === 'date-published-from-version') {
     await dbUpdateDatePublishedFromVersion(siteName as string);
   } else if (formAction === 'add-work-user') {
-    const workId = formData.get('workId') as string;
-    const userId = formData.get('userId') as string;
-    const role = formData.get('role') as WorkRole;
+    // No work, user or role is the caller's mistake, a 400 before any write
+    const valid = await withValidFormData(
+      AddWorkUserSchema,
+      formData,
+      async (payload) => ({ valid: true as const, ...payload }),
+      { errorFields: { type: 'general' } },
+    );
+    if (!('valid' in valid)) return valid;
+    const { workId, userId, role } = valid;
 
     const prisma = await getPrismaClient();
 

@@ -32,7 +32,8 @@ export function WorkInfo({ work, users }: WorkInfoProps): React.JSX.Element {
       user: { id: string; display_name: string | null; email: string | null };
       role: WorkRole;
     }>;
-    error?: string;
+    // A string, or the route action error shape (add-work-user with an empty form)
+    error?: string | { type: string; message: string };
   }>();
   const workUsers = fetcher.data?.work_users || work.work_users;
 
@@ -55,7 +56,9 @@ export function WorkInfo({ work, users }: WorkInfoProps): React.JSX.Element {
         <div>DOI: {work.doi}</div>
         {fetcher.data?.error && (
           <div className="p-2 text-sm text-red-600 bg-red-50 rounded dark:bg-red-900/20 dark:text-red-400">
-            {fetcher.data.error}
+            {typeof fetcher.data.error === 'string'
+              ? fetcher.data.error
+              : fetcher.data.error.message}
           </div>
         )}
         {workUsers && workUsers.length > 0 && (

@@ -3,8 +3,13 @@ import {
   type CronEndpointScope,
   cronEndpointScope,
   error401,
+  machine,
 } from '@curvenote/scms-core/server';
 import { type SignHandshakeTokenClaims, verifyHandshakeToken } from '../sign.handshake.server.js';
+import { authorize } from '../authz/authorize.js';
+import { loadMachineTokenKeys } from '../machine-tokens/keys.server.js';
+import { peekTokenType, verifyCronToken } from '../machine-tokens/verify.server.js';
+import { parseCronEndpointScope } from './endpoints.js';
 
 export { CronEndpointScopes, type CronEndpointScope, cronEndpointScope };
 
@@ -50,5 +55,55 @@ export function verifyEndpointScopedHandshake(
     config.api.handshakeSigningSecret,
   );
   assertEndpointScope(claims, expected);
+  // A cron token never carries job claims, so a job handshake can never double as one
+  if ('aud' in claims || 'jobId' in claims) {
+    throw error401('Invalid endpoint scope');
+  }
   return claims;
+}
+
+/**
+ * Auth for a cron endpoint: accepts a cron token whose one endpoint grant is `expected`
+ * (verified whenever `api.machineTokens` is configured, whatever `api.machineTokenFormats.cron`
+ * says), or the legacy endpoint-scoped handshake as `verifyEndpointScopedHandshake` reads it.
+ * Anything else, a job token or a legacy job handshake included, throws a 401 Response.
+ * Registering an endpoint with `getCronEndpoints` means its route calls this. Never logs the token.
+ */
+export async function verifyCronRequest(
+  authHeader: string | null,
+  config: AppConfig | CronHandshakeConfig,
+  expected: CronEndpointScope | string,
+): Promise<{ format: 'legacy' | 'scoped'; jti?: string }> {
+  const token = parseBearerToken(authHeader);
+  const endpoint = parseCronEndpointScope(expected);
+  if (!token || !endpoint) throw error401('Invalid cron request');
+
+  switch (peekTokenType(token)) {
+    case 'cron': {
+      let verified: Awaited<ReturnType<typeof verifyCronToken>> | undefined;
+      try {
+        const keys = await loadMachineTokenKeys(config as AppConfig);
+        if (keys) verified = await verifyCronToken(token, keys);
+      } catch {
+        verified = undefined;
+      }
+      if (
+        !verified?.ok ||
+        !authorize(verified.principal, machine.endpointsInvoke, { kind: 'endpoint', ...endpoint })
+      ) {
+        throw error401('Invalid cron token');
+      }
+      return { format: 'scoped', jti: verified.claims.jti };
+    }
+    case 'legacy': {
+      try {
+        verifyEndpointScopedHandshake(authHeader, config, expected);
+      } catch {
+        throw error401('Invalid endpoint scope');
+      }
+      return { format: 'legacy' };
+    }
+    default:
+      throw error401('Invalid cron request');
+  }
 }

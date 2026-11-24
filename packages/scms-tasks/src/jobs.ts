@@ -4,7 +4,7 @@
  */
 
 import type { Response } from 'express';
-import { send, alreadySent, scmsRequest } from './utils.js';
+import { send, alreadySent, scmsRequest, type TokenSource } from './utils.js';
 
 export type JobsHandler = {
   completed: (
@@ -18,7 +18,7 @@ export type JobsHandler = {
 
 function patchJobStatus(
   jobUrl: string,
-  handshake: string,
+  handshake: TokenSource,
   loggingOnlyMode: boolean,
   status: string,
   results: Record<string, unknown> | undefined,
@@ -43,7 +43,7 @@ function patchJobStatus(
  */
 export function createJobsHandler(
   jobUrl: string,
-  handshake: string,
+  handshake: TokenSource,
   loggingOnlyMode: boolean,
 ): JobsHandler {
   return {

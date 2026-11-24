@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useFetcher, useRevalidator } from 'react-router';
 import { AtSign } from 'lucide-react';
-import { ImageEditor } from '@curvenote/image-editor';
+import { ImageEditor, type ImageEditorProps } from '@curvenote/image-editor';
 import { ui } from '@curvenote/scms-core';
-import { Field, Section, SectionHead } from './parts';
 import { postPhoto, uploadProfilePhoto } from './photo-upload';
 import { NAME_MAX, displayNameProblem, usernameProblem } from './profile';
 
@@ -22,11 +21,14 @@ const CHECK_AFTER_MS = 350;
 export function PersonalInformation({
   user,
   photo,
+  photoOriginal,
   canEdit,
 }: {
   user: { id: string; display_name: string | null; username: string | null };
   /** The photo's signed address, if there is one. */
   photo: string | null;
+  /** The image the photo was framed from, and how: the editor reframes from it. */
+  photoOriginal: ImageEditorProps['original'];
   canEdit: boolean;
 }) {
   const revalidator = useRevalidator();
@@ -95,14 +97,15 @@ export function PersonalInformation({
   }, [fetcher.state, fetcher.data]);
 
   return (
-    <Section>
+    <ui.Section>
       <form onSubmit={submit} noValidate>
-        <SectionHead title="Personal information">Anyone can see these.</SectionHead>
+        <ui.SectionHead title="Personal information">Anyone can see these.</ui.SectionHead>
         <div className="p-5 space-y-6">
           <div className="flex gap-4 items-center">
             {canEdit ? (
               <ImageEditor
                 src={photo}
+                original={photoOriginal}
                 upload={uploadProfilePhoto}
                 onChange={async (src) => {
                   if (src) {
@@ -135,7 +138,7 @@ export function PersonalInformation({
             </div>
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field
+            <ui.Field
               label="Display name"
               count={[name.length, NAME_MAX]}
               error={nameError}
@@ -152,8 +155,8 @@ export function PersonalInformation({
                   onChange={(e) => setName(e.target.value)}
                 />
               )}
-            </Field>
-            <Field label="Username" error={usernameError} hint={usernameHint}>
+            </ui.Field>
+            <ui.Field label="Username" error={usernameError} hint={usernameHint}>
               {(id, describedBy) => (
                 <div className="relative">
                   <AtSign className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none size-4 text-muted-foreground" />
@@ -171,7 +174,7 @@ export function PersonalInformation({
                   />
                 </div>
               )}
-            </Field>
+            </ui.Field>
           </div>
         </div>
         {canEdit && (
@@ -197,6 +200,6 @@ export function PersonalInformation({
           </div>
         )}
       </form>
-    </Section>
+    </ui.Section>
   );
 }

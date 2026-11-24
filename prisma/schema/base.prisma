@@ -6,6 +6,7 @@ datasource db {
 }
 
 generator client {
-  provider = "prisma-client"
-  output   = "../../packages/scms-db/src/generated"
+  provider        = "prisma-client"
+  output          = "../../packages/scms-db/src/generated"
+  previewFeatures = ["partialIndexes"]
 }

@@ -1,4 +1,5 @@
 import { getLowLevelPrismaClient } from '@curvenote/scms-db';
+import { uuidv7 } from 'uuidv7';
 import { LOCAL_USERS, type LocalUserProfile } from '../../../../prisma/local-users.mjs';
 
 /**
@@ -9,6 +10,32 @@ async function uiDb() {
   const url = process.env.UI_DATABASE_URL;
   if (!url) throw new Error('UI_DATABASE_URL is not set: run the tests with bun run test:ui');
   return getLowLevelPrismaClient(url);
+}
+
+/**
+ * Adds an address no code has confirmed to a local user's account, as Add email leaves one
+ * before its code is entered. Returns a function that removes it again.
+ */
+export async function addUnconfirmedAddress(profile: LocalUserProfile, address: string) {
+  const { id } = LOCAL_USERS[profile];
+  const prisma = await uiDb();
+  const now = new Date().toISOString();
+  const account = await prisma.userLinkedAccount.create({
+    data: {
+      id: uuidv7(),
+      user_id: id,
+      provider: 'email',
+      idAtProvider: address,
+      email: address,
+      profile: { id: address, email: address },
+      pending: true,
+      date_created: now,
+      date_modified: now,
+    },
+  });
+  return async () => {
+    await prisma.userLinkedAccount.delete({ where: { id: account.id } });
+  };
 }
 
 /**

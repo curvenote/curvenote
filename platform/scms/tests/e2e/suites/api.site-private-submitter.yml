@@ -1,0 +1,24 @@
+# Tests for the private site's read endpoints as a SUBMITTER of the private site
+# A site SUBMITTER holds neither site:read nor site:submissions:read, so the read falls through to
+# the site token, and a user token is not one.
+title: API Routes (Private Site Submitter)
+system_role: USER
+site_roles:
+  - name: private
+    role: SUBMITTER
+headers:
+  Authorization: Bearer ${TOKEN}
+cases:
+  - title: Private Site Routes - Site Submitter
+    cases:
+      - title: Private site collections endpoint refuses a site submitter
+        url: /v1/sites/private/collections
+        status: 401
+
+      - title: Private site kinds endpoint refuses a site submitter
+        url: /v1/sites/private/kinds
+        status: 401
+
+      - title: Private site works endpoint refuses a site submitter
+        url: /v1/sites/private/works
+        status: 401

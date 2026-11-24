@@ -6,7 +6,15 @@ export default defineConfig({
     environment: 'node',
     globalSetup: './vitest.setup.ci.mjs',
     include: ['**/*.{test,spec}.?(c|m)[jt]s?(x)'],
-    exclude: ['**/prisma/**', '**/_build/**', '**/node_modules/**'],
+    // The contract specs and the handshake flows run on their own (vitest.config.contracts.mjs,
+    // test:e2e:contracts; vitest.config.flows.mjs, test:e2e:flows)
+    exclude: [
+      '**/prisma/**',
+      '**/_build/**',
+      '**/node_modules/**',
+      'tests/e2e/contracts/**',
+      'tests/flows/**',
+    ],
     forceReruntriggers: ['app/**/*.{ts,tsx}'],
     testTimeout: 10000,
   },

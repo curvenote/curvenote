@@ -1,6 +1,12 @@
 import type { Route } from './+types/v1.works';
 import { z } from 'zod';
-import { error401, error405, httpError, isMystCdnContentSource } from '@curvenote/scms-core';
+import {
+  error401,
+  error405,
+  httpError,
+  isMystCdnContentSource,
+  scopes,
+} from '@curvenote/scms-core';
 import {
   ensureJsonBodyFromMethod,
   validate,
@@ -8,6 +14,8 @@ import {
   works,
   getPrismaClient,
   resolveVersionContains,
+  assertCanAttachCdnKey,
+  requireScopes,
 } from '@curvenote/scms-server';
 import { formatDate, normalizeExplicitTags } from '@curvenote/common';
 import { ActivityType, WorkRole } from '@curvenote/scms-db';
@@ -162,9 +170,22 @@ async function dbCreateManualWorkAndVersion(
 
 export async function action(args: Route.ActionArgs) {
   const ctx = await withAPISecureContext(args);
+  // USER and SERVICE hold work:create
+  if (!ctx.authorized.handshake) requireScopes(ctx.user, [scopes.work.create]);
 
   const body = await ensureJsonBodyFromMethod(args.request, ['POST']);
-  const { cdn, cdn_key, key, contains, ...metadata } = validate(CreateWorkPostBodySchema, body);
+  const {
+    cdn,
+    cdn_key: requestedKey,
+    key,
+    contains,
+    ...metadata
+  } = validate(CreateWorkPostBodySchema, body);
+  // Attached lower-cased, so an upper-case copy of a UUID is the same key
+  const cdn_key = requestedKey?.toLowerCase();
+  // The key comes from the request: only one the caller could commit to, before its config is
+  // read or a signed link to it is returned
+  if (cdn && cdn_key) await assertCanAttachCdnKey(ctx, cdn, cdn_key);
   if (key) {
     const prisma = await getPrismaClient();
     const count = await prisma.work.count({ where: { key } });

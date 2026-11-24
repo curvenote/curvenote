@@ -115,6 +115,7 @@ export type SignupStepSpecificData =
   | LinkProvidersStepData
   | DataCollectionStepData
   | AgreementStepData
+  | VerifyEmailStepData
   | { type: 'custom'; [key: string]: any }; // Allow for future step types
 
 /**
@@ -167,6 +168,17 @@ export type AgreementStepData = {
 
   /** URLs of the agreements (newer format) */
   agreementUrls?: string[];
+};
+
+/**
+ * Data for verify-email step: the address the user proved with a code
+ */
+export type VerifyEmailStepData = {
+  /** Step type identifier */
+  type: 'verify-email';
+
+  /** The verified address */
+  email?: string;
 };
 
 // Re-export Step type from app-config

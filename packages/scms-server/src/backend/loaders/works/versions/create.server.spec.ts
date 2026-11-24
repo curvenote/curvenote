@@ -20,8 +20,15 @@ vi.mock('../get.server.js', () => ({
   formatWorkDTO: vi.fn(() => ({ id: 'work-1' })),
 }));
 
+const getCreateWorkVersionDataFromMyst = vi.fn();
 vi.mock('../create.server.js', () => ({
-  getCreateWorkVersionDataFromMyst: vi.fn(),
+  getCreateWorkVersionDataFromMyst: (...args: unknown[]) =>
+    getCreateWorkVersionDataFromMyst(...args),
+}));
+
+const assertCanAttachCdnKey = vi.fn();
+vi.mock('../../../uploads/commitAccess.server.js', () => ({
+  assertCanAttachCdnKey: (...args: unknown[]) => assertCanAttachCdnKey(...args),
 }));
 
 vi.mock('../../../prisma.server.js', () => ({
@@ -38,13 +45,12 @@ vi.mock('../../../prisma.server.js', () => ({
 }));
 
 import createWorkVersion from './create.server.js';
+import { makeUser, routeCtx } from '../../../../testing/index.js';
 
 const workRow = { id: 'work-1', versions: [] };
 
 function makeCtx() {
-  return {
-    user: { id: 'user-1', system_role: null, site_roles: [], work_roles: [], roles: [] },
-  } as any;
+  return routeCtx({ user: makeUser({ id: 'user-1' }) }) as any;
 }
 
 function workRoles(role: WorkRole) {
@@ -123,5 +129,75 @@ describe('works.versions.create', () => {
       status: 404,
     });
     expect(workUpdate).not.toHaveBeenCalled();
+  });
+
+  /**
+   * The version's `cdn_key` comes from the request, so it is attached only when
+   * the caller could commit to it (`assertCanAttachCdnKey`, proven with real credentials in
+   * tests/uploads/commitAccess.test.ts), and before the server reads that key's `config.json`.
+   */
+  describe('the cdn_key is checked before it is read or attached', () => {
+    const PRV = 'https://prv.example.com/';
+    const VICTIM_KEY = '0190c3a4-0000-7000-8000-00000000000a';
+    const FRESH_KEY = '0190c3a4-0000-7000-8000-00000000000f';
+
+    beforeEach(() => {
+      dbGetWorkForUser.mockResolvedValue(workRow);
+      dbGetUserWorkRoles.mockResolvedValue(workRoles(WorkRole.OWNER));
+      getCreateWorkVersionDataFromMyst.mockResolvedValue({ title: 'From MyST' });
+    });
+
+    test("another work's key is refused: its config is not read, no version is written", async () => {
+      assertCanAttachCdnKey.mockRejectedValue(new Response(null, { status: 403 }));
+      const ctx = makeCtx();
+      await expect(
+        createWorkVersion(ctx, 'work-1', { cdn: PRV, cdn_key: VICTIM_KEY } as any),
+      ).rejects.toMatchObject({ status: 403 });
+      expect(assertCanAttachCdnKey).toHaveBeenCalledWith(ctx, PRV, VICTIM_KEY);
+      expect(getCreateWorkVersionDataFromMyst).not.toHaveBeenCalled();
+      expect(workUpdate).not.toHaveBeenCalled();
+    });
+
+    test('the same through ?submission= (site access): refused, nothing read or written', async () => {
+      dbGetWorkForUser.mockResolvedValue(null);
+      getWorkFromSubmission.mockResolvedValue({ work: workRow });
+      assertCanAttachCdnKey.mockRejectedValue(new Response(null, { status: 403 }));
+      await expect(
+        createWorkVersion(makeCtx(), 'work-1', { cdn: PRV, cdn_key: VICTIM_KEY } as any, 'sub-1'),
+      ).rejects.toMatchObject({ status: 403 });
+      expect(getCreateWorkVersionDataFromMyst).not.toHaveBeenCalled();
+      expect(workUpdate).not.toHaveBeenCalled();
+    });
+
+    test('cdn_key "sub" is refused (400), nothing read or written', async () => {
+      assertCanAttachCdnKey.mockRejectedValue(new Response(null, { status: 400 }));
+      await expect(
+        createWorkVersion(makeCtx(), 'work-1', { cdn: PRV, cdn_key: 'sub' } as any),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(getCreateWorkVersionDataFromMyst).not.toHaveBeenCalled();
+      expect(workUpdate).not.toHaveBeenCalled();
+    });
+
+    test('CLI still works: a new version with its freshly staged key reads MyST and is written', async () => {
+      assertCanAttachCdnKey.mockResolvedValue(undefined);
+      await expect(
+        createWorkVersion(makeCtx(), 'work-1', { cdn: PRV, cdn_key: FRESH_KEY } as any),
+      ).resolves.toEqual({ id: 'work-1' });
+      expect(getCreateWorkVersionDataFromMyst).toHaveBeenCalledOnce();
+      expect(workUpdate).toHaveBeenCalledOnce();
+    });
+
+    test('a version with no key asks nothing', async () => {
+      await createWorkVersion(makeCtx(), 'work-1', {});
+      expect(assertCanAttachCdnKey).not.toHaveBeenCalled();
+    });
+
+    test('the key is not checked for a caller who may not add a version at all (403 first)', async () => {
+      dbGetUserWorkRoles.mockResolvedValue(workRoles(WorkRole.VIEWER));
+      await expect(
+        createWorkVersion(makeCtx(), 'work-1', { cdn: PRV, cdn_key: FRESH_KEY } as any),
+      ).rejects.toMatchObject({ status: 403 });
+      expect(assertCanAttachCdnKey).not.toHaveBeenCalled();
+    });
   });
 });

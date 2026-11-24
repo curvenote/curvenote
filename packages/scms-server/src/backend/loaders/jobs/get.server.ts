@@ -1,9 +1,7 @@
-import { JobStatus } from '@curvenote/scms-db';
 import type { Context } from '@curvenote/scms-core';
 import type { JobDTO } from '@curvenote/common';
 import { getPrismaClient } from '../../prisma.server.js';
 import { error404, coerceToObject } from '@curvenote/scms-core/server';
-import { createPreviewToken } from '../../sign.previews.server.js';
 
 async function dbGet(id: string) {
   const prisma = await getPrismaClient();
@@ -12,24 +10,15 @@ async function dbGet(id: string) {
 
 export type DBO = Exclude<Awaited<ReturnType<typeof dbGet>>, null>;
 
+/**
+ * `results` is returned as stored and nothing is signed: whoever completes a job
+ * writes its results, so a preview token minted from them would open whatever submission the
+ * writer named. A build's preview link is signed on `/build/:jobId`, for the submission version
+ * whose `job_id` is the job.
+ */
 export function formatJobDTO(ctx: Context, job: DBO): JobDTO {
   const payload = coerceToObject(job.payload);
   const results = coerceToObject(job.results);
-
-  // this is convenient but makes jobs less generic
-  let signature: string | undefined;
-  if (
-    job.job_type === 'CHECK' &&
-    job.status === JobStatus.COMPLETED &&
-    payload.journal &&
-    results?.submissionId
-  ) {
-    signature = createPreviewToken(
-      results.submissionId,
-      ctx.$config.api.previewIssuer,
-      ctx.$config.api.previewSigningSecret,
-    );
-  }
 
   const formatted: JobDTO = {
     id: job.id,
@@ -40,7 +29,7 @@ export function formatJobDTO(ctx: Context, job: DBO): JobDTO {
     // Payload/results should only ever be objects; however, we also coerce
     // to object here so the DTO is guaranteed consistent.
     payload,
-    results: { ...results, signature },
+    results,
     messages: job.messages,
     links: {
       self: ctx.asApiUrl(`/jobs/${job.id}`),

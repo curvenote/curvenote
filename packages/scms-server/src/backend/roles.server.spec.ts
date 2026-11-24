@@ -1,6 +1,6 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, test } from 'vitest';
-import { site, system, work } from '@curvenote/scms-core/server';
+import { app, job, site, system, work } from '@curvenote/scms-core/server';
 import { SiteRole, SystemRole, WorkRole } from '@curvenote/scms-db';
 import {
   DEFAULT_SYSTEM_ROLE_SCOPES,
@@ -17,16 +17,8 @@ import {
   SYSTEM_ROLES,
 } from './roles.server.js';
 import { userHasScope } from './scopes.helpers.server.js';
-
-function createUser(role: SystemRole) {
-  return {
-    id: 'user-1',
-    system_role: role,
-    roles: [],
-    site_roles: [],
-    work_roles: [],
-  } as any;
-}
+import { ADMIN_SYSTEM_SCOPES } from './adminScopes.js';
+import { makeUser } from '../testing/index.js';
 
 describe('isSystemRole / SYSTEM_ROLES', () => {
   test('accepts every Prisma SystemRole value', () => {
@@ -105,17 +97,44 @@ describe('work role scope mapping', () => {
 });
 
 describe('DEFAULT_SYSTEM_ROLE_SCOPES', () => {
-  test('SERVICE grants work.list and work.create only, not system.admin', () => {
-    expect(DEFAULT_SYSTEM_ROLE_SCOPES[SystemRole.SERVICE]).toEqual([work.list, work.create]);
+  test('SERVICE grants work.list, work.create and the route scopes only, not system.admin', () => {
+    expect(DEFAULT_SYSTEM_ROLE_SCOPES[SystemRole.SERVICE]).toEqual([
+      work.list,
+      work.create,
+      app.works.createDraft,
+      app.uploads.create,
+      app.routers.create,
+      job.create.cliCheck,
+      app.users.search,
+      app.help.request,
+    ]);
     expect(DEFAULT_SYSTEM_ROLE_SCOPES[SystemRole.SERVICE]).not.toContain(system.admin);
+  });
+
+  // USER holds work:create for POST /v1/works only: the app's new-draft intent and the site
+  // upload options ask for app:works:create-draft, which USER does not hold, so a plain user
+  // cannot start a draft work from My Works
+  test('USER holds work:create but not app:works:create-draft or app:works:upload', () => {
+    expect(DEFAULT_SYSTEM_ROLE_SCOPES[SystemRole.USER]).toContain(work.create);
+    expect(DEFAULT_SYSTEM_ROLE_SCOPES[SystemRole.USER]).not.toContain(app.works.createDraft);
+    expect(DEFAULT_SYSTEM_ROLE_SCOPES[SystemRole.USER]).not.toContain(app.works.upload);
   });
 
   test('SYSTEM_SERVICE grants system.admin only', () => {
     expect(DEFAULT_SYSTEM_ROLE_SCOPES[SystemRole.SYSTEM_SERVICE]).toEqual([system.admin]);
   });
 
-  test('ADMIN grants system.admin only, not web-article-generation', () => {
-    expect(DEFAULT_SYSTEM_ROLE_SCOPES[SystemRole.ADMIN]).toEqual([system.admin]);
+  test('ADMIN default is ADMIN_SYSTEM_SCOPES, with system.admin, not web-article-generation or metadata-extract', () => {
+    expect(DEFAULT_SYSTEM_ROLE_SCOPES[SystemRole.ADMIN]).toEqual([...ADMIN_SYSTEM_SCOPES]);
+    expect(DEFAULT_SYSTEM_ROLE_SCOPES[SystemRole.ADMIN]).toContain(system.admin);
+    expect(DEFAULT_SYSTEM_ROLE_SCOPES[SystemRole.ADMIN]).not.toContain(
+      app.works.webArticleGeneration,
+    );
+    expect(DEFAULT_SYSTEM_ROLE_SCOPES[SystemRole.ADMIN]).not.toContain(app.works.metadataExtract);
+  });
+
+  test('SYSTEM_SERVICE default is [system:admin]', () => {
+    expect(DEFAULT_SYSTEM_ROLE_SCOPES[SystemRole.SYSTEM_SERVICE]).toEqual([system.admin]);
   });
 });
 
@@ -139,8 +158,7 @@ describe('default system role scope mapping', () => {
   });
 
   test('userHasScope resolves against loaded user.system_scopes', () => {
-    const user = createUser(SystemRole.ADMIN) as any;
-    user.system_scopes = ['app:dashboard:read'];
+    const user = makeUser({ system_role: SystemRole.ADMIN, system_scopes: ['app:dashboard:read'] });
 
     expect(userHasScope(user, 'app:dashboard:read')).toBe(true);
     expect(userHasScope(user, 'app:platform:admin')).toBe(false);
@@ -227,6 +245,29 @@ describe('isSystemScope / systemRoleMayHoldSystemScopes', () => {
     for (const role of SYSTEM_ROLES) {
       const hasSystemScope = DEFAULT_SYSTEM_ROLE_SCOPES[role].some(isSystemScope);
       expect(hasSystemScope && !systemRoleMayHoldSystemScopes(role)).toBe(false);
+    }
+  });
+});
+
+describe('site compute scopes', () => {
+  test('ADMIN has read and update', () => {
+    for (const scope of [site.compute.read, site.compute.update]) {
+      expect(hasSiteScope(SiteRole.ADMIN, scope)).toBe(true);
+    }
+  });
+
+  test.each([SiteRole.MEMBER, SiteRole.SUBMITTER, SiteRole.PUBLIC, SiteRole.UNRESTRICTED])(
+    '%s has no compute scopes',
+    (role) => {
+      for (const scope of [site.compute.read, site.compute.update]) {
+        expect(hasSiteScope(role, scope)).toBe(false);
+      }
+    },
+  );
+
+  test('compute scopes match the scope format', () => {
+    for (const scope of [site.compute.read, site.compute.update]) {
+      expect(isValidScopeFormat(scope)).toBe(true);
     }
   });
 });

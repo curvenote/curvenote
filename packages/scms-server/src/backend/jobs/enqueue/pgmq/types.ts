@@ -1,8 +1,10 @@
-export type JobQueueMessage = {
-  job_id: string;
-  job_type: string;
-  handshake: string;
-};
+/**
+ * A pgmq job message carries a queue stamp (`api.machineTokenFormats.queue: stamp`) or a
+ * legacy handshake. When both are present the stamp decides and the handshake is ignored.
+ */
+export type JobQueueMessage = { job_id: string; job_type: string } & (
+  { handshake: string; stamp?: undefined } | { stamp: string; handshake?: undefined }
+);
 
 export type JobQueueSendOptions = {
   idempotencyKey: string;

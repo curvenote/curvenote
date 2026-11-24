@@ -1,4 +1,4 @@
-import { firebase, github, google, okta, orcid, bluesky } from '@curvenote/scms-core';
+import { firebase, github, google, okta, orcid, bluesky, email } from '@curvenote/scms-core';
 
 export function getProviderUI({
   provider,
@@ -29,6 +29,10 @@ export function getProviderUI({
     case 'bluesky':
       return (
         <bluesky.LoginUI disabled={submitting} setSubmitting={setSubmitting} className="w-full" />
+      );
+    case 'email':
+      return (
+        <email.LoginUI disabled={submitting} setSubmitting={setSubmitting} className="w-full" />
       );
     case 'firebase':
       return (

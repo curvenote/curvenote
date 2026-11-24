@@ -18,6 +18,7 @@ export default defineConfig({
       '**/prisma/**',
       `tests/e2e/**/*`,
       `tests/integration/**/*`,
+      `tests/flows/**/*`,
       `**/_build/**/*`,
       '**/node_modules/**',
     ],

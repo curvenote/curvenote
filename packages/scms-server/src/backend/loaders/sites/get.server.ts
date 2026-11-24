@@ -4,6 +4,7 @@ import type {
   Host,
   Site as SiteConfig,
   SiteDTO,
+  SiteThemeConfig,
   SiteWithContentDTO,
 } from '@curvenote/common';
 import { formatFooterLinks, formatSocialLinks } from '../../format.server.js';
@@ -13,9 +14,41 @@ import type { Context } from '../../context.server.js';
 import type { UserDBO } from '../../db.types.js';
 import { createSiteRootUrl } from '../../domains.server.js';
 import { formatTagRefDTO, type TagRow } from './tags/format.server.js';
+import {
+  patchComputeHubs,
+  themeConfigNamesServer,
+  withoutCompute,
+  type SiteComputeHubLink,
+} from '../compute/patch.js';
 
 export type SiteUserDBO = { site_id: string; user_id: string; role: SiteRole };
 export type UserWithSiteRolesDBO = UserDBO & { site_roles: SiteUserDBO[] };
+
+/**
+ * The `include` that brings a site's compute hubs, which {@link formatSiteDTO} patches into its
+ * theme config, and whether any hub is on the site. A query whose result feeds `formatSiteDTO`
+ * for a theme or an API client must add it, or the site goes out with whatever hub its theme
+ * config last held, and with compute on even when no hub is on it.
+ */
+export const siteComputeHubsInclude = {
+  computeHubAccess: { select: { id: true }, take: 1 },
+  computeHubs: {
+    select: {
+      kind: { select: { name: true } },
+      compute_hub: {
+        select: {
+          kind: true,
+          url: true,
+          title: true,
+          description: true,
+          icon: true,
+          client_proxy_url: true,
+          git_puller_target_path: true,
+        },
+      },
+    },
+  },
+} as const;
 
 export async function dbGetSite(name: string) {
   const prisma = await getPrismaClient();
@@ -31,6 +64,7 @@ export async function dbGetSite(name: string) {
         select: { id: true, name: true, label: true },
         orderBy: { label: 'asc' },
       },
+      ...siteComputeHubsInclude,
     },
   });
 }
@@ -45,9 +79,35 @@ export async function dbGetSite(name: string) {
 // Any new query whose result feeds `formatSiteDTO` MUST add a `tags` include
 // (see `dbGetSite` above for the shape) or it will silently report an empty
 // tag catalog instead of failing to compile.
-export type DBO = Omit<NonNullable<Awaited<ReturnType<typeof dbGetSite>>>, 'tags'> & {
+//
+// `computeHubs` is optional for the same reason, with the same trade-off, and its rows may lack
+// the hub when a caller's `include` asks for `computeHubs: true`: see `siteComputeHubsInclude`.
+export type DBO = Omit<
+  NonNullable<Awaited<ReturnType<typeof dbGetSite>>>,
+  'tags' | 'computeHubs' | 'computeHubAccess'
+> & {
   tags?: TagRow[];
+  computeHubs?: object[];
+  computeHubAccess?: object[];
 };
+
+function computeHubLinks(dbo: DBO): SiteComputeHubLink[] {
+  return (dbo.computeHubs ?? []).filter(
+    (link): link is SiteComputeHubLink => 'compute_hub' in link && 'kind' in link,
+  );
+}
+
+/**
+ * The theme config the site API sends: the site's hubs patched in, and compute switched off when
+ * no hub is on the site and its theme config names no server. A query that didn't include the
+ * site's hubs leaves compute as its theme config has it.
+ */
+function siteThemeConfig(dbo: DBO, themeConfig: SiteThemeConfig | undefined) {
+  if (dbo.computeHubAccess?.length === 0 && !themeConfigNamesServer(themeConfig)) {
+    return withoutCompute(themeConfig);
+  }
+  return patchComputeHubs(themeConfig, computeHubLinks(dbo));
+}
 
 export async function dbGetSiteContent(site: DBO) {
   if (!site.content_id) return;
@@ -125,7 +185,7 @@ export function formatSiteDTO(ctx: Context, dbo: DBO): SiteDTO {
     footer_logo_dark: site.footer_logo_dark || undefined,
     footer_links: formatFooterLinks(site.footer_links),
     social_links: formatSocialLinks(site.social_links),
-    theme_config: site.theme_config || undefined,
+    theme_config: siteThemeConfig(dbo, site.theme_config || undefined),
     collections: dbo.collections.map((c) => formatCollectionSummaryDTO(c)),
     tags: (dbo.tags ?? []).map((t) => formatTagRefDTO(t)),
     links: {

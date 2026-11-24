@@ -9,7 +9,7 @@ type DoiRoleAdminCardProps = {
 };
 
 /**
- * Only while the Site waits for its role. Once linked, the role is read-only on the account card
+ * Only while the Site waits for its role. Once linked, the role is read-only on the Registration card
  * and Advanced actions is the only way to unlink it.
  */
 export function DoiRoleAdminCard({ config }: DoiRoleAdminCardProps) {

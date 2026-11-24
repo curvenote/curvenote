@@ -1,4 +1,4 @@
-import { scopes } from '../../scopes.js';
+import { clientHasScope, scopes, toScopeHolder, type ScopeHolder } from '../../scopes.js';
 import { BUILTIN_TASK_IDS } from './ids.js';
 
 /**
@@ -9,13 +9,9 @@ export const BUILTIN_TASK_META: ReadonlyArray<{ id: string; scopes?: string[] }>
   { id: BUILTIN_TASK_IDS.automatedChecks, scopes: [scopes.app.works.checks.feature] },
 ];
 
-function taskVisibleForScopes(taskScopes: string[] | undefined, userScopes: string[]): boolean {
-  if (userScopes.includes(scopes.system.admin)) return true;
-  if (taskScopes && taskScopes.length > 0) {
-    if (userScopes.length === 0) return false;
-    return taskScopes.every((s) => userScopes.includes(s));
-  }
-  return true;
+/** Every task scope, by `clientHasScope`: an admin passes only through admin_bypass. */
+function taskVisibleForScopes(taskScopes: string[] | undefined, user: ScopeHolder): boolean {
+  return (taskScopes ?? []).every((s) => clientHasScope(user, s));
 }
 
 /**
@@ -24,8 +20,9 @@ function taskVisibleForScopes(taskScopes: string[] | undefined, userScopes: stri
  */
 export function getAllowedBuiltinTaskIds(
   builtinsConfig: string[] | undefined,
-  userScopes: string[],
+  userScopes: ScopeHolder | string[],
 ): string[] {
+  const holder = toScopeHolder(userScopes);
   const metaById = new Map(BUILTIN_TASK_META.map((m) => [m.id, m]));
   const out: string[] = [];
   const seen = new Set<string>();
@@ -34,7 +31,7 @@ export function getAllowedBuiltinTaskIds(
     if (!id || seen.has(id)) continue;
     const meta = metaById.get(id);
     if (!meta) continue;
-    if (!taskVisibleForScopes(meta.scopes, userScopes)) continue;
+    if (!taskVisibleForScopes(meta.scopes, holder)) continue;
     seen.add(id);
     out.push(id);
   }

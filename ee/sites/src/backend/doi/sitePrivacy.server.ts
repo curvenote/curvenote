@@ -6,14 +6,15 @@ type PrivacyChange = {
   siteId: string;
   wasPrivate: boolean;
   makePrivate: boolean;
-  isSystemAdmin: boolean;
+  /** system:doi:override-lock */
+  canOverrideDoiLock: boolean;
 };
 
 export async function refuseMakingSitePrivate(
   client: Pick<DoiDeps['prisma'], 'doiRegistration'>,
-  { siteId, wasPrivate, makePrivate, isSystemAdmin }: PrivacyChange,
+  { siteId, wasPrivate, makePrivate, canOverrideDoiLock }: PrivacyChange,
 ): Promise<string | null> {
-  if (wasPrivate || !makePrivate || isSystemAdmin) return null;
+  if (wasPrivate || !makePrivate || canOverrideDoiLock) return null;
   return (await dbCountSiteLiveRegistrations(client, siteId)) > 0
     ? DOI_ERRORS.privateSiteHasRegistrations
     : null;

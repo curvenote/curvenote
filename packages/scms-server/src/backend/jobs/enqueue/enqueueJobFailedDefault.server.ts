@@ -6,7 +6,8 @@ import type { HandleTransportFailureParams } from '../run/transportFailureTypes.
 import { enqueueAndDispatchJob } from './enqueueAndDispatchJob.server.js';
 
 /**
- * Enqueue JOB_FAILED_DEFAULT for visibility after a terminal transport/dead-letter failure.
+ * Enqueue JOB_FAILED_DEFAULT for visibility after a terminal transport/dead-letter failure, or
+ * after the stale job reaper failed a job (`source: 'reaper'`).
  */
 export async function enqueueJobFailedDefault(
   jobId: string,
@@ -16,7 +17,7 @@ export async function enqueueJobFailedDefault(
   const existing = await prisma.job.findUnique({ where: { id: jobId } });
 
   if (
-    params.source !== 'dead_letter' ||
+    (params.source !== 'dead_letter' && params.source !== 'reaper') ||
     existing?.job_type === KnownJobTypes.JOB_FAILED_DEFAULT ||
     existing?.status === JobStatus.COMPLETED
   ) {

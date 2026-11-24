@@ -1,13 +1,15 @@
 import type { Route } from './+types/v1.routers';
 import { z } from 'zod';
 import { uuidv7 as uuid } from 'uuidv7';
-import { error405, httpError } from '@curvenote/scms-core';
+import { app, error405, httpError } from '@curvenote/scms-core';
 import {
   ensureJsonBodyFromMethod,
   validate,
   withAPISecureContext,
   withContext,
   getPrismaClient,
+  assertCanAttachCdnKey,
+  requireScopes,
 } from '@curvenote/scms-server';
 import { isCurvespaceDomain, getCurvespaceParts, createCurvespaceDomain } from '@curvenote/blocks';
 
@@ -57,6 +59,8 @@ export async function loader(args: Route.LoaderArgs) {
 
 export async function action(args: Route.ActionArgs) {
   const ctx = await withAPISecureContext(args);
+  // USER and SERVICE hold app:routers:create
+  if (!ctx.authorized.handshake) requireScopes(ctx.user, [app.routers.create]);
   if (args.request.method === 'POST') {
     const body = await ensureJsonBodyFromMethod(args.request, ['POST']);
     const routeData = validate(CreateDnsRouterPostBodySchema, body);
@@ -77,13 +81,17 @@ export async function action(args: Route.ActionArgs) {
         throw httpError(400, 'invalid curve.space URL');
       }
     }
+    // A fresh key (deploy commits, then creates the router) or one of the caller's routers
+    // Attached lower-cased, so an upper-case copy of a UUID is the same key
+    const cdnKey = routeData.cdn_key.toLowerCase();
+    await assertCanAttachCdnKey(ctx, routeData.cdn, cdnKey);
     // Need to deal with teams
     const now = new Date().toISOString();
     const dnsRouter = await prisma.dnsRouter.create({
       data: {
         id: uuid(),
         cdn: routeData.cdn,
-        cdn_key: routeData.cdn_key,
+        cdn_key: cdnKey,
         domain,
         owner: ctx.user.id,
         date_created: now,

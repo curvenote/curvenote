@@ -53,10 +53,13 @@ export async function updateCdnOnWorkVersion(
 
 // Validates site.submissions.update + site.publishing for the submission's site.
 // Call at enqueue (validateEnqueuePublishingScopes) with the invoking user.
-// Handlers call validateSitePublishingScopes for legacy invoke / direct handler paths.
+// Handlers call validateSitePublishingScopes for legacy invoke / direct handler paths, and for
+// queued runs under inProcess: recheck. `explain` names the missing scopes in the 401's message
+// (the job's failure message), for a run-time re-check.
 export async function assertSitePublishingScopesForUser(
   user: UserWithRolesDBO | null | undefined,
   submission_version_id: string,
+  opts: { explain?: boolean } = {},
 ) {
   const prisma = await getPrismaClient();
   const sv = await prisma.submissionVersion.findFirst({
@@ -72,20 +75,51 @@ export async function assertSitePublishingScopesForUser(
   });
   if (!sv) throw httpError(404, 'Submission version not found');
   const siteName = sv.submission.site.name;
-  const hasScopes = userHasScopes(user, [site.submissions.update, site.publishing], siteName);
+  const required = [site.submissions.update, site.publishing];
+  const hasScopes = userHasScopes(user, required, siteName);
   if (!hasScopes) {
     console.warn('[validateSitePublishingScopes] denied', {
       submission_version_id,
       site: siteName,
       user_id: user?.id ?? null,
-      required_scopes: [site.submissions.update, site.publishing],
+      required_scopes: required,
     });
-    throw error401();
+    if (!opts.explain) throw error401();
+    const missing = required.filter((scope) => !userHasScopes(user, [scope], siteName));
+    throw error401(
+      `The invoking user no longer holds ${missing.join(' and ')} on site ${siteName}`,
+    );
   }
 }
 
 export async function validateSitePublishingScopes(ctx: Context, submission_version_id: string) {
-  // Async queue: scopes were checked at enqueue; handshake only binds job_id + job_type.
+  // inProcess: recheck: a queued run re-checks the invoking user's scopes now, not only
+  // at enqueue. No invoker, or a disabled or pending one, means no one to act for: the job fails.
+  if (ctx.$queueJob) {
+    if (!ctx.user) {
+      console.warn('[validateSitePublishingScopes] denied — queued job has no invoking user', {
+        submission_version_id,
+        job_id: ctx.$queueJob.jobId,
+      });
+      throw error401('A publishing job needs an invoking user');
+    }
+    // A disabled or pending account acts for no one, whatever site roles it still holds
+    if (ctx.user.disabled || ctx.user.pending) {
+      const state = ctx.user.disabled ? 'disabled' : 'pending';
+      console.warn('[validateSitePublishingScopes] denied — invoking user is inactive', {
+        submission_version_id,
+        job_id: ctx.$queueJob.jobId,
+        user_id: ctx.user.id,
+        state,
+      });
+      throw error401(`The invoking user's account is ${state}`);
+    }
+    await assertSitePublishingScopesForUser(ctx.user, submission_version_id, { explain: true });
+    return;
+  }
+
+  // inProcess: legacy — async queue: scopes were checked at enqueue; handshake only binds
+  // job_id + job_type.
   if (ctx.authorized.handshake) {
     console.log('[validateSitePublishingScopes] skip — enqueue-time auth + handshake binding', {
       submission_version_id,

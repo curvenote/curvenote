@@ -1,4 +1,12 @@
 import { spawn, execSync } from 'child_process';
+import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { createShadowCollector } from './tests/matrix/shadowCollector.mjs';
+
+// When set, each [authz-shadow] record the server prints is appended to this file, one
+// JSON object per line, for comparing the two answers.
+const SHADOW_OUT = process.env.AUTHZ_SHADOW_OUT;
 
 function startSomeProcess(command, args) {
   // Start a server process
@@ -6,8 +14,13 @@ function startSomeProcess(command, args) {
     stdio: ['ignore', 'pipe', 'pipe'], // Allow capturing stdout/stderr
   });
 
+  const shadow = SHADOW_OUT
+    ? createShadowCollector((json) => appendFileSync(SHADOW_OUT, `${json}\n`))
+    : undefined;
+
   // Listen for data from the stdout of the server process
   server.stdout?.on('data', (data) => {
+    shadow?.write(data);
     const output = data.toString();
     // Only log important messages to avoid noise
     if (output.includes('ready') || output.includes('error') || output.includes('Error')) {
@@ -24,6 +37,7 @@ function startSomeProcess(command, args) {
 
   // Handle server process exit
   server.on('close', (code) => {
+    shadow?.flush();
     console.log(`[server] process exited with code ${code}`);
   });
 
@@ -33,6 +47,27 @@ function startSomeProcess(command, args) {
   });
 
   return server;
+}
+
+/**
+ * Extension packages that keep tables of their own (in their own schema) reset them with a
+ * `test:db:reset` script, as the platform does. The platform's reset leaves their schemas alone, so
+ * each one runs after it. A package that isn't checked out (a private submodule) is skipped.
+ */
+function extensionDatabaseResets() {
+  const extensions = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../extensions');
+  const dirs = [];
+  for (const ext of existsSync(extensions) ? readdirSync(extensions) : []) {
+    const packages = path.join(extensions, ext, 'packages');
+    if (!existsSync(packages)) continue;
+    for (const pkg of readdirSync(packages)) {
+      const manifest = path.join(packages, pkg, 'package.json');
+      if (!existsSync(manifest)) continue;
+      const scripts = JSON.parse(readFileSync(manifest, 'utf8')).scripts ?? {};
+      if (scripts['test:db:reset']) dirs.push(path.join(packages, pkg));
+    }
+  }
+  return dirs;
 }
 
 function stopServer(server, callback) {
@@ -46,6 +81,13 @@ function stopServer(server, callback) {
 
 export default async function () {
   execSync('bun run test:db:reset', { stdio: 'inherit' });
+  for (const dir of extensionDatabaseResets()) {
+    console.log(`Resetting the test schema of ${path.relative(process.cwd(), dir)}`);
+    execSync('bun run test:db:reset', { stdio: 'inherit', cwd: dir });
+  }
+
+  // An empty file still says the sweep ran with the shadow collected
+  if (SHADOW_OUT) writeFileSync(SHADOW_OUT, '', { flag: 'a' });
 
   console.log('Starting test server...');
   const server = startSomeProcess('bun', ['run', 'test:start-server']);

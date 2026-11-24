@@ -1,7 +1,7 @@
 import type { MenuContents } from '@curvenote/scms-core';
 import type { SiteContextWithUser } from '@curvenote/scms-server';
 import { registerExtensionNavigation, scopes } from '@curvenote/scms-core';
-import { userHasScope, userHasSiteScope } from '@curvenote/scms-server';
+import { userHasScope, userHasScopes, userHasSiteScope } from '@curvenote/scms-server';
 
 interface AdminMenuItem {
   name: string;
@@ -68,22 +68,31 @@ export function administrationMenus(baseUrl: string): AdminMenuItem[] {
       scope: scopes.site.update,
     },
     {
+      name: 'admin.compute',
+      label: 'Compute',
+      url: `${baseUrl}/compute`,
+      // Shown whatever the site's plan: without compute, the page offers to add it.
+      scope: scopes.site.compute.read,
+    },
+    {
       name: 'admin.domains',
       label: 'Domains',
       url: `${baseUrl}/domains`,
       scope: scopes.site.domains.list,
     },
     {
-      name: 'admin.advanced',
-      label: 'Advanced',
-      url: `${baseUrl}/advanced`,
-      scope: scopes.system.admin,
-    },
-    {
       name: 'admin.analytics',
       label: 'Analytics',
       url: `${baseUrl}/analytics`,
       scope: scopes.site.analytics.list,
+    },
+    // Always last
+    {
+      name: 'admin.advanced',
+      label: 'Advanced',
+      url: `${baseUrl}/advanced`,
+      // the scope the route asks for: every site admin may open it
+      scope: scopes.site.update,
     },
   ];
 }
@@ -92,7 +101,10 @@ export async function buildMenu(ctx: SiteContextWithUser): Promise<MenuContents>
   const mountPoint = `app/sites/${ctx.site.name}`;
   const baseUrl = `/${mountPoint}`;
 
-  const fromExtensions = await registerExtensionNavigation(ctx.$config, mountPoint, baseUrl);
+  // An extension's item that names scopes shows only to a user holding all of them on this site.
+  const fromExtensions = await registerExtensionNavigation(ctx.$config, mountPoint, baseUrl, {
+    canSee: (itemScopes) => userHasScopes(ctx.user, itemScopes, ctx.site.name),
+  });
   if (fromExtensions.replace) {
     return fromExtensions.menu;
   }

@@ -133,6 +133,61 @@ describe("one user can't change another user's profile", () => {
     expect(await linkedAccounts(b.id)).toEqual(beforeB);
   });
 
+  test('confirming an email address acts on the signed-in user’s only', async () => {
+    const beforeB = await linkedAccounts(b.id);
+    const res = await post('/app/settings/account', a.session, {
+      intent: 'verify-email-confirm',
+      code: '000000',
+      ...naming(b),
+    });
+    // A has had no code sent to B's address, so there's nothing to confirm.
+    expect(res.status).toBe(400);
+    expect(await linkedAccounts(b.id)).toEqual(beforeB);
+    const afterB = await prisma.user.findUniqueOrThrow({ where: { id: b.id } });
+    expect(afterB.primary_email).toBeNull();
+  });
+
+  test('making an address primary or removing it acts on the signed-in user’s addresses only', async () => {
+    const c = await persona();
+    const d = await persona();
+    // D has a confirmed second address beside their primary one.
+    const second = `e2e-second-${uuidv7()}@example.com`;
+    for (const [email, pending] of [
+      [d.email, false],
+      [second, false],
+    ] as const) {
+      await prisma.userLinkedAccount.create({
+        data: {
+          id: uuidv7(),
+          date_created: now(),
+          date_linked: now(),
+          provider: 'email',
+          idAtProvider: email,
+          email,
+          pending,
+          user_id: d.id,
+        },
+      });
+    }
+    const before = await linkedAccounts(d.id);
+    const primaryBefore = (await prisma.user.findUniqueOrThrow({ where: { id: d.id } }))
+      .primary_email;
+
+    for (const intent of ['email-make-primary', 'email-remove']) {
+      const res = await post('/app/settings/account', c.session, {
+        intent,
+        ...naming(d),
+        email: second,
+      });
+      // The address isn't on C's account, so there's nothing for C to change.
+      expect(res.status).toBe(400);
+    }
+    expect(await linkedAccounts(d.id)).toEqual(before);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: d.id } })).primary_email).toBe(
+      primaryBefore,
+    );
+  });
+
   test('My Account shows the signed-in user, whatever the URL asks for', async () => {
     const res = await fetch(`${BASE}/app/settings/account?userId=${b.id}&id=${b.id}`, {
       redirect: 'manual',
@@ -191,13 +246,16 @@ describe("one user can't change another user's profile", () => {
 
   test('removing a photo removes the signed-in user’s only', async () => {
     const photo = `users/${b.id}/profile/d41d8cd98f00b204e9800998ecf8427e/photo.webp`;
-    await prisma.user.update({ where: { id: b.id }, data: { data: { profile: { photo } } } });
+    const photoOriginal = `users/${b.id}/profile/0cc175b9c0f1b6a831c399e269772661/original.webp`;
+    const photoFraming = { zoom: 1.5, x: 0.1, y: -0.2, background: null };
+    const profile = { photo, photoOriginal, photoFraming };
+    await prisma.user.update({ where: { id: b.id }, data: { data: { profile } } });
     const res = await post('/app/settings/account-photo', a.session, {
       intent: 'photo.remove',
       ...naming(b),
     });
     expect(res.status).toBe(200);
     const after = await prisma.user.findUniqueOrThrow({ where: { id: b.id } });
-    expect(after.data).toEqual({ profile: { photo } });
+    expect(after.data).toEqual({ profile });
   });
 });

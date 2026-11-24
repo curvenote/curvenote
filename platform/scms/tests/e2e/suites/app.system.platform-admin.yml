@@ -1,0 +1,144 @@
+# The System screens and actions a platform admin (app:platform:admin through a custom
+# role, not system:admin) is refused, as today, now that each also asks for its own system: scope.
+# Rows only where a screen had none in app.platform-admin.yml.
+title: System Screens (Platform Admin)
+system_role: USER
+roles: [platform-admin]
+headers:
+  Authorization: Bearer ${TOKEN}
+cases:
+  - title: System Screens Refused (Platform Admin)
+    cases:
+      - title: GET Users is refused
+        url: /app/system/users
+        status: 302
+        location: /app
+
+      - title: GET Migrate is refused
+        url: /app/system/migrate
+        status: 302
+        location: /app
+
+      - title: GET Services is refused
+        url: /app/system/services
+        status: 302
+        location: /app
+
+      - title: GET Jobs is refused
+        url: /app/system/jobs
+        status: 302
+        location: /app
+
+      - title: GET Cron is refused
+        url: /app/system/cron
+        status: 302
+        location: /app
+
+      - title: GET Analytics Dashboards is refused
+        url: /app/system/analytics-dashboards
+        status: 302
+        location: /app
+
+      - title: GET CSP Reports is refused
+        url: /app/system/csp-reports
+        status: 302
+        location: /app
+
+      - title: GET Add Site is refused
+        url: /app/system/add-site
+        status: 302
+        location: /app
+
+      - title: POST Users updateSystemRole is refused
+        url: /app/system/users
+        method: POST
+        form:
+          intent: updateSystemRole
+        status: 302
+        location: /app
+
+      - title: POST Roles delete is refused
+        url: /app/system/roles
+        method: POST
+        form:
+          intent: delete
+        status: 403
+
+      - title: POST Add Site is refused
+        url: /app/system/add-site
+        method: POST
+        form: {}
+        status: 403
+
+      - title: POST Submissions remove-work-user is refused
+        url: /app/system/submissions
+        method: POST
+        form:
+          formAction: remove-work-user
+        status: 403
+
+      - title: POST Storage update-cdn-reference is refused
+        url: /app/system/storage
+        method: POST
+        form:
+          action: update-cdn-reference
+        status: 403
+
+      - title: POST Migrate work-owner is refused
+        url: /app/system/migrate
+        method: POST
+        form:
+          action: work-owner
+        status: 403
+
+      - title: POST Email Test send-templated is refused
+        url: /app/system/email-test
+        method: POST
+        form:
+          intent: send-templated
+        status: 403
+
+      - title: POST Services checks-relay-test-connection is refused
+        url: /app/system/services
+        method: POST
+        form:
+          intent: checks-relay-test-connection
+        status: 403
+
+      - title: POST Jobs pause-drain is refused
+        url: /app/system/jobs
+        method: POST
+        form:
+          intent: pause-drain
+        status: 403
+
+      - title: POST Cron delete is refused
+        url: /app/system/cron
+        method: POST
+        form:
+          intent: delete
+        status: 403
+
+      - title: POST Analytics Dashboards delete is refused
+        url: /app/system/analytics-dashboards
+        method: POST
+        form:
+          intent: delete
+        status: 403
+
+      - title: POST CSP Reports clear-all is refused
+        url: /app/system/csp-reports
+        method: POST
+        form:
+          intent: clear-all
+        status: 403
+
+  - title: 'Compute Hubs Action Is Refused (Platform Admin)'
+    cases:
+      - title: POST Compute Hubs create is refused
+        url: /app/system/compute-hubs
+        method: POST
+        fetcher: true
+        form:
+          intent: create
+        status: 403

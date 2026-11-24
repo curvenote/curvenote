@@ -24,21 +24,21 @@ enum SlugStrategy {
 
 // minimal relational data for a site, remainder is looked up json data
 model Site {
-  id                  String               @id
+  id                  String                 @id
   date_created        String
   date_modified       String
-  name                String               @unique
-  external            Boolean              @default(false)
+  name                String                 @unique
+  external            Boolean                @default(false)
   title               String
-  private             Boolean              @default(false)
+  private             Boolean                @default(false)
   // Restrict submissions on public sites to scoped users
-  restricted          Boolean              @default(true)
+  restricted          Boolean                @default(true)
   description         String?
   metadata            Json
   data                Json?
-  occ                 Int                  @default(0)
-  default_workflow    String               @default("SIMPLE")
-  content             Work?                @relation(fields: [content_id], references: [id])
+  occ                 Int                    @default(0)
+  default_workflow    String                 @default("SIMPLE")
+  content             Work?                  @relation(fields: [content_id], references: [id])
   content_id          String?
   activity            Activity[]
   submissionKinds     SubmissionKind[]
@@ -46,7 +46,7 @@ model Site {
   site_users          SiteUser[]
   domains             Domain[]
   slugs               Slug[]
-  slug_strategy       SlugStrategy         @default(NONE)
+  slug_strategy       SlugStrategy           @default(NONE)
   collections         Collection[]
   tags                Tag[]
   ApiEvent            ApiEvent[]
@@ -57,6 +57,8 @@ model Site {
   doiContainer        SiteDoiContainer?
   doiRegistrations    DoiRegistration[]
   doiAuthors          SiteDoiAuthor[]
+  computeHubs         SiteComputeHub[]
+  computeHubAccess    SiteComputeHubAccess[]
 }
 
 model Domain {

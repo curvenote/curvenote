@@ -62,7 +62,7 @@ describe('myst-package loader', () => {
       key: 'abc.123',
       query: 'Signature=x',
     });
-    expect(result.data).toEqual({ pages: [{ title: 'Methods', level: 1 }] });
+    expect(result.data).toEqual({ pages: [{ title: 'Methods', level: 1 }], files: [] });
   });
 
   it('returns a 502 body instead of throwing when the CDN fails', async () => {

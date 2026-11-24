@@ -47,8 +47,19 @@ export async function dbStartJob(data: CreateJob, status = JobStatus.RUNNING) {
   return dbCreateJob({ ...data, status });
 }
 
+function jobUpdateData(data: UpdateJob) {
+  return {
+    date_modified: formatDate(),
+    status: data.status ?? undefined,
+    results: data.results ?? undefined,
+    messages: data.message ? { push: data.message } : undefined,
+  };
+}
+
 /**
- * Updates a job by id with the given fields (status, results, message).
+ * Updates a job by id with the given fields (status, results, message), whatever its status. The
+ * queue, the job handlers and extensions use it; `PATCH /v1/jobs/:jobId` uses
+ * `dbUpdateJobIfStatus`.
  *
  * @param id - Job id.
  * @param data - Update payload (status, results, message).
@@ -58,11 +69,45 @@ export async function dbUpdateJob(id: string, data: UpdateJob) {
   const prisma = await getPrismaClient();
   return prisma.job.update({
     where: { id },
-    data: {
-      date_modified: formatDate(),
-      status: data.status ?? undefined,
-      results: data.results ?? undefined,
-      messages: data.message ? { push: data.message } : undefined,
-    },
+    data: jobUpdateData(data),
   });
+}
+
+/** The statuses a job must not be in (and, with `in`, must be in) when an update is written. */
+export type JobStatusCondition = {
+  notIn: readonly JobStatus[];
+  in?: readonly JobStatus[];
+};
+
+/**
+ * Like `dbUpdateJob`, but the status condition is part of the UPDATE itself (`WHERE id = ... AND
+ * status NOT IN (...)`), so a status someone else set between the caller's check and this write
+ * (a cancel, or a second terminal PATCH) is never overwritten.
+ *
+ * @returns The updated job row, or null when no row matched: the job's status no longer meets the
+ *   condition, or the job is gone.
+ */
+export async function dbUpdateJobIfStatus(
+  id: string,
+  data: UpdateJob,
+  condition: JobStatusCondition,
+) {
+  const prisma = await getPrismaClient();
+  try {
+    return await prisma.job.update({
+      where: {
+        id,
+        status: {
+          notIn: [...condition.notIn],
+          ...(condition.in ? { in: [...condition.in] } : {}),
+        },
+      },
+      data: jobUpdateData(data),
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+      return null;
+    }
+    throw error;
+  }
 }

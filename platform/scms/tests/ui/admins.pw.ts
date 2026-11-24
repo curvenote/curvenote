@@ -1,5 +1,42 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { navLink, SEEDED_WORKS, storageState } from './personas.js';
+
+/** A side menu by its title: a section's (System Settings, Platform) or a page's own (Roles). */
+const menu = (page: Page, title: string) =>
+  page.getByRole('navigation', { name: title, exact: true });
+
+/** The item the menu marks as the page you're on. */
+const currentItem = (page: Page, title: string) =>
+  menu(page, title).locator('a[aria-current="page"]').filter({ visible: true });
+
+/** A link in a side menu, by its text. */
+const menuLink = (page: Page, title: string, name: string) =>
+  menu(page, title).getByRole('link', { name, exact: true }).filter({ visible: true });
+
+/**
+ * A page with views of its own swaps its section's menu for one of its own: a row back to the
+ * section, then a view per item, picked by `?tab=` on the same route. None of the views is a tab.
+ */
+async function expectPageViewsMenu(
+  page: Page,
+  {
+    title,
+    section,
+    back,
+    views,
+  }: { title: string; section: string; back: string; views: string[] },
+) {
+  await expect(menu(page, title)).toBeVisible();
+  await expect(menu(page, section)).toHaveCount(0);
+  await expect(menuLink(page, title, section)).toHaveAttribute('href', back);
+  for (const view of views) {
+    await expect(menuLink(page, title, view)).toBeVisible();
+    // The view is no longer a tab on the page. A view's own content may still use tabs (an
+    // extension's admin card on Platform › Extensions does), so this checks the views by name.
+    await expect(page.getByRole('tab', { name: view, exact: true })).toHaveCount(0);
+  }
+}
 
 test.describe('SA, admin of Curve Space', () => {
   test.use({ storageState: storageState('SA') });
@@ -33,6 +70,34 @@ test.describe('PA, platform admin', () => {
     await expect(page.getByRole('heading', { name: 'Extensions', exact: true })).toBeVisible();
   });
 
+  test('Platform › Users keeps the Platform menu', async ({ page }) => {
+    await page.goto('/app/platform/users');
+    await expect(menu(page, 'Platform')).toBeVisible();
+    await expect(currentItem(page, 'Platform')).toHaveText('Users');
+  });
+
+  test('Platform › Extensions lists its views in its own menu, with a way back to Platform', async ({
+    page,
+  }) => {
+    await page.goto('/app/platform/extensions');
+    await expectPageViewsMenu(page, {
+      title: 'Extensions',
+      section: 'Platform',
+      back: '/app/platform',
+      views: ['External Sites'],
+    });
+    // The first view (an extension, or External Sites with none configured) is current
+    await expect(currentItem(page, 'Extensions')).toHaveCount(1);
+
+    await menuLink(page, 'Extensions', 'External Sites').click();
+    await expect(page).toHaveURL(/\/app\/platform\/extensions\?tab=external-sites$/);
+    await expect(currentItem(page, 'Extensions')).toHaveText('External Sites');
+
+    await menuLink(page, 'Extensions', 'Platform').click();
+    await expect(page).toHaveURL(/\/app\/platform\/users$/);
+    await expect(menu(page, 'Platform')).toBeVisible();
+  });
+
   test('is turned away from /app/system', async ({ page }) => {
     await page.goto('/app/system');
     await expect(page).not.toHaveURL(/\/app\/system\b/);
@@ -62,6 +127,86 @@ test.describe('SYS, system admin', () => {
     await page.goto('/app/system/roles');
     await expect(page.getByRole('heading', { name: 'Role Management' })).toBeVisible();
   });
+
+  test('System › Users keeps the System Settings menu', async ({ page }) => {
+    await page.goto('/app/system/users');
+    await expect(menu(page, 'System Settings')).toBeVisible();
+    await expect(currentItem(page, 'System Settings')).toHaveText('Users');
+  });
+
+  test('System › Roles: custom and system roles are views in its own menu', async ({ page }) => {
+    await page.goto('/app/system/roles');
+    await expectPageViewsMenu(page, {
+      title: 'Roles',
+      section: 'System Settings',
+      back: '/app/system',
+      views: ['Custom Roles', 'System Roles'],
+    });
+    await expect(currentItem(page, 'Roles')).toHaveText('Custom Roles');
+    await expect(page.getByRole('heading', { name: 'Existing Roles' })).toBeVisible();
+
+    await menuLink(page, 'Roles', 'System Roles').click();
+    await expect(page).toHaveURL(/\/app\/system\/roles\?tab=system-roles$/);
+    await expect(currentItem(page, 'Roles')).toHaveText('System Roles');
+    await expect(page.getByRole('heading', { name: 'System Roles' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Existing Roles' })).toHaveCount(0);
+
+    await menuLink(page, 'Roles', 'System Settings').click();
+    await expect(page).toHaveURL(/\/app\/system\/users$/);
+    await expect(menu(page, 'System Settings')).toBeVisible();
+  });
+
+  test('System › Roles opens the view in the address', async ({ page }) => {
+    await page.goto('/app/system/roles?tab=system-roles');
+    await expect(currentItem(page, 'Roles')).toHaveText('System Roles');
+    await expect(page.getByRole('heading', { name: 'System Roles' })).toBeVisible();
+  });
+
+  test('System › Jobs: jobs and queues are views in its own menu', async ({ page }) => {
+    await page.goto('/app/system/jobs');
+    await expectPageViewsMenu(page, {
+      title: 'Jobs',
+      section: 'System Settings',
+      back: '/app/system',
+      views: ['Job types', 'Queues'],
+    });
+    await expect(currentItem(page, 'Jobs')).toHaveText('Job types');
+    await expect(page.getByRole('heading', { name: 'Registered Job Types' })).toBeVisible();
+
+    await menuLink(page, 'Jobs', 'Queues').click();
+    await expect(page).toHaveURL(/\/app\/system\/jobs\?tab=queues$/);
+    await expect(currentItem(page, 'Jobs')).toHaveText('Queues');
+    await expect(page.getByRole('heading', { name: 'Queue', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Registered Job Types' })).toHaveCount(0);
+  });
+
+  test('System › Cron: cron jobs and config are views in its own menu', async ({ page }) => {
+    await page.goto('/app/system/cron');
+    await expectPageViewsMenu(page, {
+      title: 'Cron',
+      section: 'System Settings',
+      back: '/app/system',
+      views: ['Cron jobs', 'Config'],
+    });
+    await expect(currentItem(page, 'Cron')).toHaveText('Cron jobs');
+    await expect(page.getByRole('button', { name: 'Refresh' })).toBeVisible();
+
+    await menuLink(page, 'Cron', 'Config').click();
+    await expect(page).toHaveURL(/\/app\/system\/cron\?tab=config$/);
+    await expect(currentItem(page, 'Cron')).toHaveText('Config');
+    await expect(page.getByRole('heading', { name: 'Tick config' })).toBeVisible();
+  });
+
+  test('System › Design: Core is a view in its own menu', async ({ page }) => {
+    await page.goto('/app/system/design');
+    await expectPageViewsMenu(page, {
+      title: 'Design',
+      section: 'System Settings',
+      back: '/app/system',
+      views: ['Core'],
+    });
+    await expect(currentItem(page, 'Design')).toHaveText('Core');
+  });
 });
 
 test.describe('ALL, admin of everything', () => {
@@ -69,7 +214,13 @@ test.describe('ALL, admin of everything', () => {
 
   test('sees Platform and System as well', async ({ page }) => {
     await page.goto('/app/works');
-    for (const href of ['/app/works', '/app/sites', '/app/settings', '/app/platform', '/app/system']) {
+    for (const href of [
+      '/app/works',
+      '/app/sites',
+      '/app/settings',
+      '/app/platform',
+      '/app/system',
+    ]) {
       await expect(navLink(page, href)).toBeVisible();
     }
   });

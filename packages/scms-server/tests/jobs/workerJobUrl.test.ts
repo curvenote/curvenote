@@ -1,18 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { hooksNotifyBaseUrl, workerJobUrl } from '../../src/backend/jobs/workerJobUrl.server.js';
 import type { Context } from '../../src/backend/context.server.js';
+import { routeCtx } from '../../src/testing/index.js';
 
 function makeCtx(options?: { tasksCallbackUrl?: string; apiUrl?: string }): Context {
-  return {
+  const ctx = routeCtx({
     request: new Request('http://localhost/internal/jobs/run', { method: 'POST' }),
-    asApiUrl: vi.fn((path: string) => `http://localhost/v1${path}`),
-    $config: {
+    config: {
       api: {
         tasksCallbackUrl: options?.tasksCallbackUrl,
         url: options?.apiUrl ?? 'https://scms.example.com/v1',
       },
     },
-  } as unknown as Context;
+  });
+  return { ...ctx, asApiUrl: vi.fn(ctx.asApiUrl) } as unknown as Context;
 }
 
 describe('workerJobUrl', () => {
@@ -59,7 +60,9 @@ describe('hooksNotifyBaseUrl', () => {
         const res = err as Response;
         expect(res.status).toBe(503);
         const body = (await res.json()) as { message?: string };
-        expect(body.message).toContain('Extension notifyBaseUrl is required for hook text-integrity/notify');
+        expect(body.message).toContain(
+          'Extension notifyBaseUrl is required for hook text-integrity/notify',
+        );
       }
     }
   });

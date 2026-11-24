@@ -32,6 +32,14 @@ enum ActivityType {
   SITE_FONTS_UPDATED
   /// `theme_config.redirects` saved. `data` has rule and group counts.
   SITE_REDIRECTS_UPDATED
+  /// Site > Compute saved, for the site or one kind (`kind_id`). `data` lists the settings that changed.
+  SITE_COMPUTE_UPDATED
+  /// System > Compute Hubs: a hub was registered, changed or removed. `data` has the hub's id, kind and URL.
+  COMPUTE_HUB_CREATED
+  COMPUTE_HUB_UPDATED
+  COMPUTE_HUB_DELETED
+  SITE_COMPUTE_HUB_ADDED
+  SITE_COMPUTE_HUB_REMOVED
   /// A platform admin marked the site's font license files verified / not verified.
   FONT_LICENSE_VERIFIED
   FONT_LICENSE_UNVERIFIED

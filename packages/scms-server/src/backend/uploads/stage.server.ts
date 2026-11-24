@@ -10,6 +10,7 @@ import type { Context } from '../context.server.js';
 import type { WorkContext } from '../context.work.server.js';
 import type { SiteContext } from '../context.site.server.js';
 import { data as dataResponse } from 'react-router';
+import { isHexMd5 } from './commitAccess.server.js';
 
 export async function workVersionUploadsStage(
   ctx: WorkContext,
@@ -64,6 +65,21 @@ export async function uploadsStage(
             configuredSlot: uploadConfig.slot,
             slot,
           },
+        },
+      },
+      { status: 400 },
+    );
+  }
+
+  // The md5 names the staged object (`<user id>/<md5>` in the hashstore)
+  const badMd5 = files.find((file) => !isHexMd5(file?.md5));
+  if (badMd5) {
+    return dataResponse(
+      {
+        error: {
+          type: 'general',
+          message: 'md5 must be a hex digest',
+          details: { path: badMd5?.path },
         },
       },
       { status: 400 },

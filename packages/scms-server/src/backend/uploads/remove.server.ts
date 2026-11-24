@@ -12,6 +12,7 @@ import { KnownBuckets } from '../storage/constants.server.js';
 import type { WorkContext } from '../context.work.server.js';
 import { getPrismaClient } from '../prisma.server.js';
 import { shouldDeleteUploadedFileFromStorage } from './shouldDeleteUploadedFileFromStorage.js';
+import { destinationUnder } from './commitAccess.server.js';
 
 export async function workVersionUploadRemove(
   ctx: WorkContext,
@@ -73,12 +74,24 @@ export async function workVersionUploadRemove(
     console.warn(`File ${path} not found in metadata, skipping storage deletion`);
   }
 
-  const shouldDeleteFromStorage = shouldDeleteUploadedFileFromStorage({
+  const keyMatches = shouldDeleteUploadedFileFromStorage({
     isLatestVersion,
     filePath: path,
     workVersionCdnKey: currentWorkVersion.cdn_key,
     hasFileMetadata,
   });
+  // The path comes from the form: delete only a file under the version's key that the commit and
+  // complete steps would write, never `<key>/../<other key>/…`
+  let plainPath = false;
+  if (keyMatches && currentWorkVersion.cdn_key) {
+    try {
+      destinationUnder(currentWorkVersion.cdn_key, path);
+      plainPath = true;
+    } catch {
+      plainPath = false;
+    }
+  }
+  const shouldDeleteFromStorage = keyMatches && plainPath;
 
   const storageDeletionReason = shouldDeleteFromStorage
     ? 'Latest work version with matching CDN key'
@@ -86,7 +99,9 @@ export async function workVersionUploadRemove(
       ? 'Not the latest work version'
       : !hasFileMetadata
         ? 'File metadata not found'
-        : `CDN key mismatch: file path starts with '${path.split('/')[0]}', work version CDN key is '${currentWorkVersion.cdn_key}'`;
+        : keyMatches
+          ? 'Not a plain file path under the work version CDN key'
+          : `CDN key mismatch: file path starts with '${path.split('/')[0]}', work version CDN key is '${currentWorkVersion.cdn_key}'`;
 
   console.log(
     `File deletion analysis for ${path}: ` +

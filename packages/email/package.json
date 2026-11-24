@@ -1,0 +1,34 @@
+{
+  "name": "@curvenote/email",
+  "version": "0.2.0",
+  "description": "Emails from MyST: renders our mdast (paragraphs, headings, lists, quotes, links, images and figures) as React Email components, and flattens anything an email can't hold to text.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "lint": "eslint \"src/**/!(*.spec).ts?(x)\" -c ./.eslintrc.cjs",
+    "lint:format": "npx prettier --check \"src/**/*.ts?(x)\""
+  },
+  "dependencies": {
+    "@react-email/components": "^1.0.12"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "devDependencies": {
+    "@curvenote/tsconfig": "workspace:*",
+    "@react-email/render": "^2.1.0",
+    "@types/mdast": "^4.0.0",
+    "@types/react": "^19.0.0"
+  }
+}

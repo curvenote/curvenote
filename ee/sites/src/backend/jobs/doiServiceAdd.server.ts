@@ -83,7 +83,7 @@ function alertNotAdded(ctx: Context, { metadata, message }: Alert) {
 }
 
 /** The error's name only: a database error's message can carry query arguments. */
-function errorName(error: unknown) {
+export function errorName(error: unknown) {
   return error instanceof Error ? error.name : 'unknown error';
 }
 

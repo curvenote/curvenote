@@ -16,7 +16,7 @@ type SiteSubmissionOptionArgs = {
   description: string;
   siteName: string;
   order?: number;
-  /** Scopes the user needs on top of creating a work and uploading its files, such as the extension's own feature scope. */
+  /** Scopes the user needs on top of creating a draft work and uploading its files, such as the extension's own feature scope. */
   scopes?: string[];
 };
 
@@ -33,6 +33,8 @@ export function siteSubmissionWorkCreateOption({
     resumePath: `/app/works/:workId/site/${siteName}/resume/:workVersionId`,
     formPathIncludes: `/site/${siteName}/`,
     mode: 'standalone',
-    scopes: [scopes.work.create, scopes.app.works.upload, ...extraScopes],
+    // app:works:create-draft, not work:create, which every USER holds: a migration gave it to
+    // every role that held work:create before USER did, so the option reaches the same users
+    scopes: [scopes.app.works.createDraft, scopes.app.works.upload, ...extraScopes],
   };
 }

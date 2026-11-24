@@ -8,7 +8,7 @@ import { enableKindForRegistration } from './enableKind.server.js';
 
 vi.mock('../doi/kinds.server.js', () => ({ updateKindMapping: vi.fn() }));
 
-const actor = { userId: 'user-1', isSystemAdmin: false };
+const actor = { userId: 'user-1', canManageDoiRoles: false };
 const findFirst = vi.fn();
 const deps = { prisma: { submission: { findFirst } }, creds: {} } as unknown as DoiDeps;
 const input = {

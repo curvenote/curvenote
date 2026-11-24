@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import jwt from 'jsonwebtoken';
 import {
   createHandshakeToken,
   createScopedHandshakeToken,
@@ -57,6 +58,38 @@ describe('verifyEndpointScopedHandshake', () => {
         CronEndpointScopes.PROMOTE_SCHEDULED,
       ),
     ).toThrow();
+  });
+
+  it('verifyEndpointScopedHandshake refuses a token that carries endpoint_scope and jobId', () => {
+    // No minter produces this shape; a correctly signed token with it must still be refused, so
+    // a job handshake can never double as a cron token.
+    const token = jwt.sign(
+      {
+        iss: ISSUER,
+        exp: Math.floor(Date.now() / 1000) + 3600,
+        endpoint_scope: CronEndpointScopes.PROMOTE_SCHEDULED,
+        aud: 'CONVERTER_TASK',
+        jobId: 'job-1',
+      },
+      KEY,
+      { algorithm: 'HS256' },
+    );
+    const config = {
+      api: { handshakeIssuer: ISSUER, handshakeSigningSecret: KEY },
+    } as Parameters<typeof verifyEndpointScopedHandshake>[1];
+
+    let thrown: unknown;
+    try {
+      verifyEndpointScopedHandshake(
+        `Bearer ${token}`,
+        config,
+        CronEndpointScopes.PROMOTE_SCHEDULED,
+      );
+    } catch (err) {
+      thrown = err;
+    }
+    expect(thrown, 'expected a thrown 401 Response').toBeInstanceOf(Response);
+    expect((thrown as Response).status).toBe(401);
   });
 
   it('rejects a scoped token for the wrong endpoint', () => {

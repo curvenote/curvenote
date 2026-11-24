@@ -84,6 +84,31 @@ cases:
     method: POST
     body: {}
     status: 405
+  - title: POST /app/sites/:siteName/submissions/:submissionId/?index (the detail's action)
+    url: /app/sites/science/submissions/does-not-exist?index
+    method: POST
+    form:
+      formAction: slug-add
+    status: 404
+  - title: POST /app/sites (the sites list's action, check-site-name)
+    url: /app/sites
+    method: POST
+    form:
+      intent: check-site-name
+      name: no-such-site-x
+    status: 403
+  - title: POST /app/sites/:siteName/domains with an unknown intent
+    url: /app/sites/science/domains
+    method: POST
+    form:
+      intent: not-an-intent
+    status: 400
+  - title: POST /app/sites/:siteName/website with an unknown intent
+    url: /app/sites/science/website
+    method: POST
+    form:
+      intent: not-an-intent
+    status: 200
   - title: GET /app/sites/:siteName/submissions/:submissionId/versions
     url: /app/sites/science/submissions/does-not-exist/versions
     status: 404
@@ -93,3 +118,356 @@ cases:
   - title: GET /app/sites/:siteName/analytics
     url: /app/sites/science/analytics
     status: 200
+
+  - title: 'Intents and query params'
+    cases:
+      - title: Sites refuses create-site to a site admin (no site:create)
+        url: /app/sites
+        method: POST
+        fetcher: true
+        form:
+          intent: create-site
+          name: e2e-sweep-site
+          title: E2E sweep site
+          hostname: e2e-sweep-site.example.com
+        status: 403
+      - title: Sites refuses a site request with no name
+        url: /app/sites
+        method: POST
+        fetcher: true
+        form:
+          intent: request-site
+          name: ''
+          email: e2e@example.com
+        status: 400
+      - title: Collections refuses create-collection with an invalid name
+        url: /app/sites/science/collections
+        method: POST
+        fetcher: true
+        form:
+          intent: create-collection
+          name: Bad/Name!
+          title: E2E bad
+        status: 400
+      - title: Collections creates the e2e-sweep-collection
+        url: /app/sites/science/collections
+        method: POST
+        fetcher: true
+        form:
+          intent: create-collection
+          name: e2e-sweep-collection
+          title: E2E sweep collection
+        status: 200
+      - title: Collections refuses delete-collection with no collection id
+        url: /app/sites/science/collections
+        method: POST
+        fetcher: true
+        form:
+          intent: delete-collection
+        status: 400
+      - title: Collections answers 200 to delete-collection of a collection that does not exist (bug)
+        url: /app/sites/science/collections
+        method: POST
+        fetcher: true
+        form:
+          intent: delete-collection
+          collectionId: 00000000-0000-4000-8000-000000000000
+        status: 200
+      - title: Collection refuses update-collection-title with no value
+        url: /app/sites/science/collections/e2e-sweep-collection
+        method: POST
+        fetcher: true
+        form:
+          intent: update-collection-title
+        status: 400
+      - title: Collection refuses update-collection-description with no value
+        url: /app/sites/science/collections/e2e-sweep-collection
+        method: POST
+        fetcher: true
+        form:
+          intent: update-collection-description
+        status: 400
+      - title: Collection refuses update-collection-name with an invalid name
+        url: /app/sites/science/collections/e2e-sweep-collection
+        method: POST
+        fetcher: true
+        form:
+          intent: update-collection-name
+          value: Bad Name!
+        status: 400
+      - title: Collection refuses update-collection-kind with no kind
+        url: /app/sites/science/collections/e2e-sweep-collection
+        method: POST
+        fetcher: true
+        form:
+          intent: update-collection-kind
+          value: 'true'
+        status: 400
+      - title: Collection refuses update-collection-open with no value
+        url: /app/sites/science/collections/e2e-sweep-collection
+        method: POST
+        fetcher: true
+        form:
+          intent: update-collection-open
+        status: 400
+      - title: Collection refuses update-collection-default with no value
+        url: /app/sites/science/collections/e2e-sweep-collection
+        method: POST
+        fetcher: true
+        form:
+          intent: update-collection-default
+        status: 400
+      - title: Collection refuses update-collection-parent with no value
+        url: /app/sites/science/collections/e2e-sweep-collection
+        method: POST
+        fetcher: true
+        form:
+          intent: update-collection-parent
+        status: 400
+      - title: Collection answers 404 to delete-collection of a collection that does not exist
+        url: /app/sites/science/collections/e2e-missing
+        method: POST
+        fetcher: true
+        form:
+          intent: delete-collection
+        status: 404
+      - title: Collection deletes the e2e-sweep-collection and goes back to the list
+        url: /app/sites/science/collections/e2e-sweep-collection
+        method: POST
+        fetcher: true
+        form:
+          intent: delete-collection
+        status: 302
+        location: /app/sites/science/collections
+      - title: Compute shows the upsell on a site without compute
+        url: /app/sites/science/compute
+        status: 200
+      - title: Compute answers 404 to check-health on a site without compute
+        url: /app/sites/science/compute
+        method: POST
+        fetcher: true
+        form:
+          intent: check-health
+          hubId: e2e-missing
+        status: 404
+      - title: Compute answers 404 to save-site on a site without compute
+        url: /app/sites/science/compute
+        method: POST
+        fetcher: true
+        form:
+          intent: save-site
+        status: 404
+      - title: Compute answers 404 to save-kind on a site without compute
+        url: /app/sites/science/compute
+        method: POST
+        fetcher: true
+        form:
+          intent: save-kind
+          kindName: e2e-missing
+        status: 404
+      - title: DOI refuses search-journal to a site admin without the DOI preview flag
+        url: /app/sites/science/doi
+        method: POST
+        fetcher: true
+        form:
+          intent: search-journal
+          query: ''
+        status: 403
+      - title: Domains refuses create with a too-short hostname
+        url: /app/sites/science/domains
+        method: POST
+        fetcher: true
+        form:
+          intent: create
+          hostname: abc
+        status: 400
+      - title: Domains answers 404 to delete of a domain the site does not have
+        url: /app/sites/science/domains
+        method: POST
+        fetcher: true
+        form:
+          intent: delete
+          domainId: 00000000-0000-4000-8000-000000000000
+        status: 404
+      - title: Domains answers 404 to set-default of a domain the site does not have
+        url: /app/sites/science/domains
+        method: POST
+        fetcher: true
+        form:
+          intent: set-default
+          domainId: 00000000-0000-4000-8000-000000000000
+        status: 404
+      - title: Domains refuses redirects.update with malformed JSON
+        url: /app/sites/science/domains
+        method: POST
+        fetcher: true
+        form:
+          intent: redirects.update
+          redirects: '{not json'
+        status: 400
+      - title: Kinds refuses create-kind with an invalid name
+        url: /app/sites/science/kinds
+        method: POST
+        fetcher: true
+        form:
+          intent: create-kind
+          name: Bad Name!
+          title: E2E bad
+        status: 400
+      - title: Kinds refuses delete-kind with a kind id that is not a uuid
+        url: /app/sites/science/kinds
+        method: POST
+        fetcher: true
+        form:
+          intent: delete-kind
+          kindId: e2e-missing
+        status: 400
+      - title: Kind refuses update-kind-title with no value
+        url: /app/sites/science/kinds/Original
+        method: POST
+        fetcher: true
+        form:
+          intent: update-kind-title
+        status: 400
+      - title: Kind refuses update-kind-description with no value
+        url: /app/sites/science/kinds/Original
+        method: POST
+        fetcher: true
+        form:
+          intent: update-kind-description
+        status: 400
+      - title: Kind refuses update-kind-name with an invalid name
+        url: /app/sites/science/kinds/Original
+        method: POST
+        fetcher: true
+        form:
+          intent: update-kind-name
+          value: Bad Name!
+        status: 400
+      - title: Kind refuses update-kind-default with no value
+        url: /app/sites/science/kinds/Original
+        method: POST
+        fetcher: true
+        form:
+          intent: update-kind-default
+        status: 400
+      - title: Kind refuses update-kind-check-enabled with no check
+        url: /app/sites/science/kinds/Original
+        method: POST
+        fetcher: true
+        form:
+          intent: update-kind-check-enabled
+        status: 400
+      - title: Kind refuses update-kind-check-option with no check
+        url: /app/sites/science/kinds/Original
+        method: POST
+        fetcher: true
+        form:
+          intent: update-kind-check-option
+        status: 400
+      - title: Kind refuses update-kind-check-optional with no check
+        url: /app/sites/science/kinds/Original
+        method: POST
+        fetcher: true
+        form:
+          intent: update-kind-check-optional
+        status: 400
+      - title: Submissions refuses a status change with no version or status
+        url: /app/sites/science/submissions
+        method: POST
+        fetcher: true
+        form:
+          status: PUBLISHED
+        status: 400
+      - title: Submissions answers 404 to a status change of a version that does not exist
+        url: /app/sites/science/submissions
+        method: POST
+        fetcher: true
+        form:
+          submissionVersionId: 00000000-0000-4000-8000-000000000000
+          status: PUBLISHED
+        status: 404
+      - title: Submission SEO refuses seo.update with no field
+        url: /app/sites/science/submissions/does-not-exist/seo
+        method: POST
+        fetcher: true
+        form:
+          intent: seo.update
+          value: e2e
+        status: 400
+      - title: Submission SEO answers 404 to seo.update of a submission that does not exist
+        url: /app/sites/science/submissions/does-not-exist/seo
+        method: POST
+        fetcher: true
+        form:
+          intent: seo.update
+          field: description
+          value: e2e
+        status: 404
+      - title: Tags refuses create-tag with an empty label
+        url: /app/sites/science/tags
+        method: POST
+        fetcher: true
+        form:
+          intent: create-tag
+          label: ''
+        status: 400
+      - title: Tags answers 404 to update-tag of a tag the site does not have
+        url: /app/sites/science/tags
+        method: POST
+        fetcher: true
+        form:
+          intent: update-tag
+          tagId: 00000000-0000-4000-8000-000000000000
+          label: e2e
+        status: 404
+      - title: Tags answers 404 to delete-tag of a tag the site does not have
+        url: /app/sites/science/tags
+        method: POST
+        fetcher: true
+        form:
+          intent: delete-tag
+          tagId: 00000000-0000-4000-8000-000000000000
+        status: 404
+      - title: Site users refuses a role change with no role
+        url: /app/sites/science/users
+        method: POST
+        fetcher: true
+        form:
+          intent: grant
+          email: e2e-missing@example.com
+        status: 422
+      - title: Site users answers 404 to grant for an email with no account
+        url: /app/sites/science/users
+        method: POST
+        fetcher: true
+        form:
+          intent: grant
+          email: e2e-missing@example.com
+          role: MEMBER
+        status: 404
+      - title: Site users answers 404 to revoke for an email with no account
+        url: /app/sites/science/users
+        method: POST
+        fetcher: true
+        form:
+          intent: revoke
+          email: e2e-missing@example.com
+          role: MEMBER
+        status: 404
+      - title: Website refuses site.update with an invalid primary color
+        url: /app/sites/science/website
+        method: POST
+        fetcher: true
+        form:
+          intent: site.update
+          colorPrimary: red
+        status: 400
+      - title: Public form answers 404 for a form that does not exist
+        url: /forms/science/e2e-missing
+        method: POST
+        fetcher: true
+        form:
+          intent: search-orcid
+          q: ''
+        status: 404

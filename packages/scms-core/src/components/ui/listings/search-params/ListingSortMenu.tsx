@@ -1,11 +1,12 @@
 import { useSearchParams } from 'react-router';
-import { ArrowDownWideNarrow, Check, ChevronDown } from 'lucide-react';
+import { ArrowDownWideNarrow, Check, ChevronDown, type LucideIcon } from 'lucide-react';
 import { cn } from '../../../../utils/cn.js';
 import { Button } from '../../button.js';
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from '../../menu.js';
 import { setListingParam } from './listingUrlParams.js';
 
-export type ListingSortOption = { id: string; label: string };
+/** `icon` shows beside the label in the menu, and on the button while the sort is chosen. */
+export type ListingSortOption = { id: string; label: string; icon?: LucideIcon };
 
 type ListingSortMenuProps = {
   options: readonly ListingSortOption[];
@@ -39,7 +40,9 @@ export function ListingSortMenu({
 }: ListingSortMenuProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const current = listingSortValue(searchParams, options, defaultValue, paramKey);
-  const label = options.find((option) => option.id === current)?.label ?? current;
+  const selected = options.find((option) => option.id === current);
+  const label = selected?.label ?? current;
+  const TriggerIcon = selected?.icon ?? ArrowDownWideNarrow;
 
   const select = (id: string) =>
     setSearchParams(
@@ -56,7 +59,7 @@ export function ListingSortMenu({
           className={cn('gap-1.5 font-normal whitespace-nowrap', className)}
           aria-label={`Sort by: ${label}`}
         >
-          <ArrowDownWideNarrow className="size-3.5" />
+          <TriggerIcon className="size-3.5" />
           <span>
             Sort: <span className="font-medium">{label}</span>
           </span>
@@ -79,6 +82,9 @@ export function ListingSortMenu({
               )}
               aria-hidden
             />
+            {option.icon ? (
+              <option.icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+            ) : null}
             <span className="flex-1">{option.label}</span>
           </MenuItem>
         ))}

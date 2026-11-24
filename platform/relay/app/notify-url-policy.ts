@@ -1,4 +1,4 @@
-import { relayConfig } from './relay-config.js';
+import { relayConfig, type RelayAppConfig } from './relay-config.js';
 
 type NotifyUrlCheck = { ok: true; url: URL } | { ok: false; reason: string };
 
@@ -44,6 +44,22 @@ function isAllowedNotifyUrl(parsed: URL, allowlist: string[]): boolean {
   return false;
 }
 
+/**
+ * Startup check (app/server.ts and api/[[...route]].ts, after loadRelayConfig): one error when
+ * notifyUrlAllowlist is missing or empty, since every notify_url is then refused. Returns
+ * whether an allow-list is configured.
+ */
+export function logNotifyUrlAllowlistProblem(
+  cfg: Pick<RelayAppConfig, 'notifyUrlAllowlist'> = relayConfig(),
+  logError: (...args: unknown[]) => void = console.error,
+): boolean {
+  if (cfg.notifyUrlAllowlist && cfg.notifyUrlAllowlist.length > 0) return true;
+  logError(
+    '[relay] notifyUrlAllowlist is not configured: every notify_url is refused at upload (400) and no ingest webhook is forwarded',
+  );
+  return false;
+}
+
 export function validateNotifyUrl(notifyUrl: string): NotifyUrlCheck {
   let parsed: URL;
   try {
@@ -56,8 +72,12 @@ export function validateNotifyUrl(notifyUrl: string): NotifyUrlCheck {
     return { ok: false, reason: 'notify_url must use http or https' };
   }
 
+  // Fails closed: with no allow-list the relay forwards to no one.
   const allowlist = relayConfig().notifyUrlAllowlist;
-  if (allowlist && allowlist.length > 0 && !isAllowedNotifyUrl(parsed, allowlist)) {
+  if (!allowlist || allowlist.length === 0) {
+    return { ok: false, reason: 'notify_url allowlist is not configured' };
+  }
+  if (!isAllowedNotifyUrl(parsed, allowlist)) {
     return { ok: false, reason: 'notify_url is not in the configured allowlist' };
   }
 

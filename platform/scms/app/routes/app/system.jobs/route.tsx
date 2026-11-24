@@ -1,8 +1,9 @@
 import type { Route } from './+types/route';
-import { data, useFetcher, useRevalidator, useSearchParams } from 'react-router';
+import { data, useFetcher, useRevalidator } from 'react-router';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  withAppAdminContext,
+  withAppSystemContext,
+  requireScopes,
   registerExtensionJobs,
   getPrismaClient,
   enqueueAndDispatchJob,
@@ -12,12 +13,23 @@ import {
   setJobQueueDrainUrl,
   pushJobQueueDrainSecretFromConfig,
   dispatchJobWithHandshake,
+  bumpJobTokenVersion,
   setJobQueueDrainPaused,
   notifyQueueConsumer,
   type JobQueueDrainStatus,
   type JobQueueTail,
 } from '@curvenote/scms-server';
-import { PageFrame, ui, KnownJobTypes } from '@curvenote/scms-core';
+import {
+  PageFrame,
+  PageViewsLayout,
+  REPLACES_SECTION_MENU,
+  shouldRevalidatePageView,
+  ui,
+  KnownJobTypes,
+  system,
+  usePageView,
+  type PageView,
+} from '@curvenote/scms-core';
 import {
   Zap,
   RefreshCw,
@@ -30,10 +42,22 @@ import {
   Link2,
   AlertTriangle,
   PlayCircle,
+  ListChecks,
+  Layers,
 } from 'lucide-react';
 import { extensions as serverExtensions } from '../../../extensions/server';
 import { consumeJobQueueMessage } from '../../../lib/job-queue-consumer.server';
 import { uuidv7 } from 'uuidv7';
+import { extensions as clientExtensions } from '../../../extensions/client';
+
+/** Job types and the queue, each a view in the page's own menu (`?tab=queues`). */
+const JOB_VIEWS: PageView[] = [
+  { id: 'jobs', label: 'Job types', icon: <ListChecks /> },
+  { id: 'queues', label: 'Queues', icon: <Layers /> },
+];
+
+export const handle = REPLACES_SECTION_MENU;
+export const shouldRevalidate = shouldRevalidatePageView;
 
 /** Max messages a single "Drain now" click will process in-process before returning. */
 const MAX_MANUAL_DRAIN = 10;
@@ -50,7 +74,7 @@ export const meta: Route.MetaFunction = () => {
 type DrainStatusResult = { ok: true; status: JobQueueDrainStatus } | { ok: false; error: string };
 
 export async function loader(args: Route.LoaderArgs) {
-  await withAppAdminContext(args);
+  await withAppSystemContext(args, [system.jobs.read]);
 
   const coreJobTypes = Object.values(KnownJobTypes);
   const extensionJobTypes = registerExtensionJobs(serverExtensions).map((j) => j.jobType);
@@ -94,10 +118,25 @@ export async function loader(args: Route.LoaderArgs) {
   };
 }
 
+/** The scope each intent asks for; an unknown intent keeps its 400. */
+const INTENT_SCOPES = new Map<string, string>([
+  ['poll-job', system.jobs.read],
+  ['dispatch-loopback', system.jobs.manage],
+  ['drain-now', system.jobs.manage],
+  ['redispatch-queued-job', system.jobs.manage],
+  ['update-endpoint', system.jobs.manage],
+  ['push-secret', system.jobs.manage],
+  ['pause-drain', system.jobs.manage],
+  ['resume-drain', system.jobs.manage],
+]);
+
 export async function action(args: Route.ActionArgs) {
-  const ctx = await withAppAdminContext(args);
+  const ctx = await withAppSystemContext(args, []);
   const formData = await args.request.formData();
   const intent = formData.get('intent') as string;
+  // Each intent's own scope, before the intent runs: a refusal is not an error to report
+  const scope = INTENT_SCOPES.get(intent);
+  if (scope) requireScopes(ctx.user, [scope]);
 
   if (intent === 'dispatch-loopback') {
     try {
@@ -173,6 +212,8 @@ export async function action(args: Route.ActionArgs) {
     }
 
     try {
+      // Every job token minted for an earlier dispatch stops verifying
+      await bumpJobTokenVersion(job.id);
       const { messageId } = await dispatchJobWithHandshake(job);
       return data({ ok: true, intent, job_id: job.id, messageId });
     } catch (err) {
@@ -203,7 +244,14 @@ export async function action(args: Route.ActionArgs) {
 
   try {
     if (intent === 'update-endpoint') {
-      const url = (formData.get('url') as string) ?? '';
+      const url = formData.get('url');
+      // No URL is the caller's mistake, a 400 before anything is written
+      if (typeof url !== 'string' || url.trim().length === 0) {
+        return data(
+          { ok: false, intent, error: { type: 'general', message: 'A drain URL is required' } },
+          { status: 400 },
+        );
+      }
       await setJobQueueDrainUrl(url);
       return data({ ok: true, intent });
     }
@@ -229,6 +277,15 @@ export async function action(args: Route.ActionArgs) {
   }
 
   return data({ ok: false, error: 'Unknown intent' }, { status: 400 });
+}
+
+/** A string error, or the message of the route action error shape. */
+function errorText(error: unknown): string | undefined {
+  if (typeof error === 'string') return error;
+  if (error && typeof error === 'object' && 'message' in error) {
+    return String((error as { message: unknown }).message);
+  }
+  return undefined;
 }
 
 // ─── Status badge ────────────────────────────────────────────────────
@@ -555,7 +612,7 @@ function DrainConfigPanel({ status }: { status: JobQueueDrainStatus }) {
             <code className="bg-muted px-1 rounded">{status.defaultDrainUrl}</code>
           </p>
           {urlFetcher.data && !urlFetcher.data.ok && (
-            <p className="text-xs text-red-600">{urlFetcher.data.error}</p>
+            <p className="text-xs text-red-600">{errorText(urlFetcher.data.error)}</p>
           )}
           {urlFetcher.data?.ok && urlFetcher.data.intent === 'update-endpoint' && (
             <p className="text-xs text-green-600">Endpoint saved.</p>
@@ -919,95 +976,84 @@ function RecentJobsPanel({ jobs, limit }: { jobs: RecentJob[]; limit: number }) 
 
 export default function SystemJobsPage({ loaderData }: Route.ComponentProps) {
   const { jobTypes, queue, drainStatus, tail, recentJobs } = loaderData;
-  const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') === 'queues' ? 'queues' : 'jobs';
-
-  const handleTabChange = (value: string) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (value === 'jobs') {
-          next.delete('tab');
-        } else {
-          next.set('tab', value);
-        }
-        return next;
-      },
-      { replace: true, preventScrollReset: true },
-    );
-  };
+  const view = usePageView(JOB_VIEWS);
 
   return (
-    <PageFrame
+    <PageViewsLayout
       title="Jobs"
-      description="View registered job types, test dispatch, and configure and monitor the queue."
+      icon="admin.jobs"
+      baseUrl="/app/system/jobs"
+      back={{ label: 'System Settings', url: '/app/system' }}
+      views={JOB_VIEWS}
+      current={view}
+      extensions={clientExtensions}
     >
-      <ui.Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-2">
-        <ui.TabsList>
-          <ui.TabsTrigger value="jobs">Jobs</ui.TabsTrigger>
-          <ui.TabsTrigger value="queues">Queues</ui.TabsTrigger>
-        </ui.TabsList>
-
-        <ui.TabsContent value="jobs" className="space-y-8">
-          <section>
-            <h2 className="mb-3 text-lg font-semibold">Registered Job Types</h2>
-            <div className="overflow-hidden rounded-lg border">
-              <table className="min-w-full divide-y divide-border">
-                <thead className="bg-muted">
-                  <tr>
-                    <th className="px-4 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
-                      Job Type
-                    </th>
-                    <th className="px-4 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
-                      Source
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="bg-background divide-y divide-border">
-                  {jobTypes.map((jt: string) => {
-                    const isCore = Object.values(KnownJobTypes).includes(jt as any);
-                    return (
-                      <tr key={jt}>
-                        <td className="px-4 py-2 font-mono text-sm">{jt}</td>
-                        <td className="px-4 py-2 text-sm text-muted-foreground">
-                          {isCore ? 'core' : 'extension'}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section>
-            <h2 className="mb-1 text-lg font-semibold">Loopback Test</h2>
-            <p className="mb-3 text-sm text-muted-foreground">
-              Enqueues a LOOPBACK job via the queue. The handler simulates ~8 seconds of async work,
-              posting status updates along the way. Use this to verify enqueue, queue delivery, and
-              job lifecycle.
-            </p>
-            <LoopbackTest />
-          </section>
-
-          <RecentJobsPanel jobs={recentJobs} limit={RECENT_JOBS_LIMIT} />
-        </ui.TabsContent>
-
-        <ui.TabsContent value="queues" className="space-y-8">
-          <QueueInfoPanel queue={queue} />
-
-          {drainStatus.ok ? (
-            <DrainConfigPanel status={drainStatus.status} />
-          ) : (
-            <section className="p-4 bg-red-50 rounded-lg border border-red-200 text-sm text-red-700">
-              Could not read drain config:{' '}
-              <span className="font-mono text-xs">{drainStatus.error}</span>
+      <PageFrame
+        title="Jobs"
+        description="View registered job types, test dispatch, and configure and monitor the queue."
+      >
+        {view === 'jobs' ? (
+          <div className="space-y-8">
+            <section>
+              <h2 className="mb-3 text-lg font-semibold">Registered Job Types</h2>
+              <div className="overflow-hidden rounded-lg border">
+                <table className="min-w-full divide-y divide-border">
+                  <thead className="bg-muted">
+                    <tr>
+                      <th className="px-4 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
+                        Job Type
+                      </th>
+                      <th className="px-4 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
+                        Source
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-background divide-y divide-border">
+                    {jobTypes.map((jt: string) => {
+                      const isCore = Object.values(KnownJobTypes).includes(jt as any);
+                      return (
+                        <tr key={jt}>
+                          <td className="px-4 py-2 font-mono text-sm">{jt}</td>
+                          <td className="px-4 py-2 text-sm text-muted-foreground">
+                            {isCore ? 'core' : 'extension'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </section>
-          )}
 
-          <QueueTailPanel tail={tail} />
-        </ui.TabsContent>
-      </ui.Tabs>
-    </PageFrame>
+            <section>
+              <h2 className="mb-1 text-lg font-semibold">Loopback Test</h2>
+              <p className="mb-3 text-sm text-muted-foreground">
+                Enqueues a LOOPBACK job via the queue. The handler simulates ~8 seconds of async
+                work, posting status updates along the way. Use this to verify enqueue, queue
+                delivery, and job lifecycle.
+              </p>
+              <LoopbackTest />
+            </section>
+
+            <RecentJobsPanel jobs={recentJobs} limit={RECENT_JOBS_LIMIT} />
+          </div>
+        ) : (
+          <div className="space-y-8">
+            <QueueInfoPanel queue={queue} />
+
+            {drainStatus.ok ? (
+              <DrainConfigPanel status={drainStatus.status} />
+            ) : (
+              <section className="p-4 bg-red-50 rounded-lg border border-red-200 text-sm text-red-700">
+                Could not read drain config:{' '}
+                <span className="font-mono text-xs">{drainStatus.error}</span>
+              </section>
+            )}
+
+            <QueueTailPanel tail={tail} />
+          </div>
+        )}
+      </PageFrame>
+    </PageViewsLayout>
   );
 }

@@ -1,6 +1,7 @@
 import {
   getPrismaClient,
   hasSiteScope,
+  userHasGlobalScope,
   type Context,
   type MyUserDBO,
 } from '@curvenote/scms-server';
@@ -50,7 +51,8 @@ async function dbListSiteCardRowsForUser(
 }
 
 async function dbListSiteCardRows(user: MyUserDBO): Promise<SiteCardRow[]> {
-  if ((user.system_scopes ?? []).includes(scopes.system.admin)) {
+  // site:list on every site (in bypass mode the holder of the system admin scope)
+  if (userHasGlobalScope(user, [scopes.site.list], 'site')) {
     return dbListAllSiteCardRows();
   }
 

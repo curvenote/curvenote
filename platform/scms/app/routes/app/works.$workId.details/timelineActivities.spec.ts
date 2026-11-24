@@ -1,6 +1,10 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, it } from 'vitest';
-import { groupActivitiesByWorkVersion, isArchiveActivity } from './timelineActivities';
+import {
+  groupActivitiesByWorkVersion,
+  groupRelationsByWorkVersion,
+  isArchiveActivity,
+} from './timelineActivities';
 
 const v1 = { id: 'v1', date_created: '2026-01-01T10:00:00.000Z' };
 const v2 = { id: 'v2', date_created: '2026-02-01T10:00:00.000Z' };
@@ -62,5 +66,26 @@ describe('isArchiveActivity', () => {
     expect(isArchiveActivity({ activity_type: 'WORK_ARCHIVED' })).toBe(true);
     expect(isArchiveActivity({ activity_type: 'WORK_UNARCHIVED' })).toBe(true);
     expect(isArchiveActivity({ activity_type: 'NEW_WORK' })).toBe(false);
+  });
+});
+
+describe('groupRelationsByWorkVersion', () => {
+  function relation(id: string, date: string, workVersionId: string | null) {
+    return { id, date_created: date, workVersionId };
+  }
+
+  it('puts a relation under the version recorded for this work', () => {
+    const review = relation('r', '2026-03-01T10:00:00.000Z', 'v1');
+    expect(groupRelationsByWorkVersion([review], [v1, v2])).toEqual({ v1: [review] });
+  });
+
+  it('falls back to the version latest when it was made if none was recorded', () => {
+    const review = relation('r', '2026-02-15T10:00:00.000Z', null);
+    expect(groupRelationsByWorkVersion([review], [v1, v2])).toEqual({ v2: [review] });
+  });
+
+  it('falls back the same way when the recorded version is gone', () => {
+    const review = relation('r', '2026-01-15T10:00:00.000Z', 'deleted-draft');
+    expect(groupRelationsByWorkVersion([review], [v1, v2])).toEqual({ v1: [review] });
   });
 });

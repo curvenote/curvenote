@@ -13,6 +13,14 @@ export type DevLocalPush = {
   url: string;
 };
 
+/**
+ * The local task converter that development pushes jobs to: :8080, or
+ * SCMS_TASK_CONVERTER_URL in platform/scms/.env.
+ */
+export function devTaskConverterUrl(): string {
+  return process.env.SCMS_TASK_CONVERTER_URL || 'http://127.0.0.1:8080/';
+}
+
 export type PubSubMessageArgs = {
   attributes: Record<string, string>;
   data?: Record<string, unknown>;
@@ -59,6 +67,32 @@ function buildPubSubPushBody(attributes: Record<string, string>, data?: Record<s
   };
 }
 
+/**
+ * Test-only seam (the handshake flows suite, `platform/scms/tests/flows`): under the test config,
+ * when `SCMS_TEST_PUBSUB_CAPTURE_URL` names a URL, the message that would be published is POSTed
+ * there as a Pub/Sub push envelope (the topic in the `x-scms-test-topic` header), so the suite can
+ * deliver exactly that message to a worker. Without the variable, test mode publishes nothing, as
+ * before. Never logs the attributes (they carry the job's token).
+ */
+export const TEST_PUBSUB_CAPTURE_URL_ENV = 'SCMS_TEST_PUBSUB_CAPTURE_URL';
+
+export async function captureTestPubSubMessage(
+  topicName: string,
+  attributes: Record<string, string>,
+  data?: Record<string, unknown>,
+): Promise<string> {
+  const url = process.env[TEST_PUBSUB_CAPTURE_URL_ENV];
+  if (!url) return 'testPubSubId';
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-scms-test-topic': topicName },
+    body: JSON.stringify(buildPubSubPushBody(withJobIdInAttributes(attributes, data), data)),
+  });
+  if (!response.ok) throw new Error(`Test Pub/Sub capture answered ${response.status}`);
+  const body = (await response.json().catch(() => ({}))) as { messageId?: unknown };
+  return typeof body.messageId === 'string' ? body.messageId : 'testPubSubId';
+}
+
 async function sendViaPubSub(spec: PubSubPayload): Promise<string> {
   // Loaded on first publish: the Pub/Sub client brings in the gRPC stack, hundreds of files that
   // would otherwise load on every cold start.
@@ -80,7 +114,8 @@ async function sendViaPubSub(spec: PubSubPayload): Promise<string> {
 /**
  * Shared Pub/Sub publisher with automatic routing:
  *
- * 1. **Test** (`NODE_ENV=test` or `APP_CONFIG_ENV=test`) → returns fake ID, no publishing
+ * 1. **Test** (`NODE_ENV=test` or `APP_CONFIG_ENV=test`) → returns fake ID, no publishing (or, for
+ *    the flows suite, hands the message to `captureTestPubSubMessage`)
  * 2. **Dev HTTP stub** (`NODE_ENV=development`, `devLocalPush` provided)
  *    → POSTs a Pub/Sub-shaped envelope directly to the local URL (fire-and-forget)
  * 3. **Production** → uses `@google-cloud/pubsub` client with real GCP credentials
@@ -89,9 +124,9 @@ export async function sendJobPubSubMessage(args: PubSubMessageArgs): Promise<str
   const { data, pubSub, devLocalPush } = args;
   const attributes = withJobIdInAttributes(args.attributes, data);
 
-  // 1. Test mode — no publishing
+  // 1. Test mode — no publishing (the flows suite captures the message instead)
   if (process.env.NODE_ENV === 'test' || process.env.APP_CONFIG_ENV === 'test') {
-    return 'testPubSubId';
+    return captureTestPubSubMessage(pubSub.topicName, attributes, data);
   }
 
   // 2. Dev HTTP stub — simulate push to local worker endpoint

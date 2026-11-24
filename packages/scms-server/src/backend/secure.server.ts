@@ -38,7 +38,7 @@ export async function secureAnyUser(
 }
 
 /**
- * @deprecated
+ * @deprecated No callers; use `withAppSystemContext` with the screen's scope.
  *
  * Secure the route for a system admin
  * @param ctx - The context object

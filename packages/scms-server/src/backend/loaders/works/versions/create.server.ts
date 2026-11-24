@@ -21,6 +21,7 @@ import { userHasWorkScope } from '../../../scopes.helpers.server.js';
 import { getCreateWorkVersionDataFromMyst } from '../create.server.js';
 import { mergeWorkContains, resolveVersionContains } from '../contains.server.js';
 import { ActivityType } from '@curvenote/scms-db';
+import { assertCanAttachCdnKey } from '../../../uploads/commitAccess.server.js';
 
 export async function dbCreateWorkVersionAndUpdateWork(
   workId: string,
@@ -136,9 +137,13 @@ export default async function (
   }
   if (!existingWork) throw memberWork ? error403() : error404();
 
-  let mergedData = data;
+  // A key is attached lower-cased, so an upper-case copy of a UUID is the same key
+  const cdnKey = data.cdn_key?.toLowerCase();
+  let mergedData: CreateWorkVersion = cdnKey == null ? data : { ...data, cdn_key: cdnKey };
   const cdn = data.cdn;
-  const cdnKey = data.cdn_key;
+  // The key comes from the request: only one the caller could commit to, checked
+  // before its config is read
+  if (cdnKey != null) await assertCanAttachCdnKey(ctx, cdn ?? '', cdnKey);
   if (
     typeof cdn === 'string' &&
     typeof cdnKey === 'string' &&

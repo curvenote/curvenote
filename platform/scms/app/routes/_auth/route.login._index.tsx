@@ -44,6 +44,14 @@ const LOGIN_PASSWORD_NOTICE = (
   </div>
 );
 
+/** Whether Firebase's email and password form is offered: Firebase sign-in is on, and not `passwordLogin: false`. */
+function offersPassword(provider: ClientSideSafeAuthOptions | undefined) {
+  return (
+    provider?.allowLogin === true &&
+    (provider as { passwordLogin?: boolean }).passwordLogin !== false
+  );
+}
+
 function LoginWithPasswordSection({
   disabled,
   setSubmitting,
@@ -77,7 +85,7 @@ function AllProviderLoginArea({
 
   const loginAuthProviders = authProviders.filter((p) => p.allowLogin);
   const firebaseProvider = loginAuthProviders.find((p) => p.provider === 'firebase');
-  const hasPasswordLogin = firebaseProvider?.allowLogin === true;
+  const hasPasswordLogin = offersPassword(firebaseProvider);
 
   return (
     <div className="flex flex-col items-center space-y-8 w-full">
@@ -188,7 +196,7 @@ function PreferredLoginArea({
         {showMoreProviders && (
           <div className="space-y-8">
             <div className="space-y-2">{MoreProvidersUI}</div>
-            {firebaseProvider && firebaseProvider.allowLogin && (
+            {offersPassword(firebaseProvider) && (
               <LoginWithPasswordSection disabled={submitting} setSubmitting={setSubmitting} />
             )}
           </div>

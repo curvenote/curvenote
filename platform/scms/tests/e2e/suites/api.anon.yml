@@ -54,6 +54,21 @@ cases:
         response:
           error: string
 
+  # The public verification keys, for verifiers outside the SCMS. The test config sets
+  # api.machineTokens.publishJwks; with the default (off) the route answers 404
+  - title: Well-known Routes
+    cases:
+      - title: JWKS lists the public keys that verify job and cron tokens
+        url: /.well-known/jwks.json
+        status: 200
+        response:
+          keys: array
+
+      - title: JWKS answers no POST
+        url: /.well-known/jwks.json
+        method: POST
+        status: 405
+
   # My Routes Group
   - title: My Routes
     cases:
@@ -127,6 +142,10 @@ cases:
         response:
           error: string
 
+      - title: Site sign endpoint answers no GET
+        url: /v1/sites/science/sign
+        status: 405
+
       - title: Site collections endpoint returns public collections
         url: /v1/sites/science/collections
         status: 200
@@ -163,6 +182,23 @@ cases:
         response:
           status: string
           message: string
+
+  # Relations Routes Group
+  - title: Relations Routes
+    cases:
+      - title: Relations endpoint requires a DOI
+        url: /v1/relations
+        status: 400
+
+      - title: Relations endpoint returns no items for a DOI nothing relates to
+        url: /v1/relations?doi=10.0000/none
+        status: 200
+        response:
+          exact:
+            doi: 10.0000/none
+            total: 0
+          items: array
+          links: object
 
   # Site Works Routes Group
   - title: Site Works Routes
@@ -205,6 +241,21 @@ cases:
       - title: Site work version social endpoint returns 404 for non-existent work
         url: /v1/sites/science/works/does-not-exist/versions/does-not-exist/social
         status: 404
+
+  # Private Site Routes Group (private-site reads ask for site:read, then a site token)
+  - title: Private Site Routes
+    cases:
+      - title: Private site collections endpoint refuses an anonymous caller
+        url: /v1/sites/private/collections
+        status: 401
+
+      - title: Private site kinds endpoint refuses an anonymous caller
+        url: /v1/sites/private/kinds
+        status: 401
+
+      - title: Private site works endpoint refuses an anonymous caller
+        url: /v1/sites/private/works
+        status: 401
 
   # Site Submissions Routes Group
   - title: Site Submissions Routes
@@ -310,6 +361,14 @@ cases:
         response:
           error: string
 
+      - title: Upload commit endpoint's GET requires authentication
+        url: /v1/uploads/commit
+        status: 401
+
+      - title: Upload stage endpoint's GET requires authentication
+        url: /v1/uploads/stage
+        status: 401
+
   # Preview Routes Group
   - title: Preview Routes
     cases:
@@ -328,15 +387,31 @@ cases:
         response:
           error: string
 
-      - title: Job by ID endpoint returns job details
+      # Jobs are created only on behalf of a signed-in user
+      - title: Job create requires authentication
+        url: /v1/jobs
+        method: POST
+        status: 401
+        headers:
+          Content-Type: application/json
+        body:
+          job_type: CLI_CHECK
+          payload: {}
+
+      # A job is read only by its owner, its own handshake, a system admin or staff
+      # of the site it belongs to
+      - title: Job by ID endpoint requires authentication
         url: /v1/jobs/018b9034-d660-7a20-9135-5794c1eb0bfc
-        status: 200
-        response:
-          id: string
-          status: string
-          job_type: string
-          messages: array
-          results: object
+        status: 401
+
+      - title: Job update by ID requires authentication
+        url: /v1/jobs/018b9034-d660-7a20-9135-5794c1eb0bfc
+        method: PATCH
+        status: 401
+        headers:
+          Content-Type: application/json
+        body:
+          status: RUNNING
 
   # Check Routes Group
   - title: Check Routes
@@ -387,6 +462,11 @@ cases:
         method: POST
         status: 401
 
+      - title: Register works and their relations through ETL
+        url: /v1/etl/register-works
+        method: POST
+        status: 401
+
       - title: Update a work
         url: /v1/works/does-not-exist
         method: PATCH
@@ -402,6 +482,16 @@ cases:
         method: PATCH
         status: 401
 
+      - title: Submit to a site
+        url: /v1/sites/science/submissions
+        method: POST
+        status: 401
+
+      - title: Set a submission's status (a job's handshake only)
+        url: /v1/sites/science/submissions/does-not-exist/status
+        method: PUT
+        status: 401
+
       - title: Promote scheduled jobs (cron)
         url: /v1/jobs/promote-scheduled
         method: POST
@@ -411,6 +501,38 @@ cases:
         url: /v1/cron/tick
         method: POST
         status: 401
+
+      - title: Drain the job queue
+        url: /v1/jobs/push-to-drain
+        method: POST
+        status: 401
+
+      - title: Cron loopback
+        url: /v1/loopback
+        status: 401
+
+  # Routes that take no GET; the token work changed who may call them.
+  - title: Endpoints that answer no GET
+    cases:
+      - title: Promote scheduled jobs (cron)
+        url: /v1/jobs/promote-scheduled
+        status: 405
+
+      - title: Cron tick
+        url: /v1/cron/tick
+        status: 405
+
+      - title: Drain the job queue
+        url: /v1/jobs/push-to-drain
+        status: 405
+
+      - title: A work version's files answer no GET
+        url: /v1/works/does-not-exist/versions/does-not-exist/files
+        status: 405
+
+      - title: What a work version contains answers no GET
+        url: /v1/works/does-not-exist/versions/does-not-exist/contains
+        status: 405
 
       - title: Create a router
         url: /v1/routers
@@ -425,3 +547,105 @@ cases:
       - title: Unknown magic link
         url: /v1/magic/does-not-exist
         status: 404
+
+  - title: 'Intents and query params'
+    cases:
+      - title: API root refuses a POST
+        headers:
+          Content-Type: application/json
+        url: /v1
+        method: POST
+        body: {}
+        status: 405
+      - title: ETL register-work refuses a GET
+        url: /v1/etl/register-work
+        status: 405
+      - title: ETL register-works refuses a GET
+        url: /v1/etl/register-works
+        status: 405
+      - title: Login refuses a GET
+        url: /v1/login
+        status: 405
+      - title: Publish refuses a GET from an anonymous caller
+        url: /v1/sites/science/submissions/does-not-exist/publish
+        status: 405
+      - title: Unpublish refuses a GET from an anonymous caller
+        url: /v1/sites/science/submissions/does-not-exist/unpublish
+        status: 405
+      - title: Submission tags refuses a GET from an anonymous caller
+        url: /v1/sites/science/submissions/does-not-exist/tags
+        status: 405
+      - title: Create a submission version refuses an anonymous caller
+        headers:
+          Content-Type: application/json
+        url: /v1/sites/science/submissions/does-not-exist/versions
+        method: POST
+        body:
+          work_version_id: cdd87129-6ea8-4ed5-8c9f-14aa94a60a01
+        status: 401
+      - title: Magic link with format=json is not found for an unknown link
+        url: /v1/magic/does-not-exist?format=json
+        status: 404
+      - title: Site-less DOI lookup with a tag is not found for an unknown DOI
+        url: /v1/doi/10.1234/5678?tag=v1
+        status: 404
+      - title: Site DOI lookup with a tag is not found for an unknown DOI
+        url: /v1/sites/science/doi/10.1234/5678?tag=v1
+        status: 404
+      - title: Site DOI lookup with a tag no version carries is not found
+        url: /v1/sites/science/doi/10.5281/zenodo.5634114?tag=e2e-no-such-tag
+        status: 404
+      - title: Site DOI lookup ignores a blank tag
+        url: /v1/sites/science/doi/10.5281/zenodo.5634114?tag=%20
+        status: 200
+      - title: Sites lookup by hostname returns the public site
+        url: /v1/sites?hostname=science.curve.space
+        status: 200
+      - title: Sites lookup by a private site's hostname hides it without a site token
+        url: /v1/sites?hostname=private.curve.space
+        status: 200
+      - title: Sites lookup by an unknown hostname returns an empty list
+        url: /v1/sites?hostname=e2e-no-such-host.example
+        status: 200
+      - title: Collections filter open=true on a public site
+        url: /v1/sites/science/collections?open=true
+        status: 200
+      - title: Collections ignore an open value that is not true or false
+        url: /v1/sites/science/collections?open=maybe
+        status: 200
+      - title: Ping refuses an empty event body
+        headers:
+          Content-Type: application/json
+        url: /v1/ping
+        method: POST
+        body: {}
+        status: 400
+      - title: Ping refuses a body that is not JSON
+        headers:
+          Content-Type: text/plain
+        url: /v1/ping
+        method: POST
+        body: {}
+        status: 400
+      # React Router answers a GET to an action-only resource route with 400, not 405.
+      - title: Ping refuses a GET
+        url: /v1/ping
+        status: 400
+      - title: Site works listing refuses a negative page
+        url: /v1/sites/science/works?page=-1
+        status: 400
+      - title: Site works listing with a page past INT4 offset
+        url: /v1/sites/science/works?limit=500&page=4294968
+        status: 200
+      - title: Site works listing with page at Number.MAX_SAFE_INTEGER
+        url: /v1/sites/science/works?limit=500&page=9007199254740991
+        status: 200
+      - title: Site works listing reads a limit with trailing junk as a number
+        url: /v1/sites/science/works?limit=10abc
+        status: 200
+      - title: Relations refuses a non-numeric page
+        url: /v1/relations?doi=10.0000/none&page=abc
+        status: 400
+      - title: Relations with page at Number.MAX_SAFE_INTEGER
+        url: /v1/relations?doi=10.0000/none&limit=500&page=9007199254740991
+        status: 200

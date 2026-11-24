@@ -341,15 +341,20 @@ cases:
         response:
           error: string
 
-      - title: Job by ID endpoint returns job details (no auth required)
+      # A disabled user cannot create a job
+      - title: Job create rejects disabled user
+        url: /v1/jobs
+        method: POST
+        status: 401
+        headers:
+          Content-Type: application/json
+        body:
+          job_type: CLI_CHECK
+          payload: {}
+
+      - title: Job by ID endpoint rejects disabled user
         url: /v1/jobs/018b9034-d660-7a20-9135-5794c1eb0bfc
-        status: 200
-        response:
-          id: string
-          status: string
-          job_type: string
-          messages: array
-          results: object
+        status: 401
 
   # Check Routes Group
   - title: Check Routes

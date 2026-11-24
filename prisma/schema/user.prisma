@@ -7,38 +7,44 @@ enum SystemRole {
 }
 
 model User {
-  id                 String              @id
-  date_created       String
-  date_modified      String
-  email              String?
-  username           String?
-  primaryProvider    String?
-  display_name       String?
-  system_role        SystemRole          @default(USER)
-  pending            Boolean             @default(false)
-  disabled           Boolean             @default(false)
-  ready_for_approval Boolean             @default(false)
-  data               Json?
-  roles              UserRole[]          @relation("UserRoles")
-  site_roles         SiteUser[]
-  work_roles         WorkUser[]
-  created_works      Work[]
-  submissionVersions SubmissionVersion[]
-  submissionActivity Activity[]
-  userActivity       Activity[]          @relation("UserActivity")
-  submission         Submission[]
-  ApiEvent           ApiEvent[]
-  linkedAccounts     UserLinkedAccount[]
-  userTokens         UserToken[]
-  dnsRouters         DnsRouter[]
-  accessOwner        Access[]            @relation("AccessOwner")
-  accessReceived     Access[]            @relation("AccessReceiver")
-  createdRoles       Role[]              @relation("RoleCreator")
-  magicLinks         MagicLink[]
-  jobsInvoked        Job[]
-  objects            Object[]
+  id                      String              @id
+  date_created            String
+  date_modified           String
+  email                   String?
+  username                String?
+  primaryProvider         String?
+  display_name            String?
+  system_role             SystemRole          @default(USER)
+  pending                 Boolean             @default(false)
+  disabled                Boolean             @default(false)
+  ready_for_approval      Boolean             @default(false)
+  /// Carried in the session cookie; bumping it signs this user out everywhere.
+  session_version         Int                 @default(0)
+  /// The id of the user's primary `email` linked account, once they have verified one.
+  primary_email           String?
+  data                    Json?
+  roles                   UserRole[]          @relation("UserRoles")
+  site_roles              SiteUser[]
+  work_roles              WorkUser[]
+  created_works           Work[]
+  submissionVersions      SubmissionVersion[]
+  submissionActivity      Activity[]
+  userActivity            Activity[]          @relation("UserActivity")
+  submission              Submission[]
+  ApiEvent                ApiEvent[]
+  linkedAccounts          UserLinkedAccount[]
+  userTokens              UserToken[]
+  dnsRouters              DnsRouter[]
+  accessOwner             Access[]            @relation("AccessOwner")
+  accessReceived          Access[]            @relation("AccessReceiver")
+  createdRoles            Role[]              @relation("RoleCreator")
+  magicLinks              MagicLink[]
+  jobsInvoked             Job[]
+  objects                 Object[]
   checkServiceRunsCreated CheckServiceRun[]   @relation("CheckServiceRunCreator")
+  workRelationsCreated    WorkRelation[]
   doiRegistrationsCreated DoiRegistration[]
+  doiDepositsCreated      DoiDeposit[]
 }
 
 model UserLinkedAccount {
@@ -55,7 +61,13 @@ model UserLinkedAccount {
   user          User                       @relation(fields: [user_id], references: [id])
   sessions      UserLinkedAccountSession[]
 
-  @@unique(name: "uniqueProviderUserId", [provider, user_id])
+  /// One linked account per provider, except email: a user can have several email addresses,
+  /// one `email` linked account each, and each address once.
+  @@unique(name: "uniqueProviderUserId", [provider, user_id], where: raw("provider <> 'email'"), map: "UserLinkedAccount_provider_user_id_key")
+  @@unique(name: "uniqueEmailAddress", [user_id, idAtProvider], where: raw("provider = 'email'"), map: "UserLinkedAccount_user_id_email_key")
+  /// An email address is confirmed (an `email` linked account that isn't pending) on one account
+  /// at most, so two confirmations at once can't leave it on two.
+  @@unique([idAtProvider], where: raw("provider = 'email' AND pending = false"), map: "UserLinkedAccount_confirmed_email_key")
 }
 
 /// Atproto OAuth session rows: used as the shared sessionStore for @atproto/oauth-client

@@ -24,6 +24,14 @@ export enum SlackEventType {
   DOI_SERVICE_ADDED = 'DOI_SERVICE_ADDED',
 }
 
+/**
+ * Escapes text for a Slack message: `&`, `<` and `>` are Slack's control characters (links,
+ * mentions such as `<!channel>`). Use it on any caller-controlled string put in a message.
+ */
+export function escapeSlackText(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 export interface SlackMessage {
   eventType: SlackEventType;
   message: string;

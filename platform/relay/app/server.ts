@@ -1,7 +1,9 @@
 import "dotenv/config";
 import { loadRelayConfig, relayConfig } from "./relay-config.js";
+import { logNotifyUrlAllowlistProblem } from "./notify-url-policy.js";
 
 await loadRelayConfig();
+logNotifyUrlAllowlistProblem();
 
 const [{ serve }, { app }, { registerPlugins }] = await Promise.all([
   import("@hono/node-server"),
