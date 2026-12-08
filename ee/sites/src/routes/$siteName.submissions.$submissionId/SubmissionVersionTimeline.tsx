@@ -330,10 +330,14 @@ function SubmissionVersionTimelineInner({
     setStatusChangeOpen(true);
   }
 
-  function confirmStatusChange() {
+  function confirmStatusChange(text: Record<string, string>) {
     if (!statusChange) return;
     fetcher.submit(
-      { submissionVersionId: statusChange.submissionVersionId, status: statusChange.status },
+      {
+        ...text,
+        submissionVersionId: statusChange.submissionVersionId,
+        status: statusChange.status,
+      },
       { method: 'POST', action: `/app/sites/${site.name}/submissions` },
     );
     setStatusChangeOpen(false);
@@ -452,6 +456,7 @@ function SubmissionVersionTimelineInner({
       )}
       {statusChange && (
         <StatusChangeDialog
+          key={`${statusChange.submissionVersionId}-${statusChange.status}`}
           change={statusChange}
           open={statusChangeOpen}
           onOpenChange={setStatusChangeOpen}

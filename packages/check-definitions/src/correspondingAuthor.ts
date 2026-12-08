@@ -11,8 +11,7 @@ export type AffiliationFields = {
 const AUTHORS_CORRESPONDING = 'authors-corresponding';
 
 export function correspondingAuthor(authors: AuthorFields[]): AuthorFields | undefined {
-  const marked = authors.find(({ corresponding }) => corresponding);
-  return marked ?? authors.find(({ email }) => !isBlank(email));
+  return authors.find(({ corresponding }) => corresponding);
 }
 
 function noCorrespondingAuthor(help: string): CheckResult {

@@ -100,9 +100,11 @@ All `/api/v1/services/*` endpoints require a **relay API key** — this is the k
 Authorization: Bearer <RELAY_API_KEY>
 ```
 
+Any one of the relay's keys is accepted: the main `apiKey`, or the key of any named client in `clientKeys` (one key per client, so each can be rotated or revoked on its own). The relay logs the client name that authenticated, never the key.
+
 The `/api/v1` health endpoint and `/api/v1/ingest/*` webhook endpoints are unauthenticated.
 
-The relay API key is set via the `apiKey` field in the relay's app-config. See [config.md](config.md) for all configuration options.
+The relay keys are set via the `apiKey` and `clientKeys` fields in the relay's app-config. See [config.md](config.md) for all configuration options.
 
 ---
 
@@ -217,16 +219,16 @@ Optional; plugin-specific fields only.
 
 ### `POST /api/v1/services/:serviceName/instances/:instanceId/upload`
 
-Upload manuscript file(s) to the provider and create a submission. The relay forwards to the plugin and returns when the provider accepts the upload (async work may continue; use notifies and check-scoped routes).
+Upload manuscript file(s) to the provider and create a submission. The relay forwards to the plugin and returns when the provider accepts the upload (async work may continue; use notifies, or poll the check-scoped status route).
 
 **Body**
 
-| Field       | Type   | Required | Description                                      |
-| ----------- | ------ | -------- | ------------------------------------------------ |
-| `clientId`  | string | yes      | Your idempotency key (e.g. check run id)         |
-| `files`     | array  | yes      | `[{ "url": "<fileUrl>", "filename": "<name>" }]` |
-| `notifyUrl` | string | yes      | Webhook URL for status callbacks                 |
-| `metadata`  | object | no       | Service-specific options                         |
+| Field        | Type   | Required | Description |
+| ------------ | ------ | -------- | ----------- |
+| `client_id`  | string | yes      | Your idempotency key (e.g. check run id) |
+| `files`      | array  | yes      | `[{ "url": "<fileUrl>", "filename": "<name>" }]`. When the relay has a `fileUrlAllowlist`, every `url` must match it or the upload answers `400` (`files[].url is not in the configured allowlist`) before any plugin is called. |
+| `notify_url` | string | yes, unless the service is polling-only | Webhook URL for status callbacks. Must match `notifyUrlAllowlist`. Required for every service except one whose manifest declares `metadata.delivery: "polling"`: a client of such a service omits it, polls the status route, and the relay forwards no notifies for the check. |
+| `metadata`   | object | no       | Service-specific options |
 
 **Response** `201`
 
@@ -254,15 +256,17 @@ All check-scoped endpoints use paths under `/api/v1/services/:serviceName/instan
 
 ### `POST /api/v1/services/:serviceName/instances/:instanceId/check/:externalId/status`
 
-Poll current check status from the provider.
+Poll current check status from the provider. The answer is the same notify envelopes the relay would POST to `notify_url` (see [Notify Webhooks](#notify-webhooks)), so a client can apply one handler to both.
 
-**Body** — `{}` or plugin-specific fields
+**Body** — `{ "client_id": "<your client id>" }` (copied into each envelope's `client_id`) or other plugin-specific fields
 
 **Response** `200`
 
 ```json
-{ "status": "processing" | "completed" | "error", "result": <object> | null }
+{ "envelopes": [ <RelayNotifyEnvelope>, ... ], "recovery": { ... } }
 ```
+
+`envelopes` is ordered and empty when there is nothing new (for example the provider is still working). `recovery` is optional: a hint that a step can be retried (see `RelayRecoveryHint` in `@curvenote/check-relay-types`).
 
 ### `POST /api/v1/services/:serviceName/instances/:instanceId/check/:externalId/artifacts`
 
@@ -295,7 +299,7 @@ Request the provider to **start** report generation for this check.
 
 **Body** — `{}` or service-specific fields (e.g. `pdf_id`)
 
-**Response** `200` — JSON or binary (`Content-Type: application/pdf`)
+**Response** `200` — JSON or binary (`Content-Type: application/pdf`, or `application/json` for a plugin that returns its result as a JSON document). A plugin that has no report yet answers `200` with `{ "status": "error", "message": "<message>", "result": null }`.
 
 ### `POST /api/v1/services/:serviceName/instances/:instanceId/check/:externalId/report/viewer-url`
 
@@ -317,7 +321,7 @@ Start **similarity PDF** generation at the provider (optional; not all plugins i
 
 ## Notify Webhooks
 
-The relay sends `POST` requests to the `notifyUrl` you provided in `POST /api/v1/services/:serviceName/instances/:instanceId/upload`. Each request body is a JSON envelope:
+The relay sends `POST` requests to the `notify_url` you provided (when you provided one) in `POST /api/v1/services/:serviceName/instances/:instanceId/upload`. Each request body is a JSON envelope:
 
 ```json
 {
@@ -339,11 +343,33 @@ The relay sends `POST` requests to the `notifyUrl` you provided in `POST /api/v1
 | -------------- | ------- | -------------------------------------------------------------------------------------------- |
 | `event`        | string  | Event name (see table below)                                                                 |
 | `check_id`     | string  | Provider-assigned identifier (`externalId`)                                                  |
-| `client_id`    | string  | The `clientId` you sent in `POST /api/v1/services/:serviceName/instances/:instanceId/upload` |
+| `client_id`    | string  | The `client_id` you sent in `POST /api/v1/services/:serviceName/instances/:instanceId/upload` |
 | `service_name` | string  | Service name                                                                                 |
 | `occurred_at`  | string  | ISO-8601 timestamp                                                                           |
 | `payload`      | object  | Event-specific data                                                                          |
 | `metadata`     | object? | Optional service-specific extras                                                             |
+
+### AI-writing report
+
+A phase that completes with an AI-writing verdict carries `ai_writing_report` in its payload:
+
+```json
+{
+  "prediction_short": "AI | Mixed | Human",
+  "headline": "<string>",
+  "prediction": "<string>",
+  "fraction_ai": 0.0,
+  "fraction_ai_assisted": 0.0,
+  "fraction_human": 1.0,
+  "num_ai_segments": 0,
+  "num_ai_assisted_segments": 0,
+  "num_human_segments": 1,
+  "version": "<string>",
+  "model": "<string, optional>"
+}
+```
+
+A service can serve its full result from `report/fetch`. Clients of a service that sends no webhooks poll `…/check/:externalId/status`.
 
 ### Events
 
@@ -354,7 +380,7 @@ The relay sends `POST` requests to the `notifyUrl` you provided in `POST /api/v1
 | `UPLOAD_COMPLETE`            | `{ "upload_status": "COMPLETE" }`                                | Provider signaled completion for this status update (generic fallback)    |
 | `UPLOAD_FAILED`              | `{ "upload_status": "ERROR", "error_code?", "error_message?" }`  | Submission / ingest failed (upload lane, not report phases)               |
 | `PROCESSING_PHASE_STARTED`   | `{ "started": true }`                                              | Processing phase began (semantic detail via event name / extension state) |
-| `PROCESSING_PHASE_COMPLETE`  | `{ "completed": true, "similarity_report?", "provider_payload?" }` | Phase finished                                                            |
+| `PROCESSING_PHASE_COMPLETE`  | `{ "completed": true, "similarity_report?", "ai_writing_report?", "provider_payload?" }` | Phase finished                                                            |
 | `PROCESSING_PHASE_FAILED`    | `{ "failed": true, "error_code?", "error_message?" }`             | Phase failed                                                              |
 | `REPORT_GENERATION_STARTED`  | `{ "status": "PROCESSING", "report?" }`                          | Report generation began                                                   |
 | `REPORT_GENERATION_COMPLETE` | `{ "status": "SUCCESS", "report?" }`                             | Report ready                                                              |

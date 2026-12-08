@@ -35,19 +35,20 @@ formTemplateStamp(template) }` into the draft work version's metadata.
 3. **Load.** The loader is `loadDraft` in
    `platform/scms/app/routes/app/works.$workId.site.$siteName.submission.$submissionVersionId/draft.server.ts`.
    It reads the stamp (`access.server.ts`), resolves the template by id, and for a still-draft work version
-   wraps it with `withNewWorkSteps` (`newWorkSteps.ts`), inserting an `upload` step before the files step and
-   a `details` step after it. `parseStepIndex` reads the 1-based `?step=` query parameter.
+   wraps it with `withNewWorkSteps` (`newWorkSteps.ts`), inserting a `details` step after the files step. The
+   files step is where a new work's files arrive: one drop zone takes many files or a folder, and each file gets a
+   slot guessed from the template slots' `role` (`fileRoles.ts`, `filesDrop.ts`). `parseStepIndex` reads the 1-based `?step=` query parameter.
 4. **Render.** `DraftSubmission.tsx` draws the stepper with `FormFrame`; `DraftStep.tsx` switches on the step
    type. `kind-and-collection`, `files`, `questions`, `statements` and `checks` use `CategorizeStep`,
    `FilesStep`, `QuestionsStep`, `StatementsStep` and `ChecksStep` from `components/`. `preview` and `details`
-   come from that route folder (`PreviewStep.tsx`, `DetailsStep.tsx`), `upload` from the sibling
-   `works.$workId.upload.$workVersionId/ManuscriptUploadSection`.
+   come from that route folder (`PreviewStep.tsx`, `DetailsStep.tsx`).
 5. **Save.** The action is `draftAction` in the same `draft.server.ts`. Intents are `next`, `save`,
    `finish-later`, `submit`, `update-author-metadata` and `update-title`; `submitUnavailable` blocks `submit`.
    `saveDraftStep` switches on the step type and calls `sites.submissions.drafts.*`: `saveCategorize`
    (`categorize.server.ts`), `saveFiles` (`files.server.ts`), `saveQuestions` / `saveStatements`
-   (`stepEntries.server.ts`), `saveWorkFields` (`workFields.server.ts`), plus `saveUploadStep` /
-   `saveDetailsStep` in the route's `newWorkSteps.server.ts`. Answers go back into the metadata `form` section
+   (`stepEntries.server.ts`), `saveWorkFields` (`workFields.server.ts`), plus `saveDetailsStep` in the route's
+   `newWorkSteps.server.ts`. On a draft work version, `saveFiles` also moves each work file to the slot the author
+   chose, so the manuscript check and metadata extraction read the chosen manuscript. Answers go back into the metadata `form` section
    through `stamp.ts`. `nextStepIndex` picks the redirect; `submit` calls `submit.server.ts`.
 
 **Checks rows** are not stored with the form. `loadChecks` in `draft.server.ts` builds them per request:
@@ -59,10 +60,10 @@ no-competing-interests wording come from the template.
 ## The modules here
 
 `schema.ts` template and step zod schemas and the step config types · `steps.ts` step index in the URL,
-last-step test, the `StepCheck` ok/refusal shape · `newWorkSteps.ts` adds `upload` and `details` around the
-files step for a brand-new work · `stamp.ts` reads and writes the `form` section of work-version metadata
+last-step test, the `StepCheck` ok/refusal shape · `newWorkSteps.ts` adds `details` after the files step for a
+brand-new work · `stamp.ts` reads and writes the `form` section of work-version metadata
 (template stamp, files, questions and statements answers) · `categorize.ts` kind and collection options and
-whether a choice is valid · `files.ts` file rows, slots, labels, certification · `questions.ts` `answer:<id>`
+whether a choice is valid · `files.ts` file rows, slots, labels, certification · `fileFormats.ts`, `fileRoles.ts` guess each dropped file's role from its name and type · `droppedFiles.ts` names the files of a dropped folder · `filesDrop.ts` plans a drop: slots, upload slots, labels · `dropMessages.ts` the toasts and notes a drop shows · `questions.ts` `answer:<id>`
 fields and answer validation · `statements.ts` `statement:<id>` checkboxes, storing the accepted text, not
 just the id · `checks.ts` turns `@curvenote/check-definitions` results into `ChecksRow`s · `checksEditing.ts`
 the editable values behind the checks step · `checksFields.ts` the `check:*` field names, `postedWorkFields`,

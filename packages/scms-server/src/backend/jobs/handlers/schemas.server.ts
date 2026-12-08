@@ -1,6 +1,7 @@
 /* eslint-disable import/no-named-as-default-member */
 import { z } from 'zod';
 import { CONVERSION_TYPES, type ConversionType } from '@curvenote/common';
+import { LINK_METADATA_KEY_MAX } from '../../loaders/links/config.js';
 import { KnownBuckets } from '../../storage/constants.server.js';
 
 /*
@@ -74,3 +75,18 @@ export const CreateConverterTaskPayloadSchema = z.object({
 });
 
 export type CreateConverterTaskPayload = z.infer<typeof CreateConverterTaskPayloadSchema>;
+
+/** Payload for FETCH_LINK_METADATA: link metadata cache keys (`doi:10.…`), as queueLinkMetadata sends them. */
+export const FetchLinkMetadataPayloadSchema = z.object({
+  keys: z
+    .array(
+      z
+        .string()
+        .regex(/^doi:10\.\S+$/, 'a key is doi:<DOI>')
+        .max(LINK_METADATA_KEY_MAX),
+    )
+    .min(1)
+    .max(50),
+});
+
+export type FetchLinkMetadataPayload = z.infer<typeof FetchLinkMetadataPayloadSchema>;

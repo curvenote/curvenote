@@ -11,8 +11,7 @@ Ensure that the submission includes a complete list of authors with their names,
 
 +++ { "id": "authors-exists:example:myst" }
 
-Add an `email` to the author that you wish to be corresponding. If there is more than one author with an email,
-you may mark that author specifically as `corresponding`.
+List each author with their `name`.
 
 ```{code-block} yaml
 :linenos:
@@ -34,8 +33,7 @@ See [MyST documentation](https://mystmd.org/guide/frontmatter#authors).
 
 +++ { "id": "authors-exists:example:quarto" }
 
-Add an `email` to the author that you wish to be corresponding. If there is more than one author with an email,
-you may mark that author specifically as `corresponding`.
+List each author with their `name`.
 
 ```{code-block} yaml
 :linenos:

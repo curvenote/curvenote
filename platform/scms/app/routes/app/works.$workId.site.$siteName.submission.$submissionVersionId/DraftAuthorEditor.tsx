@@ -1,10 +1,11 @@
 import { useState, type KeyboardEvent } from 'react';
-import { useLocation } from 'react-router';
 import {
   AUTHOR_METADATA_FIELD,
-  AuthorMetadataForm,
+  AuthorField,
+  useChecksRowEdit,
   type AuthorFieldMetadata,
 } from '@curvenote/scms-core';
+import { useSavedKey } from './useSavedKey';
 
 type DraftAuthorEditorProps = {
   initial: AuthorFieldMetadata;
@@ -18,17 +19,29 @@ export function keepEnterInEditor(event: KeyboardEvent<HTMLDivElement>) {
 
 function LoadedAuthorEditor({ initial }: DraftAuthorEditorProps) {
   const [value, setValue] = useState(initial);
+  const onEdit = useChecksRowEdit();
+  function change(next: Partial<AuthorFieldMetadata>) {
+    setValue((current) => ({ ...current, ...next }));
+    onEdit();
+  }
   return (
     <div onKeyDown={keepEnterInEditor}>
       {value !== initial && (
         <input type="hidden" name={AUTHOR_METADATA_FIELD} value={JSON.stringify(value)} />
       )}
-      <AuthorMetadataForm value={value} onChange={setValue} />
+      <AuthorField
+        schema={{ name: 'authors', title: 'Authors', required: false }}
+        value={value.authors}
+        onChange={(authors) => change({ authors })}
+        affiliationList={value.affiliations}
+        onAffiliationListChange={(affiliations) => change({ affiliations })}
+        autoSave={false}
+      />
     </div>
   );
 }
 
 export function DraftAuthorEditor({ initial }: DraftAuthorEditorProps) {
-  const location = useLocation();
-  return <LoadedAuthorEditor key={location.key} initial={initial} />;
+  const key = useSavedKey();
+  return <LoadedAuthorEditor key={key} initial={initial} />;
 }

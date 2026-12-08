@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Form, Link, useActionData, useFetchers, useNavigation } from 'react-router';
 import {
@@ -15,10 +15,13 @@ import type { DraftLoaderData } from './draft.server';
 import { DraftStep } from './DraftStep';
 import { draftHref } from './draftHref';
 import { LeaveDraftDialog } from './LeaveDraftDialog';
+import { SubmitAddedFilesDialog } from './SubmitAddedFilesDialog';
 import { useSaveOnLeave } from './useSaveOnLeave';
 import { useUnsavedChangesWarning } from './useUnsavedChangesWarning';
 
 const WORK_FIELD_SAVE_INTENTS = ['update-title', 'update-author-metadata'];
+
+const FORM_ID = 'draft-submission-form';
 
 const WIDE_STEPS = new Set<DraftFormStep['type']>(['files', 'checks', 'preview']);
 
@@ -49,6 +52,13 @@ export function DraftSubmission({ data, workTitle }: DraftSubmissionProps) {
   const [stopped, setStopped] = useState(() =>
     stopsTheForm(steps[data.stepIndex], data.questionAnswers),
   );
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    if (actionData?.error) {
+      setAsking(false);
+    }
+  }, [actionData]);
+  const asksBeforeSubmit = lastStep && data.addedPaths.length > 0;
   const form = useRef<HTMLFormElement>(null);
   const leaving = useSaveOnLeave(form, stepHref(data.stepIndex));
   useUnsavedChangesWarning(form, data);
@@ -60,7 +70,13 @@ export function DraftSubmission({ data, workTitle }: DraftSubmissionProps) {
 
   return (
     <PageFrame wide breadcrumbs={breadcrumbs} className="pr-0 max-w-none">
-      <Form ref={form} method="post" action={stepHref(data.stepIndex)} className="mt-4">
+      <Form
+        id={FORM_ID}
+        ref={form}
+        method="post"
+        action={stepHref(data.stepIndex)}
+        className="mt-4"
+      >
         <FormFrame
           title={steps[data.stepIndex].title}
           titleHidden={hasOwnHeading(data.template.steps[data.stepIndex])}
@@ -93,7 +109,8 @@ export function DraftSubmission({ data, workTitle }: DraftSubmissionProps) {
                 Save and close
               </ui.Button>
               <ui.StatefulButton
-                type="submit"
+                type={asksBeforeSubmit ? 'button' : 'submit'}
+                onClick={asksBeforeSubmit ? () => setAsking(true) : undefined}
                 name="intent"
                 value={lastStep ? 'submit' : 'next'}
                 busy={busyIntent === (lastStep ? 'submit' : 'next')}
@@ -115,6 +132,15 @@ export function DraftSubmission({ data, workTitle }: DraftSubmissionProps) {
           />
         </FormFrame>
       </Form>
+      <SubmitAddedFilesDialog
+        open={asking}
+        onOpenChange={setAsking}
+        siteTitle={data.siteTitle}
+        workTitle={workTitle}
+        addedCount={data.addedPaths.length}
+        formId={FORM_ID}
+        busy={busyIntent === 'submit'}
+      />
       <LeaveDraftDialog
         stepTitle={steps[data.stepIndex].title}
         error={leaving.error}

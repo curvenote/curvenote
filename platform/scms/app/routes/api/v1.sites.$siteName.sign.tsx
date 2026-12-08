@@ -26,7 +26,7 @@ export async function action(args: Route.ActionArgs) {
   if (args.request.method !== 'POST') return error405();
   if (!ctx.site.private) throw error404();
 
-  const body = await ensureJsonBodyFromMethod(args.request, ['POST']);
+  const body = await ensureJsonBodyFromMethod(args.request, ['POST'], { config: ctx.$config });
   const { baseUrl } = validate(CreateSignedUrlPostBodySchema, body);
 
   const prefix = await sites.assertSignablePrefixForSite(ctx, baseUrl);

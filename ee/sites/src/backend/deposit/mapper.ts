@@ -42,7 +42,7 @@ function journalContainer(
   const { journal, siteUrl, doiConfig } = source;
   if (!journal) {
     issues.push(blocking('journal_not_configured', 'The Site has no journal set up.'));
-  } else if (doiConfig && doiPrefix(journal.doi) !== doiConfig.prefix) {
+  } else if (journal.doi && doiConfig && doiPrefix(journal.doi) !== doiConfig.prefix) {
     issues.push(
       blocking(
         'journal_doi_prefix_mismatch',
@@ -141,7 +141,10 @@ export function toDeposit(source: DepositSource, opts: DepositOptions): MappedDe
     license,
     hasAbstract: !!abstract,
     citationCount: Object.keys(source.citations).length,
-    journal: container && { title: container.journal.title, doi: container.journal.doi },
+    journal: container && {
+      title: container.journal.title,
+      ...(container.journal.doi ? { doi: container.journal.doi } : {}),
+    },
   };
   return { ready: true, body, summary, batch, issues };
 }

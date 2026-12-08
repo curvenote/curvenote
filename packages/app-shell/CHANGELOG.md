@@ -1,5 +1,11 @@
 # @curvenote/app-shell
 
+## 0.1.3
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - A folded side menu shows its expand icon while the mouse is anywhere over it, not only over the top icon.
+
 ## 0.1.2
 
 ### Patch Changes

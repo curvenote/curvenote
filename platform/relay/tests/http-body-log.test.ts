@@ -1,6 +1,8 @@
+import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   headersForLog,
+  httpBodyLogger,
   isHttpBodyLoggingEnabled,
   redactSensitiveInJson,
   truncateForLog,
@@ -55,10 +57,65 @@ describe("redactSensitiveInJson", () => {
     expect((out.metadata as Record<string, unknown>).notifyUrl).toBe("[REDACTED]");
   });
 
+  it("redacts manuscript text and window text, and drops the query of file links", () => {
+    const out = redactSensitiveInJson({
+      text: "CONFIDENTIAL manuscript words",
+      windows: [{ text: "CONFIDENTIAL window", label: "AI-Generated", start_index: 0 }],
+      files: [
+        { url: "https://files.example.test/o/sign/a.txt?token=SECRET&x=1", filename: "a.txt" },
+      ],
+    }) as Record<string, unknown>;
+    expect(out.text).toBe("[REDACTED]");
+    expect((out.windows as Record<string, unknown>[])[0]).toEqual({
+      text: "[REDACTED]",
+      label: "AI-Generated",
+      start_index: 0,
+    });
+    expect(out.files).toEqual([
+      { url: "https://files.example.test/o/sign/a.txt", filename: "a.txt" },
+    ]);
+  });
+
   it("handles arrays", () => {
     const out = redactSensitiveInJson([{ token: "t" }, 1]) as unknown[];
     expect((out[0] as Record<string, unknown>).token).toBe("[REDACTED]");
     expect(out[1]).toBe(1);
+  });
+});
+
+describe("httpBodyLogger", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("logs neither manuscript text nor a signed link's token", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("HTTP_LOG_BODIES", "1");
+    const lines: string[] = [];
+    vi.spyOn(console, "info").mockImplementation((line: unknown) => {
+      lines.push(String(line));
+    });
+    const app = new Hono();
+    app.use("*", httpBodyLogger);
+    app.post("/upload", (c) => c.json({ ok: true }));
+    app.post("/report/fetch", (c) =>
+      c.json({ text: "CONFIDENTIAL manuscript", windows: [{ text: "CONFIDENTIAL window" }] }),
+    );
+    await app.request("/upload", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        client_id: "run-1",
+        files: [{ url: "https://files.example.test/a.txt?token=SECRET", filename: "a.txt" }],
+      }),
+    });
+    await app.request("/report/fetch", { method: "POST" });
+    const logged = lines.join("\n");
+    expect(lines.length).toBe(2);
+    expect(logged).not.toContain("SECRET");
+    expect(logged).not.toContain("CONFIDENTIAL");
+    expect(logged).toContain("https://files.example.test/a.txt");
   });
 });
 

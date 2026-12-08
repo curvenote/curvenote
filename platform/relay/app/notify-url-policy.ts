@@ -83,3 +83,24 @@ export function validateNotifyUrl(notifyUrl: string): NotifyUrlCheck {
 
   return { ok: true, url: parsed };
 }
+
+/**
+ * Upload check: when `fileUrlAllowlist` is configured, every file URL must match an entry
+ * (same rule as notify_url). With none configured, file URLs are not vetted here.
+ */
+export function validateFileUrls(urls: string[]): { ok: true } | { ok: false; reason: string } {
+  const allowlist = relayConfig().fileUrlAllowlist;
+  if (!allowlist || allowlist.length === 0) return { ok: true };
+  for (const raw of urls) {
+    let parsed: URL;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      return { ok: false, reason: 'files[].url must be a valid absolute URL' };
+    }
+    if (!isAllowedNotifyUrl(parsed, allowlist)) {
+      return { ok: false, reason: 'files[].url is not in the configured allowlist' };
+    }
+  }
+  return { ok: true };
+}

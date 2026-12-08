@@ -24,7 +24,7 @@ const UploadStagePostBodySchema = z.object({
       content_type: z.string(),
       // Names the staged object (`<namespace>/<md5>` in the hashstore), so a hex digest only
       md5: z.string().regex(/^[a-f0-9]{32}$/i, 'md5 must be a hex digest'),
-      size: z.number(),
+      size: z.number().int().nonnegative(),
     }),
   ),
 });
@@ -56,7 +56,7 @@ export async function action(args: Route.ActionArgs) {
   if (!ctx.authorized.handshake && !ctx.authorized.job) {
     requireScopes(ctx.user, [app.uploads.create]);
   }
-  const body = await ensureJsonBodyFromMethod(args.request, ['POST']);
+  const body = await ensureJsonBodyFromMethod(args.request, ['POST'], { config: ctx.$config });
   const data = validate(UploadStagePostBodySchema, body);
 
   const backend = new StorageBackend(ctx, [KnownBuckets.hashstore]);

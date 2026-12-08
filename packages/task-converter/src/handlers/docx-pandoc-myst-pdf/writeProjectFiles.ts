@@ -7,7 +7,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { WorkVersionPayload } from '../../payload.js';
 import { DEFAULT_EXPORT_FILENAME } from '../../utils.js';
-import { INDEX_MD } from './constants.js';
+import { INDEX_MD, TYPST_PLAIN_TEMPLATE } from './constants.js';
 import { buildCurvenoteYaml } from './buildCurvenoteYaml.js';
 import { runCurvenoteInit } from './runCurvenoteInit.js';
 
@@ -28,7 +28,7 @@ export async function writeProjectFiles(
 title: ${JSON.stringify(workVersion.title ?? 'Untitled')}
 exports:
   - format: typst
-    template: ../../typst-plain
+    template: ${TYPST_PLAIN_TEMPLATE}
     output: ${exportPath}
     show_header: true
 ---

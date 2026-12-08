@@ -12,14 +12,23 @@ import { uuidv7 } from 'uuidv7';
 import { getPrismaClient } from '../../../../prisma.server.js';
 import type { SiteContext } from '../../../../context.site.server.js';
 import { userCanSubmitToSite } from '../../../../scopes.helpers.server.js';
+import { peerSendRefusal, startPeerSend } from '../../../../jobs/handlers/peer/start.server.js';
 import { dbGetWorkflowForCollection } from '../../../../../workflow/utils.server.js';
 import { notifyNewSubmissionCreated } from '../create.server.js';
-import { dbUpdateDraftVersion, getOwnedFormDraft, type FormDraft } from './access.server.js';
+import {
+  dbUpdateDraftVersion,
+  getOwnedDraftWithoutForm,
+  getOwnedFormDraft,
+  type SiteDraft,
+} from './access.server.js';
 import { dbCheckCategorizeChoice } from './categorize.server.js';
+import { draftLane } from './lane.server.js';
 import { submitRevision } from './submitRevision.server.js';
 
+const FILES_CHANGED = 'Files changed while you were submitting. Check the files and submit again.';
+
 type SubmitDraftWrite = Required<CategorizeChoice> & {
-  draft: FormDraft;
+  draft: SiteDraft;
   status: string;
   userId: string;
 };
@@ -85,7 +94,7 @@ async function dbGetNewSubmissionNotice(submissionId: string, submissionVersionI
 async function submitFirstDraft(
   ctx: SiteContext,
   extensions: ClientExtension[],
-  draft: FormDraft,
+  draft: SiteDraft,
   userId: string,
 ): Promise<CategorizeCheck> {
   const check = await dbCheckCategorizeChoice(ctx.site.id, {
@@ -96,12 +105,17 @@ async function submitFirstDraft(
     return check;
   }
   const workflow = await dbGetWorkflowForCollection(ctx, check.choice.collectionId, extensions);
+  const refusal = peerSendRefusal(ctx, extensions, workflow);
+  if (refusal) {
+    return refusal;
+  }
   await dbSubmitDraft({
     ...check.choice,
     draft,
     status: workflow.initialState,
     userId,
   });
+  await startPeerSend(ctx, extensions, draft.id);
   await notifyNewSubmissionCreated(
     ctx,
     await dbGetNewSubmissionNotice(draft.submission.id, draft.id),
@@ -120,8 +134,38 @@ export async function submit(
     throw error401();
   }
   const draft = await getOwnedFormDraft(ctx, submissionVersionId);
+  return submitOwnedDraft(ctx, extensions, draft, user);
+}
+
+/**
+ * Submit a draft without a form: one an extension keeps itself, already in its
+ * collection and kind. It takes the workflow's first state and sends the same
+ * notices as a form draft. A form draft is refused: its form submits it (`submit`).
+ */
+export async function submitDraftWithoutForm(
+  ctx: SiteContext,
+  extensions: Array<ClientExtension & SiteSubmitScopeExtension>,
+  submissionVersionId: string,
+): Promise<CategorizeCheck> {
+  const user = ctx.user;
+  if (!user) {
+    throw error401();
+  }
+  const draft = await getOwnedDraftWithoutForm(ctx, submissionVersionId);
+  return submitOwnedDraft(ctx, extensions, draft, user);
+}
+
+async function submitOwnedDraft(
+  ctx: SiteContext,
+  extensions: Array<ClientExtension & SiteSubmitScopeExtension>,
+  draft: SiteDraft,
+  user: NonNullable<SiteContext['user']>,
+): Promise<CategorizeCheck> {
   if (!userCanSubmitToSite(user, ctx.site, extensions)) {
     throw error403('You can no longer submit to this site');
+  }
+  if (draftLane(draft) !== 'confirmed') {
+    return { ok: false, message: FILES_CHANGED };
   }
   if (draft.revision) {
     return submitRevision(ctx, extensions, draft, user.id);

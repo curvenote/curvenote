@@ -66,6 +66,7 @@ describe('dbUpdateDraftMetadata', () => {
     expect(updateManyAndReturn).toHaveBeenLastCalledWith({
       where: { ...guard, occ: 5 },
       data: {
+        date_modified: expect.any(String),
         metadata: { form: { ...stamp, questions, resumeStep: { index: 2, version: 1 } } },
         occ: { increment: 1 },
       },
@@ -103,6 +104,23 @@ describe('saveDraftMetadata', () => {
       ok: false,
       message: 'This draft changed while you were saving. Reload the page and try again.',
     });
+  });
+
+  it('asks the author to reload, and rolls back, when the write that goes with it is beaten', async () => {
+    const { tx } = txWith([{ metadata: { form: stamp }, occ: 4 }], [[{ id: 'sv_81c2' }]]);
+    const $transaction = vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx));
+    mockGetPrismaClient.mockResolvedValue({ $transaction });
+
+    const saved = await saveDraftMetadata(draft, {
+      metadata: withStep,
+      inTransaction: async () => false,
+    });
+
+    expect(saved).toEqual({
+      ok: false,
+      message: 'This draft changed while you were saving. Reload the page and try again.',
+    });
+    await expect($transaction.mock.results[0].value).rejects.toThrow();
   });
 
   it('saves when the write lands', async () => {

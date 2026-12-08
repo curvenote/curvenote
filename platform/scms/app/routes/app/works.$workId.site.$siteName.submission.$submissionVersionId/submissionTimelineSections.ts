@@ -100,3 +100,34 @@ export function getSubmissionActivityMessage({
   const by = activity.activity_by?.display_name?.trim();
   return by ? `Submitted to ${siteTitle} by ${by}` : `Submitted to ${siteTitle}`;
 }
+
+type StatusChange = { note: string | null; date: string };
+
+export function getLatestStatusChange(
+  activities: SubmissionActivity[],
+  { submissionVersionId, status }: { submissionVersionId: string; status: string },
+): StatusChange | null {
+  const [latest] = activities
+    .filter(
+      (activity) =>
+        activity.submission_version_id === submissionVersionId &&
+        activity.status === status &&
+        !isCancelledTransition(activity),
+    )
+    .sort((a, b) => b.date_created.localeCompare(a.date_created));
+  if (!latest) {
+    return null;
+  }
+  return { note: getSubmissionActivityNote(latest), date: latest.date_created };
+}
+
+export function getSubmissionActivityNote(activity: SubmissionActivity): string | null {
+  if (activity.activity_type !== 'SUBMISSION_VERSION_STATUS_CHANGE') {
+    return null;
+  }
+  const note = (activity.data as { note?: unknown } | null)?.note;
+  if (typeof note !== 'string' || note === '') {
+    return null;
+  }
+  return note;
+}

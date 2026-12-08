@@ -101,6 +101,8 @@ export type CloneDraftWorkVersionFromSourceArgs = {
   activityType?: ActivityType;
   /** Override metadata seeding; defaults to {@link baseSeedDraftMetadataFromSource}. */
   seedMetadataFromSource?: SeedDraftMetadataFromSource;
+  cdnKey?: string;
+  tx?: Prisma.TransactionClient;
 };
 
 export type CloneDraftWorkVersionFromSourceResult = {
@@ -120,10 +122,10 @@ export async function cloneDraftWorkVersionFromSource(
   const date_created = new Date().toISOString();
   const workVersionId = uuidv7();
   const backend = new StorageBackend(ctx, [KnownBuckets.prv]);
-  const cdnKey = uuidv7();
+  const cdnKey = args.cdnKey ?? uuidv7();
   const activityType = args.activityType ?? ('DRAFT_WORK_VERSION_STARTED' as ActivityType);
 
-  return prisma.$transaction(async (tx) => {
+  const cloneOn = async (tx: Prisma.TransactionClient) => {
     const source = await tx.workVersion.findFirst({
       where: { id: args.sourceWorkVersionId, work_id: args.workId },
     });
@@ -191,5 +193,9 @@ export async function cloneDraftWorkVersionFromSource(
     });
 
     return { workId: args.workId, workVersionId };
-  });
+  };
+  if (args.tx) {
+    return cloneOn(args.tx);
+  }
+  return prisma.$transaction(cloneOn);
 }

@@ -94,7 +94,7 @@ export async function action(args: Route.ActionArgs) {
     }
   }
 
-  const body = await ensureJsonBodyFromMethod(args.request, ['PATCH']);
+  const body = await ensureJsonBodyFromMethod(args.request, ['PATCH'], { config: ctx.$config });
   const { files: fileEntries } = validate(AddWorkVersionFilesPatchBodySchema, body);
 
   const updated = await safeWorkVersionJsonUpdate<FileMetadataSection>(

@@ -123,8 +123,9 @@ model SiteDoiContainer {
   type            String
   title           String
   abbrev_title    String?
-  /// Title-level DOI, under the Site's prefix, stored as entered (bare, case kept).
-  doi             String
+  /// Title-level DOI, under the Site's prefix, stored as entered (bare, case kept). Null for a
+  /// journal identified by its ISSN alone.
+  doi             String?
   issn_electronic String?
   issn_print      String?
   crossref_known  Boolean @default(false)

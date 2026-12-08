@@ -86,6 +86,23 @@ export async function uploadsStage(
     );
   }
 
+  // A size is a byte count the commit verifies against the stored object
+  const badSize = files.find(
+    (file) => typeof file?.size !== 'number' || !Number.isInteger(file.size) || file.size < 0,
+  );
+  if (badSize) {
+    return dataResponse(
+      {
+        error: {
+          type: 'general',
+          message: 'size must be a non-negative integer',
+          details: { path: badSize?.path },
+        },
+      },
+      { status: 400 },
+    );
+  }
+
   // Return empty result if no files provided
   if (!files.length) {
     return {

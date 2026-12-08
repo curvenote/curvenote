@@ -1,4 +1,4 @@
-import type { UserConfig } from 'vite';
+import type { Plugin, UserConfig } from 'vite';
 import { defaultServerConditions, defineConfig, loadEnv, searchForWorkspaceRoot } from 'vite';
 import { reactRouter } from '@react-router/dev/vite';
 import tsconfigPaths from 'vite-tsconfig-paths';
@@ -8,6 +8,7 @@ import { readFileSync } from 'fs';
 import ViteRestart from 'vite-plugin-restart';
 import { loadConfig } from '@app-config/main';
 import tailwindcss from '@tailwindcss/vite';
+import { pathHasDotSegments } from '../../packages/scms-core/src/utils/http';
 
 const WORKSPACE_ROOT = path.resolve(process.cwd(), '../..');
 
@@ -35,6 +36,28 @@ function getWorkspacePackageNames(): string[] {
   };
   const deps = { ...pkg.dependencies, ...pkg.devDependencies };
   return Object.keys(deps).filter((name) => name.startsWith('@curvenote/'));
+}
+
+/**
+ * Rejects `.`/`..` path segments — raw or percent-encoded — while the raw HTTP
+ * request-target is still visible. URL parsing normalizes them away when the
+ * `Request` is created (`/v1/doi/%2e%2e/%2e%2e` collapses to `/`), so no code
+ * downstream can tell the request ever left the `/v1` namespace; an escaped
+ * path would land on a document route and cost a full app-shell SSR render.
+ */
+function rejectDotSegments(): Plugin {
+  return {
+    name: 'reject-dot-segments',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (!pathHasDotSegments(req.url ?? '')) return next();
+        res.statusCode = 400;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ status: 400, message: 'Rejected path with dot segments.' }));
+      });
+    },
+  };
 }
 
 export default defineConfig(async ({ mode }) => {
@@ -154,6 +177,10 @@ export default defineConfig(async ({ mode }) => {
       ],
     },
     plugins: [
+      // Rejects dot-segment paths while the raw request-target is still
+      // visible. React Router registers its handler as a post-middleware, so
+      // this pre-middleware runs ahead of it at any position in the array.
+      rejectDotSegments(),
       reactRouter(),
       tsconfigPaths(),
       tailwindcss(),

@@ -153,7 +153,9 @@ export async function loadDoiReadiness(
   try {
     return await checkDoiReadiness(ctx, submissionId, workflow, options);
   } catch (error: any) {
-    console.error('[doi] readiness check failed', submissionId, error?.message);
+    const reason =
+      error instanceof Response ? `${error.status} ${error.statusText}` : error?.message;
+    console.error('[doi] readiness check failed', submissionId, reason);
     return { kind: 'unavailable' };
   }
 }

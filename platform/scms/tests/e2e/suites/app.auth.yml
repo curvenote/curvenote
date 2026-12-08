@@ -137,6 +137,49 @@ cases:
           intent: start
         status: 404
 
+      - title: Starting a new submission on purpose for a site with no upload option is not found
+        url: /app/works/new/site/science
+        method: POST
+        form:
+          intent: start-new
+        status: 404
+
+      - title: Listing the drafts to resume on a site with no upload option lists none
+        url: /app/works/new/site/science
+        method: POST
+        form:
+          intent: get-drafts
+        status: 200
+
+      - title: Deleting a draft that isn't one of the user's drafts on the site is not found
+        url: /app/works/new/site/science
+        method: POST
+        form:
+          intent: delete-draft
+          workId: 01900000-0000-7000-8000-000000000000
+        status: 404
+
+      - title: Deleting a draft without saying which work is refused
+        url: /app/works/new/site/science
+        method: POST
+        form:
+          intent: delete-draft
+        status: 400
+
+      - title: Deleting all drafts on a site with no upload option deletes none
+        url: /app/works/new/site/science
+        method: POST
+        form:
+          intent: delete-all-drafts
+        status: 200
+
+      - title: Starting a submission with an intent the page doesn't know is refused
+        url: /app/works/new/site/science
+        method: POST
+        form:
+          intent: restart
+        status: 400
+
   # Settings Routes Group
   - title: User Settings Routes
     cases:

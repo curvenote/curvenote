@@ -23,10 +23,17 @@ db=${UI_DB:-journals_ui}
 [[ $db =~ ^journals_ui[a-z0-9_]*$ ]] || { echo "UI_DB=$db: must start with journals_ui (letters, digits, _)" >&2; exit 1; }
 export UI_DATABASE_URL="postgresql://journals:curvenote@localhost:5432/$db?statement_cache_size=0"
 export UI_PORT=${UI_PORT:-3033}
-# The dev server finds the config schema through .env (VITE_APP_CONFIG_SCHEMA_DIRECTORY), as
-# scripts/cli-smoke.sh sets it up. Without this, a run with no .env times out waiting for the
-# server.
+# The dev server finds the config schema through .env (VITE_APP_CONFIG_SCHEMA_DIRECTORY).
+# Without this, a run with no .env times out waiting for the server.
 [[ -f .env ]] || cp .env.sample .env
+# The dev server mails the Mailpit that MAILPIT_URL in .env names; the signup tests must read codes
+# from the same one. Without it, tests/ui/mailpit.ts keeps its default (localhost:8025).
+if [[ -z "${MAILPIT_URL:-}" ]]; then
+  MAILPIT_URL=$(sed -n 's/^MAILPIT_URL=//p' .env | tail -n 1 | tr -d "\"'")
+  [[ -n $MAILPIT_URL ]] && export MAILPIT_URL || unset MAILPIT_URL
+fi
+# signup.pw.ts makes its new accounts in the Auth emulator.
+export FIREBASE_AUTH_EMULATOR_HOST=${FIREBASE_AUTH_EMULATOR_HOST:-localhost:9099}
 
 if [[ -z "${UI_SKIP_DB:-}" ]]; then
   echo "==> Fresh $db: migrate and seed with the dev seed"

@@ -455,6 +455,18 @@ describe('scan', () => {
     });
   }
 
+  /**
+   * Imports not followed. `create.server.ts` checks the job access rules only in
+   * `createSubmissionRecord`, a route's create; the peer jobs reach that file for
+   * `dbCreateNewSubmission`, which takes no context.
+   */
+  const ROUTE_ONLY_IMPORTS = new Map([
+    [
+      path.join(SCMS_SERVER, 'src/backend/loaders/sites/submissions/create.server.ts'),
+      path.join(SCMS_SERVER, 'src/backend/loaders/jobs/access.server.ts'),
+    ],
+  ]);
+
   /** The files and every source file they reach through relative imports (the helpers they call). */
   function withHelpers(files: string[]): string[] {
     const seen = new Set<string>();
@@ -463,7 +475,7 @@ describe('scan', () => {
       const file = queue.pop()!;
       if (seen.has(file) || /\.(spec|test)\.tsx?$/.test(file)) continue;
       seen.add(file);
-      queue.push(...relativeImports(file));
+      queue.push(...relativeImports(file).filter((dep) => ROUTE_ONLY_IMPORTS.get(file) !== dep));
     }
     return [...seen];
   }
@@ -505,6 +517,40 @@ describe('scan', () => {
         !LEGACY_BRANCH.has(file) && !CONTEXT_BUILDERS.has(file) && READS.test(sourceText(file)),
     );
     expect(readers.map((file) => path.relative(CURVENOTE, file))).toEqual([]);
+  });
+
+  function valueImportsFrom(file: string, target: string): string[] {
+    const statements = sourceText(file).matchAll(
+      /(?:import|export)\s+(type\s+)?([^;]*?)\s+from\s+['"](\.{1,2}\/[^'"]+)['"]/g,
+    );
+    return [...statements].flatMap(([, typeOnly, clause, spec]) => {
+      const resolved = `${path.resolve(path.dirname(file), spec.replace(/\.js$/, ''))}.ts`;
+      if (typeOnly || resolved !== target) {
+        return [];
+      }
+      const named = clause.match(/\{([^}]*)\}/);
+      if (!named) {
+        return ['*'];
+      }
+      return named[1]
+        .split(',')
+        .map((name) => name.trim())
+        .filter((name) => name && !name.startsWith('type '))
+        .map((name) => name.split(/\s+as\s+/)[0]);
+    });
+  }
+
+  test('the import the scan skips is safe: handlers reach create.server.ts only for dbCreateNewSubmission', () => {
+    const SAFE = new Set(['dbCreateNewSubmission']);
+    for (const [skipping, skipped] of ROUTE_ONLY_IMPORTS) {
+      const importers = scanned.reached.filter((file) => relativeImports(file).includes(skipping));
+      expect(importers.length).toBeGreaterThan(0);
+      const unsafe = importers.filter((file) =>
+        valueImportsFrom(file, skipping).some((name) => !SAFE.has(name)),
+      );
+      expect(unsafe.map((file) => path.relative(CURVENOTE, file))).toEqual([]);
+      expect(relativeImports(skipping)).toContain(skipped);
+    }
   });
 
   test('utils.server.ts reads the handshake only on its legacy branch', () => {

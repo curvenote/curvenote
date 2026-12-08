@@ -41,12 +41,13 @@ function buildWebhookRequest(c: Context, body: unknown, rawBody: string): Webhoo
 
 function buildIngestInstanceConfig(
   instanceId: string,
-  instance: { serviceName: string; signingSecret: string },
+  instance: { serviceName: string },
+  signingSecret: string,
 ): IngestInstanceConfig {
   return {
     instanceId,
     serviceName: instance.serviceName,
-    signingSecret: instance.signingSecret,
+    signingSecret,
   };
 }
 
@@ -117,8 +118,13 @@ async function handleIngest(c: Context, instanceId: string): Promise<Response> {
     return c.json({ error: `Service "${instance.serviceName}" not found` }, 404);
   }
 
+  // Fails closed: an instance without a signing secret has no webhooks to verify.
+  if (!instance.signingSecret) {
+    return c.json({ error: `Webhook ingestion is not enabled for instance "${instanceId}"` }, 404);
+  }
+
   const rawBody = await c.req.text();
-  const ingestInstance = buildIngestInstanceConfig(instanceId, instance);
+  const ingestInstance = buildIngestInstanceConfig(instanceId, instance, instance.signingSecret);
   const verifyRequest = buildWebhookVerifyRequest(c, rawBody);
 
   try {

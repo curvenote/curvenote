@@ -12,7 +12,7 @@ const PingEventSchema = z.object({
 export async function action(args: Route.ActionArgs) {
   const ctx = await withContext(args);
   if (args.request.method === 'POST') {
-    const body = await ensureJsonBodyFromMethod(args.request, ['POST']);
+    const body = await ensureJsonBodyFromMethod(args.request, ['POST'], { config: ctx.$config });
     // validate answers 400 with the issues; a bare parse would throw a 500
     const data = validate(PingEventSchema, body);
 

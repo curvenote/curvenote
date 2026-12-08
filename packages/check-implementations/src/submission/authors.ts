@@ -4,6 +4,7 @@ import {
   getCheckDefinition,
   validateAuthorsExist,
   validateAuthorsHaveAffiliations,
+  validateAuthorsHaveOrcid,
   validateCorrespondingAuthor,
   validateCorrespondingAuthorPhone,
 } from '@curvenote/check-definitions';
@@ -46,19 +47,7 @@ export const authorsHaveOrcid: CheckInterface = {
   ...getCheckDefinition('authors-have-orcid'),
   validate: async (session) => {
     const { file, config } = await getFrontmatter(session, 'authors');
-    const authors = config?.authors ?? [];
-    const help = 'Add an ORCID to each author';
-    if (authors.length === 0) {
-      return error('No authors found', { file, cause: authorsDefined.id, help });
-    }
-    return authors.map(({ name, orcid }) =>
-      orcid
-        ? pass(`${name} has an ORCID`, {
-            file,
-            nice: 'Thanks for adding ORCIDs, robots love orchids 🤖💚🌸',
-          })
-        : fail(`${name} does not have an ORCID`, { file, help }),
-    );
+    return withFile(validateAuthorsHaveOrcid(config?.authors ?? []), file);
   },
 };
 

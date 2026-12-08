@@ -1,9 +1,28 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { missingChecks, passedChecks, type ChecksRow } from '../checks.js';
+import { missingChecks, type ChecksRow } from '../checks.js';
 
 function labelsOf(rows: ChecksRow[]): string {
   return rows.map(({ label }) => label).join(', ');
+}
+
+type MissingLineProps = {
+  missing: ChecksRow[];
+  fixHref: string;
+};
+
+function MissingLine({ missing, fixHref }: MissingLineProps) {
+  if (missing.length === 0) {
+    return <p>Nothing missing from your paper.</p>;
+  }
+  return (
+    <p>
+      {missing.length} missing from your paper: {labelsOf(missing)}{' '}
+      <Link to={fixHref} className="text-primary hover:underline">
+        Fix in Checks
+      </Link>
+    </p>
+  );
 }
 
 type ChecksDigestProps = {
@@ -13,23 +32,9 @@ type ChecksDigestProps = {
 };
 
 export function ChecksDigest({ rows, integrity, fixHref }: ChecksDigestProps) {
-  const missing = missingChecks(rows);
-  const found = passedChecks(rows);
   return (
     <div className="flex flex-col gap-2 text-sm">
-      {missing.length > 0 && (
-        <p>
-          {missing.length} missing from your paper: {labelsOf(missing)}{' '}
-          <Link to={fixHref} className="text-primary hover:underline">
-            Fix in Checks
-          </Link>
-        </p>
-      )}
-      {found.length > 0 && (
-        <p className="text-muted-foreground">
-          {found.length} found in your work: {labelsOf(found)}
-        </p>
-      )}
+      <MissingLine missing={missingChecks(rows)} fixHref={fixHref} />
       {integrity}
     </div>
   );

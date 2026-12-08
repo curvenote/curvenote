@@ -328,7 +328,7 @@ beforeEach(() => {
   addUser(SERVICE_ACCOUNT_ID, { system_role: SystemRole.SYSTEM_SERVICE });
 });
 
-/** The body `postNewCliCheckJob` sends (curvenote-cli/src/submissions/utils.ts, submit.ts). */
+/** The body `postNewCliCheckJob` sends (in the curvenote CLI). */
 const CLI_BODY = {
   job_type: 'CLI_CHECK',
   payload: {

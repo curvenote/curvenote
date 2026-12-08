@@ -30,9 +30,11 @@ The environment is selected via `APP_CONFIG_ENV`, `NODE_ENV`, or `ENV`. The `bun
 | -------------------- | -------- | ----------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `port`               | integer  | yes               | no      | HTTP listen port (1–65535)                                                                                                                                                                                                                                                                                                                                                                                       |
 | `apiKey`             | string   | yes               | **yes** | Relay API key. Clients send this as `Authorization: Bearer <apiKey>` to authenticate against the relay. This is **not** a provider key.                                                                                                                                                                                                                                                                          |
+| `clientKeys`         | object   | no                | **yes** | Additional named client keys, `{ <client name>: <key> }`. The bearer check accepts any of them as well as `apiKey`, with the same timing-safe comparison, and logs the client name (never the key) that authenticated. Use one per client so keys can be rotated or revoked separately. |
 | `publicBaseUrl`      | string   | no                | no      | Public origin of this relay (e.g. `https://relay.example.com`). Used to resolve root-relative plugin logos into absolute URLs in service list responses.                                                                                                                                                                                                                                                         |
 | `webhookBaseUrl`     | string   | no                | no      | Origin that external providers should call for webhooks (e.g. a tunnel URL). When set, `/configure` uses this instead of `publicBaseUrl` to build the ingest webhook URL registered with the provider.                                                                                                                                                                                                           |
-| `notifyUrlAllowlist` | string[] | yes (in practice) | no      | Callback base URLs accepted for `notify_url` (an origin, or origin + path prefix; protocol, host, port and path prefix must match). Unset or empty refuses every `notify_url`: uploads answer 400 `notify_url allowlist is not configured`, and ingest webhooks are not forwarded. List each client SCMS's exact text-integrity `notifyBaseUrl`, e.g. `https://scms.example.com/v1/hooks/text-integrity/notify`. |
+| `notifyUrlAllowlist` | string[] | yes (in practice) | no      | Needed only by clients that send `notify_url`; an upload without one skips this check. Callback base URLs accepted for `notify_url` (an origin, or origin + path prefix; protocol, host, port and path prefix must match). Unset or empty refuses every `notify_url`: uploads answer 400 `notify_url allowlist is not configured`, and ingest webhooks are not forwarded. List each client SCMS's exact text-integrity `notifyBaseUrl`, e.g. `https://scms.example.com/v1/hooks/text-integrity/notify`. |
+| `fileUrlAllowlist` | string[] | no (yes for some plugins) | no | Base URLs accepted for `files[].url` at upload (an origin, or origin + path prefix; protocol, host, port and path prefix must match, as for `notifyUrlAllowlist`). When set, an upload with any file URL outside it answers 400 `files[].url is not in the configured allowlist` before a plugin is called, for every plugin: list each origin your clients store files on (for the SCMS, its storage origin). When unset, any file URL is accepted, so set it in production. A plugin that fetches the file itself can refuse to run without it. |
 | `instances`          | object   | yes               | mixed   | Map of **service instances** (at least one required). Keys are **instance ids** used in URLs.                                                                                                                                                                                                                                                                                                                    |
 
 ### Service instance (`instances.<instanceId>`)
@@ -44,7 +46,8 @@ Each entry configures credentials and routing for one linked provider account (o
 | `serviceName`        | string | yes      | no      | Plugin name this instance routes to                                |
 | `apiKey`             | string | yes      | **yes** | Provider API key                                                   |
 | `apiUrl`             | string | yes      | no      | Provider API base URL                                              |
-| `signingSecret`      | string | yes      | **yes** | Base64-encoded webhook signing secret for HMAC-SHA256 verification |
+| `signingSecret`      | string | no       | **yes** | Base64-encoded webhook signing secret for HMAC-SHA256 verification. Leave it out for a provider that sends no webhooks: ingest (`404`) and `configure` (`400`) are then refused for the instance. |
+| `model`              | string | no       | no      | Provider model selector, passed to the plugin as `credentials.model`. |
 | `integrationName`    | string | yes      | no      | Integration name sent to the provider (e.g. `checks-relay`)        |
 | `integrationVersion` | string | yes      | no      | Integration version sent to the provider (e.g. `1.0.0`)            |
 
@@ -69,6 +72,10 @@ Secrets go in the secrets file (e.g. `.app-config.secrets.development.yml`):
 
 ```yaml
 apiKey: your-relay-api-key
+
+# Optional: one key per named client
+clientKeys:
+  client-a: a-long-random-key
 
 instances:
   default:

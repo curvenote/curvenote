@@ -1,180 +1,47 @@
-# `curvenote`
+# Curvenote Open Core Platform
 
-[![curvenote on npm](https://img.shields.io/npm/v/curvenote.svg)](https://www.npmjs.com/package/curvenote)
-[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/curvenote/curvenote/blob/main/LICENSE)
+[![License](https://img.shields.io/badge/license-MIT%20%2B%20Enterprise-blue.svg)](LICENSE)
 [![CI](https://github.com/curvenote/curvenote/workflows/CI/badge.svg)](https://github.com/curvenote/curvenote/actions)
 
-Create, edit, share and publish scientific documents.
+The Curvenote Open Core Platform is the open source core of [Curvenote](https://curvenote.com): a web app for submitting, checking, reviewing and publishing scientific work.
 
-## Overview
+## Get started
 
-`curvenote` is an open source library and command line interface (CLI) to create share and publish technical documents.
+You need Git, [Bun](https://bun.sh), Node.js 22 or later, and Docker with Compose. [`DEVELOPMENT.md`](DEVELOPMENT.md) takes you from a fresh clone to a running platform, with its database, file storage and local sign-in.
 
-- Write papers and reports in Markdown and Jupyter ([docs](https://curvenote.com/docs/publish/authoring-in-myst))
-- Create and share interactive websites ([docs](https://curvenote.com/docs/publish/tutorial-deploy-local))
-- Export to [Word](https://curvenote.com/docs/write/export-microsoft-word), [LaTeX](https://curvenote.com/docs/write/export-latex), and [PDF](https://curvenote.com/docs/write/export-pdf) with any [template](https://github.com/curvenote/templates)
+## What's inside
 
-In addition to being completely local, `curvenote` can optionally sync content to <https://curvenote.com> to allow you to work with collaborators who enjoy WYSIWYG editing, commenting & real time collaboration for technical documents.
+**Apps**
 
-## Get Started
+- [`platform/scms`](platform/scms): the platform's web app, built with React Router
+- [`platform/relay`](platform/relay): the check relay, which connects the platform to outside checking services
+- [`services/task-converter`](services/task-converter): a service that converts documents in the background
 
-Curvenote is available through Node and NPM. Unless you already have this on your system you will have to [install NodeJS](https://curvenote.com/docs/publish/installing-prerequisites). See [full install instructions](https://curvenote.com/docs/publish/installing) in the docs!
+**Main packages**
+
+- [`packages/scms-core`](packages/scms-core) and [`packages/scms-server`](packages/scms-server): the platform's shared interface and server code
+- [`packages/scms-db`](packages/scms-db) and [`prisma`](prisma): the database client, schema and migrations
+- [`packages/check-definitions`](packages/check-definitions), [`packages/check-implementations`](packages/check-implementations) and [`packages/check-ui`](packages/check-ui): checks on submitted work, and how their results are shown
+- [`packages/common`](packages/common), [`packages/blocks`](packages/blocks) and [`packages/cdn`](packages/cdn): shared types, and loading published content
+
+**Enterprise**
+
+- [`ee/sites`](ee/sites): journals and sites on the platform, under a separate license (see [License](#license))
+
+## The Curvenote CLI
+
+The `curvenote` command line tool is on [npm](https://www.npmjs.com/package/curvenote):
 
 ```bash
 npm install -g curvenote
-curvenote init
-curvenote start
-curvenote deploy
 ```
 
-[![](packages/curvenote/images/cli-init.png)](https://curvenote.com/docs/publish/tutorial-deploy-local)
+See the [Curvenote docs](https://curvenote.com/docs) for how to write, preview and publish with it. Its source was in this repository up to CLI version 0.19.2.
 
-## Built with Curvenote
+## Releases
 
-Curvenote allows you to easily create, edit, and publish content to the web as a fast, optimized site with interactive citations, cross-referencing, math, and dynamic figures from Jupyter Notebooks.
+Since October 2026, each commit on `main` is one release. Development happens in a private repository, and each release is copied here once it has been checked.
 
-Curvenote can be used to create all sorts of open-access content, click the links below to see some examples!
+## License
 
-- [Courses](https://geosci-inversion.curve.space) & [books](https://climasoma.curve.space/)
-- [Seminar](https://seminars.simpeg.xyz/) & [conference](https://transform.softwareunderground.org/) websites
-- [Blogs](https://curvenote.com/blog) & [technical websites](https://www.stevejpurves.com/blog)
-- [Papers](https://www.stevejpurves.com/la-palma-earthquakes) & [reports](https://www.stevejpurves.com/computational-finance)
-- [Documentation](http://curvenote.com/docs)
-- [Sharing Jupyter Notebooks](https://jarmitage.curve.space/)
-
-### Interactive and Linked
-
-The default website you create can have interactive Jupyter Notebook features, and live-preview of cross-references and citations.
-
-[PhD Thesis](https://phd.row1.ca/) with linked references, equations, and export to PDF.
-[![](packages/curvenote/images/phd-simple.gif)](https://phd.row1.ca/)
-
-[Interactive Papers](https://www.stevejpurves.com/la-palma-earthquakes/interactive-timelines-altair) with Jupyter Notebooks and interactive visualizations.
-[![](packages/curvenote/images/web-interactive.gif)](https://www.stevejpurves.com/la-palma-earthquakes/interactive-timelines-altair)
-
-These interactive scientific sites can be easily deployed on a hosting service called [curve.space](https://curve.space) or can also be hosted on your own custom domain.
-
-## Work locally with Live Reload
-
-The client library is entirely local, and rebuilds in ~50ms for most projects. Meaning you can preview your content as you are writing!
-
-[![](packages/curvenote/images/live-reload.gif)](https://www.stevejpurves.com/la-palma-earthquakes/interactive-timelines-altair)
-
-## Direct export from Curvenote
-
-First login, see [authentication docs](https://curvenote.com/docs/publish/authentication) to get an API token.
-
-```bash
-curvenote token set
-> YOUR_API_TOKEN
-```
-
-Then you can directly export your curvenote documents to:
-
-- Microsoft Word (.docx)
-- Markdown (.md) - using MyST
-- LaTeX (.tex)
-- PDF (.pdf)
-
-```bash
-curvenote export docx https://curvenote.com/@curvenote/blog/communicating-science communicating-science.docx
-curvenote export md https://curvenote.com/@curvenote/blog/version-control-for-scientists version-control.md
-curvenote export tex https://curvenote.com/@curvenote/blog/version-control-for-scientists version-control.tex -template plain_latex
-curvenote export pdf https://curvenote.com/@curvenote/blog/version-control-for-scientists version-control.pdf -template arxiv_nips
-```
-
-# Development
-
-**Bring up SCMS (Postgres, MinIO, seed, `bun run dev`):** see **[`DEVELOPMENT.md`](DEVELOPMENT.md)**.
-
-All dependencies for `curvenote` are included in this repository (a monorepo!).
-
-## What's inside?
-
-`curvenote` uses [Bun](https://bun.sh) as a package manager. It includes the following packages/apps:
-
-**Apps:**
-
-- `curvenote`: the Curvenote command line interface (CLI)
-- `curvespace`: the web-experience for Curvenote sites, using Remix
-
-**Packages:**
-
-- `ui-providers`: React providers for references and site configuration
-- `myst-to-react`: expose MyST content as an article, built with React
-- `site`: components and utilities for building React and Remix sites
-- `icons`: icons used throughout our projects, built for React
-- `citation-js-utils`: utilities for using the citation-js library
-- `eslint-config-custom`: `eslint` configurations
-- `tsconfig`: `tsconfig.json`s used throughout the monorepo
-
-Each package and app is 100% [TypeScript](https://www.typescriptlang.org/).
-
-### Utilities
-
-`curvenote` is built and developed using:
-
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
-
-### Git Hooks with Husky
-
-This repository uses [Husky](https://typicode.github.io/husky/) to automate pre-commit checks. Husky runs automatically when you commit changes, ensuring code quality and preventing common mistakes.
-
-#### Pre-commit Validation
-
-The pre-commit hook validates the `.app-config.schema.yml` file to ensure that only whitelisted extensions are present in the `extensions` key. This prevents unauthorized extensions from being added to the configuration schema.
-
-**Current whitelisted extensions:**
-- `sites`
-
-**How it works:**
-1. When you attempt to commit changes, Husky runs the validation script
-2. The script only validates if `.app-config.schema.yml` is staged for commit
-3. If the file is not staged, validation is skipped (allowing you to keep local unstaged modifications)
-4. If the file is staged, the script checks the staged version's `extensions` key
-5. If any non-whitelisted extensions are found in the staged changes, the commit is blocked
-6. You'll see an error message listing the unauthorized extensions
-
-**Note:** The validation only checks staged changes, not your working directory. This allows you to have local modifications to the schema file while committing other changes.
-
-**Adding a new extension to the whitelist:**
-1. Edit `.husky/validate-extensions.mjs`
-2. Add the extension name to the `ALLOWED_EXTENSIONS` array
-3. Commit the change (this will pass validation since you're updating the whitelist)
-
-**Skipping hooks (use with caution):**
-If you need to temporarily skip the pre-commit hook (e.g., for emergency fixes), use:
-```bash
-git commit --no-verify -m "your message"
-```
-
-**Note:** Skipping hooks should be rare and only used when necessary. The validation exists to maintain code quality and prevent configuration errors.
-
-### Build
-
-To build all packages, run the following command:
-
-```
-cd curvenote
-git submodule update --init --recursive
-bun run install:workspace
-bun run build
-
-cd platform/scms
-bun run build
-```
-
-> **Note:** This repo uses [Bun](https://bun.sh) (the version in `package.json`'s `packageManager`) for install, build, and test. Some Docker images still use npm.
-
-### Develop the Curvenote CLI
-
-```
-bun run install:workspace
-bun run dev
-```
-
-### Develop the Curvenote SCMS
-
-Follow **[`DEVELOPMENT.md`](DEVELOPMENT.md)** (install, Docker infra, `platform/scms` `bun run dev`).
+Most of this repository is under the MIT license. Code in [`ee/`](ee) is under the [Curvenote Enterprise license](ee/LICENSE), and [`docs/`](docs) is under CC BY 4.0. [`LICENSE`](LICENSE) has the details, and [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) covers code from other projects.

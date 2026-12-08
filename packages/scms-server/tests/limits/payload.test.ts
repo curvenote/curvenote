@@ -87,11 +87,17 @@ const reports = () =>
   warn.mock.calls.filter(([tag]) => tag === '[jobs-api-limits]').map(([, report]) => report);
 
 describe('payloadLimits', () => {
-  it('payloadLimits defaults: off, 256 KiB / 1 MiB / 16 KiB, 32, 4,096', () => {
+  it('payloadLimits defaults: off, 256 KiB / 1 MiB / 16 KiB / 4 MiB, 32, 4,096', () => {
     for (const cfg of [config(undefined), config('off'), testConfig({ api: undefined } as any)]) {
       expect(payloadLimits(cfg)).toEqual({
         mode: 'off',
-        maxBytes: { createJob: 262_144, updateJob: 1_048_576, tokenRoutes: 16_384 },
+        maxBytes: {
+          createJob: 262_144,
+          updateJob: 1_048_576,
+          tokenRoutes: 16_384,
+          createWork: 4_194_304,
+          jsonBody: 4_194_304,
+        },
         maxDepth: 32,
         maxMessageChars: 4096,
       });
@@ -100,6 +106,8 @@ describe('payloadLimits', () => {
       createJob: 10,
       updateJob: 1_048_576,
       tokenRoutes: 16_384,
+      createWork: 4_194_304,
+      jsonBody: 4_194_304,
     });
     // An unknown mode reads as off
     expect(payloadLimits(config('loud' as Mode)).mode).toBe('off');

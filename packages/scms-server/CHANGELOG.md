@@ -1,5 +1,85 @@
 # @curvenote/scms-server
 
+## 0.38.0
+
+### Minor Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Two SCMS instances can trust each other's requests: each one signs requests with its own key and publishes the public keys at `/.well-known/jwks.json`, and a peer verifies them against the other instance's published keys. The new `Peer` table holds the trusted instances, and System › Peers lists them, adds a partner by origin for each direction, activates or deactivates it, tests the connection and stops it. A partner is Active or Inactive, and a new one starts Inactive. The `peer-keygen` script generates an instance's key pair.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The SCMS answers a partner's submissions (`/v1/peer/submission-receiver/submissions`), status questions (`/v1/peer/submission-receiver/status`) and status messages (`/v1/peer/submission-sender/webhook`). Each reads only the partner's signed note, never a session. An accepted submission queues the fetch of its files. A status message finds its site from the submission it names, and a stranger gets the same 401 `not-trusted` whether or not that submission exists.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Extensions can declare a site that sends peer submissions to a partner, or the site that receives them. Only an extension enabled in `app.extensions` counts, and a receiving site that isn't installed yet answers 404, as if none were declared.
+
+  The SCMS builds the body it sends to a partner for a submission version, keeps the exact text sent, and applies the partner's status messages in order, so an older message never overwrites a newer status.
+
+  Submitting a version to a site that sends to a partner queues the send (`PEER_SUBMIT`), retried after 1 s, 5 s, 30 s and 120 s before the version is marked not sent. A receiving SCMS fetches a submission's files (`PEER_FETCH_FILES`), sends a staff status change to the partner (`PEER_STATUS`), and retries status messages that could not be delivered (`PEER_DELIVER`).
+
+  A status change can ask the site's staff for notes for the author, a reason, or a DOI and link (`options.asks` on the transition). The text goes with the status message to the partner and is stored on the status change on both sides; the author sees it under the status line on their submission page. The receiving site's staff timeline doesn't show it yet.
+
+  A receiving SCMS writes a status change and the message it sends in one transaction, as it does a finished files fetch and its message. A fetch stuck for 10 minutes can be picked up again, and one whose job dies is marked failed and reported to the partner. Received files with the same name and slot are both kept. Submit on a sending site that isn't set up to send (no usable partner origin, or a workflow with no not-sent transition) keeps the draft a draft and says so. Each received file gets 4 minutes to download and may be up to 100 MB, and a download that fails for a moment, or a files job cut off mid-download, is retried by the queue instead of failing the version.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A submission that started from a finished version of a work can start a draft version of that work when the author adds files, and ends that draft version, moving the submission back to the finished one, when she removes every file she added.
+
+  - New exports: `draftVersionRefusal`, `userCanAddVersion`, `dbReturnUnsubmittedVersionToDraft`, `errorNoLongerDraft`, `NO_LONGER_DRAFT`, `DRAFT_CHANGED` and `dangerouslyDeleteAllWorkVersionFiles`.
+  - `startDraftVersion` and `endDraftVersionIfEmpty` answer `{ ok: false, message }` when the draft was sent or changed meanwhile, instead of throwing.
+  - `cloneDraftWorkVersionFromSource` takes a `cdnKey` for the new version's storage folder and a `tx` to run on the caller's transaction.
+  - `dbGetUserDraftsOnSite` lists only drafts on a work that has no finished version.
+  - `workVersionLane`, `workVersionLaneSelect` and `newWorkLaneWhere` answer which lane a draft is in from a work version row or in a query, beside `draftLane`.
+  - `submit` refuses a draft whose work version is still a draft.
+  - Ending that draft version copies the answers given on the Checks step (title, authors, author details and MyST frontmatter) over to the finished version. New export: `WORK_CHANGED`.
+  - Starting that draft version replaces a draft version that has no files and no submission, such as one started on the work page and left, instead of refusing.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - `GET /v1/relations/subjects?relation=<term>` lists the distinct subjects of a work relation across public sites, such as every preprint with a review on a site (`?relation=hasReview&object_site=<site>`). Each subject is a hosted work or an identifier, with how many matching objects it has, the newest publication date at either end of its edges, and a link to its relations. It filters by `object_site` and `subject_site`, sorts by `latest_desc` or `latest_asc`, and paginates in the database. `scms-server` exports `works.dbListRelationSubjects`, and `works.dbLatestPublicRowsForWorks` and `works.publicWorkFormatter`, which moved there from the `/v1/relations` route.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - A link metadata cache: what doi.org says about DOIs we don't host (titles, authors, dates) is kept in a new `LinkMetadata` table, one row per normalized DOI with doi.org's raw CSL-JSON, a status and an expiry from `api.linkMetadata.ttlMinutes` (found rows never expire by default). Requests to doi.org carry `User-Agent: Curvenote-SCMS (mailto:support@curvenote.com)` unless `api.linkMetadata.contactEmail` names another address. `register-works` queues the DOIs at the ends of its edges on every call, dry runs included, as `FETCH_LINK_METADATA` jobs of up to 50 keys, so a harvest fills the cache for edges already ingested. Identifier items in `/v1/relations` and `/v1/relations/subjects` gain `external`, an `ExternalWorkDTO` (new in `@curvenote/common`) shaped like a hosted work, or null; `/v1/relations` sets it for the DOI asked about when we don't host it. `scms-server` exports the `links` loaders.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - A link metadata row that doi.org gave no record for now says why in `data`: `reason` (`http` with its `status` and the `host` that answered, `timeout`, `network` with its `code` and `message`, `invalid-json` or `not-a-record`), a 429's or 5xx's `retry_after`, and `elapsed_ms`. A failed fetch is also logged as `[links] doi.org fetch failed` with the DOI, so failures can be diagnosed from the table or the logs. `scms-server` exports the `LinkMetadataProblem` type.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - Link metadata fetches from doi.org share a limit across every SCMS instance: 5 requests a second by default (`api.linkMetadata.requestsPerSecond`), counted in `RateLimitCounter`, and at most 3 at once per instance. A fetch waits for room within its deadline (an API response's 1.5-second budget, or about 3.5 minutes in a job); a DOI still waiting then is put off without being written, and queued again, and `FETCH_LINK_METADATA` results count it as `deferred`.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - A draft an extension keeps itself, already in its collection and kind, submits without a form: `submitDraftWithoutForm` puts it in the workflow's first state and sends the same notices as a form draft, while a form draft is still submitted by its form. A menu can say `open: false` so its sub-items only show while it or one of them is the page.
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - 🔥 System › Migrate: the legacy migration controls (site/collection/kind integrity, work owner and submission work backfills, default domain management) and the page's action are removed. The page keeps its `system:migrate:run` gate and its System menu entry.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A site that sends its submissions to a partner refuses submissions and new versions over the API, which `curvenote submit` uses, with 409 and a message to use the site's submission form. Before, the version waited as pending and was never sent.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Starting a submission to a site again (its dashboard card or Create new) opens the resume dialog when the author has a draft in progress, instead of creating another work. The dialog lists their drafts, most recently changed first, with the step where each stopped. From there they resume one, delete one or all of them, or create a new submission. Drafts past Details and drafts opened with Submit To count too, and saving a draft's step now counts as a change to it. When deleting a draft from a resume dialog fails, in PMC and Foundry too, the dialog now says why in an error toast.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - `dbGetUserDraftsOnSite` returns each draft's `workConfirmedVersions`, so the "drafts in progress" list decides a draft's lane from the count rather than a missing value.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - POST /v1/works and POST /v1/works/:workId/versions bound the free-form body fields — authors, author_details, contains and date get count/length caps, author_details and metadata a serialized-size cap — and read at most maxBytes.createWork (4 MiB) of JSON, refusing larger bodies with 413. Every other non-jobs JSON body is capped too: a new maxBytes.jsonBody group (4 MiB) is enforced inside ensureJsonBodyFromMethod, the ETL register-work(s) reads, and PATCH /v1/works/:workId/versions/:workVersionId/contains, whose contains array now also gets count/length caps.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Staged uploads are verified at commit: a staged object is content-addressed by client claim (`<namespace>/<md5>` in the hashstore), and `POST /v1/uploads/commit`, the browser upload's complete step and `storeSubmissionAsset` (a submission's own images staged the same way) now compare the stored object's size and md5 — the provider's own digest when it is trustworthy (S3's ETag, GCS's md5Hash), the object's hashed bytes otherwise — against the declared values before copying anything into a used key, and apply the declared content type to the copy — re-checked against the slot's upload config at the complete step. A mismatching object is deleted so a later stage can re-upload it under the same md5, and a staged object replaced between the check and the copy is caught before its copy is used. A declared `size` must now be a non-negative integer at stage, commit and complete.
+  The `uploadConfig` parameters stay optional for compatibility: a caller on the earlier signatures (no `uploadConfig`, or `{ md5, name }` for `storeSubmissionAsset`) compiles and runs as before — its staged bytes are still verified against the declared md5, with the slot match, size and content-type restrictions applying only to callers that pass the config.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Anonymous DOI lookups no longer mint unbounded `LinkMetadata` rows and outbound doi.org fetches. `GET /v1/relations` only enriches the asked DOI when it sits on a work-relation edge, so an arbitrary string can't create a cache row or a request. `normalizeWorkRelationIdentifier` rejects a DOI with a `.`/`..` path segment as a URL parser reads it (`%2e` and `\` included), which a built URL would collapse to a different path. It also rejects a doi.org URL whose path isn't a DOI, and a DOI longer than the cache key's 500-character bound allows. Keys outside that bound are never fetched or stored.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - The link metadata cache refuses a source response over 1MB and keeps it as `missing` with reason `too-large` for a day, so an oversized or hostile doi.org record can't be stored in `LinkMetadata` or echoed back through `/v1/relations`, and the fields an API response echoes are bounded: titles, container titles, publishers and types cut at 1024 characters, author names at 256, and author lists at 200 entries. A response the cache won't read is no longer left downloading in the background, and a year past 9999 is dropped from `date_published`.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - The link metadata fetcher no longer follows a DOI's redirect to an arbitrary host: redirects are followed by hand, only to https on doi.org or a registration agency's metadata service (Crossref, DataCite, mEDRA, JaLC), and a redirect anywhere else is refused as `missing` with reason `redirect` (or `too-many-redirects` after four hops).
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - A new converter conversion, `myst-curvenote-pdf`, builds a PDF from a work version's MyST package with Curvenote and the typst-plain template, and adds it to the version's files, as the Word to PDF conversions do.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - `dbCreateDraftSubmission` can write inside a caller's transaction (`opts.transaction`), as `dbCreateDraftWork` already can, so a draft work and its submission can be made together or not at all.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A service with no database can answer "do I know you?" from the origins in its config: `createAllowlistPeerStore` in `scms-peer` builds a `PeerStore` from a list of partner origins and the `claimJti` the service supplies, and lists its partners as `rows` so the service can ping each one. The check that an entry is a bare peer origin (`parsePeerOrigin`) moved from `scms-server` into `scms-peer` for it, and SCMS reads it from there.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Test connection's client and handler (`pingPeer`, `answerPing`) live in `scms-peer`, so code outside the server can run the same ping. `scms-peer`'s test verifier keeps a key page 10 minutes and fetches it again for a key id it doesn't know, as SCMS's verifier does, and both times are constants SCMS reads. `scms-peer/memory` exports `forgeToken` for tests.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - Work listings and the relations API keep working on a site with more than 1,000 works. The cache of signed private CDN links now drops the entry used longest ago when it is full, rather than failing every response that includes a work it hadn't yet signed with a 500 (`ECACHEFULL`).
+
+- Updated dependencies:
+  - @curvenote/scms-core@0.38.0
+  - @curvenote/scms-db@0.38.0
+  - @curvenote/scms-peer@0.3.0
+  - @curvenote/submission-sender@0.3.1
+  - @curvenote/submission-receiver@0.4.0
+  - @curvenote/check-definitions@0.20.0
+  - @curvenote/common@0.14.0
+  - @curvenote/cdn@0.14.0
+
 ## 0.37.0
 
 ### Minor Changes

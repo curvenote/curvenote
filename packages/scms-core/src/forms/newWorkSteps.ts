@@ -1,13 +1,13 @@
 import type { FilesStepConfig, FormStep, FormTemplate } from './schema.js';
 
-export type NewWorkStep = { type: 'upload'; title: string } | { type: 'details'; title: string };
+export type NewWorkStep = { type: 'details'; title: string };
 
 export type DraftFormStep = FormStep | NewWorkStep;
 
 export type DraftForm = Omit<FormTemplate, 'steps'> & { steps: DraftFormStep[] };
 
 export function isNewWorkStep(step: DraftFormStep): step is NewWorkStep {
-  return step.type === 'upload' || step.type === 'details';
+  return step.type === 'details';
 }
 
 const NO_FILES_STEP = 'A form needs a Files step to start from an upload';
@@ -33,13 +33,11 @@ export function withNewWorkSteps(template: FormTemplate): DraftForm {
   if (filesIndex === -1) {
     throw new Error(NO_FILES_STEP);
   }
-  const upload: NewWorkStep = { type: 'upload', title: 'Upload' };
   const details: NewWorkStep = { type: 'details', title: 'Details' };
   return {
     ...template,
     steps: [
       ...template.steps.slice(0, filesIndex),
-      upload,
       template.steps[filesIndex],
       details,
       ...template.steps.slice(filesIndex + 1),

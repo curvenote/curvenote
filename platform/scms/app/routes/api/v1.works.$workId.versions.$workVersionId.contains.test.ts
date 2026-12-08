@@ -182,6 +182,51 @@ describe('PATCH /v1/works/:workId/versions/:workVersionId/contains with a scoped
   });
 });
 
+describe('PATCH /v1/works/:workId/versions/:workVersionId/contains bounds the body', () => {
+  const patch = (body: BodyInit) =>
+    ({
+      params: { workId: 'work-1', workVersionId: 'wv-1' },
+      request: new Request('http://localhost/v1/works/work-1/versions/wv-1/contains', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+      }),
+    }) as never;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    workVersionFindUnique.mockResolvedValue({ id: 'wv-1', work_id: 'work-1', contains: [] });
+    linkedJobFindFirst.mockImplementation(linkedJobFor('CONVERTER_TASK', JobStatus.RUNNING));
+    workFindUnique.mockResolvedValue({ id: 'work-1', contains: [] });
+    transaction.mockResolvedValue([]);
+    withAPIWorkerContext.mockImplementation(async (a: any) =>
+      handshakeCtx(a.request, 'CONVERTER_TASK'),
+    );
+  });
+
+  it('a body over maxBytes.jsonBody is refused 413 before validation', async () => {
+    const a = patch(JSON.stringify({ contains: ['a'.repeat(4 * 1024 * 1024)] }));
+    await expect(action(a)).rejects.toMatchObject({ status: 413 });
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, unknown]>([
+    ['over the item cap', { contains: Array(1025).fill('x') }],
+    ['a label over the char cap', { contains: ['a'.repeat(256)] }],
+    ['empty', { contains: [] }],
+  ])('%s gets a 400, nothing is written', async (_label, body) => {
+    const a = patch(JSON.stringify(body));
+    await expect(action(a)).rejects.toMatchObject({ status: 400 });
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('the caps still admit a large real merge (200)', async () => {
+    const a = patch(JSON.stringify({ contains: Array(1024).fill('myst') }));
+    expect((await action(a)).status).toBe(200);
+    expect(transaction).toHaveBeenCalledOnce();
+  });
+});
+
 describe('PATCH /v1/works/:workId/versions/:workVersionId/contains reaper activity', () => {
   beforeEach(() => {
     vi.clearAllMocks();

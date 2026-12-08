@@ -1,8 +1,9 @@
-import { ensureTrailingSlash } from '@curvenote/scms-core/server';
+import { ensureTrailingSlash, httpError } from '@curvenote/scms-core/server';
 import type { Context } from './context.server.js';
 import { getPrismaClient } from './prisma.server.js';
 import { signSubmissionAssets } from './sign.private.server.js';
 import { File, Folder, KnownBuckets, StorageBackend } from './storage/index.js';
+import { checkStagedUpload, verifiedStagedCopy } from './uploads/verify.server.js';
 
 /**
  * A submission's own files (its SEO thumbnail and banner, and more later) live under one
@@ -101,7 +102,9 @@ export async function submissionHasPublishedVersion(submissionId: string) {
 export async function storeSubmissionAsset(
   ctx: Context,
   submissionId: string,
-  file: { md5: string; name: string },
+  // size and content_type are optional so a caller on the legacy { md5, name } shape still
+  // compiles: the md5 of the staged bytes is always verified, the rest only when declared
+  file: { md5: string; name: string; size?: number; content_type?: string },
 ) {
   if (!ctx.user?.id) throw new Error('Storing a submission asset needs a signed-in user');
   const backend = new StorageBackend(ctx, [
@@ -111,9 +114,43 @@ export async function storeSubmissionAsset(
   ]);
   const path = submissionAssetPath(submissionId, file.md5, file.name);
   const staged = new File(backend, `${ctx.user.id}/${file.md5}`, KnownBuckets.hashstore);
-  const stored = await staged.copy(path, KnownBuckets.prv);
+  // The staged object is content-addressed by client claim: what was uploaded must match the
+  // declared size and md5 before it is stored under that digest. A bad object is dropped so a
+  // later stage signs a fresh PUT instead of returning it as already cached.
+  const check = await checkStagedUpload(staged, {
+    path: file.name,
+    md5: file.md5,
+    size: file.size,
+    content_type: file.content_type,
+  });
+  if (check.status === 'missing') {
+    throw httpError(422, 'Staged upload is missing', { path: file.name });
+  }
+  if (check.status === 'mismatch') {
+    await staged.delete().catch(() => undefined);
+    throw httpError(422, `Staged upload failed verification: ${check.field} does not match`, {
+      path: file.name,
+      ...check,
+    });
+  }
+  // The staged object could be re-uploaded between the check and this copy: the bytes are
+  // staged through a private intermediate and verified, so `path` — live or fresh — only
+  // ever receives proven bytes; a swapped staged object fails the store without touching it
+  const stored = await verifiedStagedCopy(staged, new File(backend, path, KnownBuckets.prv), {
+    path: file.name,
+    content_type: file.content_type,
+    md5: file.md5,
+    size: file.size,
+  });
+  // The declared type is what is served; the staged object's stored type can differ
+  if (file.content_type !== undefined) {
+    await stored.setContentType(file.content_type);
+  }
   if (await submissionHasPublishedVersion(submissionId)) {
-    await stored.copy(path, KnownBuckets.pub);
+    const published = await stored.copy(path, KnownBuckets.pub);
+    if (file.content_type !== undefined) {
+      await published.setContentType(file.content_type).catch(() => undefined);
+    }
   }
   return path;
 }

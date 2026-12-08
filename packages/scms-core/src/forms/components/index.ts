@@ -6,3 +6,4 @@ export * from './StatementsStep.js';
 export * from './ChecksStep.js';
 export * from './FormStepsNav.js';
 export * from './ChecksDigest.js';
+export { useChecksRowEdit } from './checksRowEdit.js';

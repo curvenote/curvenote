@@ -82,12 +82,15 @@ export function decodeSearchFromURL(searchParams: URLSearchParams): string {
 }
 
 /**
- * Update URL with new filter and search state without causing navigation
+ * Update URL with new filter and search state without causing navigation.
+ * Filters equal to `defaultFilters` are left out of the URL: a page opened without them reads the
+ * defaults back, so the address of an unfiltered list stays the page's own.
  */
 export function updateURLWithState(
   activeFilters: Record<string, any>,
   searchTerm = '',
   replaceState = true,
+  defaultFilters?: Record<string, any>,
 ): void {
   if (typeof window === 'undefined') {
     return;
@@ -96,7 +99,10 @@ export function updateURLWithState(
   const searchParams = getCurrentSearchParams();
 
   // Handle filters
-  const encodedFilters = encodeFiltersForURL(activeFilters);
+  const isDefault =
+    defaultFilters !== undefined &&
+    JSON.stringify(activeFilters) === JSON.stringify(defaultFilters);
+  const encodedFilters = isDefault ? '' : encodeFiltersForURL(activeFilters);
   if (encodedFilters) {
     searchParams.set(FILTERS_QUERY_KEY, encodedFilters);
   } else {

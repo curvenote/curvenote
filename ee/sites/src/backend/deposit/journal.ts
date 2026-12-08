@@ -11,7 +11,12 @@ function journalMetadataXml(journal: DepositJournal, journalUrl: string) {
       ? e('issn', { media_type: 'electronic' }, journal.issnElectronic)
       : undefined,
     journal.issnPrint ? e('issn', { media_type: 'print' }, journal.issnPrint) : undefined,
-    e('doi_data', [e('doi', journal.doi), e('resource', { content_version: 'vor' }, journalUrl)]),
+    journal.doi
+      ? e('doi_data', [
+          e('doi', journal.doi),
+          e('resource', { content_version: 'vor' }, journalUrl),
+        ])
+      : undefined,
   ]);
 }
 

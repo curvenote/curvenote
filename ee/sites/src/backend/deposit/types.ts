@@ -49,7 +49,8 @@ export type DepositFrontmatter = {
 export type DepositJournal = {
   title: string;
   abbrevTitle?: string;
-  doi: string;
+  /** Missing for a journal identified by its ISSN alone. */
+  doi?: string;
   issnElectronic?: string;
   issnPrint?: string;
 };
@@ -99,7 +100,7 @@ export type DepositSummary = {
   license?: string;
   hasAbstract: boolean;
   citationCount: number;
-  journal?: { title: string; doi: string };
+  journal?: { title: string; doi?: string };
 };
 
 /** The SDK input the XML is built from, by content type. */
@@ -125,3 +126,6 @@ export type AssembledDeposit = { issues: DepositIssue[]; doi: string } & (
 );
 
 export const DEPOSITOR_NAME = 'Curvenote';
+
+export const NO_WEB_VERSION =
+  "This work has no web version, so it can't get a DOI until one is built.";

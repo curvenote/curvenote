@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/:prefix*/:dot([.]|[.]{2}|%2[eE]|%2[eE]%2[eE]|[.]%2[eE]|%2[eE][.])",
+      "destination": "/v1/dot-segments"
+    },
+    {
+      "source": "/:prefix*/:dot([.]|[.]{2}|%2[eE]|%2[eE]%2[eE]|[.]%2[eE]|%2[eE][.])/:rest(.*)",
+      "destination": "/v1/dot-segments"
+    }
+  ]
+}

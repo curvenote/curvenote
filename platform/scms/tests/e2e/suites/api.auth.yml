@@ -44,6 +44,70 @@ cases:
         response:
           error: string
 
+      - title: Key page lists public keys
+        url: /.well-known/jwks.json
+        status: 200
+        response:
+          keys: array
+
+      - title: Peer ping without a token is unauthorized
+        url: /v1/peer/submission-receiver/ping
+        method: POST
+        status: 401
+        headers:
+          Content-Type: application/json
+        body: {}
+        response:
+          ok: boolean
+          reason: string
+          exact:
+            ok: false
+            reason: missing-token
+
+      - title: Peer ping for an unknown integration is not found
+        url: /v1/peer/jobs/ping
+        method: POST
+        status: 404
+        headers:
+          Content-Type: application/json
+        body: {}
+
+      - title: Peer submission is not found where no site receives them
+        url: /v1/peer/submission-receiver/submissions
+        method: POST
+        status: 404
+        headers:
+          Content-Type: application/json
+        body: {}
+        response:
+          error: string
+          exact:
+            error: not-found
+
+      - title: Peer status question is not found where no site receives submissions
+        url: /v1/peer/submission-receiver/status
+        method: POST
+        status: 404
+        headers:
+          Content-Type: application/json
+        body: {}
+        response:
+          error: string
+          exact:
+            error: not-found
+
+      - title: Peer status message without a token is unauthorized
+        url: /v1/peer/submission-sender/webhook
+        method: POST
+        status: 401
+        headers:
+          Content-Type: application/json
+        body: {}
+        response:
+          error: string
+          exact:
+            error: missing-token
+
   # Token Routes Group
   - title: Token Routes
     cases:
@@ -334,6 +398,15 @@ cases:
         response:
           exact:
             doi: 10.0000/none
+            total: 0
+          items: array
+          links: object
+
+      - title: Relation subjects endpoint answers a signed-in user as it does anyone
+        url: /v1/relations/subjects?relation=hasReview&object_site=does-not-exist
+        status: 200
+        response:
+          exact:
             total: 0
           items: array
           links: object

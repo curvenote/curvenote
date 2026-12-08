@@ -31,3 +31,18 @@ cases:
         form:
           intent: start
         status: 404
+
+      - title: Starting a new submission on purpose for a site with no upload option is not found
+        url: /app/works/new/site/science
+        method: POST
+        form:
+          intent: start-new
+        status: 404
+
+      - title: Deleting a draft that isn't one of the user's drafts on the site is not found
+        url: /app/works/new/site/science
+        method: POST
+        form:
+          intent: delete-draft
+          workId: 01900000-0000-7000-8000-000000000000
+        status: 404

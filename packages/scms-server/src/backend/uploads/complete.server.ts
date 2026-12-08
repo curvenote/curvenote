@@ -4,7 +4,7 @@ import type { UploadFileInfo } from '@curvenote/common';
 import { safeWorkVersionJsonUpdate, safeSiteDataUpdate } from '../occ.server.js';
 import { TrackEvent, coerceToObject, generateUniqueFileLabel } from '@curvenote/scms-core/server';
 import { makeDefaultWorkVersionMetadata } from '../../schemas/work-version/index.js';
-import type { FileMetadataSection } from '@curvenote/scms-core';
+import type { FileMetadataSection, FileUploadConfig } from '@curvenote/scms-core';
 import pLimit from 'p-limit';
 import { File } from '../storage/file.server.js';
 import { KnownBuckets } from '../storage/constants.server.js';
@@ -13,6 +13,7 @@ import type { SiteContext } from '../context.site.server.js';
 import type { WorkContext } from '../context.work.server.js';
 import { getPrismaClient } from '../prisma.server.js';
 import { destinationUnder, isHexMd5 } from './commitAccess.server.js';
+import { checkStagedUpload, verifiedStagedCopy } from './verify.server.js';
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -30,6 +31,7 @@ function refusal(status: number, message: string, details?: Record<string, unkno
  */
 async function uploadsComplete(
   ctx: WorkContext | SiteContext,
+  uploadConfig: FileUploadConfig | undefined,
   formData: FormData,
   destinationPrefix: string,
   targetBucket: KnownBuckets,
@@ -40,6 +42,16 @@ async function uploadsComplete(
   const completedFilesData = JSON.parse(formData.get('completedFiles') as string);
 
   const slot = formData.get('slot') as string;
+
+  // A caller still on the pre-config signature passes no uploadConfig; it gets no slot match
+  // and no slot restrictions — the staged bytes are still verified below
+  if (uploadConfig !== undefined && uploadConfig.slot !== slot) {
+    return refusal(400, 'Slot does not match upload configuration', {
+      configuredSlot: uploadConfig.slot,
+      slot,
+    });
+  }
+
   const completedFiles = Array.isArray(completedFilesData)
     ? completedFilesData.filter(
         (item): item is UploadFileInfo =>
@@ -57,6 +69,10 @@ async function uploadsComplete(
     if (!isHexMd5(file.md5)) {
       return refusal(400, 'md5 must be a hex digest', { path: file.path });
     }
+    // A size is a byte count the copy verifies against the stored object
+    if (!Number.isInteger(file.size) || file.size < 0) {
+      return refusal(400, 'size must be a non-negative integer', { path: file.path });
+    }
     try {
       destinationUnder(destinationPrefix, file.path);
     } catch {
@@ -66,15 +82,36 @@ async function uploadsComplete(
     }
   }
 
+  // The declared content type is applied to the copy — it is what the CDN serves — so it must
+  // pass the same slot restrictions stage enforced, or stage `image/png` + complete `text/html`
+  // would serve HTML from a slot that only allows images. Same for the slot's size cap.
+  const copyErrors: { path: string; error: string }[] = [];
+  const { mimeTypes: slotMimeTypes, maxSize: slotMaxSize } = uploadConfig ?? {};
+  for (const file of completedFiles) {
+    if (slotMimeTypes !== undefined && !slotMimeTypes.includes(file.content_type)) {
+      copyErrors.push({
+        path: file.path,
+        error: 'Invalid file type',
+      });
+    } else if (slotMaxSize !== undefined && file.size > slotMaxSize) {
+      copyErrors.push({
+        path: file.path,
+        error: 'File size too large',
+      });
+    }
+  }
+  const filesToCopy = completedFiles.filter(
+    (file) => !copyErrors.some((e) => e.path === file.path),
+  );
+
   // Copy files from hashstore to target bucket
   const backend = new StorageBackend(ctx, buckets);
 
   const limit = pLimit(5);
-  const copyErrors: { path: string; error: string }[] = [];
   const successfullyCopied: UploadFileInfo[] = [];
 
   await Promise.all(
-    completedFiles.map((file) =>
+    filesToCopy.map((file) =>
       limit(async () => {
         // The path in file.path is the requested storage path in the persistent bucket.
         // the hashstore path is a combination of the uploading user's id and the md5 hash of the file.
@@ -83,11 +120,42 @@ async function uploadsComplete(
         const destPath = file.path;
         let lastError: any = null;
         for (let retry = 0; retry < 3; retry++) {
+          const dest = new File(backend, destPath, targetBucket);
+          let destWasLive = true;
+          let copied: File | null = null;
           try {
-            await src.copy(destPath, targetBucket);
+            // The staged object is content-addressed by client claim: what was uploaded must
+            // match the declared size and md5 before it is copied into a used key. A bad
+            // object is dropped so a later stage can re-upload it under the same md5. The
+            // check throws on a transient storage error, so it sits inside the retry: the
+            // same one the copy gets, so one file's blip can't reject the whole request.
+            const check = await checkStagedUpload(src, file);
+            if (check.status !== 'ok') {
+              if (check.status === 'mismatch') await src.delete().catch(() => undefined);
+              copyErrors.push({
+                path: file.path,
+                error:
+                  check.status === 'missing'
+                    ? 'Staged upload is missing'
+                    : `Staged upload failed verification: ${check.field} does not match`,
+              });
+              return;
+            }
+            destWasLive = await dest.exists();
+            // The staged object could be re-uploaded between the check and this copy:
+            // verifiedStagedCopy stages the bytes through a private intermediate and
+            // verifies it, so this key — live or fresh — only ever receives proven bytes;
+            // a swapped staged object fails the file without touching it
+            copied = await verifiedStagedCopy(src, dest, file);
+            // The declared type is what the CDN serves; the staged object's stored type can
+            // differ (two files in one upload may share bytes but declare different types)
+            await copied.setContentType(file.content_type);
             successfullyCopied.push(file);
             return;
           } catch (err) {
+            // A copy this request wrote must not stay at a fresh key when its write fails;
+            // a live key is left alone — the object may already serve the verified bytes
+            if (!destWasLive) await copied?.delete().catch(() => undefined);
             lastError = err;
             if (retry < 2) {
               await sleep(100);
@@ -212,12 +280,31 @@ function finalizeFileMetadata(
   return metadata;
 }
 
-export async function workVersionUploadsComplete(
+export function workVersionUploadsComplete(
   ctx: WorkContext,
   formData: FormData,
   workVersionId: string,
   cdn: string,
+): ReturnType<typeof uploadsComplete>;
+export function workVersionUploadsComplete(
+  ctx: WorkContext,
+  uploadConfig: FileUploadConfig,
+  formData: FormData,
+  workVersionId: string,
+  cdn: string,
+): ReturnType<typeof uploadsComplete>;
+export async function workVersionUploadsComplete(
+  ctx: WorkContext,
+  configOrFormData: FileUploadConfig | FormData,
+  formDataOrVersionId: FormData | string,
+  versionIdOrCdn: string,
+  cdn?: string,
 ) {
+  const withoutConfig = configOrFormData instanceof FormData;
+  const uploadConfig = withoutConfig ? undefined : configOrFormData;
+  const formData = (withoutConfig ? configOrFormData : formDataOrVersionId) as FormData;
+  const workVersionId = (withoutConfig ? formDataOrVersionId : versionIdOrCdn) as string;
+  const resolvedCdn = (withoutConfig ? versionIdOrCdn : cdn) as string;
   const prisma = await getPrismaClient();
   const version = await prisma.workVersion.findUnique({
     where: { id: workVersionId },
@@ -234,10 +321,11 @@ export async function workVersionUploadsComplete(
     KnownBuckets.prv,
     KnownBuckets.tmp,
   ]);
-  const targetBucket = backend.knownBucketFromCDN(cdn);
+  const targetBucket = backend.knownBucketFromCDN(resolvedCdn);
 
   return uploadsComplete(
     ctx,
+    uploadConfig,
     formData,
     version.cdn_key,
     targetBucket,
@@ -258,10 +346,27 @@ export async function workVersionUploadsComplete(
   );
 }
 
-export async function siteUploadsComplete(ctx: SiteContext, formData: FormData) {
+export function siteUploadsComplete(
+  ctx: SiteContext,
+  formData: FormData,
+): ReturnType<typeof uploadsComplete>;
+export function siteUploadsComplete(
+  ctx: SiteContext,
+  uploadConfig: FileUploadConfig,
+  formData: FormData,
+): ReturnType<typeof uploadsComplete>;
+export async function siteUploadsComplete(
+  ctx: SiteContext,
+  configOrFormData: FileUploadConfig | FormData,
+  formData?: FormData,
+) {
+  const withoutConfig = configOrFormData instanceof FormData;
+  const uploadConfig = withoutConfig ? undefined : configOrFormData;
+  const resolvedFormData = (withoutConfig ? configOrFormData : formData) as FormData;
   return uploadsComplete(
     ctx,
-    formData,
+    uploadConfig,
+    resolvedFormData,
     // The folder the site website page uploads into (`FileDropzone folder`)
     `static/site/${ctx.site.name}`,
     KnownBuckets.pub,

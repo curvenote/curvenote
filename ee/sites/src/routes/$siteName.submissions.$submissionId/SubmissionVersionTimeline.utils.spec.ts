@@ -172,8 +172,10 @@ describe('statusChangeConfirmation', () => {
       timelineUtils.statusChangeConfirmation(SIMPLE_PUBLIC_WORKFLOW, 'PENDING', 'PUBLISHED', null),
     ).toEqual({
       action: 'Publish',
+      title: 'Publish this version?',
       confirmation: 'Are you sure you want to publish this submission?',
       breaksDoi: null,
+      asks: [],
     });
   });
 
@@ -218,9 +220,39 @@ describe('statusChangeConfirmation', () => {
 
     expect(timelineUtils.statusChangeConfirmation(workflow, 'PENDING', 'PUBLISHED', null)).toEqual({
       action: 'Change status',
+      title: 'Change status this version?',
       confirmation: 'Change the status from "PENDING" to "PUBLISHED"?',
       breaksDoi: null,
+      asks: [],
     });
+  });
+
+  it("uses the transition's own title when it has one", () => {
+    const workflow = {
+      ...SIMPLE_PUBLIC_WORKFLOW,
+      transitions: SIMPLE_PUBLIC_WORKFLOW.transitions.map((t) => ({
+        ...t,
+        labels: { ...t.labels, title: 'Go live?' },
+      })),
+    };
+
+    expect(
+      timelineUtils.statusChangeConfirmation(workflow, 'PENDING', 'PUBLISHED', null).title,
+    ).toBe('Go live?');
+  });
+
+  it('asks for the notes the transition declares', () => {
+    const workflow = {
+      ...SIMPLE_PUBLIC_WORKFLOW,
+      transitions: SIMPLE_PUBLIC_WORKFLOW.transitions.map((t) => ({
+        ...t,
+        options: { ...t.options, asks: 'notes' },
+      })),
+    };
+
+    expect(
+      timelineUtils.statusChangeConfirmation(workflow, 'PENDING', 'PUBLISHED', null).asks,
+    ).toEqual([{ name: 'notes', label: 'Notes for the author', multiline: true }]);
   });
 });
 

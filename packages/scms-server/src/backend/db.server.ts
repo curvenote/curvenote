@@ -401,6 +401,10 @@ export async function findJobById(id: string): Promise<JobDBO | null> {
   });
 }
 
+/**
+ * @param transaction - Write inside this transaction instead of a new one
+ * @param opts - Ids for a caller that has already written the version's folder; new ones by default
+ */
 export async function dbCreateDraftWork(
   ctx: SecureContext,
   title: string,
@@ -409,15 +413,16 @@ export async function dbCreateDraftWork(
   contains: WorkContents[],
   metadata?: Record<string, any>,
   transaction?: Prisma.TransactionClient,
+  opts: { workId?: string; cdnKey?: string } = {},
 ) {
   const date_created = new Date().toISOString();
   const prisma = await getPrismaClient();
-  const workId = uuidv7();
+  const workId = opts.workId ?? uuidv7();
   const workVersionId = uuidv7();
 
   const backend = new StorageBackend(ctx, [KnownBuckets.prv]);
 
-  const cdnKey = uuidv7();
+  const cdnKey = opts.cdnKey ?? uuidv7();
 
   const write = async (tx: Prisma.TransactionClient) => {
     // Create the work with files content type
@@ -660,25 +665,35 @@ export async function createWorkActivity(params: {
   });
 }
 
+/**
+ * @param opts.kind - The name of the submission kind to file under, rather than the site's
+ *   default; it goes in an open collection that accepts it, the default one if that does
+ * @param opts.transaction - Write inside this transaction instead of a new one, so a caller
+ *   can create the work and its submission together
+ */
 export async function dbCreateDraftSubmission(
   user: UserDBO,
   work: Awaited<ReturnType<typeof dbCreateDraftWork>>,
   siteName: string,
+  opts: { kind?: string; transaction?: Prisma.TransactionClient } = {},
 ) {
   const prisma = await getPrismaClient();
   const date_created = formatDate();
 
-  return prisma.$transaction(async (tx) => {
-    // Find the requested site and its default submission kind / collection
+  const write = async (tx: Prisma.TransactionClient) => {
+    // Find the requested site and its submission kind / collection: the defaults, unless a kind is named
     const site = await tx.site.findUnique({
       where: { name: siteName },
       include: {
         submissionKinds: {
-          where: { default: true },
+          where: opts.kind ? { name: opts.kind } : { default: true },
           take: 1,
         },
         collections: {
-          where: { default: true },
+          where: opts.kind
+            ? { open: true, kindsInCollection: { some: { kind: { name: opts.kind } } } }
+            : { default: true },
+          orderBy: { default: 'desc' },
           take: 1,
         },
       },
@@ -686,8 +701,17 @@ export async function dbCreateDraftSubmission(
 
     if (!site) throw new Error(`Site ${siteName} not found`);
     if (!site.submissionKinds[0])
-      throw new Error(`No default submission kind found for site ${siteName}`);
-    if (!site.collections[0]) throw new Error(`No default collection found for site ${siteName}`);
+      throw new Error(
+        opts.kind
+          ? `No submission kind ${opts.kind} found for site ${siteName}`
+          : `No default submission kind found for site ${siteName}`,
+      );
+    if (!site.collections[0])
+      throw new Error(
+        opts.kind
+          ? `No open collection accepts ${opts.kind} submissions on site ${siteName}`
+          : `No default collection found for site ${siteName}`,
+      );
 
     const submissionId = uuidv7();
     const submissionVersionId = uuidv7();
@@ -775,7 +799,8 @@ export async function dbCreateDraftSubmission(
     });
 
     return submission;
-  });
+  };
+  return opts.transaction ? write(opts.transaction) : prisma.$transaction(write);
 }
 
 /**
@@ -813,7 +838,7 @@ export async function dbCreateDraftSubmission(
  * All files within each work version's cdn_key folder will be irreversibly lost.
  * Use only when you are certain the work versions and their files should be deleted.
  */
-async function dangerouslyDeleteAllWorkVersionFiles(
+export async function dangerouslyDeleteAllWorkVersionFiles(
   ctx: SecureContext,
   workVersions: WorkVersion[],
 ) {
@@ -863,7 +888,7 @@ async function dangerouslyDeleteAllWorkVersionFiles(
  * @param siteName - The name of the site to delete the draft deposit from
  * @param workId - The ID of the work containing the draft deposit to delete
  * @param userId - The ID of the user attempting to delete the work (for access control)
- * @param opts - Options object with `deleteDraftWorkVersions` flag (defaults to false)
+ * @param opts - `deleteDraftWorkVersions` flag (defaults to false), and `submissionVersionId` to delete only that draft
  *
  * @throws {Error} When work is not found or user lacks access permissions
  * @throws {Error} When no draft versions are found to delete
@@ -909,7 +934,9 @@ export async function dangerouslyHardDeleteDraftSubmissionVersions(
   siteName: string,
   workId: string,
   userId: string,
-  opts: { deleteDraftWorkVersions: boolean } = { deleteDraftWorkVersions: false },
+  opts: { deleteDraftWorkVersions: boolean; submissionVersionId?: string } = {
+    deleteDraftWorkVersions: false,
+  },
 ) {
   const prisma = await getPrismaClient();
 
@@ -949,7 +976,10 @@ export async function dangerouslyHardDeleteDraftSubmissionVersions(
 
   // Identify draft submission versions and associated draft work versions
   const draftSubmissionVersions = work.submissions.flatMap((s: any) =>
-    s.versions.filter((sv: SubmissionVersion) => sv.status === 'DRAFT'),
+    s.versions.filter(
+      (sv: SubmissionVersion) =>
+        sv.status === 'DRAFT' && (!opts.submissionVersionId || sv.id === opts.submissionVersionId),
+    ),
   );
   const draftWorkVersions = draftSubmissionVersions
     .map((sv: any) => sv.work_version)

@@ -69,6 +69,15 @@ cases:
     method: POST
     body: {}
     status: 403
+  - title: GET /app/system/peers
+    url: /app/system/peers
+    status: 302
+    location: /app
+  - title: POST /app/system/peers
+    url: /app/system/peers
+    method: POST
+    body: {}
+    status: 403
   - title: GET /app/system/analytics-dashboards
     url: /app/system/analytics-dashboards
     status: 302

@@ -79,14 +79,15 @@ describe('admin_scopes_without', () => {
       expect(adminScopesWithoutProblems(list)).toEqual([]);
     }
     const wanted = flattenScopeTree(system).filter((scope) => scope !== system.admin);
-    expect(wanted).toHaveLength(26);
+    expect(wanted).toHaveLength(28);
     expect(without.map(([scope]) => scope).sort()).toEqual([...wanted].sort());
-    // each group sends the screen's GET and one POST
+    // each group sends the screen's GET and one POST; a screen with no action sends only its GET
+    const loaderOnly: string[] = [system.migrate.run];
     for (const group of groups) {
-      expect(group.cases.map((c) => c.method ?? 'GET').sort(), group.title).toEqual([
-        'GET',
-        'POST',
-      ]);
+      const [scope] = group.admin_scopes_without ?? [];
+      expect(group.cases.map((c) => c.method ?? 'GET').sort(), group.title).toEqual(
+        loaderOnly.includes(scope) ? ['GET'] : ['GET', 'POST'],
+      );
     }
   });
 

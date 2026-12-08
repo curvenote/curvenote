@@ -264,6 +264,18 @@ describe('toDeposit for a Journal Article', () => {
     expect(mapped.issues.map((i) => i.code)).toContain(code);
   });
 
+  it('maps a journal without DOI, which has no prefix to check', () => {
+    const journal = { title: 'Coastal Ecology Letters', issnElectronic: '2768-4512' };
+    const mapped = toDeposit(em000009Source({ journal }), emOptions);
+    expect(mapped.issues.filter((i) => i.severity === 'blocking')).toEqual([]);
+    expect(mapped).toMatchObject({
+      ready: true,
+      body: { journal },
+      summary: { journal: { title: 'Coastal Ecology Letters' } },
+    });
+    expect(mapped.summary.journal).not.toHaveProperty('doi');
+  });
+
   it('reads a lowercased journal DOI as the same prefix', () => {
     const { issues } = toDeposit(
       em000009Source({ journal: { title: 'Elemental Microscopy', doi: '10.69761/em' } }),

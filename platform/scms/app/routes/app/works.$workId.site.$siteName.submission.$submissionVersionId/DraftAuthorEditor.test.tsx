@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider, useLoaderData } from 'react-router';
-import type { AuthorFieldMetadata } from '@curvenote/scms-core';
+import { ChecksStep, type AuthorFieldMetadata } from '@curvenote/scms-core';
 import { DraftAuthorEditor } from './DraftAuthorEditor';
 
 function metadataWith(affiliationName: string): AuthorFieldMetadata {
@@ -52,14 +52,29 @@ describe('DraftAuthorEditor', () => {
     });
     expect(postedValue(container)).toBeUndefined();
 
-    await act(async () => buttonNamed(container, 'Edit').click());
     await act(async () => buttonNamed(container, 'Move down').click());
     expect(postedValue(container)?.authors.map(({ id }) => id)).toEqual(['zhu', 'wang']);
   });
 
+  it('opens straight on the author cards, with no summary to click through', async () => {
+    const container = await renderEditor(metadataWith('Harvard Medical School'));
+    expect(() => buttonNamed(container, 'Edit')).toThrow();
+    expect(container.textContent).toContain('Wang');
+    expect(() => buttonNamed(container, 'Edit author')).not.toThrow();
+  });
+
+  it('shows Unsaved changes in the open row once the authors change, and not before', async () => {
+    const container = await renderEditor({
+      authors: [...metadataWith('Harvard Medical School').authors, zhu],
+      affiliations: metadataWith('Harvard Medical School').affiliations,
+    });
+    expect(container.textContent).not.toContain('Unsaved changes');
+    await act(async () => buttonNamed(container, 'Move down').click());
+    expect(container.textContent).toContain('Unsaved changes');
+  });
+
   it("keeps Enter inside the editor from submitting the step's form", async () => {
     const container = await renderEditor(metadataWith('Harvard Medical School'));
-    await act(async () => buttonNamed(container, 'Edit').click());
     await act(async () => buttonNamed(container, 'Edit author').click());
     const name = container.querySelector('input[placeholder="Enter full name"]');
     const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
@@ -71,15 +86,33 @@ describe('DraftAuthorEditor', () => {
 
 const zhu = { id: 'zhu', name: 'Zhu', affiliationIds: ['aff1'] };
 
+const failingRow = {
+  id: 'authors-have-affiliations',
+  label: 'Affiliations',
+  value: '',
+  issues: [{ message: 'Zhu has no affiliation' }],
+};
+
 async function renderEditor(initial: AuthorFieldMetadata) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const router = createMemoryRouter([
-    { path: '/', Component: () => <DraftAuthorEditor initial={initial} /> },
+    {
+      path: '/',
+      Component: () => (
+        <ChecksStep
+          rows={[failingRow]}
+          integrity={null}
+          editing={{ authorMetadata: initial, values: { title: 'A careful note-taking strategy' } }}
+          authorEditor={<DraftAuthorEditor initial={initial} />}
+        />
+      ),
+    },
   ]);
   const container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
   await act(async () => root?.render(<RouterProvider router={router} />));
+  await act(async () => buttonNamed(container, 'Edit authors').click());
   return container;
 }
 

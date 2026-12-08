@@ -10,7 +10,7 @@
  * `platform/scms/tests/integration/auth/role-scope-migrations.spec.ts`. The kit's generic checks
  * (header and literals agree, a down script exists) are in `roleScopeMigrations.test.ts`.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
@@ -24,6 +24,20 @@ const UP = path.join(CURVENOTE_ROOT, 'prisma/schema/migrations', FOLDER, 'migrat
 const DOWN = path.join(CURVENOTE_ROOT, 'prisma/scripts/down', `${FOLDER}.sql`);
 
 const read = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : '');
+
+const LATER_ADMIN_STEP = /^-- scms-auth:add-scopes target=system_role role=ADMIN scopes=(\S+)$/m;
+
+/** ADMIN_SYSTEM_SCOPES less the scopes a later role-scope migration adds to the ADMIN row. */
+function scopesAtThisMigration(): string[] {
+  const migrations = path.dirname(path.dirname(UP));
+  const later = readdirSync(migrations)
+    .filter((folder) => folder > FOLDER)
+    .flatMap((folder) => {
+      const match = LATER_ADMIN_STEP.exec(read(path.join(migrations, folder, 'migration.sql')));
+      return match ? match[1].split(',') : [];
+    });
+  return ADMIN_SYSTEM_SCOPES.filter((scope) => !later.includes(scope));
+}
 /** SQL without `--` comments, so the header and notes are not read as SQL. */
 const code = (sql: string) =>
   sql
@@ -47,7 +61,7 @@ describe('the ADMIN explicit scopes migration', () => {
       header[0],
     );
     expect(match, header[0]).not.toBeNull();
-    expect(sorted(match![1].split(','))).toEqual(sorted(ADMIN_SYSTEM_SCOPES));
+    expect(sorted(match![1].split(','))).toEqual(sorted(scopesAtThisMigration()));
   });
 
   test("the migration's array equals ADMIN_SYSTEM_SCOPES, sorted, extension groups included", () => {
@@ -56,7 +70,7 @@ describe('the ADMIN explicit scopes migration', () => {
       .map((m) => JSON.parse(m[1]) as string[])
       .filter((list) => list.length > 0);
     expect(literals).toHaveLength(1);
-    expect(literals[0]).toEqual([...ADMIN_SYSTEM_SCOPES]);
+    expect(literals[0]).toEqual(scopesAtThisMigration());
   });
 
   test('the migration only inserts or merges the ADMIN SystemRoleScope row and inserts Activity (no DROP, DELETE, ALTER)', () => {

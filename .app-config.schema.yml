@@ -357,6 +357,24 @@ properties:
       handshakeSigningSecret:
         type: string
         secret: true
+      signingKeys:
+        type: object
+        secret: true
+        description: >-
+          Ed25519 private keys this instance signs peer requests with. current
+          is the kid used to sign; keys are private JWKs, all published
+          (public half only) at /.well-known/jwks.json.
+        required:
+          - current
+          - keys
+        properties:
+          current:
+            type: string
+          keys:
+            type: array
+            items:
+              type: object
+              additionalProperties: true
       queueConsumerSecret:
         type: string
         secret: true
@@ -569,8 +587,8 @@ properties:
             type: boolean
             default: false
             description: >-
-              Serve GET /.well-known/jwks.json with the current and previous public keys. Off:
-              404.
+              List the current and previous public keys at GET /.well-known/jwks.json. Off:
+              left out of the page, which is 404 when there are no peer signing keys either.
       jobsApiLimits:
         type: object
         description: >-
@@ -700,6 +718,38 @@ properties:
             minimum: 1
             maximum: 500
             default: 100
+      linkMetadata:
+        type: object
+        description: >-
+          The link metadata cache: what doi.org says about DOIs we don't host (titles, authors,
+          dates), fetched when register-works sees a DOI and kept in LinkMetadata. A row is fetched
+          again when something asks for it after it expires; there is no schedule.
+        properties:
+          contactEmail:
+            type: string
+            description: >-
+              Sent to doi.org as User-Agent "Curvenote-SCMS (mailto:...)", as Crossref asks of
+              automated clients, which puts us in its polite pool. Defaults to
+              support@curvenote.com.
+          requestsPerSecond:
+            type: integer
+            minimum: 1
+            description: >-
+              Most requests to doi.org a second, across every SCMS instance (counted in
+              RateLimitCounter). Defaults to 5, half of Crossref's polite-pool limit for
+              single-record lookups. Windows are fixed seconds, so two full windows back to back
+              can allow twice this in under a second: keep it at 5 or below.
+          ttlMinutes:
+            type: object
+            description: >-
+              Minutes a row lasts before it may be fetched again, per status. null never expires.
+              Defaults: found never (null), missing 1440, failed 10.
+            properties:
+              found: { type: [integer, 'null'], minimum: 1 }
+              missing: { type: [integer, 'null'], minimum: 1 }
+              failed: { type: [integer, 'null'], minimum: 1 }
+            additionalProperties: false
+        additionalProperties: false
       machineTokenFormats:
         type: object
         description: >-

@@ -27,6 +27,7 @@ vi.mock('@curvenote/scms-core', async () => ({
 }));
 
 vi.mock('./docPreview.server', () => ({}));
+vi.mock('./extractionSource.server', () => ({}));
 
 const { handleWorkVersionEdit } = await import('./workVersionEdit.server');
 

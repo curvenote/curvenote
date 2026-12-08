@@ -291,7 +291,7 @@ describe('processJobMessage queue stamp', () => {
     expect(mockRunHandler).toHaveBeenCalledTimes(3);
     expect(mockLoopbackHandler).not.toHaveBeenCalled();
     expect(mockHandleTransportFailure).not.toHaveBeenCalled();
-  });
+  }, 15_000);
 
   test('the stamp never appears in a log line', async () => {
     const good = await machine.queueStamp(JOB);

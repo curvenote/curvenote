@@ -1,6 +1,6 @@
 {
   "name": "@curvenote/check-ui",
-  "version": "2.2.3",
+  "version": "2.2.4",
   "private": true,
   "description": "UI Components for Curvenote checks",
   "author": "Steve Purves <steve@curvenote.com>",
@@ -38,10 +38,10 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@curvenote/check-definitions": "^0.19.1",
-    "@curvenote/check-implementations": "^0.19.1",
-    "@curvenote/common": "^0.13.0",
-    "@curvenote/render-base": "^2.2.1",
+    "@curvenote/check-definitions": "^0.20.0",
+    "@curvenote/check-implementations": "^0.20.0",
+    "@curvenote/common": "^0.14.0",
+    "@curvenote/render-base": "^2.3.0",
     "@heroicons/react": "^2.1.5",
     "@radix-ui/react-collapsible": "^1.1.0",
     "@radix-ui/react-hover-card": "^1.1.2",

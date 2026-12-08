@@ -9,6 +9,7 @@ import { postedForm, renderedForm } from './test/postedForm.js';
 const editing: ChecksEditing = {
   authorMetadata: { authors: [], affiliations: [] },
   contactName: 'Wang',
+  values: { title: 'A careful note-taking strategy' },
   choices: {
     licenses: [
       { id: 'CC-BY-4.0', label: 'CC BY 4.0' },
@@ -20,7 +21,7 @@ const editing: ChecksEditing = {
 };
 
 function render(rowId: string, rowEditing = editing) {
-  return renderToStaticMarkup(<ChecksFieldInput rowId={rowId} editing={rowEditing} />);
+  return renderToStaticMarkup(<ChecksFieldInput rowId={rowId} editing={rowEditing} edited />);
 }
 
 describe('ChecksFieldInput', () => {
@@ -35,7 +36,7 @@ describe('ChecksFieldInput', () => {
 
   it('posts the no funding box once the author ticks it', async () => {
     const posted = await postedForm(
-      <ChecksFieldInput rowId="funding-exists" editing={editing} />,
+      <ChecksFieldInput rowId="funding-exists" editing={editing} edited />,
       'Unfunded.',
     );
     expect(posted.get('check:no-funding')).toBe('on');
@@ -48,7 +49,7 @@ describe('ChecksFieldInput', () => {
 
   it("posts the no competing interests box with the step's statement as its label", async () => {
     const posted = await postedForm(
-      <ChecksFieldInput rowId="competing-interests-exist" editing={editing} />,
+      <ChecksFieldInput rowId="competing-interests-exist" editing={editing} edited />,
       'Nothing to declare.',
     );
     expect(posted.get('check:no-competing-interests')).toBe('on');
@@ -56,7 +57,7 @@ describe('ChecksFieldInput', () => {
 
   it('adds another funder row', async () => {
     const { form } = await renderedForm(
-      <ChecksFieldInput rowId="funding-exists" editing={editing} />,
+      <ChecksFieldInput rowId="funding-exists" editing={editing} edited />,
       'Add another funder',
     );
     expect(form.querySelectorAll('input[name="check:funder"]')).toHaveLength(2);
@@ -65,7 +66,7 @@ describe('ChecksFieldInput', () => {
 
   it('posts the license the author picks', async () => {
     const posted = await postedForm(
-      <ChecksFieldInput rowId="license-exists" editing={editing} />,
+      <ChecksFieldInput rowId="license-exists" editing={editing} edited />,
       'CC BY 4.0',
     );
     expect(posted.get('check:license')).toBe('CC-BY-4.0');

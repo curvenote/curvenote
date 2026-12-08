@@ -87,11 +87,16 @@ refused: api.cron.secret is not set, so no scheduled job runs` — nothing SCHED
 ## Eligibility, and how it is tested
 
 - The site needs a `SiteDoiConfig` with status ACTIVE and must not be private (`start.server.ts`).
+- A site's journal (`SiteDoiContainer`) has a title-level DOI, one or two ISSNs, or both; at least one is required
+  (`backend/doi/journal.server.ts`). A journal with no DOI is deposited without `doi_data` in its `journal_metadata`
+  (`backend/deposit/journal.ts`). Saving a journal whose ISSN Crossref already has (`/journals/{issn}`, with its title
+  DOIs from `/works?filter=issn:…,type:journal`) must match one of Crossref's records for it, or the save is refused
+  with those records as `matches`, which the dialog offers instead.
 - Each Submission Kind carries `doi_content_type`: `PREPRINT`, or `JOURNAL_ARTICLE` once the site has a journal
   (`backend/doi/contentTypes.ts`; the mapping is edited through `backend/doi/kinds.server.ts` and the DOI screen). A
   kind without one is not eligible — `kindNotEligibleMessage` in `backend/deposit/mapper.ts`.
 - The submission must be published, not mid-unpublish, and have no DOI of its own. A retry keeps its DOI unless the
-  prefix or the content type changed. Collections play no part in DOI eligibility. The other blocking issues (no
+  prefix or the content type changed. Collections play no part in DOI eligibility. The other blocking issues (no web version, no
   journal, no site URL, no title, unanswered author types) come from `backend/deposit/mapper.ts` and
   `backend/deposit/assemble.server.ts`.
 - About twenty vitest specs sit next to the code in `backend/jobs/`, `backend/registration/`, `backend/doi/` and

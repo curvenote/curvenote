@@ -18,6 +18,7 @@ function reader() {
     doiRegistration: mockTable(),
     work: mockTable(),
     workVersion: mockTable(),
+    siteDoiContainer: mockTable(),
   };
 }
 
@@ -52,7 +53,18 @@ describe('generateFreeDoi', () => {
     });
   });
 
-  it.each(['doiRegistration', 'work', 'workVersion'] as const)(
+  it('checks journal DOIs ignoring case, since they are stored as entered', async () => {
+    const db = reader();
+
+    await generateFreeDoi(db as unknown as DoiReader, PREFIX);
+
+    expect(db.siteDoiContainer.findFirst).toHaveBeenCalledWith({
+      where: { doi: { equals: `${PREFIX}/aaaa2222`, mode: 'insensitive' } },
+      select: { id: true },
+    });
+  });
+
+  it.each(['doiRegistration', 'work', 'workVersion', 'siteDoiContainer'] as const)(
     'skips a DOI already used by a %s',
     async (table) => {
       const db = reader();

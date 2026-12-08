@@ -47,6 +47,7 @@ For every plugin method that accepts **`credentials: Record<string, unknown>`**,
 | `apiUrl`             | Instance config | Provider base URL                 |
 | `integrationName`    | Instance config | Sent to provider where applicable |
 | `integrationVersion` | Instance config | Sent to provider where applicable |
+| `fileUrlAllowlist`   | Relay config    | Present only when the relay has a `fileUrlAllowlist`; every `files[].url` has already matched it. A plugin that fetches the files itself must refuse to run without it |
 
 Plugins should read only the keys they need and treat the object as opaque to the relay.
 
@@ -55,7 +56,7 @@ Plugins should read only the keys they need and treat the object as opaque to th
 | Field                 | Meaning                                                                                        |
 | --------------------- | ---------------------------------------------------------------------------------------------- |
 | `ingestPublicBaseUrl` | Base for webhook URLs, e.g. `https://relay.example.com/api/v1/ingest` (no trailing slash)      |
-| `signingSecret`       | Webhook signing secret for this instance (e.g. base64 for HMAC verification in `parseWebhook`) |
+| `signingSecret`       | Webhook signing secret for this instance (e.g. base64 for HMAC verification in `parseWebhook`). The relay refuses ingest and configure for an instance without one, so a plugin never sees an empty secret |
 | `instanceId`          | Config key for this service instance (ingest URL segment)                                      |
 
 ---
@@ -137,7 +138,7 @@ Upload manuscript(s) and create a submission at the provider. **`payload`** is *
 | Field        | Type                      | Description                                                      |
 | ------------ | ------------------------- | ---------------------------------------------------------------- |
 | `clientId`   | `string`                  | Client idempotency key; echoed in notify metadata                |
-| `notifyUrl`  | `string`                  | Where the relay POSTs notify envelopes                           |
+| `notifyUrl`  | `string?`                 | Where the relay POSTs notify envelopes. Required at upload unless the manifest declares `metadata.delivery: 'polling'`; then absent when the client polls the status route |
 | `instanceId` | `string`                  | Service instance id (URL path; config key)                       |
 | `files`      | `SubmitManuscriptFile[]`  | `{ url, filename }` — relay supplies presigned or fetchable URLs |
 | `metadata`   | `Record<string, unknown>` | Plugin-specific; relay normalizes missing to `{}`                |

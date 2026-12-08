@@ -44,13 +44,6 @@ cases:
           action: query-by-key
         status: 400
 
-      - title: POST Migrate list-domains passes the admin gate and its scope
-        url: /app/system/migrate
-        method: POST
-        form:
-          action: list-domains
-        status: 200
-
       - title: POST Email Test preview passes the admin gate and its scope
         url: /app/system/email-test
         method: POST

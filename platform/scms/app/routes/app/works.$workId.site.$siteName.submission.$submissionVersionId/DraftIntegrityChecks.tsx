@@ -17,24 +17,21 @@ export function DraftIntegrityChecks({ workVersionId }: DraftIntegrityChecksProp
   }
   const runs = layout.checkServiceRunsByWorkVersionId[workVersionId] ?? [];
   const rows = workVersion ? checkSummaryRows(workVersion, runs, checkServices) : [];
+  if (rows.length === 0) {
+    return null;
+  }
   return (
     <ChecksGroup title="Integrity">
-      {rows.length === 0 ? (
-        <p className="px-4 py-3 text-sm text-muted-foreground">
-          No integrity checks ran on this version.
-        </p>
-      ) : (
-        <div className="flex flex-col gap-1.5 px-4 py-3">
-          {rows.map((row) => (
-            <ui.CheckSummaryRow
-              key={row.id}
-              row={row}
-              viewedWorkVersionId={workVersionId}
-              versionNumberByVersionId={workVersionNumberById}
-            />
-          ))}
-        </div>
-      )}
+      <div className="flex flex-col gap-1.5 px-4 py-3">
+        {rows.map((row) => (
+          <ui.CheckSummaryRow
+            key={row.id}
+            row={row}
+            viewedWorkVersionId={workVersionId}
+            versionNumberByVersionId={workVersionNumberById}
+          />
+        ))}
+      </div>
     </ChecksGroup>
   );
 }

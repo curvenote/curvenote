@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { ExternalLink } from 'lucide-react';
 import { ui } from '@curvenote/scms-core';
 import type { DepositIssue, DepositSummary } from '../../backend/deposit/types.js';
 import { AuthorTypes } from './AuthorTypes.js';
@@ -47,33 +46,18 @@ export function RegistrationReview({
   const general = warnings.filter((issue) => !aboutAnAuthor(issue));
   const showReadyAlert = general.length > 0 || awaiting.length === 0;
   return (
-    <>
+    <div className="space-y-6">
       {showReadyAlert && <ReadyAlert warnings={general} />}
       <Section title="Authors">
         <AuthorTypes authors={summary.authors} {...authorAnswers} />
       </Section>
       <Section title="Registration details">
-        <RegistrationDetails prefix={prefix} summary={summary} contentTypeNote={contentTypeNote} />
-        <div className="text-sm">
-          <p className="text-muted-foreground">DOI resolves to</p>
-          <a
-            href={resolvesTo}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex gap-1 items-start break-all text-primary hover:underline"
-          >
-            {resolvesTo}
-            <ExternalLink className="mt-0.5 w-4 h-4 shrink-0" aria-hidden />
-          </a>
-        </div>
-      </Section>
-      <Section title="Versioning policy">
-        <div className="text-sm">
-          <p className="font-medium">DOI links to latest</p>
-          <p className="mt-1 text-muted-foreground">
-            The DOI links to the latest published version of the Work.
-          </p>
-        </div>
+        <RegistrationDetails
+          prefix={prefix}
+          summary={summary}
+          resolvesTo={resolvesTo}
+          contentTypeNote={contentTypeNote}
+        />
       </Section>
       <ui.SimpleAlert
         type="info"
@@ -85,6 +69,6 @@ export function RegistrationReview({
           </>
         }
       />
-    </>
+    </div>
   );
 }

@@ -4,6 +4,8 @@ import { ActivityType, WorkRole } from '@curvenote/scms-db';
 import type { Prisma } from '@curvenote/scms-db';
 import { uuidv7 as uuid } from 'uuidv7';
 import { getPrismaClient } from '../prisma.server.js';
+import { readBytes } from '../limits/payload.server.js';
+import { payloadLimits } from '../limits/config.js';
 import { authorizeEtlSite, verifyEtlBearerUserId, type EtlAuth } from './auth.server.js';
 import { cdnKeyUnderArticle } from './register-work-cdn-key.js';
 import { deriveEtlThumbnailStorageKey } from './register-work-thumbnail.js';
@@ -619,8 +621,11 @@ export async function etlRegisterWorkFromRequest(request: Request): Promise<Resp
 
   let body: unknown;
   try {
-    body = await request.json();
-  } catch {
+    const read = await readBytes(request, payloadLimits(await getConfig()).maxBytes.jsonBody);
+    if (read === 'too_large') throw httpError(413, 'payload too large');
+    body = JSON.parse(new TextDecoder().decode(read.bytes));
+  } catch (err) {
+    if (err instanceof Response) throw err;
     throw httpError(400, 'Invalid JSON body');
   }
   if (!body || typeof body !== 'object' || Array.isArray(body)) {

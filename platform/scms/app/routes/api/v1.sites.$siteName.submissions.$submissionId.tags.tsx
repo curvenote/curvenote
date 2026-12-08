@@ -18,7 +18,7 @@ export async function loader() {
 
 export async function action(args: Route.ActionArgs) {
   const ctx = await withAPISubmissionContext(args, [site.submissions.update]);
-  const body = await ensureJsonBodyFromMethod(args.request, ['PUT']);
+  const body = await ensureJsonBodyFromMethod(args.request, ['PUT'], { config: ctx.$config });
   const { tags: labels } = validate(PutSubmissionTagsBodySchema, body);
 
   const { tags, changes } = await sites.tags.setSubmissionTags({

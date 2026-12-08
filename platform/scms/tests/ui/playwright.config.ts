@@ -37,7 +37,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    // The dev config on the UI database, as scripts/cli-smoke.sh runs the SCMS.
+    // The dev config on the UI database.
     command: 'bun run dev',
     cwd: '../..',
     url: `${baseURL}/v1/config`,

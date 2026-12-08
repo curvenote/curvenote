@@ -199,6 +199,51 @@ describe('cloneDraftWorkVersionFromSource', () => {
     );
   });
 
+  it('stores the version under the storage key the caller passes', async () => {
+    const { tx, workUpdate } = createTransactionClient();
+    mockGetPrismaClient.mockResolvedValue({
+      $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
+    });
+
+    await cloneDraftWorkVersionFromSource(ctx, {
+      workId: 'work-1',
+      sourceWorkVersionId: 'wv-source',
+      cdnKey: '0190c3a4-0000-7000-8000-00000000000a',
+    });
+
+    expect(workUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          versions: {
+            create: [
+              expect.objectContaining({
+                id: 'uuid-1',
+                cdn_key: '0190c3a4-0000-7000-8000-00000000000a',
+              }),
+            ],
+          },
+        }),
+      }),
+    );
+  });
+
+  it('writes on the transaction the caller passes, without opening its own', async () => {
+    const { tx, workUpdate, activityCreate } = createTransactionClient();
+    const $transaction = vi.fn();
+    mockGetPrismaClient.mockResolvedValue({ $transaction });
+
+    const result = await cloneDraftWorkVersionFromSource(ctx, {
+      workId: 'work-1',
+      sourceWorkVersionId: 'wv-source',
+      tx: tx as never,
+    });
+
+    expect(result).toEqual({ workId: 'work-1', workVersionId: 'uuid-1' });
+    expect($transaction).not.toHaveBeenCalled();
+    expect(workUpdate).toHaveBeenCalledTimes(1);
+    expect(activityCreate).toHaveBeenCalledTimes(1);
+  });
+
   it('uses a custom activity type when provided', async () => {
     const { tx, activityCreate } = createTransactionClient();
     mockGetPrismaClient.mockResolvedValue({

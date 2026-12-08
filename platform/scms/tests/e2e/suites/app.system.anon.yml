@@ -45,14 +45,6 @@ cases:
         status: 302
         location: /login
 
-      - title: POST Migrate work-owner is refused
-        url: /app/system/migrate
-        method: POST
-        form:
-          action: work-owner
-        status: 302
-        location: /login
-
       - title: POST Email Test send-templated is refused
         url: /app/system/email-test
         method: POST

@@ -3,8 +3,8 @@ import { getConfig, jwksResponse } from '@curvenote/scms-server';
 
 /**
  * GET /.well-known/jwks.json: the public keys that verify job and cron tokens, for
- * verifiers outside the SCMS. Public by design (public keys only, never the private key or the
- * queue stamp secret); 404 unless `api.machineTokens.publishJwks` is set. The rules are
+ * verifiers outside the SCMS, and the keys peers verify this SCMS with. Public by design (public
+ * keys only, never a private key or the queue stamp secret). The rules are
  * `jwksResponse`'s.
  */
 export async function loader(args: Route.LoaderArgs) {

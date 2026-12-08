@@ -286,10 +286,10 @@ export function SideNav({
               type="button"
               onClick={toggle}
               aria-label={`Open the ${title} menu`}
-              className="cursor-pointer group flex size-9 items-center justify-center hover:bg-muted"
+              className="cursor-pointer group/open flex size-9 items-center justify-center hover:bg-muted"
             >
-              <TitleIcon className="size-5 text-muted-foreground group-hover:hidden" />
-              <PanelLeftOpen className="hidden size-5 group-hover:block" />
+              <TitleIcon className="size-5 text-muted-foreground group-hover/nav:hidden group-focus-visible/open:hidden" />
+              <PanelLeftOpen className="hidden size-5 group-hover/nav:block group-focus-visible/open:block" />
             </button>
           </Tip>
         ) : (

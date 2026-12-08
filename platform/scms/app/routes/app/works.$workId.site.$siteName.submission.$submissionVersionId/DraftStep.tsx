@@ -10,13 +10,14 @@ import {
   StatementsStep,
   type DraftFormStep,
 } from '@curvenote/scms-core';
-import { ManuscriptUploadSection } from '../works.$workId.upload.$workVersionId/ManuscriptUploadSection';
+import { Link } from 'react-router';
 import type { DraftLoaderData } from './draft.server';
 import { DetailsStep } from './DetailsStep';
 import { DraftAuthorEditor } from './DraftAuthorEditor';
 import { DraftIntegrityChecks } from './DraftIntegrityChecks';
+import { filesDropTarget } from './filesDropTarget';
 import { PreviewStep } from './PreviewStep';
-import { UploadAnotherFile } from './UploadAnotherFile';
+import { useSavedKey } from './useSavedKey';
 
 type DraftStepProps = {
   step: DraftFormStep;
@@ -33,6 +34,20 @@ function newWorkUpload(data: DraftLoaderData) {
   return { details: data.uploadDetails, uploadConfig: data.uploadConfig };
 }
 
+function workPageNote(note: string | undefined, workId: string) {
+  if (!note) {
+    return undefined;
+  }
+  return (
+    <>
+      {note}{' '}
+      <Link to={`/app/works/${workId}`} className="underline">
+        Open the work page
+      </Link>
+    </>
+  );
+}
+
 function previewTitle(step: DraftFormStep, data: DraftLoaderData): string {
   if (step.type !== 'files') {
     return step.title;
@@ -42,6 +57,7 @@ function previewTitle(step: DraftFormStep, data: DraftLoaderData): string {
 }
 
 export function DraftStep({ step, data, readOnly, stepHref, onStopChange }: DraftStepProps) {
+  const savedKey = useSavedKey();
   switch (step.type) {
     case 'kind-and-collection':
       return (
@@ -53,15 +69,16 @@ export function DraftStep({ step, data, readOnly, stepHref, onStopChange }: Draf
         />
       );
     case 'files': {
-      const uploadDetails = readOnly ? undefined : data.uploadDetails;
+      const upload = readOnly ? undefined : filesDropTarget(data.uploadDetails, data.uploadConfig);
       return (
         <FilesStep
-          key={data.workFiles.map(({ path }) => path).join()}
           step={step}
           rows={filesRows(step, data.workFiles, data.filesAnswers)}
+          addedPaths={data.addedPaths}
           certified={data.filesAnswers?.certified ?? false}
           readOnly={readOnly}
-          uploadRow={uploadDetails && <UploadAnotherFile details={uploadDetails} />}
+          upload={upload}
+          uploadNote={readOnly ? undefined : workPageNote(data.uploadNote, data.workId)}
         />
       );
     }
@@ -87,6 +104,7 @@ export function DraftStep({ step, data, readOnly, stepHref, onStopChange }: Draf
       }
       return (
         <ChecksStep
+          key={savedKey}
           rows={data.checksRows}
           integrity={integrity}
           editing={data.checksEditing}
@@ -107,8 +125,6 @@ export function DraftStep({ step, data, readOnly, stepHref, onStopChange }: Draf
       });
       return <PreviewStep workVersionId={data.workVersionId} sections={sections} />;
     }
-    case 'upload':
-      return <ManuscriptUploadSection {...newWorkUpload(data)} />;
     case 'details':
       return <DetailsStep details={newWorkUpload(data).details} />;
     default: {

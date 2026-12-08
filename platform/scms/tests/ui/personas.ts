@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import {
   LOCAL_USERS,
   localUserPassword,
@@ -98,6 +98,20 @@ export const uniqueName = (prefix: string) =>
  */
 export const navLink = (page: Page, href: string) =>
   page.locator(`nav a[href="${href}"]`).filter({ visible: true });
+
+/**
+ * Follow an in-app link to `url`. A click that lands while the page is still hydrating does
+ * nothing: React hydrates the link for the click and its handler takes the click from the
+ * browser, but React Router drops a navigation asked for before the router has mounted. On a cold
+ * dev server, hydration can outlast the checks a test makes on the server-drawn page, so click
+ * again until the address changes.
+ */
+export async function followLink(page: Page, link: Locator, url: RegExp) {
+  await expect(async () => {
+    if (!url.test(page.url())) await link.click({ timeout: 5_000 });
+    await expect(page).toHaveURL(url, { timeout: 5_000 });
+  }).toPass({ timeout: 40_000 });
+}
 
 /**
  * Remove a user's role from a work's or a site's users list. The role badge itself is the control

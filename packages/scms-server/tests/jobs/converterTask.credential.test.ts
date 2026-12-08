@@ -388,3 +388,43 @@ describe('converterTaskHandler dispatch', () => {
     expect(jobUpdate).not.toHaveBeenCalled();
   });
 });
+
+describe('converterTaskHandler MyST package payload', () => {
+  const docx = {
+    name: 'paper.docx',
+    path: `${CDN_KEY}/files/paper.docx`,
+    type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  };
+  const manuscript = { name: 'manuscript.md', path: `${CDN_KEY}/sources/myst/manuscript.md` };
+  const mystYml = { name: 'myst.yml', path: `${CDN_KEY}/sources/myst/myst.yml` };
+
+  function runConversion(conversionType: string) {
+    setDb(
+      owner,
+      workVersionRow({ metadata: { files: { docx, manuscript, mystYml } } }),
+    );
+    return converterTaskHandler(ctxFor(owner), {
+      id: JOB_ID,
+      job_type: 'CONVERTER_TASK',
+      payload: { work_version_id: WV, target: 'pdf', conversion_type: conversionType },
+    } as any);
+  }
+
+  test('myst-curvenote-pdf sends only the MyST package files, with no Word filename', async () => {
+    await runConversion('myst-curvenote-pdf');
+    const [, converterPayload] = startConverterService.mock.calls[0];
+    expect(converterPayload.conversionType).toBe('myst-curvenote-pdf');
+    expect(Object.keys(converterPayload.workVersion.metadata.files).sort()).toEqual([
+      'manuscript',
+      'mystYml',
+    ]);
+    expect(converterPayload.filename).toBeUndefined();
+  });
+
+  test('docx-lowriter-pdf still sends every file and names the PDF after the Word file', async () => {
+    await runConversion('docx-lowriter-pdf');
+    const [, converterPayload] = startConverterService.mock.calls[0];
+    expect(Object.keys(converterPayload.workVersion.metadata.files)).toHaveLength(3);
+    expect(converterPayload.filename).toBe('paper.pdf');
+  });
+});

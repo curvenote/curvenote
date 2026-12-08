@@ -57,8 +57,9 @@ describe('Vercel file tracing of the pdfjs loader', () => {
     const { fileList } = await nodeFileTrace([sourcePath], {
       base: fileURLToPath(new URL('../../../../..', import.meta.url)),
       readFile: async (path) => {
-        const source = await readFile(path, 'utf8');
-        if (path !== sourcePath) return source;
+        // Null for a missing file, as nft's own reader gives: it looks in every node_modules
+        const source = await readFile(path, 'utf8').catch(() => null);
+        if (source === null || path !== sourcePath) return source;
         return ts.transpileModule(source, {
           compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
         }).outputText;

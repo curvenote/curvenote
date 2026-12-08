@@ -7,6 +7,7 @@ import {
   withScopedSubmissionContext,
   sites,
   works,
+  assertAcceptsApiSubmissions,
 } from '@curvenote/scms-server';
 import { extensions } from '../../extensions/server';
 
@@ -54,7 +55,8 @@ export async function action(args: Route.ActionArgs) {
   if (args.request.method !== 'POST') {
     throw httpError(405, 'Method Not Allowed');
   }
-  const body = await ensureJsonBodyFromMethod(args.request, ['POST']);
+  assertAcceptsApiSubmissions(ctx, extensions);
+  const body = await ensureJsonBodyFromMethod(args.request, ['POST'], { config: ctx.$config });
   const { work_version_id, job_id, metadata, tags } = validate(
     CreateSubmissionVersionPostBodySchema,
     body,

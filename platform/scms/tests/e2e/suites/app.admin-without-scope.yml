@@ -174,14 +174,6 @@ cases:
         enforced:
           status: 302
           location: /app
-      - title: POST Migrate list-domains (read-only), without system:migrate:run
-        url: /app/system/migrate
-        method: POST
-        form:
-          action: list-domains
-        status: 200
-        enforced:
-          status: 403
 
   - title: Without system:email:test
     admin_scopes_without: [system:email:test]
@@ -395,6 +387,40 @@ cases:
         form:
           intent: delete
         status: 404
+        enforced:
+          status: 403
+
+  - title: Without system:peers:read
+    admin_scopes_without: [system:peers:read]
+    cases:
+      - title: GET Peers without system:peers:read
+        url: /app/system/peers
+        status: 200
+        enforced:
+          status: 302
+          location: /app
+      - title: POST Peers an intent that asks no scope, without system:peers:read
+        url: /app/system/peers
+        method: POST
+        form:
+          intent: not-an-intent
+        status: 400
+        enforced:
+          status: 302
+          location: /app
+
+  - title: Without system:peers:manage
+    admin_scopes_without: [system:peers:manage]
+    cases:
+      - title: GET Peers without system:peers:manage
+        url: /app/system/peers
+        status: 200
+      - title: POST Peers remove with no id, without system:peers:manage
+        url: /app/system/peers
+        method: POST
+        form:
+          intent: remove
+        status: 400
         enforced:
           status: 403
 

@@ -1,6 +1,7 @@
 import { Prisma } from '@curvenote/scms-db';
-import { isFormDraft } from '@curvenote/scms-core/server';
+import { isFormDraft, readFormDraft, type FormTemplateStamp } from '@curvenote/scms-core/server';
 import { getPrismaClient } from '../../../../prisma.server.js';
+import { newWorkLaneWhere, workVersionLaneSelect } from './lane.server.js';
 
 type DraftOnWorkVersion = { submissionVersionId: string };
 
@@ -20,7 +21,19 @@ export async function dbGetDraftOnWorkVersion(
   return { submissionVersionId: version.id };
 }
 
-type UserDraftOnSite = { submissionVersionId: string; workId: string; metadata: Prisma.JsonValue };
+type UserDraftOnSite = {
+  submissionVersionId: string;
+  workId: string;
+  workVersionId: string;
+  workVersionDraft: boolean;
+  workConfirmedVersions: number;
+  workTitle: string | null;
+  dateCreated: string;
+  dateModified: string;
+  metadata: Prisma.JsonValue;
+  draftMetadata: Prisma.JsonValue;
+  stamp: FormTemplateStamp;
+};
 
 export async function dbGetUserDraftsOnSite(
   tx: Prisma.TransactionClient,
@@ -32,16 +45,43 @@ export async function dbGetUserDraftsOnSite(
       status: 'DRAFT',
       submitted_by_id: userId,
       submission: { site_id: siteId },
-      work_version: { draft: true },
+      work_version: { OR: [newWorkLaneWhere, { draft: false }] },
+      metadata: { path: ['form', 'template'], not: Prisma.AnyNull },
     },
-    orderBy: { date_created: 'desc' },
-    select: { id: true, work_version: { select: { work_id: true, metadata: true } } },
+    orderBy: { date_modified: 'desc' },
+    select: {
+      id: true,
+      status: true,
+      metadata: true,
+      date_created: true,
+      date_modified: true,
+      work_version_id: true,
+      work_version: {
+        select: { work_id: true, title: true, metadata: true, ...workVersionLaneSelect },
+      },
+    },
   });
-  return versions.map(({ id, work_version }) => ({
-    submissionVersionId: id,
-    workId: work_version.work_id,
-    metadata: work_version.metadata,
-  }));
+  return versions.flatMap((version) => {
+    const stamp = readFormDraft(version);
+    if (!stamp) {
+      return [];
+    }
+    return [
+      {
+        submissionVersionId: version.id,
+        workId: version.work_version.work_id,
+        workVersionId: version.work_version_id,
+        workVersionDraft: version.work_version.draft,
+        workConfirmedVersions: version.work_version.work._count.versions,
+        workTitle: version.work_version.title,
+        dateCreated: version.date_created,
+        dateModified: version.date_modified,
+        metadata: version.work_version.metadata,
+        draftMetadata: version.metadata,
+        stamp,
+      },
+    ];
+  });
 }
 
 type UserFormDraftOnWork = {

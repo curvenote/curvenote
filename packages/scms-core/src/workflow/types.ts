@@ -13,6 +13,7 @@ export type WorkflowState = {
 
 export type TransitionLabels = {
   button?: string;
+  title?: string;
   confirmation?: string;
   success?: string;
   action?: string;
@@ -49,6 +50,11 @@ export type TransitionActions = {
   updatesSlug?: boolean;
 };
 
+export type WorkflowStop = {
+  label: string;
+  states: Record<string, string>;
+};
+
 export type Workflow = {
   version: number;
   name: string;
@@ -57,6 +63,7 @@ export type Workflow = {
   states: Record<string, WorkflowState>;
   transitions: WorkflowTransition[];
   initialState: string;
+  stops?: WorkflowStop[];
 };
 
 export interface WorkflowRegistration {

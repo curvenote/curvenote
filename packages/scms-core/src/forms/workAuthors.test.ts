@@ -15,6 +15,12 @@ describe('readWorkAuthors', () => {
     expect(readWorkAuthors([{ name: 'Zhu', email: null }], [])).toEqual([{ name: 'Zhu' }]);
   });
 
+  it('keeps the ORCID of each author', () => {
+    expect(readWorkAuthors([{ name: 'Wang', orcid: '0000-0002-1825-0097' }], [])).toEqual([
+      { name: 'Wang', orcid: '0000-0002-1825-0097' },
+    ]);
+  });
+
   it('falls back to the author names when no details are stored', () => {
     expect(readWorkAuthors([], ['Wang', ' ', 'Zhu'])).toEqual([{ name: 'Wang' }, { name: 'Zhu' }]);
   });

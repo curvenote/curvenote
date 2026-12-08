@@ -375,7 +375,7 @@ describe('who may read and update a job through /v1/jobs/:jobId', () => {
     } as any;
   }
 
-  /** The request `patchUpdateCliCheckJob` (curvenote-cli/src/submissions/utils.ts) sends. */
+  /** The request `patchUpdateCliCheckJob` (in the curvenote CLI) sends. */
   function patchArgs(jobId: string, body: Row, headers: Record<string, string> = {}) {
     return {
       params: { jobId },

@@ -1,6 +1,7 @@
 export * from './registry.js';
 export * from './types.js';
 export * from './utils.js';
+export * from './askedText.js';
 export * from './validation.js';
 export * from './versionStatus.js';
 export * from './workflows.js';

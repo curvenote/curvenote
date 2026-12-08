@@ -1,5 +1,5 @@
 import type { Prisma } from '@curvenote/scms-db';
-import { userCanSubmitToSite, type userHasScope } from '@curvenote/scms-server';
+import { sites, userCanSubmitToSite, type userHasScope } from '@curvenote/scms-server';
 import {
   defaultCategorizeChoice,
   isFormDraft,
@@ -34,6 +34,7 @@ export type ExistingSubmissionVersionForSubmit = {
   work_version_id: string;
   status: string;
   metadata?: unknown;
+  work_version?: { draft: boolean; work: { _count: { versions: number } } };
 };
 
 export type SubmitToSiteActionResult = {
@@ -128,7 +129,13 @@ export function dbFindSubmissionForSubmit(
       versions: {
         where: { OR: [{ work_version_id: workVersionId }, { status: 'DRAFT' }] },
         orderBy: { date_created: 'desc' },
-        select: { id: true, work_version_id: true, status: true, metadata: true },
+        select: {
+          id: true,
+          work_version_id: true,
+          status: true,
+          metadata: true,
+          work_version: { select: sites.submissions.drafts.workVersionLaneSelect },
+        },
       },
     },
   });
@@ -138,6 +145,13 @@ function findFormDraft(
   versions: ExistingSubmissionVersionForSubmit[],
 ): ExistingSubmissionVersionForSubmit | undefined {
   return versions.find(isFormDraft);
+}
+
+function isAddingFiles(draft: ExistingSubmissionVersionForSubmit): boolean {
+  if (!draft.work_version) {
+    return false;
+  }
+  return sites.submissions.drafts.workVersionLane(draft.work_version) === 'new-version';
 }
 
 export type DraftPermission = Pick<SubmitWorkVersionToSiteContext, 'canFinishDraft' | 'form'>;
@@ -181,6 +195,9 @@ async function submitToExistingSubmission(
   if (formDraft) {
     if (!permission.canFinishDraft) {
       throw new SubmitToSiteForbiddenError(siteName);
+    }
+    if (isAddingFiles(formDraft)) {
+      return submittedTo(siteName, formDraft.id);
     }
     const reopened = await deps.reopenDraft(formDraft);
     return submittedTo(siteName, reopened.id);

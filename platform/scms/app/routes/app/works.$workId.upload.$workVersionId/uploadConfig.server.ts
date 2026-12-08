@@ -1,9 +1,13 @@
 import type { FileUploadConfig } from '@curvenote/scms-core';
-import { MANUSCRIPT_UPLOAD_ACCEPT, MANUSCRIPT_UPLOAD_MIME_TYPES } from '@curvenote/scms-core';
+import {
+  MANUSCRIPT_SLOT,
+  MANUSCRIPT_UPLOAD_ACCEPT,
+  MANUSCRIPT_UPLOAD_MIME_TYPES,
+} from '@curvenote/scms-core';
 
 export const WORK_UPLOAD_CONFIGURATION: Record<string, FileUploadConfig> = {
   manuscript: {
-    slot: 'manuscript',
+    slot: MANUSCRIPT_SLOT,
     label: 'Manuscript',
     icon: 'file',
     description: 'Upload a manuscript file (.docx or .pdf), up to 100 MB',

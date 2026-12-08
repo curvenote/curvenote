@@ -151,6 +151,8 @@ export async function registerRoutes(appConfig: AppConfig): Promise<RouteRegistr
             'crossref/callback',
             resolveRoutePath(import.meta.url, 'routes/crossref.callback/route.ts'),
           ),
+          // Sites router: the splat also matches `/sites/:slug` and `/sites/:slug/`
+          route('sites/:slug/*', resolveRoutePath(import.meta.url, 'routes/sites.$slug/route.ts')),
         ] satisfies RouteConfigEntry[],
     },
   ];

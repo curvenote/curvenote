@@ -37,6 +37,20 @@ describe('journalDepositXml', () => {
     );
   });
 
+  it('writes no journal doi_data for a journal Crossref knows by its ISSN alone', () => {
+    const xml = toXml(
+      journalDepositXml(
+        { title: 'Coastal Ecology Letters', issnElectronic: '2768-4512' },
+        'https://coastal-ecology.example.org',
+        article,
+      ),
+    );
+    expect(xml).toContain(
+      '<journal_metadata><full_title>Coastal Ecology Letters</full_title>' +
+        '<issn media_type="electronic">2768-4512</issn></journal_metadata>',
+    );
+  });
+
   it('leaves out what the journal does not have', () => {
     const xml = toXml(
       journalDepositXml(

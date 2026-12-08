@@ -13,6 +13,7 @@ import {
   scopes,
   useMenuCrumb,
 } from '@curvenote/scms-core';
+import type { ReactNode } from 'react';
 import { redirect, useRouteLoaderData } from 'react-router';
 import {
   getSubmissionActivities,
@@ -27,8 +28,15 @@ import { WORK_ROUTE_CONTENT_CLASS } from '../works.$workId/workRouteLayout';
 import { useClientCheckServices } from '../works.$workId/useClientCheckServices';
 import { useWorkVersion } from '../works.$workId/useWorkVersion';
 import { getStatusChanges, getStatusTrackerStops } from './statusTrackerStops';
-import { getSubmissionStatusMessage } from './statusMessage';
+import {
+  getLaterSubmissionVersion,
+  getSubmissionStatusMessage,
+  getSubmissionStatusWarning,
+} from './statusMessage';
 import { StatusTracker } from './StatusTracker';
+import { StatusWarning, type StatusWarningProps } from './StatusWarning';
+import { getLatestStatusChange } from './submissionTimelineSections';
+import { NewVersionButton } from './NewVersionButton';
 import { SubmissionVersionMenu } from './SubmissionVersionMenu';
 import { SubmittedWorkCard } from './SubmittedWorkCard';
 import { SubmissionCategory } from './SubmissionCategory';
@@ -238,6 +246,44 @@ function SubmissionDetail({ loaderData }: SubmissionDetailProps) {
   const siteTitle = submission.site.title ?? siteName;
   const workBasePath = `/app/works/${workId}`;
   const statusChanges = getStatusChanges(activities, viewingVersion.id);
+  const statusWarning = getSubmissionStatusWarning({
+    workflow,
+    status: viewingVersion.status,
+    siteTitle,
+  });
+  const statusChange = getLatestStatusChange(activities, {
+    submissionVersionId: viewingVersion.id,
+    status: viewingVersion.status,
+  });
+  const laterVersion = getLaterSubmissionVersion(submissionVersions, viewingVersion.id);
+  let newVersionAction: ReactNode = null;
+  if (statusWarning?.nextStepTitle && layout.canUpload) {
+    newVersionAction = (
+      <NewVersionButton
+        workBasePath={workBasePath}
+        canResumeDraft={layout.canResumeDraft}
+        resumeDraftVersionId={layout.resumeDraftVersionId}
+        resumeDraftUploadPath={layout.resumeDraftUploadPath}
+      />
+    );
+  }
+  let nextStep: StatusWarningProps['nextStep'] | null = null;
+  if (statusWarning) {
+    nextStep = {
+      kind: 'act',
+      title: statusWarning.nextStepTitle ?? 'What to do next',
+      message: statusWarning.message,
+      action: newVersionAction,
+    };
+  }
+  if (statusWarning && laterVersion) {
+    nextStep = {
+      kind: 'sent',
+      versionNumber: submissionVersionNumberById[laterVersion.id],
+      sentAt: laterVersion.date_created,
+      href: `${workBasePath}/site/${siteName}/submission/${laterVersion.id}`,
+    };
+  }
 
   const truncatedTitle = workTitle
     ? workTitle.length > 32
@@ -275,20 +321,34 @@ function SubmissionDetail({ loaderData }: SubmissionDetailProps) {
             date: workVersion?.date_created ?? viewingVersion.date_created,
           })}
           tracker={
-            <StatusTracker
-              stops={getStatusTrackerStops({
-                workflow,
-                status: viewingVersion.status,
-                submittedAt: viewingVersion.date_created,
-                statusChanges,
-              })}
-            />
+            <>
+              <StatusTracker
+                stops={getStatusTrackerStops({
+                  workflow,
+                  status: viewingVersion.status,
+                  submittedAt: viewingVersion.date_created,
+                  statusChanges,
+                })}
+              />
+              {statusWarning && nextStep && (
+                <StatusWarning
+                  title={statusWarning.title}
+                  label={statusWarning.label}
+                  requestedAt={statusChange?.date ?? null}
+                  note={statusChange?.note ?? null}
+                  nextStep={nextStep}
+                />
+              )}
+            </>
           }
-          footer={getSubmissionStatusMessage({
-            workflow,
-            status: viewingVersion.status,
-            siteTitle,
-          })}
+          footer={
+            !statusWarning &&
+            getSubmissionStatusMessage({
+              workflow,
+              status: viewingVersion.status,
+              siteTitle,
+            })
+          }
         >
           {workVersion && (
             <SubmittedWorkCard

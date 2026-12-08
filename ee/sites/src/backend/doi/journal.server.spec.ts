@@ -6,7 +6,7 @@ vi.mock('@curvenote/scms-db', () => ({
 }));
 
 import { DOI_ERRORS } from './errors.js';
-import { fakeFetch, makeDeps, row, wroteNothing } from './testing.js';
+import { fakeFetch, journalRow, makeDeps, row, wroteNothing } from './testing.js';
 import { removeJournal, updateJournal } from './journal.server.js';
 import { searchSiteJournals } from './journal.search.server.js';
 import type { UpdateJournalInput } from './journal.server.js';
@@ -345,11 +345,7 @@ describe('updateJournal', () => {
     });
   });
 
-  test('saves what a DOI search found, end to end', async () => {
-    const body = issnBody([
-      { type: 'electronic', value: '20493630' },
-      { type: 'print', value: '0317-8471' },
-    ]);
+  async function saveWhatDoiSearchFound(body: string) {
     const { deps, prisma } = setup({ status: 200, body }, { status: 200, body });
     const searched = await searchSiteJournals(deps, { siteId: 'site-a', query: '10.69761/EM' });
     const match = searched.ok ? searched.matches?.[0] : undefined;
@@ -365,12 +361,69 @@ describe('updateJournal', () => {
         issnPrint: match.issnPrint ?? '',
       }),
     );
+    return { result, created: prisma.siteDoiContainer.upsert.mock.calls[0]?.[0].create };
+  }
+
+  test('saves what a DOI search found, end to end', async () => {
+    const body = issnBody([
+      { type: 'electronic', value: '20493630' },
+      { type: 'print', value: '0317-8471' },
+    ]);
+    const { result, created } = await saveWhatDoiSearchFound(body);
     expect(result).toMatchObject({ ok: true, info: 'Journal saved.' });
-    expect(prisma.siteDoiContainer.upsert.mock.calls[0][0].create).toMatchObject({
+    expect(created).toMatchObject({
       issn_electronic: '2049-3630',
       issn_print: '0317-8471',
       crossref_known: true,
     });
+  });
+
+  test('saves what a DOI search found when Crossref also lists an untyped ISSN', async () => {
+    const body = JSON.stringify({
+      status: 'ok',
+      message: {
+        type: 'journal',
+        title: ['Elemental Microscopy'],
+        ISSN: ['2049-3630', '0317-8471', '1234-5679'],
+        'issn-type': [
+          { type: 'electronic', value: '2049-3630' },
+          { type: 'print', value: '0317-8471' },
+        ],
+      },
+    });
+    const { result, created } = await saveWhatDoiSearchFound(body);
+    expect(result).toMatchObject({ ok: true });
+    expect(created).toMatchObject({ issn_electronic: '2049-3630', issn_print: '0317-8471' });
+  });
+
+  test('refuses an untyped ISSN Crossref lists beside its typed ones, as its card leaves it out', async () => {
+    const body = JSON.stringify({
+      status: 'ok',
+      message: {
+        type: 'journal',
+        title: ['Elemental Microscopy'],
+        ISSN: ['2049-3630', '0317-8471'],
+        'issn-type': [{ type: 'electronic', value: '2049-3630' }],
+      },
+    });
+    const { deps } = setup({ status: 200, body });
+    expect(
+      await updateJournal(deps, input({ issnElectronic: '2049-3630', issnPrint: '0317-8471' })),
+    ).toMatchObject({
+      ok: false,
+      field: 'issnPrint',
+      error: 'Crossref has this journal with ISSN 2049-3630.',
+    });
+  });
+
+  test('saves what a DOI search found when Crossref lists one ISSN as electronic and print', async () => {
+    const body = issnBody([
+      { type: 'electronic', value: '2049-3630' },
+      { type: 'print', value: '2049-3630' },
+    ]);
+    const { result, created } = await saveWhatDoiSearchFound(body);
+    expect(result).toMatchObject({ ok: true });
+    expect(created).toMatchObject({ issn_electronic: '2049-3630', issn_print: null });
   });
 
   test('writes nothing when nothing changed, even on a locked journal', async () => {
@@ -389,10 +442,10 @@ describe('updateJournal', () => {
   const swapped = input({ issnElectronic: '0317-8471', issnPrint: '2049-3630' });
 
   test('checks swapped electronic and print ISSNs with Crossref, then saves them', async () => {
-    const { deps, prisma, fetchMock } = setup(notFound);
+    const { deps, prisma, fetchMock } = setup(notFound, notFound, notFound);
     prisma.siteDoiContainer.findUnique.mockResolvedValue(savedIssns);
     expect(await updateJournal(deps, swapped)).toMatchObject({ ok: true });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(prisma.siteDoiContainer.upsert.mock.calls[0][0].update).toMatchObject({
       issn_electronic: '0317-8471',
       issn_print: '2049-3630',
@@ -461,6 +514,252 @@ function recheckRunsAfter(
   const recheck = prisma.doiRegistration.findMany.mock.invocationCallOrder.at(-1)!;
   return recheck > write.mock.invocationCallOrder[0];
 }
+
+describe('updateJournal by ISSN', () => {
+  const coastal = {
+    title: 'Coastal Ecology Letters',
+    abbrevTitle: '',
+    doi: '',
+    issnElectronic: '2768-4512',
+    issnPrint: '',
+  };
+  const issnJournal = JSON.stringify({
+    message: {
+      title: 'Coastal Ecology Letters',
+      ISSN: ['2768-4512'],
+      'issn-type': [{ type: 'electronic', value: '2768-4512' }],
+    },
+  });
+  const titleDois = (...dois: string[]) =>
+    JSON.stringify({ message: { items: dois.map((DOI) => ({ DOI })) } });
+
+  function setupCoastal(...replies: Parameters<typeof fakeFetch>) {
+    const ctx = setup(...replies);
+    ctx.prisma.siteDoiConfig.findUnique.mockResolvedValue(
+      row({ prefix: '10.55120', status: 'ACTIVE', role: 'cel' }),
+    );
+    return ctx;
+  }
+
+  test('saves the journal Crossref knows by its ISSN alone, with no DOI', async () => {
+    const { deps, prisma } = setupCoastal(
+      { status: 200, body: issnJournal },
+      { status: 200, body: titleDois() },
+    );
+    expect(await updateJournal(deps, input(coastal))).toMatchObject({
+      ok: true,
+      info: 'Journal saved.',
+    });
+    expect(prisma.siteDoiContainer.upsert.mock.calls[0][0].create).toMatchObject({
+      doi: null,
+      issn_electronic: '2768-4512',
+      crossref_known: true,
+    });
+  });
+
+  test('matches Crossref’s ISSNs written without a hyphen', async () => {
+    const unhyphenated = JSON.stringify({
+      message: {
+        title: 'Coastal Ecology Letters',
+        ISSN: ['27684512'],
+        'issn-type': [{ type: 'electronic', value: '27684512' }],
+      },
+    });
+    const { deps, prisma } = setupCoastal(
+      { status: 200, body: unhyphenated },
+      { status: 200, body: titleDois() },
+    );
+    expect(await updateJournal(deps, input(coastal))).toMatchObject({ ok: true });
+    expect(prisma.siteDoiContainer.upsert.mock.calls[0][0].create).toMatchObject({
+      crossref_known: true,
+    });
+  });
+
+  test('matches a journal whose ISSN Crossref lists without saying its type', async () => {
+    const untyped = JSON.stringify({
+      message: { title: 'Coastal Ecology Letters', ISSN: ['2768-4512'] },
+    });
+    const { deps } = setupCoastal(
+      { status: 200, body: untyped },
+      { status: 200, body: titleDois() },
+    );
+    expect(await updateJournal(deps, input(coastal))).toMatchObject({ ok: true });
+  });
+
+  test('matches the ISSNs Crossref’s card offers when Crossref also lists an untyped one', async () => {
+    const extraIssn = JSON.stringify({
+      message: {
+        title: 'Coastal Ecology Letters',
+        ISSN: ['2768-4512', '1234-5679'],
+        'issn-type': [{ type: 'electronic', value: '2768-4512' }],
+      },
+    });
+    const { deps, prisma } = setupCoastal(
+      { status: 200, body: extraIssn },
+      { status: 200, body: titleDois() },
+    );
+    expect(await updateJournal(deps, input(coastal))).toMatchObject({ ok: true });
+    expect(prisma.siteDoiContainer.upsert.mock.calls[0][0].create).toMatchObject({
+      crossref_known: true,
+    });
+  });
+
+  test('saves Crossref’s card when Crossref lists one ISSN as both electronic and print', async () => {
+    const sameIssnTwice = JSON.stringify({
+      message: {
+        title: 'Coastal Ecology Letters',
+        ISSN: ['2768-4512'],
+        'issn-type': [
+          { type: 'electronic', value: '2768-4512' },
+          { type: 'print', value: '2768-4512' },
+        ],
+      },
+    });
+    const { deps, prisma } = setupCoastal(
+      { status: 200, body: sameIssnTwice },
+      { status: 200, body: titleDois() },
+      { status: 200, body: sameIssnTwice },
+      { status: 200, body: titleDois() },
+    );
+    const searched = await searchSiteJournals(deps, { siteId: 'site-a', query: '2768-4512' });
+    const card = searched.ok ? searched.matches?.[0] : undefined;
+    expect(card).toMatchObject({ issnElectronic: '2768-4512', issnPrint: null });
+    expect(await updateJournal(deps, input(coastal))).toMatchObject({ ok: true });
+    expect(prisma.siteDoiContainer.upsert.mock.calls[0][0].create).toMatchObject({
+      crossref_known: true,
+    });
+  });
+
+  test('saves a journal whose ISSN Crossref does not know, as new', async () => {
+    const { deps, prisma } = setupCoastal(notFound);
+    expect(await updateJournal(deps, input(coastal))).toMatchObject({
+      ok: true,
+      info: 'Journal saved. Crossref will create it with its first article.',
+    });
+    expect(prisma.siteDoiContainer.upsert.mock.calls[0][0].create).toMatchObject({
+      doi: null,
+      crossref_known: false,
+    });
+  });
+
+  test('offers the journal Crossref has when the typed DOI differs, saving nothing', async () => {
+    const { deps, prisma } = setupCoastal(
+      notFound,
+      { status: 200, body: issnJournal },
+      { status: 200, body: titleDois('10.55120/coastal-ecol') },
+    );
+    expect(await updateJournal(deps, input({ ...coastal, doi: '10.55120/cel' }))).toEqual({
+      ok: false,
+      status: 409,
+      field: 'journalIds',
+      error:
+        'Crossref already has a journal with ISSN 2768-4512. Articles with this ISSN can only be registered in it, so this is the journal to use.',
+      matches: [
+        {
+          title: 'Coastal Ecology Letters',
+          doi: '10.55120/coastal-ecol',
+          issnElectronic: '2768-4512',
+          issnPrint: null,
+          takenByOtherSite: false,
+        },
+      ],
+    });
+    expect(wroteNothing(prisma)).toBe(true);
+  });
+
+  test('offers the journal Crossref has when the DOI was left empty but Crossref has one', async () => {
+    const { deps } = setupCoastal(
+      { status: 200, body: issnJournal },
+      { status: 200, body: titleDois('10.55120/coastal-ecol') },
+    );
+    expect(await updateJournal(deps, input(coastal))).toMatchObject({
+      ok: false,
+      status: 409,
+      matches: [{ doi: '10.55120/coastal-ecol' }],
+    });
+  });
+
+  test('offers Crossref’s record when the title differs from it', async () => {
+    const { deps } = setupCoastal(
+      { status: 200, body: issnJournal },
+      { status: 200, body: titleDois() },
+    );
+    expect(
+      await updateJournal(deps, input({ ...coastal, title: 'Coastal Ecology Letter' })),
+    ).toMatchObject({
+      ok: false,
+      status: 409,
+      matches: [{ title: 'Coastal Ecology Letters', doi: null }],
+    });
+  });
+
+  test('refuses a journal with neither an ISSN nor a DOI, without calling Crossref', async () => {
+    const { deps, prisma, fetchMock } = setupCoastal();
+    expect(await updateJournal(deps, input({ ...coastal, issnElectronic: '' }))).toEqual({
+      ok: false,
+      status: 400,
+      field: 'journalIds',
+      error: 'Add an ISSN or a journal DOI.',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(wroteNothing(prisma)).toBe(true);
+  });
+
+  test('refuses an ISSN another Site already uses, without calling Crossref', async () => {
+    const { deps, prisma, fetchMock } = setupCoastal();
+    prisma.siteDoiContainer.findFirst.mockResolvedValue({ id: 'other' });
+    expect(await updateJournal(deps, input(coastal))).toEqual({
+      ok: false,
+      status: 400,
+      field: 'journalIds',
+      error: 'This ISSN is already used by another Site.',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(prisma.siteDoiContainer.findFirst.mock.calls[0][0].where).toEqual({
+      site_id: { not: 'site-a' },
+      OR: [{ issn_electronic: { in: ['2768-4512'] } }, { issn_print: { in: ['2768-4512'] } }],
+    });
+  });
+
+  test('refuses an ISSN another Site saved while Crossref was being asked', async () => {
+    const { deps, prisma } = setupCoastal(
+      { status: 200, body: issnJournal },
+      { status: 200, body: titleDois() },
+    );
+    prisma.siteDoiContainer.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'other' });
+    expect(await updateJournal(deps, input(coastal))).toEqual({
+      ok: false,
+      status: 400,
+      field: 'journalIds',
+      error: 'This ISSN is already used by another Site.',
+    });
+    expect(prisma.siteDoiContainer.upsert).not.toHaveBeenCalled();
+  });
+
+  test('answers 502 and saves nothing when Crossref is down', async () => {
+    const { deps, prisma } = setupCoastal({ status: 503, body: '' });
+    expect(await updateJournal(deps, input(coastal))).toMatchObject({ ok: false, status: 502 });
+    expect(wroteNothing(prisma)).toBe(true);
+  });
+
+  test('writes nothing when a journal without DOI is saved unchanged', async () => {
+    const { deps, prisma, fetchMock } = setupCoastal();
+    prisma.siteDoiContainer.findUnique.mockResolvedValue(
+      journalRow({
+        title: 'Coastal Ecology Letters',
+        abbrev_title: null,
+        doi: null,
+        issn_electronic: '2768-4512',
+        crossref_known: true,
+      }),
+    );
+    expect(await updateJournal(deps, input(coastal))).toMatchObject({ ok: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(wroteNothing(prisma)).toBe(true);
+  });
+});
 
 describe('updateJournal at the same time as a registration', () => {
   test('refuses an identity change when a Journal Article registers while it saves', async () => {

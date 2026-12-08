@@ -1,5 +1,21 @@
 # @curvenote/common
 
+## 0.14.0
+
+### Minor Changes
+
+- Thanks [@rowanc1](https://github.com/rowanc1)! - Curvenote Figure (the figure viewer) is behind a `figure_viewer` design option, off by default. Off, figures render as plain figures with their panels stacked, and the lightbox collects only pictures. A site turns it on in its SCMS design settings.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - A link metadata cache: what doi.org says about DOIs we don't host (titles, authors, dates) is kept in a new `LinkMetadata` table, one row per normalized DOI with doi.org's raw CSL-JSON, a status and an expiry from `api.linkMetadata.ttlMinutes` (found rows never expire by default). Requests to doi.org carry `User-Agent: Curvenote-SCMS (mailto:support@curvenote.com)` unless `api.linkMetadata.contactEmail` names another address. `register-works` queues the DOIs at the ends of its edges on every call, dry runs included, as `FETCH_LINK_METADATA` jobs of up to 50 keys, so a harvest fills the cache for edges already ingested. Identifier items in `/v1/relations` and `/v1/relations/subjects` gain `external`, an `ExternalWorkDTO` (new in `@curvenote/common`) shaped like a hosted work, or null; `/v1/relations` sets it for the DOI asked about when we don't host it. `scms-server` exports the `links` loaders.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - A new converter conversion, `myst-curvenote-pdf`, builds a PDF from a work version's MyST package with Curvenote and the typst-plain template, and adds it to the version's files, as the Word to PDF conversions do.
+
+### Patch Changes
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Anonymous DOI lookups no longer mint unbounded `LinkMetadata` rows and outbound doi.org fetches. `GET /v1/relations` only enriches the asked DOI when it sits on a work-relation edge, so an arbitrary string can't create a cache row or a request. `normalizeWorkRelationIdentifier` rejects a DOI with a `.`/`..` path segment as a URL parser reads it (`%2e` and `\` included), which a built URL would collapse to a different path. It also rejects a doi.org URL whose path isn't a DOI, and a DOI longer than the cache key's 500-character bound allows. Keys outside that bound are never fetched or stored.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - A `uri` work-relation identifier must now be an http or https URL of at most 2,048 characters, with no credentials in it (`https://example.org@evil.com`): `normalizeWorkRelationIdentifier` rejects anything else, so `POST /v1/etl/register-works` refuses `javascript:` and other non-web schemes instead of storing them, and the work details timeline renders a stored `uri` identifier through the same check — a non-web value shows as text rather than reaching `href`.
+
 ## 0.13.1
 
 ### Patch Changes

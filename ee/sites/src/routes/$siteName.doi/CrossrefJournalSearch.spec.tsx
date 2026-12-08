@@ -18,7 +18,10 @@ const save = vi.hoisted(() => ({
   Form: ({ children }: { children?: ReactNode }) => <form>{children}</form>,
 }));
 
-vi.mock('react-router', () => ({ useFetcher: () => search }));
+vi.mock('react-router', () => ({
+  useFetcher: () => search,
+  useLocation: () => ({ pathname: '/app/sites/coastal/doi', search: '', hash: '' }),
+}));
 
 import { CrossrefJournalSearch } from './CrossrefJournalSearch.js';
 
@@ -34,6 +37,22 @@ const saved = {
   abbrevTitle: 'SciUX',
   doi: openNotes.doi,
   issnElectronic: null,
+  issnPrint: null,
+  crossrefKnown: true,
+};
+
+const coastal = {
+  title: 'Coastal Ecology Letters',
+  doi: null,
+  issnElectronic: '2768-4512',
+  issnPrint: null,
+  takenByOtherSite: false,
+};
+const savedCoastal = {
+  title: coastal.title,
+  abbrevTitle: null,
+  doi: null,
+  issnElectronic: '2768-4512',
   issnPrint: null,
   crossrefKnown: true,
 };
@@ -77,7 +96,40 @@ describe('CrossrefJournalSearch', () => {
     expect(html).toContain('1 journal found');
     expect(html).toContain('OpenNotes: Journal of Small Open Research Notes');
     expect(html).toContain('10.62329/ntcn7423');
-    expect(html).toContain('No ISSN on Crossref');
+    expect(html).not.toContain('No ISSN');
+  });
+
+  it('searches by name, DOI or ISSN', () => {
+    expect(render(undefined)).toContain('Search Crossref by journal name, DOI or ISSN');
+  });
+
+  it('lists a journal without DOI by its ISSN, and saves it with no DOI', () => {
+    const html = render({ matches: [coastal] }, { journal: savedCoastal });
+    expect(html).toContain('ISSN 2768-4512 (electronic)');
+    expect(html).not.toContain('Journal DOI');
+    expect(html).toMatch(/data-state="checked"[^>]*value="2768-4512"/);
+    expect(html).toContain('name="doi" value=""');
+    expect(html).toContain('name="issnElectronic" value="2768-4512"');
+    expect(html).toContain(
+      'The journal title and ISSNs can&#x27;t be changed after your first article is registered.',
+    );
+  });
+
+  it('shows why a picked journal was refused', () => {
+    save.data = { error: 'This ISSN is already used by another Site.', field: 'journalIds' };
+    try {
+      expect(render({ matches: [coastal] }, { journal: savedCoastal })).toContain(
+        'This ISSN is already used by another Site.',
+      );
+    } finally {
+      save.data = undefined;
+    }
+  });
+
+  it('disables a journal DOI under another prefix', () => {
+    const html = render({ matches: [{ ...openNotes, outsidePrefix: true }] });
+    expect(html).toContain('Registered under another prefix');
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*value="10.62329\/ntcn7423"/);
   });
 
   it('disables a match another Site uses', () => {
@@ -96,8 +148,20 @@ describe('CrossrefJournalSearch', () => {
     expect(html).toContain('name="issnElectronic" value=""');
   });
 
+  it('picks the only journal found, ready to save', () => {
+    const html = render({ matches: [coastal] });
+    expect(html).toMatch(/data-state="checked"[^>]*value="2768-4512"/);
+    expect(html).toContain('name="issnElectronic" value="2768-4512"');
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Use this journal<\/button>/);
+  });
+
+  it('leaves the only journal found unpicked when this Site can’t use it', () => {
+    const html = render({ matches: [{ ...coastal, takenByOtherSite: true }] });
+    expect(html).not.toContain('name="intent" value="update-journal"');
+  });
+
   it('offers nothing to save before a journal is picked', () => {
-    const html = render({ matches: [openNotes] });
+    const html = render({ matches: [openNotes, coastal] });
     expect(html).not.toContain('name="intent" value="update-journal"');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Use this journal<\/button>/);
   });
@@ -131,7 +195,7 @@ describe('CrossrefJournalSearch', () => {
   });
 
   it('holds the lock warning until a journal is picked', () => {
-    expect(render({ matches: [openNotes] })).not.toContain('can&#x27;t be changed');
+    expect(render({ matches: [openNotes, coastal] })).not.toContain('can&#x27;t be changed');
   });
 
   it('checks the saved journal when Crossref answers its DOI in another case', () => {
@@ -222,6 +286,18 @@ describe('CrossrefJournalSearch, open', () => {
       (el) => el.textContent === 'Continue without a journal',
     );
     act(() => next?.click());
-    expect(onSetUpNew).toHaveBeenCalledWith('10.62329/abcd1234');
+    expect(onSetUpNew).toHaveBeenCalledWith({ doi: '10.62329/abcd1234' });
+  });
+
+  it('continues without a journal, keeping a typed ISSN', () => {
+    const onSetUpNew = vi.fn();
+    act(() => root.render(element({ onSetUpNew })));
+    act(() => typeInto(searchInput(), '27684512'));
+    act(() => container.querySelector<HTMLButtonElement>('button[value="new"]')?.click());
+    const next = [...container.querySelectorAll('button')].find(
+      (el) => el.textContent === 'Continue without a journal',
+    );
+    act(() => next?.click());
+    expect(onSetUpNew).toHaveBeenCalledWith({ issnElectronic: '2768-4512' });
   });
 });

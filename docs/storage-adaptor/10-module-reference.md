@@ -38,7 +38,6 @@ Key paths for multi-provider storage. Paths below are under **`packages/scms-ser
 |------|------|
 | `packages/scms-core/src/components/upload/utils.ts` | Browser **`handleFileUpload`**, **`gcs-resumable`** vs **`put`** |
 | `packages/scms-tasks/src/uploads.ts` | Task worker uploads |
-| `packages/curvenote-cli/src/uploads/` | CLI staging and PUT/resumable |
 
 ## Config
 

@@ -8,18 +8,29 @@ export type ServiceInstanceConfig = {
   serviceName: string;
   apiKey: string;
   apiUrl: string;
-  signingSecret: string;
+  /** Webhook signing secret. Unset for a provider that sends no webhooks (ingest and configure refuse). */
+  signingSecret?: string;
   integrationName: string;
   integrationVersion: string;
+  /** Provider model selector, for plugins that have one. */
+  model?: string;
 };
 
 export type RelayAppConfig = {
   port: number;
   apiKey: string;
+  /** Additional named client keys the bearer check accepts, as `{ <client name>: <key> }`. */
+  clientKeys?: Record<string, string>;
   publicBaseUrl?: string;
   webhookBaseUrl?: string;
   /** Allowed base URLs for notify callbacks (origin-only or origin + path prefix). */
   notifyUrlAllowlist?: string[];
+  /**
+   * Allowed base URLs for `files[].url` at upload (same matching as notifyUrlAllowlist). When
+   * set, every file URL must match or the upload is refused (400). A plugin that
+   * fetches the file itself can refuse to run without it.
+   */
+  fileUrlAllowlist?: string[];
   /** Standard Webhooks secret that signs forwarded notifies. Unset: notifies are unsigned. */
   notifySigningSecret?: string;
   /** Map keys are service instance ids (URL segment `instances/:instanceId`). */
@@ -46,6 +57,11 @@ export async function loadRelayConfig(): Promise<RelayAppConfig> {
   return loaded;
 }
 
+/** Replaces the loaded configuration (tests and local harnesses that do not read config files). */
+export function setRelayConfig(config: RelayAppConfig): void {
+  loaded = config;
+}
+
 export function relayConfig(): RelayAppConfig {
   if (!loaded) {
     throw new Error('Relay configuration not loaded; call loadRelayConfig() at startup');
@@ -68,5 +84,6 @@ export function instanceCredentials(instance: ServiceInstanceConfig): Record<str
     apiUrl: instance.apiUrl,
     integrationName: instance.integrationName,
     integrationVersion: instance.integrationVersion,
+    ...(instance.model ? { model: instance.model } : {}),
   };
 }

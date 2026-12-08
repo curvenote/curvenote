@@ -1,4 +1,5 @@
 import type { DoiReadiness, EnableKindOption } from '../../backend/deposit/readiness.server.js';
+import { NO_WEB_VERSION } from '../../backend/deposit/types.js';
 import type { DepositIssue } from '../../backend/deposit/types.js';
 
 export const ASK_ADMIN_FOR_KIND = 'Ask a site admin to turn on DOIs for this kind.';
@@ -15,6 +16,7 @@ const CONTENT_NOT_FOUND =
 /** Row copy for the other blocking codes; the mapper's own messages stay for logs. */
 const ISSUE_SENTENCES: Record<string, string> = {
   no_cdn: CONTENT_NOT_FOUND,
+  no_web_version: NO_WEB_VERSION,
   no_page: CONTENT_NOT_FOUND,
   not_found: CONTENT_NOT_FOUND,
 };

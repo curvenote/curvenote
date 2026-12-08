@@ -1,6 +1,6 @@
 {
   "name": "@curvenote/render-base",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "private": true,
   "description": "The MyST renderer and theme providers the SCMS uses, from myst-to-react and @myst-theme/providers.",
   "license": "MIT",

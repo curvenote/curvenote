@@ -7,6 +7,8 @@ import type { JobStatus } from '@curvenote/scms-db';
 import type { WorkflowRegistration } from '../../workflow/types.js';
 import type { FormTemplateRegistration } from '../../forms/schema.js';
 import type { ScopeTree } from '../../scopes.js';
+import type { Check } from '@curvenote/check-definitions';
+import type { PeerReceiverSite, PeerSenderSite } from './peerSites.js';
 
 export type TaskComponent = React.ComponentType<any>;
 export type IconComponent = React.ComponentType<{ className?: string }>;
@@ -521,7 +523,7 @@ export type ExtensionSiteSeed = {
     name: string;
     content: { title: string; description?: string };
     default: boolean;
-    checks: { id: string }[];
+    checks: Check[];
   }[];
   collections: {
     name: string;
@@ -579,6 +581,7 @@ export interface ServerExtension extends ClientExtension {
    * extension doesn't gate the site.
    */
   getSiteSubmitScope?: (siteName: string) => string | undefined;
+  getPeerSites?: () => Array<PeerSenderSite | PeerReceiverSite>;
   getJobs?: () => JobRegistration[];
   /**
    * The cron endpoints this extension registers, as scopes `METHOD:/path` (e.g.

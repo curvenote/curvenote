@@ -186,3 +186,68 @@ describe('POST /v1/works asks for work:create', () => {
     expect(await statusOf(action(post({ title: 'A work' })))).toBe(201);
   });
 });
+
+describe('POST /v1/works bounds the free-form fields', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    withAPISecureContext.mockResolvedValue(ctx);
+    workCount.mockResolvedValue(0);
+    formatWorkDTO.mockReturnValue({ id: 'work-new' });
+    transaction.mockResolvedValue({ work: { id: 'work-new' }, version: { id: 'wv-new' } });
+  });
+
+  it('a body over maxBytes.createWork is refused 413 before validation', async () => {
+    const status = await statusOf(
+      action(
+        post({
+          title: 'x',
+          authors: ['a'.repeat(4 * 1024 * 1024)],
+        }),
+      ),
+    );
+    expect(status).toBe(413);
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['authors over the item cap', { authors: Array(4097).fill('a') }],
+    ['an author string over the char cap', { authors: ['a'.repeat(256)] }],
+    ['author_details over the item cap', { author_details: Array(4097).fill({}) }],
+    ['author_details over the serialized cap', { author_details: [{ blob: 'x'.repeat(262_145) }] }],
+    // Under the cap in UTF-16 code units, over it in UTF-8 bytes: the cap counts bytes.
+    [
+      'author_details over the serialized cap in UTF-8 bytes',
+      { author_details: [{ blob: 'é'.repeat(200_000) }] },
+    ],
+    ['contains over the item cap', { contains: Array(1025).fill('x') }],
+    [
+      'metadata over the serialized cap',
+      {
+        metadata: Object.fromEntries(
+          Array.from({ length: 2000 }, (_, i) => [`k${i}`, 'x'.repeat(140)]),
+        ),
+      },
+    ],
+  ])('%s gets a 400, nothing is written', async (_label, extra) => {
+    const status = await statusOf(action(post({ title: 'A work', ...extra })));
+    expect(status).toBe(400);
+    expect(transaction).not.toHaveBeenCalled();
+    expect(formatWorkDTO).not.toHaveBeenCalled();
+  });
+
+  it('the caps still admit a large real work (201)', async () => {
+    const status = await statusOf(
+      action(
+        post({
+          title: 'A collaboration work',
+          authors: Array(2048).fill('An Author'),
+          contains: ['myst'],
+          metadata: { source: 'submission' },
+          tags: ['a-tag'],
+        }),
+      ),
+    );
+    expect(status).toBe(201);
+    expect(transaction).toHaveBeenCalledOnce();
+  });
+});

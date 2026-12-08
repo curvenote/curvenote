@@ -4,8 +4,8 @@
 import type { Context } from 'hono';
 import type { PluginUploadPayload, SubmitManuscriptFile } from '@curvenote/check-plugin-types';
 import { registry } from '../../plugins/registry.js';
-import { instanceCredentials } from '../../relay-config.js';
-import { validateNotifyUrl } from '../../notify-url-policy.js';
+import { instanceCredentials, relayConfig } from '../../relay-config.js';
+import { validateFileUrls, validateNotifyUrl } from '../../notify-url-policy.js';
 import { readJsonBody, resolveInstanceFromParsed } from './services.instances.utils.js';
 
 function parseFiles(
@@ -55,18 +55,24 @@ export async function uploadPost(c: Context) {
 
   const parsedBody = body as Record<string, unknown>;
   const { client_id: clientId, notify_url: notifyUrl, files, metadata } = parsedBody;
-  if (!clientId || !files || !notifyUrl) {
+  // notify_url stays required for webhook providers; a polling-only plugin (manifest
+  // `metadata.delivery === 'polling'`) may omit it, and the relay then forwards no notifies.
+  const pollingOnly = plugin.manifest.metadata?.delivery === 'polling';
+  if (!clientId || !files || (!notifyUrl && !pollingOnly)) {
     return c.json(
       {
         status: 'error' as const,
-        message: 'Missing required fields: client_id, files, notify_url',
+        message: pollingOnly
+          ? 'Missing required fields: client_id, files'
+          : 'Missing required fields: client_id, files, notify_url',
         result: null,
       },
       400,
     );
   }
 
-  if (typeof clientId !== 'string' || typeof notifyUrl !== 'string') {
+  // When present, notify_url must be an allowed URL.
+  if (typeof clientId !== 'string' || (notifyUrl != null && typeof notifyUrl !== 'string')) {
     return c.json(
       {
         status: 'error' as const,
@@ -77,16 +83,18 @@ export async function uploadPost(c: Context) {
     );
   }
 
-  const notifyValidation = validateNotifyUrl(notifyUrl);
-  if (!notifyValidation.ok) {
-    return c.json(
-      {
-        status: 'error' as const,
-        message: notifyValidation.reason,
-        result: null,
-      },
-      400,
-    );
+  if (notifyUrl != null) {
+    const notifyValidation = validateNotifyUrl(notifyUrl);
+    if (!notifyValidation.ok) {
+      return c.json(
+        {
+          status: 'error' as const,
+          message: notifyValidation.reason,
+          result: null,
+        },
+        400,
+      );
+    }
   }
 
   const resolved = resolveInstanceFromParsed(c, serviceName, instanceId, plugin, body);
@@ -98,6 +106,11 @@ export async function uploadPost(c: Context) {
     return c.json({ status: 'error' as const, message: parsedFiles.error, result: null }, 400);
   }
 
+  const fileCheck = validateFileUrls(parsedFiles.files.map((f) => f.url));
+  if (!fileCheck.ok) {
+    return c.json({ status: 'error' as const, message: fileCheck.reason, result: null }, 400);
+  }
+
   const parsedMetadata =
     metadata != null && typeof metadata === 'object' && !Array.isArray(metadata)
       ? (metadata as Record<string, unknown>)
@@ -105,14 +118,21 @@ export async function uploadPost(c: Context) {
 
   const pluginPayload: PluginUploadPayload = {
     clientId,
-    notifyUrl,
+    ...(notifyUrl != null ? { notifyUrl } : {}),
     instanceId: resolved.instanceId,
     files: parsedFiles.files,
     metadata: parsedMetadata,
   };
+  const fileUrlAllowlist = relayConfig().fileUrlAllowlist;
 
   try {
-    const result = await plugin.upload(instanceCredentials(instance), pluginPayload);
+    const result = await plugin.upload(
+      {
+        ...instanceCredentials(instance),
+        ...(fileUrlAllowlist && fileUrlAllowlist.length > 0 ? { fileUrlAllowlist } : {}),
+      },
+      pluginPayload,
+    );
 
     const externalId = (result.result as Record<string, unknown> | null)?.externalId as
       | string

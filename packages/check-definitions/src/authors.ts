@@ -9,6 +9,7 @@ export type AuthorFields = {
   phone?: string;
   corresponding?: boolean;
   affiliations?: unknown[];
+  orcid?: string;
 };
 
 const AUTHORS_EXIST = 'authors-exist';
@@ -21,26 +22,22 @@ export function validateAuthorsExist(authors: AuthorFields[]): CheckResult {
 }
 
 export function validateCorrespondingAuthor(authors: AuthorFields[]): CheckResult | CheckResult[] {
-  const help = 'Add an email to one of the authors';
+  const help = 'Mark one author as corresponding and give them an email';
   if (authors.length === 0) {
     return error('No authors found', { cause: AUTHORS_EXIST, help });
   }
   const corresponding = correspondingAuthor(authors);
-  if (corresponding?.corresponding && isBlank(corresponding.email)) {
+  if (!corresponding) {
+    return fail('No author is marked as corresponding', { help });
+  }
+  if (isBlank(corresponding.email)) {
     return fail(`${corresponding.name} is the corresponding author but has no email`, {
       help: 'Add an email for the corresponding author',
     });
   }
-  const authorsWithEmails = authors.filter((a) => !!a.email);
-  if (authorsWithEmails.length === 0) {
-    return fail('No authors provided an email', {
-      help,
-      note: `There were ${authors.length} authors found, none of them had emails`,
-    });
-  }
-  return authorsWithEmails.map(({ name, email }) =>
-    pass(`${name} provided an email: <${email}>`, { nice: 'Corresponding author is set 📧' }),
-  );
+  return pass(`${corresponding.name} is the corresponding author: <${corresponding.email}>`, {
+    nice: 'Corresponding author is set 📧',
+  });
 }
 
 export function validateAuthorsHaveAffiliations(
@@ -55,4 +52,19 @@ export function validateAuthorsHaveAffiliations(
       ? pass(`${name} has an affiliation`, { nice: 'All authors have affiliations 🏫' })
       : fail(`${name} does not have an affiliation`, { help }),
   );
+}
+
+export function validateAuthorsHaveOrcid(authors: AuthorFields[]): CheckResult | CheckResult[] {
+  const help = 'Add an ORCID to each author';
+  if (authors.length === 0) {
+    return error('No authors found', { cause: AUTHORS_EXIST, help });
+  }
+  return authors.map(({ name, orcid }) => {
+    if (isBlank(orcid)) {
+      return fail(`${name} does not have an ORCID`, { help });
+    }
+    return pass(`${name} has an ORCID`, {
+      nice: 'Thanks for adding ORCIDs, robots love orchids 🤖💚🌸',
+    });
+  });
 }

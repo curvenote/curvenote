@@ -35,5 +35,7 @@ export type MenuContents = {
      * navigation reads it, through `registerExtensionNavigation`'s `canSee`.
      */
     scopes?: string[];
+    /** Keep its sub-menus shown. Default true; false shows them only on this entry or one of them. */
+    open?: boolean;
   }[];
 }[];

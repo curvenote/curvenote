@@ -9,6 +9,7 @@ import {
   dbGetJournal,
   dbJournalDoiUsedByOtherSite,
   dbJournalRegistrationState,
+  dbJournalTakenByOtherSite,
   dbUpsertJournal,
 } from './journal.db.server.js';
 
@@ -101,6 +102,34 @@ describe('journal data layer', () => {
       site_id: { not: 'site-a' },
       doi: { equals: '10.69761/EM', mode: 'insensitive' },
     });
+  });
+
+  test('answers the DOI first when another Site holds the journal', async () => {
+    const { deps, prisma } = makeDeps();
+    prisma.siteDoiContainer.findFirst.mockResolvedValue({ id: 'journal-b' });
+    const journal = { doi: '10.69761/EM', issns: ['2049-3630'] };
+    expect(await dbJournalTakenByOtherSite(deps.prisma, 'site-a', journal)).toBe('doi');
+    expect(prisma.siteDoiContainer.findFirst).toHaveBeenCalledOnce();
+  });
+
+  test('answers an ISSN another Site holds in either column', async () => {
+    const { deps, prisma } = makeDeps();
+    prisma.siteDoiContainer.findFirst.mockImplementation(async ({ where }) =>
+      where.OR ? { id: 'journal-b' } : null,
+    );
+    const journal = { doi: '10.69761/EM', issns: ['2049-3630'] };
+    expect(await dbJournalTakenByOtherSite(deps.prisma, 'site-a', journal)).toBe('issn');
+    expect(prisma.siteDoiContainer.findFirst.mock.calls[1][0].where).toEqual({
+      site_id: { not: 'site-a' },
+      OR: [{ issn_electronic: { in: ['2049-3630'] } }, { issn_print: { in: ['2049-3630'] } }],
+    });
+  });
+
+  test('asks nothing for a journal without DOI or ISSNs to check', async () => {
+    const { deps, prisma } = makeDeps();
+    const journal = { doi: null, issns: [] };
+    expect(await dbJournalTakenByOtherSite(deps.prisma, 'site-a', journal)).toBeNull();
+    expect(prisma.siteDoiContainer.findFirst).not.toHaveBeenCalled();
   });
 
   test('reads only the JOURNAL container', async () => {

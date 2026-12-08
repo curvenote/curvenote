@@ -12,7 +12,7 @@
  *
  * Contexts come from the real `withContext` with real signed credentials
  * (`@curvenote/scms-server/testing`); the database is a small in-memory fake. The last describe
- * replays what `curvenote submit` does (curvenote-cli/src/submissions/submit.ts): POST /v1/jobs
+ * replays what `curvenote submit` does: POST /v1/jobs
  * (CLI_CHECK), PATCH RUNNING twice, POST the submission or a new version with `job_id`, PATCH
  * COMPLETED.
  */

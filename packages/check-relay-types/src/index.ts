@@ -8,6 +8,7 @@ export type {
 } from "./api.js";
 
 export type {
+  AiWritingReportWire,
   NotifyEventName,
   RelayNotifyEnvelope,
   RelayNotifyEnvelopeBase,

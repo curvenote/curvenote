@@ -17,6 +17,7 @@ import { getConfig } from '../../packages/scms-server/src/app-config.server.js';
 import { getServerAuth } from '../../packages/scms-server/src/modules/database/firebase/firebase.server.js';
 import { LOCAL_USERS, localUserPassword } from '../local-users.mjs';
 import { ensureLocalUsersInDatabase } from '../local-users-db.mjs';
+import { httpService, postgresService, waitForServices } from './wait-for-services.mjs';
 
 // firebase-admin isn't a dependency of this folder; take its type from the Auth we use.
 type UserImportRecord = Parameters<
@@ -33,6 +34,18 @@ const emulator = config.auth?.firebase?.emulator;
 const keyfile = config.auth?.firebase?.secretKeyfile;
 if (!emulator && !keyfile)
   throw new Error('auth.firebase.secretKeyfile is missing from the development app-config');
+
+// dx:up runs this straight after `docker compose up`: wait for what it connects to, and say which
+// service and port when one never answers (the stack is down, or the config names the wrong one).
+try {
+  await waitForServices([
+    postgresService(config.api.databaseUrl),
+    ...(emulator ? [httpService('Firebase Auth emulator', emulator.host)] : []),
+  ]);
+} catch (error) {
+  console.error(`❌ ${(error as Error).message}`);
+  process.exit(1);
+}
 
 const project = emulator
   ? `${emulator.projectId} (emulator at ${emulator.host})`

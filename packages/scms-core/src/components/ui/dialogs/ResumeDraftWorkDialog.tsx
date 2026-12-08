@@ -12,10 +12,17 @@ import {
 import { Button } from '../button.js';
 import { LoadingSpinner } from '../../LoadingSpinner.js';
 import { formatDistanceToNow } from 'date-fns';
-import { GitBranch, Trash2 } from 'lucide-react';
+import { ChevronRight, EllipsisVertical, GitBranch, Trash2 } from 'lucide-react';
 import { plural } from '../../../utils/plural.js';
 import type { DraftWork } from './types.js';
 import { VersionTagBadge } from '../VersionTagBadge.js';
+import { deleteDraftConfirmation } from './deleteDraftConfirmation.js';
+import { draftTitle } from './draftTitle.js';
+import { deleteDraftFailure } from './deleteDraftFailure.js';
+import { toastError } from '../toast.js';
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../menu.js';
+import { capitalize } from '../../../utils/stringReplacements.js';
+import { cn } from '../../../utils/cn.js';
 
 /**
  * Props for the ResumeDraftWorkDialog component
@@ -51,6 +58,7 @@ interface DeleteConfirmationDialogProps {
   onDeleted: () => void;
   deleteAction: string;
   deleteIntent: string;
+  objectLabel: string;
 }
 
 /**
@@ -67,9 +75,20 @@ function DeleteConfirmationDialog({
   onDeleted,
   deleteAction,
   deleteIntent,
+  objectLabel,
 }: DeleteConfirmationDialogProps) {
   const fetcher = useFetcher();
   const [hasHandledSuccess, setHasHandledSuccess] = useState(false);
+
+  useEffect(() => {
+    if (!fetcher.data || typeof fetcher.data !== 'object') {
+      return;
+    }
+    const failure = deleteDraftFailure(fetcher.data, objectLabel);
+    if (failure) {
+      toastError(failure);
+    }
+  }, [fetcher.data, objectLabel]);
 
   const handleDelete = () => {
     setHasHandledSuccess(false);
@@ -122,7 +141,7 @@ function DeleteConfirmationDialog({
             </Button>
           </DialogClose>
           <Button variant="destructive" onClick={handleDelete} disabled={fetcher.state !== 'idle'}>
-            {fetcher.state !== 'idle' ? 'Deleting...' : confirmButtonText}
+            {fetcher.state !== 'idle' ? 'Deleting' : confirmButtonText}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -141,7 +160,12 @@ interface DraftWorkItemProps<T extends DraftWork> {
   deleteAction: string;
   deleteIntent: string;
   resumeButtonLabel?: string;
+  objectLabel: string;
 }
+
+const ROW_COLUMNS = cn(
+  'grid grid-cols-[minmax(0,1fr)_2.5rem] sm:grid-cols-[minmax(0,1fr)_8rem_2.5rem] gap-4 items-center px-4',
+);
 
 /**
  * Individual draft work item component
@@ -154,40 +178,24 @@ function DraftWorkItem<T extends DraftWork>({
   deleteAction,
   deleteIntent,
   resumeButtonLabel = 'Resume Work',
+  objectLabel,
 }: DraftWorkItemProps<T>) {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const fetcher = useFetcher();
-
-  const handleResume = () => {
-    onResume(draft);
-  };
-
-  const timeAgo = formatDistanceToNow(new Date(draft.dateModified), { addSuffix: true });
-  const createdAgo = formatDistanceToNow(new Date(draft.dateCreated), { addSuffix: true });
+  const title = draftTitle(draft, objectLabel);
+  const changedAgo = formatDistanceToNow(new Date(draft.dateModified), { addSuffix: true });
 
   return (
     <>
-      <div className="flex justify-between items-center p-4 rounded-lg border hover:bg-gray-50">
-        <div className="flex-1 min-w-0">
-          <div className="flex justify-between items-center mb-2">
-            <div className="flex flex-col">
-              <div className="text-sm font-medium text-muted-foreground">
-                Last modified {timeAgo}
-              </div>
-              <div className="mb-3 text-xs text-muted-foreground">Created {createdAgo}</div>
-            </div>
+      <div className={cn(ROW_COLUMNS, 'py-3')}>
+        <div className="flex flex-col gap-1.5 min-w-0">
+          <div className="flex gap-2 justify-between items-start">
             <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => setShowDeleteDialog(true)}
-              className="text-red-600 hover:text-red-700"
-              disabled={fetcher.state !== 'idle'}
+              variant="link"
+              className="justify-start h-auto min-w-0 text-left whitespace-normal break-words"
+              onClick={() => onResume(draft)}
             >
-              <Trash2 className="w-4 h-4" />
+              {title}
             </Button>
-          </div>
-          <div className="flex gap-2 items-center mb-1 min-w-0">
-            <h3 className="text-base font-medium text-gray-900 truncate">{draft.workTitle}</h3>
             {draft.versionNumber != null && draft.versionNumber > 0 ? (
               <VersionTagBadge
                 tag={`v${draft.versionNumber}`}
@@ -198,28 +206,43 @@ function DraftWorkItem<T extends DraftWork>({
             ) : null}
           </div>
           {renderDetails && (
-            <div className="mb-1 text-sm text-muted-foreground">{renderDetails(draft)}</div>
+            <div className="text-xs text-muted-foreground">{renderDetails(draft)}</div>
           )}
-          <Button
-            onClick={handleResume}
-            className="mt-2 w-full"
-            disabled={fetcher.state !== 'idle'}
-          >
-            {resumeButtonLabel}
-          </Button>
+          <div className="text-xs sm:hidden text-muted-foreground">Changed {changedAgo}</div>
         </div>
+        <div className="hidden text-xs sm:block text-muted-foreground">{changedAgo}</div>
+        <Menu>
+          <MenuTrigger asChild>
+            <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${title}`}>
+              <EllipsisVertical />
+            </Button>
+          </MenuTrigger>
+          <MenuContent align="end" className="z-50 w-56">
+            <MenuItem onSelect={() => onResume(draft)} className="flex items-center">
+              <ChevronRight className="mr-3 size-4" /> {resumeButtonLabel}
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem
+              onSelect={() => setShowDeleteDialog(true)}
+              className="flex items-center group/delete"
+            >
+              <Trash2 className="mr-3 transition-colors size-4 group-data-[highlighted]/delete:text-destructive" />{' '}
+              Delete {objectLabel}
+            </MenuItem>
+          </MenuContent>
+        </Menu>
       </div>
 
       <DeleteConfirmationDialog
         isOpen={showDeleteDialog}
         onClose={() => setShowDeleteDialog(false)}
         workId={draft.workId}
-        title="Delete Draft Work"
-        description={`Are you sure you want to delete the draft work "${draft.workTitle}"? This action cannot be undone.`}
+        {...deleteDraftConfirmation(objectLabel, title)}
         confirmButtonText="Delete Draft"
         onDeleted={onDeleted}
         deleteAction={deleteAction}
         deleteIntent={deleteIntent}
+        objectLabel={objectLabel}
       />
     </>
   );
@@ -236,6 +259,7 @@ interface DraftWorkListProps<T extends DraftWork> {
   deleteAction: string;
   deleteIntent: string;
   resumeButtonLabel?: string;
+  objectLabel: string;
 }
 
 /**
@@ -249,9 +273,14 @@ function DraftWorkList<T extends DraftWork>({
   deleteAction,
   deleteIntent,
   resumeButtonLabel,
+  objectLabel,
 }: DraftWorkListProps<T>) {
   if (drafts.length === 0) {
-    return <div className="py-8 text-center text-muted-foreground">No draft works found.</div>;
+    return (
+      <div className="py-8 text-center text-muted-foreground">
+        No draft {plural(`${objectLabel}(s)`, 2)} found.
+      </div>
+    );
   }
 
   // Sort drafts by dateModified in descending order (most recent first)
@@ -260,7 +289,12 @@ function DraftWorkList<T extends DraftWork>({
   );
 
   return (
-    <div className="space-y-3">
+    <div className="rounded-sm border divide-y">
+      <div className={cn(ROW_COLUMNS, 'py-2 text-xs text-muted-foreground bg-muted/50')}>
+        <span>{capitalize(objectLabel)}</span>
+        <span className="hidden sm:block">Last changed</span>
+        <span />
+      </div>
       {sortedDrafts.map((draft) => (
         <DraftWorkItem
           key={draft.workId}
@@ -271,6 +305,7 @@ function DraftWorkList<T extends DraftWork>({
           deleteAction={deleteAction}
           deleteIntent={deleteIntent}
           resumeButtonLabel={resumeButtonLabel}
+          objectLabel={objectLabel}
         />
       ))}
     </div>
@@ -364,16 +399,9 @@ export function ResumeDraftWorkDialog<T extends DraftWork>({
 
   const defaultDescription = (
     <>
-      You already have <span className="font-bold">{drafts.length}</span> draft{' '}
-      {plural(`${objectLabel}(s)`, drafts.length)}. {resumeButtonLabel} one of them,{' '}
-      <Button className="inline-block py-0 h-auto" variant="link" onClick={handleCreateNew}>
-        create a new {objectLabel}
-      </Button>{' '}
-      or{' '}
-      <Button className="inline-block py-0 h-auto" variant="link" onClick={handleDeleteAll}>
-        delete them all
-      </Button>
-      .
+      You have <span className="font-bold">{drafts.length}</span> unfinished{' '}
+      {plural(`${objectLabel}(s)`, drafts.length)}. Click one to carry on, or start a new{' '}
+      {objectLabel}.
     </>
   );
 
@@ -402,11 +430,22 @@ export function ResumeDraftWorkDialog<T extends DraftWork>({
                 deleteAction={deleteAction}
                 deleteIntent={deleteIntent}
                 resumeButtonLabel={resumeButtonLabel}
+                objectLabel={objectLabel}
               />
             )}
           </div>
 
           <DialogFooter>
+            {drafts.length > 0 && (
+              <Button
+                variant="ghost"
+                className="sm:mr-auto text-muted-foreground group/delete-all"
+                onClick={handleDeleteAll}
+              >
+                <Trash2 className="transition-colors group-hover/delete-all:text-destructive group-focus-visible/delete-all:text-destructive" />
+                Delete all drafts
+              </Button>
+            )}
             <DialogClose asChild>
               <Button variant="outline">Cancel</Button>
             </DialogClose>
@@ -424,6 +463,7 @@ export function ResumeDraftWorkDialog<T extends DraftWork>({
         onDeleted={handleDeleteAllConfirmed}
         deleteAction={deleteAction}
         deleteIntent={deleteAllIntent}
+        objectLabel={objectLabel}
       />
     </>
   );

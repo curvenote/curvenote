@@ -30,3 +30,18 @@ cases:
         form:
           intent: start
         status: 403
+
+      - title: Starting a new submission for a site on purpose is refused
+        url: /app/works/new/site/science
+        method: POST
+        form:
+          intent: start-new
+        status: 403
+
+      - title: Deleting a draft submission for a site is refused
+        url: /app/works/new/site/science
+        method: POST
+        form:
+          intent: delete-draft
+          workId: 01900000-0000-7000-8000-000000000000
+        status: 403

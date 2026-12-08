@@ -4,6 +4,7 @@ import type { FormTemplate } from '@curvenote/scms-core';
 import {
   SubmitToSiteForbiddenError,
   canSiteAcceptNewSubmission,
+  dbFindSubmissionForSubmit,
   getSubmitToSiteLatestVersionPolicyError,
   isAlreadySubmittedVersion,
   isSiteAvailableForWorkSubmit,
@@ -531,5 +532,108 @@ describe('submitToSite.server', () => {
       ),
     ).rejects.toThrow(SubmitToSiteForbiddenError);
     expect(reopenDraft).not.toHaveBeenCalled();
+  });
+
+  describe('a form draft that is adding files on a draft version', () => {
+    const formStamp = { form: { template: 'curvenote-article', version: 1 } };
+
+    function onVersion(draft: boolean, finishedVersions: number) {
+      return { draft, work: { _count: { versions: finishedVersions } } };
+    }
+
+    function existingDraft(workVersion: ReturnType<typeof onVersion>) {
+      return {
+        id: 'sv-draft',
+        work_version_id: 'wv-3',
+        status: 'DRAFT',
+        metadata: formStamp,
+        work_version: workVersion,
+      };
+    }
+
+    async function submitWithDraft(draft: ReturnType<typeof existingDraft>) {
+      const reopenDraft = vi.fn(async ({ id }: { id: string }) => ({ id }));
+      const result = await submitWorkVersionToSite(
+        {
+          canFinishDraft: true,
+          form: article,
+          findExistingSubmission: async () => ({ id: 'submission-1', versions: [draft] }),
+        },
+        {
+          createSubmissionVersion: vi.fn(),
+          createSubmission: vi.fn(),
+          createDraftOnSubmission: vi.fn(),
+          createDraft: vi.fn(),
+          reopenDraft,
+        },
+        'wv-2',
+        'public-site',
+      );
+      return { result, reopenDraft };
+    }
+
+    it('stays on its draft version and sends the author to it', async () => {
+      const draft = existingDraft(onVersion(true, 1));
+      const { result, reopenDraft } = await submitWithDraft(draft);
+      expect(result).toMatchObject({ success: true, submissionVersionId: 'sv-draft' });
+      expect(reopenDraft).not.toHaveBeenCalled();
+    });
+
+    it("is reopened on the latest version when it sits on a new work's draft version", async () => {
+      const draft = existingDraft(onVersion(true, 0));
+      const { reopenDraft } = await submitWithDraft(draft);
+      expect(reopenDraft).toHaveBeenCalledWith(draft);
+    });
+
+    it('is reopened on the latest version when it sits on a finished version', async () => {
+      const draft = existingDraft(onVersion(false, 1));
+      const { reopenDraft } = await submitWithDraft(draft);
+      expect(reopenDraft).toHaveBeenCalledWith(draft);
+    });
+
+    it('is refused to someone who cannot finish it', async () => {
+      const draft = existingDraft(onVersion(true, 1));
+      await expect(
+        submitWorkVersionToSite(
+          {
+            canFinishDraft: false,
+            form: article,
+            findExistingSubmission: async () => ({ id: 'submission-1', versions: [draft] }),
+          },
+          {
+            createSubmissionVersion: vi.fn(),
+            createSubmission: vi.fn(),
+            createDraftOnSubmission: vi.fn(),
+            createDraft: vi.fn(),
+            reopenDraft: vi.fn(),
+          },
+          'wv-2',
+          'public-site',
+        ),
+      ).rejects.toThrow(SubmitToSiteForbiddenError);
+    });
+  });
+
+  it("reads each draft's work version with the submission", async () => {
+    const findFirst = vi.fn(async () => null);
+    await dbFindSubmissionForSubmit({ submission: { findFirst } } as never, 'w-1', 's-1', 'wv-2');
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: {
+          versions: expect.objectContaining({
+            select: expect.objectContaining({
+              work_version: {
+                select: {
+                  draft: true,
+                  work: {
+                    select: { _count: { select: { versions: { where: { draft: false } } } } },
+                  },
+                },
+              },
+            }),
+          }),
+        },
+      }),
+    );
   });
 });

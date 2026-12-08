@@ -9,6 +9,7 @@ import {
   dbGetUserWorkRoles,
   findWorkByVersion,
   sites,
+  assertAcceptsApiSubmissions,
 } from '@curvenote/scms-server';
 import {
   error401,
@@ -81,8 +82,9 @@ export async function action(args: Route.ActionArgs) {
   }
 
   if (args.request.method !== 'POST') throw httpError(405, 'Method Not Allowed');
+  assertAcceptsApiSubmissions(ctx, extensions);
 
-  const body = await ensureJsonBodyFromMethod(args.request, ['POST']);
+  const body = await ensureJsonBodyFromMethod(args.request, ['POST'], { config: ctx.$config });
 
   const {
     work_version_id,

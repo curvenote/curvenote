@@ -23,6 +23,9 @@ import path from 'node:path';
 
 const rollingLogEntry = (message: string, data: unknown) => ({ message, data });
 
+/** Conversions that build from the version's MyST package rather than its Word file. */
+const MYST_PACKAGE_CONVERSIONS = new Set<string>(['myst-curvenote-web', 'myst-curvenote-pdf']);
+
 const WORD_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const DOCX_EXT = '.docx';
 
@@ -205,9 +208,10 @@ export async function converterTaskHandler(ctx: Context, data: CreateJob) {
 
   const workVersionPayload = workVersionToPayload(workVersionRow);
   if (workVersionPayload.metadata) {
-    // myst-curvenote-web: send only Foundry package files under sourcesPrefix (default sources/myst).
-    // Do not merge general SCMS files (DOCX media, etc.) into the converter payload.
-    if (payload.conversion_type === 'myst-curvenote-web') {
+    // myst-curvenote-web and myst-curvenote-pdf: send only Foundry package files under
+    // sourcesPrefix (default sources/myst). Do not merge general SCMS files (DOCX media, etc.)
+    // into the converter payload.
+    if (MYST_PACKAGE_CONVERSIONS.has(payload.conversion_type)) {
       const meta = workVersionPayload.metadata as WorkVersionMetadataPayload & {
         foundry?: { files?: Record<string, unknown> };
         files?: Record<string, unknown>;

@@ -1,0 +1,96 @@
+enum PeerStatus {
+  INACTIVE
+  ACTIVE
+}
+
+/// An SCMS instance this one trusts to call it for one integration.
+model Peer {
+  id            String     @id
+  origin        String
+  integration   String
+  status        PeerStatus @default(INACTIVE)
+  created_by_id String
+  date_created  String
+  date_modified String
+
+  @@unique([origin, integration])
+}
+
+/// A token id already used, kept until the token expires so it cannot be replayed.
+model PeerTokenUse {
+  issuer       String
+  jti          String
+  expires_at   String
+  date_created String
+
+  @@id([issuer, jti])
+  @@index([expires_at])
+}
+
+/// A version this SCMS sent to a partner. `body` is the exact text sent: jsonb would reorder keys and change the body hash.
+model PeerSentVersion {
+  id                    String  @id
+  submission_id         String
+  submission_version_id String  @unique
+  receiver_origin       String
+  version               Int
+  body                  String
+  b_id                  String?
+  state                 String
+  attempts              Int     @default(0)
+  last_applied_seq      Int     @default(0)
+  notes                 Json    @default("[]")
+  date_created          String
+  date_modified         String
+
+  @@index([submission_id])
+}
+
+/// A submission a partner sent to this SCMS. `id` is the bId.
+model PeerReceivedSubmission {
+  id            String @id
+  peer_origin   String
+  a_ref         String
+  submission_id String @unique
+  date_created  String
+
+  @@unique([peer_origin, a_ref])
+}
+
+/// A version of a received submission.
+model PeerReceivedVersion {
+  id                     String @id
+  received_submission_id String
+  version                Int
+  idempotency_key        String @unique
+  body_hash              String
+  submission_version_id  String @unique
+  files_state            String
+  date_created           String
+  date_modified          String
+
+  @@unique([received_submission_id, version])
+}
+
+/// A message between partners, outgoing or incoming.
+model PeerMessage {
+  id            String  @id
+  direction     String
+  peer_origin   String
+  message_id    String
+  a_ref         String
+  b_id          String
+  version       Int
+  seq           Int
+  type          String
+  data          Json
+  state         String
+  attempts      Int     @default(0)
+  due_at        String?
+  date_created  String
+  date_modified String
+
+  @@unique([direction, peer_origin, message_id])
+  @@unique([direction, b_id, version, seq])
+  @@index([direction, state, due_at])
+}

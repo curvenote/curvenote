@@ -9,3 +9,5 @@ export * from './workChecks.server.js';
 export * from './workFields.server.js';
 export * from './resume.server.js';
 export * from './resumeStep.server.js';
+export * from './lane.server.js';
+export * from './newVersion.server.js';

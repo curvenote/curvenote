@@ -4,6 +4,7 @@ export * from './steps.js';
 export * from './newWorkSteps.js';
 export * from './categorize.js';
 export * from './files.js';
+export type { DropTarget } from './filesDrop.js';
 export * from './checks.js';
 export * from './kindChecks.js';
 export * from './checksEditing.js';

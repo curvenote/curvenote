@@ -127,6 +127,13 @@ export type DesignOptions = {
    * Hidden by default; set to `false` to show the toggle.
    */
   hide_theme_toggle_site_header?: boolean;
+  /**
+   * Show figures in the figure viewer (Curvenote Figure): panels laid out with `:layout:`, a
+   * figure on its print image, code and data buttons, full screen, and interactive panels that
+   * load when opened. Defaults to `false`: figures render as plain figures, panels stacked. Set in a
+   * site's SCMS design, not in a `myst.yml`.
+   */
+  figure_viewer?: boolean;
   /** Break out containers (figures, tables, etc.) from the main content area so that their margins overhang the main content area. Defaults to `false`. */
   breakout_containers?: boolean;
   /** Whether to hide the site footer. Defaults to `false`. */

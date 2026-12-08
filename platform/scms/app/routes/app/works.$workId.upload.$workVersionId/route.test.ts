@@ -91,6 +91,7 @@ vi.mock('@curvenote/scms-core', async () => ({
   loadCheckMaintenanceByServiceIds,
   CheckMaintenanceProvider: vi.fn(),
   capitalize: vi.fn((value: string) => value),
+  MANUSCRIPT_SLOT: 'manuscript',
   MANUSCRIPT_UPLOAD_ACCEPT: '.pdf,.docx',
   MANUSCRIPT_UPLOAD_MIME_TYPES: ['application/pdf'],
   ExtensionChecksAnalyticsEventKey: {

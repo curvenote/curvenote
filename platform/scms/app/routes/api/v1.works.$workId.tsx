@@ -45,7 +45,7 @@ export async function loader(args: Route.LoaderArgs) {
 export async function action(args: Route.ActionArgs) {
   const ctx = await withCurvenoteWorkContext(args, [work.id.update]);
   if (args.request.method === 'PATCH') {
-    const body = await ensureJsonBodyFromMethod(args.request, ['PATCH']);
+    const body = await ensureJsonBodyFromMethod(args.request, ['PATCH'], { config: ctx.$config });
     const { key } = validate(UpdateWorkPatchBodySchema, body);
     const dto = await works.update(ctx, ctx.work.id, key);
     return Response.json(dto);

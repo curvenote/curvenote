@@ -81,6 +81,16 @@ cases:
     body: {}
     status: 302
     location: /login
+  - title: GET /app/system/peers
+    url: /app/system/peers
+    status: 302
+    location: /login
+  - title: POST /app/system/peers
+    url: /app/system/peers
+    method: POST
+    body: {}
+    status: 302
+    location: /login
   - title: GET /app/system/analytics-dashboards
     url: /app/system/analytics-dashboards
     status: 302

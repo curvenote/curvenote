@@ -62,7 +62,7 @@ export async function action(args: Route.ActionArgs) {
   // USER and SERVICE hold app:routers:create
   if (!ctx.authorized.handshake) requireScopes(ctx.user, [app.routers.create]);
   if (args.request.method === 'POST') {
-    const body = await ensureJsonBodyFromMethod(args.request, ['POST']);
+    const body = await ensureJsonBodyFromMethod(args.request, ['POST'], { config: ctx.$config });
     const routeData = validate(CreateDnsRouterPostBodySchema, body);
     const prisma = await getPrismaClient();
     let domain = routeData.domain.replace(/^https?:\/\//, '');

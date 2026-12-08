@@ -564,6 +564,16 @@ describe('20261114200000_admin_explicit_scopes on the ADMIN row', () => {
   const read = (file: string) => fs.readFileSync(file, 'utf8');
   const upSql = () => read(path.join(MIGRATIONS_DIR, FOLDER, 'migration.sql'));
   const downSql = () => read(path.join(DOWN_DIR, `${FOLDER}.sql`));
+  const LATER_ADMIN_STEP = /^-- scms-auth:add-scopes target=system_role role=ADMIN scopes=(\S+)$/m;
+  const addedLater = fs
+    .readdirSync(MIGRATIONS_DIR)
+    .filter((folder) => folder > FOLDER)
+    .flatMap((folder) => {
+      const file = path.join(MIGRATIONS_DIR, folder, 'migration.sql');
+      const match = fs.existsSync(file) ? LATER_ADMIN_STEP.exec(read(file)) : null;
+      return match ? match[1].split(',') : [];
+    });
+  const AT_THIS_MIGRATION = ADMIN_SYSTEM_SCOPES.filter((scope) => !addedLater.includes(scope));
 
   async function deleteAdminRow() {
     await client.query(`DELETE FROM "SystemRoleScope" WHERE role = 'ADMIN'`);
@@ -575,16 +585,16 @@ describe('20261114200000_admin_explicit_scopes on the ADMIN row', () => {
     return rows.length === 0 ? null : sorted(rows[0].scopes as string[]);
   }
 
-  test('ADMIN row [system:admin] becomes ADMIN_SYSTEM_SCOPES plus nothing else', async () => {
+  test('ADMIN row [system:admin] becomes ADMIN_SYSTEM_SCOPES, less what later migrations add, plus nothing else', async () => {
     await rolledBack(async () => {
       await setScopes(ADMIN, ['system:admin']);
       await client.query(upSql());
-      expect(await adminRow()).toEqual(sorted(ADMIN_SYSTEM_SCOPES));
+      expect(await adminRow()).toEqual(sorted(AT_THIS_MIGRATION));
       const audit = await auditRows(FOLDER, ADMIN);
       expect(audit).toHaveLength(1);
       expect(audit[0].data).toMatchObject({ role: 'ADMIN', system_role: true, inserted: false });
       expect(sorted(audit[0].data.added)).toEqual(
-        sorted(ADMIN_SYSTEM_SCOPES.filter((s) => s !== 'system:admin')),
+        sorted(AT_THIS_MIGRATION.filter((s) => s !== 'system:admin')),
       );
     });
   });
@@ -593,7 +603,7 @@ describe('20261114200000_admin_explicit_scopes on the ADMIN row', () => {
     await rolledBack(async () => {
       await setScopes(ADMIN, ['system:admin', 'system:users:read', CUSTOM]);
       await client.query(upSql());
-      expect(await adminRow()).toEqual(sorted([...ADMIN_SYSTEM_SCOPES, CUSTOM]));
+      expect(await adminRow()).toEqual(sorted([...AT_THIS_MIGRATION, CUSTOM]));
       const [audit] = await auditRows(FOLDER, ADMIN);
       expect(audit.data.added).not.toContain('system:users:read');
       expect(audit.data.added).not.toContain(CUSTOM);
@@ -604,11 +614,11 @@ describe('20261114200000_admin_explicit_scopes on the ADMIN row', () => {
     await rolledBack(async () => {
       await deleteAdminRow();
       await client.query(upSql());
-      expect(await adminRow()).toEqual(sorted(ADMIN_SYSTEM_SCOPES));
+      expect(await adminRow()).toEqual(sorted(AT_THIS_MIGRATION));
       const audit = await auditRows(FOLDER, ADMIN);
       expect(audit).toHaveLength(1);
       expect(audit[0].data.inserted).toBe(true);
-      expect(sorted(audit[0].data.added)).toEqual(sorted(ADMIN_SYSTEM_SCOPES));
+      expect(sorted(audit[0].data.added)).toEqual(sorted(AT_THIS_MIGRATION));
       expect(audit[0].activity_by_id).toBe(SERVICE_ACCOUNT_ID);
 
       await client.query(upSql());
@@ -626,7 +636,7 @@ describe('20261114200000_admin_explicit_scopes on the ADMIN row', () => {
     await rolledBack(async () => {
       await deleteAdminRow();
       await client.query(upSql());
-      await setScopes(ADMIN, [...ADMIN_SYSTEM_SCOPES, CUSTOM]);
+      await setScopes(ADMIN, [...AT_THIS_MIGRATION, CUSTOM]);
       await client.query(downSql());
       expect(await adminRow()).toEqual(sorted(['system:admin', CUSTOM]));
     });
@@ -664,7 +674,7 @@ describe('20261114200000_admin_explicit_scopes on the ADMIN row', () => {
 
   test('a row already holding the whole list is not touched, not logged, and the down leaves it', async () => {
     await rolledBack(async () => {
-      await setScopes(ADMIN, [...ADMIN_SYSTEM_SCOPES]);
+      await setScopes(ADMIN, [...AT_THIS_MIGRATION]);
       const before = await readRow(ADMIN);
       await client.query(upSql());
       expect(await readRow(ADMIN)).toEqual(before);

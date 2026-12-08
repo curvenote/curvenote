@@ -12,34 +12,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { WorkContents } from '@curvenote/scms-core';
-import {
-  isSafeMystWebPackageRelativePath,
-  mystWebPackageRelativePath,
-  resolveMystWebSourcesPrefix,
-} from '@curvenote/common';
-import type { FileMetadataSectionItem } from '../../payload.js';
-import { downloadFile } from '../../utils.js';
 import type { ConversionHandler } from '../types.js';
+import { downloadMystPackage } from '../mystPackage.js';
 import { runSiteBuild } from '../docx-pandoc-myst-web/runSiteBuild.js';
 import { copyProjectSourcesIntoSite } from '../docx-pandoc-myst-web/copyProjectSourcesIntoSite.js';
-
-function listPackageFiles(
-  metadata: { files?: Record<string, unknown> } | null,
-  sourcesPrefix: string,
-  cdnKey: string,
-): Array<{ file: FileMetadataSectionItem & { pathKey: string }; rel: string }> {
-  const fromFiles = metadata?.files ?? {};
-  const out: Array<{ file: FileMetadataSectionItem & { pathKey: string }; rel: string }> = [];
-  for (const [pathKey, entry] of Object.entries(fromFiles)) {
-    if (!entry || typeof entry !== 'object') continue;
-    const file = { ...(entry as FileMetadataSectionItem), pathKey };
-    const full = (file.path || pathKey || '').replace(/^\/+/, '');
-    const rel = mystWebPackageRelativePath(full, sourcesPrefix, cdnKey);
-    if (!rel || !isSafeMystWebPackageRelativePath(rel)) continue;
-    out.push({ file, rel });
-  }
-  return out;
-}
 
 export const runMystCurvenoteWeb: ConversionHandler = async (ctx) => {
   const { payload, tmpFolder, client, res } = ctx;
@@ -50,31 +26,7 @@ export const runMystCurvenoteWeb: ConversionHandler = async (ctx) => {
     throw new Error('Work version is missing cdn/cdn_key; cannot upload web article to storage');
   }
 
-  const sourcesPrefix = resolveMystWebSourcesPrefix(workVersion.metadata);
-  const packageFiles = listPackageFiles(workVersion.metadata, sourcesPrefix, workVersion.cdn_key);
-
-  const hasManuscript = packageFiles.some((p) => p.rel === 'manuscript.md');
-  const hasMystYml = packageFiles.some((p) => p.rel === 'myst.yml');
-  if (!hasManuscript) {
-    throw new Error(`No manuscript.md under ${sourcesPrefix}`);
-  }
-  if (!hasMystYml) {
-    throw new Error(`No myst.yml under ${sourcesPrefix}; Foundry must emit project frontmatter`);
-  }
-
-  await client.jobs.running(res, `Downloading MyST package from ${sourcesPrefix}...`);
-  for (const { file, rel } of packageFiles) {
-    if (!file.signedUrl) {
-      throw new Error(`Missing signedUrl for ${rel}`);
-    }
-    const dest = path.resolve(workDir, rel);
-    if (!dest.startsWith(workDir + path.sep) && dest !== workDir) {
-      throw new Error(`Refusing to write outside work dir: ${rel}`);
-    }
-    const destDir = path.dirname(dest);
-    await fs.mkdir(destDir, { recursive: true });
-    await downloadFile(file, destDir, path.basename(rel));
-  }
+  await downloadMystPackage(ctx, workVersion, workDir);
 
   await client.jobs.running(res, 'Building web article...');
   const sitePath = await runSiteBuild(workDir);

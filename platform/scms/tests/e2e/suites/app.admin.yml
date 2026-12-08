@@ -492,6 +492,21 @@ cases:
           intent: start
         status: 404
 
+      - title: Starting a new submission on purpose for a site with no upload option is not found
+        url: /app/works/new/site/science
+        method: POST
+        form:
+          intent: start-new
+        status: 404
+
+      - title: Deleting a draft that isn't one of the user's drafts on the site is not found
+        url: /app/works/new/site/science
+        method: POST
+        form:
+          intent: delete-draft
+          workId: 01900000-0000-7000-8000-000000000000
+        status: 404
+
   # A system admin holds system:users:manage (in the explicit ADMIN list, and through the bypass
   # while admins pass every check through `system:admin`), so it may disable another admin while
   # another active admin exists (the test user itself). The second row enables the seeded admin
@@ -523,6 +538,12 @@ cases:
         status: 200
       - title: Jobs opens on its queues tab
         url: /app/system/jobs?tab=queues
+        status: 200
+      - title: Migrate groups work distribution by site over a date range
+        url: /app/system/migrate?groupBy=site&from=2026-01-01&to=2026-12-31
+        status: 200
+      - title: Migrate falls back to its defaults for bad params
+        url: /app/system/migrate?groupBy=nope&from=not-a-date
         status: 200
 
   - title: 'Intents and query params'

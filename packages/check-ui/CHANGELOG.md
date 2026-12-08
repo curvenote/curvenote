@@ -1,5 +1,15 @@
 # @curvenote/check-ui
 
+## 2.2.4
+
+### Patch Changes
+
+- Updated dependencies:
+  - @curvenote/check-definitions@0.20.0
+  - @curvenote/check-implementations@0.20.0
+  - @curvenote/common@0.14.0
+  - @curvenote/render-base@2.3.0
+
 ## 2.2.3
 
 ### Patch Changes

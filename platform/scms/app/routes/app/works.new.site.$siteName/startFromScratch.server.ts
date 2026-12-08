@@ -23,13 +23,21 @@ import {
   type WorkCreateOption,
 } from '@curvenote/scms-core';
 import { extensions } from '../../../extensions/server';
-import { hasManuscript } from '../works.$workId.site.$siteName.submission.$submissionVersionId/newWorkSteps.server';
+import {
+  draftInProgressRow,
+  draftsInProgress,
+  isUntouchedStart,
+  openDraftPath,
+  type DraftInProgress,
+} from './draftsInProgress.server';
 
 type StartRefusal = { ok: false; status: 403 | 404 | 409; message: string };
 
 type Start = { ok: true; option: WorkCreateOption; site: sites.DBO; template: FormTemplate };
 
 type StartResult = { ok: true; path: string } | StartRefusal;
+
+export type StartIntent = 'start' | 'start-new';
 
 class NotTakingUploads extends Error {}
 
@@ -94,21 +102,13 @@ function siteStartLockKey(userId: string, siteId: string): string {
 
 type CreatedWork = Awaited<ReturnType<typeof dbCreateDraftFileWork>>;
 
-type Started = { workId: string; submissionVersionId: string; created?: CreatedWork };
+type Started = { path: string; created?: CreatedWork };
 
-async function startDraft(
+async function createStart(
   ctx: SecureContext,
   { option, site, template }: Start,
   tx: Prisma.TransactionClient,
 ): Promise<Started> {
-  await tx.$executeRaw(
-    Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${siteStartLockKey(ctx.user.id, site.id)}))`,
-  );
-  const drafts = await sites.submissions.drafts.dbGetUserDraftsOnSite(tx, site.id, ctx.user.id);
-  const untouched = drafts.find(({ metadata }) => !hasManuscript(metadata));
-  if (untouched) {
-    return untouched;
-  }
   const metadata = { ...metadataForNewDraftFileWorkVersion(), [option.metadataKey]: {} };
   const work = await dbCreateDraftFileWork(ctx, option.id, [], metadata, tx);
   const siteCtx = new SiteContextWithUser(ctx, site);
@@ -116,10 +116,60 @@ async function startDraft(
   if (!draft) {
     throw new NotTakingUploads();
   }
-  return { workId: work.id, submissionVersionId: draft.id, created: work };
+  const address = { workId: work.id, siteName: site.name, submissionVersionId: draft.id };
+  return { path: draftSubmissionPath(address), created: work };
 }
 
-export async function startFromScratch(ctx: SecureContext, siteName: string): Promise<StartResult> {
+type StartDraftArgs = { start: Start; intent: StartIntent };
+
+async function startDraft(
+  ctx: SecureContext,
+  { start, intent }: StartDraftArgs,
+  tx: Prisma.TransactionClient,
+): Promise<Started> {
+  const { site } = start;
+  await tx.$executeRaw(
+    Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${siteStartLockKey(ctx.user.id, site.id)}))`,
+  );
+  const drafts = await sites.submissions.drafts.dbGetUserDraftsOnSite(tx, site.id, ctx.user.id);
+  if (intent === 'start') {
+    const inProgress = await draftsInProgress(ctx, drafts);
+    if (inProgress.length > 0) {
+      return { path: siteSubmissionStartPath(site.name) };
+    }
+  }
+  const untouched = drafts.find(isUntouchedStart);
+  if (untouched) {
+    return { path: openDraftPath(site.name, untouched) };
+  }
+  return createStart(ctx, start, tx);
+}
+
+export async function listDraftsInProgress(
+  ctx: SecureContext,
+  siteName: string,
+): Promise<DraftInProgress[]> {
+  const start = await checkStart(ctx, siteName);
+  if (!start.ok) {
+    return [];
+  }
+  const prisma = await getPrismaClient();
+  const drafts = await sites.submissions.drafts.dbGetUserDraftsOnSite(
+    prisma,
+    start.site.id,
+    ctx.user.id,
+  );
+  const inProgress = await draftsInProgress(ctx, drafts);
+  return inProgress.map((openable) =>
+    draftInProgressRow({ siteName: start.site.name, ...openable }),
+  );
+}
+
+export async function startFromScratch(
+  ctx: SecureContext,
+  siteName: string,
+  intent: StartIntent,
+): Promise<StartResult> {
   const start = await checkStart(ctx, siteName);
   if (!start.ok) {
     return start;
@@ -127,7 +177,7 @@ export async function startFromScratch(ctx: SecureContext, siteName: string): Pr
   const prisma = await getPrismaClient();
   let started: Started;
   try {
-    started = await prisma.$transaction((tx) => startDraft(ctx, start, tx));
+    started = await prisma.$transaction((tx) => startDraft(ctx, { start, intent }, tx));
   } catch (error) {
     if (error instanceof NotTakingUploads) {
       return notTakingUploads(start.site);
@@ -137,10 +187,5 @@ export async function startFromScratch(ctx: SecureContext, siteName: string): Pr
   if (started.created) {
     await trackWorkCreated(ctx, started.created, start.option.id);
   }
-  const address = {
-    workId: started.workId,
-    siteName,
-    submissionVersionId: started.submissionVersionId,
-  };
-  return { ok: true, path: draftSubmissionPath(address) };
+  return { ok: true, path: started.path };
 }

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { FileMetadataSectionItemSchema } from '../backend/uploads/schema.js';
 import { fileLabelError, generateUniqueFileLabel } from '../backend/uploads/utils.js';
+import { canBeManuscript } from './fileFormats.js';
 import { LEAVE_OUT_SLOT, type FilesStepConfig } from './schema.js';
 import type { StepRefusal } from './steps.js';
 
@@ -96,6 +97,26 @@ export function filesRows(
   return rows.sort((a, b) => slotRank(step, a.slot) - slotRank(step, b.slot));
 }
 
+function manuscriptFormatError(
+  step: FilesStepConfig,
+  workFiles: WorkFile[],
+  rows: FilesField[],
+): string | undefined {
+  const manuscript = step.slots.find(({ role }) => role === 'manuscript');
+  if (!manuscript) {
+    return undefined;
+  }
+  const byPath = new Map(workFiles.map((file) => [file.path, file]));
+  const wrong = rows.some(({ path, slot }) => {
+    const file = byPath.get(path);
+    return slot === manuscript.slot && file && !canBeManuscript(file);
+  });
+  if (wrong) {
+    return `Only a .docx or .pdf file can be the ${manuscript.label}`;
+  }
+  return undefined;
+}
+
 function structureError(
   step: FilesStepConfig,
   workFiles: WorkFile[],
@@ -106,9 +127,10 @@ function structureError(
     return 'These files are not on this work version';
   }
   const slots = answerSlots(step);
-  return rows
+  const unknown = rows
     .filter(({ slot }) => slot && !slots.has(slot))
     .map(({ slot }) => `Unknown slot: ${slot}`)[0];
+  return unknown ?? manuscriptFormatError(step, workFiles, rows);
 }
 
 function slotCountError(step: FilesStepConfig, answers: FilesAnswers): string | undefined {

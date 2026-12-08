@@ -9,6 +9,14 @@ import { renderedForm } from './test/postedForm.js';
 
 const help = 'Add an affiliation to each author';
 
+function rowHtml(html: string, label: string): string {
+  const item = html.split('<li').find((part) => part.includes(`<span>${label}</span>`));
+  if (item === undefined) {
+    throw new Error(`No row is labeled "${label}"`);
+  }
+  return item;
+}
+
 const rows: ChecksRow[] = [
   {
     id: 'title',
@@ -30,7 +38,6 @@ const rows: ChecksRow[] = [
 describe('ChecksStep', () => {
   it('shows each row with its label and value', () => {
     const html = renderToStaticMarkup(<ChecksStep rows={rows} integrity={null} />);
-    expect(html).toContain('From your work');
     expect(html).toContain('A careful note-taking strategy for small garden projects');
     expect(html).toContain('Wang, Zhu, +1 more authors · 1 corresponding');
   });
@@ -38,26 +45,16 @@ describe('ChecksStep', () => {
   it('marks a row with no issues as passed and a row with issues as missing', () => {
     const html = renderToStaticMarkup(<ChecksStep rows={rows} integrity={null} />);
     expect(html.match(/aria-label="(Passed|Missing)"/g)).toEqual([
-      'aria-label="Missing"',
       'aria-label="Passed"',
+      'aria-label="Missing"',
     ]);
   });
 
-  it('lists the missing rows first, under their own heading', () => {
+  it('keeps the rows in the order given', () => {
     const html = renderToStaticMarkup(<ChecksStep rows={rows} integrity={null} />);
-    const order = [
-      'Missing from your paper',
-      'Authors &amp; affiliations',
-      'From your work',
-      'A careful note-taking strategy',
-    ].map((text) => html.indexOf(text));
-    expect(order).not.toContain(-1);
-    expect(order).toEqual([...order].sort((a, b) => a - b));
-  });
-
-  it('shows no missing heading when every row passes', () => {
-    const html = renderToStaticMarkup(<ChecksStep rows={rows.slice(0, 1)} integrity={null} />);
+    expect(html.indexOf('Title')).toBeLessThan(html.indexOf('Authors &amp; affiliations'));
     expect(html).not.toContain('Missing from your paper');
+    expect(html).not.toContain('From your work');
   });
 
   it('shows the integrity checks after the rows', () => {
@@ -72,8 +69,84 @@ describe('ChecksStep', () => {
     expect(html.split(help)).toHaveLength(2);
   });
 
+  describe('an optional row that fails', () => {
+    const orcid: ChecksRow = {
+      id: 'authors-have-orcid',
+      label: 'ORCID',
+      value: '1 author with an ORCID',
+      issues: [
+        { message: 'Grace does not have an ORCID' },
+        { message: 'Alan does not have an ORCID' },
+      ],
+      optional: true,
+    };
+    const editing: ChecksEditing = {
+      authorMetadata: { authors: [], affiliations: [] },
+      values: { title: 'A careful note-taking strategy' },
+    };
+
+    it('shows a Recommended tag and its issues in the read-only list', () => {
+      const html = rowHtml(
+        renderToStaticMarkup(<ChecksStep rows={[orcid]} integrity={null} />),
+        'ORCID',
+      );
+      expect(html).toContain('Recommended');
+      expect(html).toContain('Grace does not have an ORCID');
+      expect(html).toContain('Alan does not have an ORCID');
+    });
+
+    it('keeps its Edit authors button in the editable list', () => {
+      const html = rowHtml(
+        renderToStaticMarkup(
+          <ChecksStep rows={[orcid]} integrity={null} editing={editing} authorEditor={null} />,
+        ),
+        'Authors',
+      );
+      expect(html).not.toContain('>Recommended<');
+      expect(html).toContain('ORCID');
+      expect(html).toContain('Edit authors');
+      expect(html).toContain('Grace does not have an ORCID');
+    });
+
+    it('labels its status Recommended, not Missing, in both lists', () => {
+      const readOnly = renderToStaticMarkup(<ChecksStep rows={[orcid]} integrity={null} />);
+      const editable = renderToStaticMarkup(
+        <ChecksStep rows={[orcid]} integrity={null} editing={editing} authorEditor={null} />,
+      );
+      for (const html of [readOnly, editable]) {
+        expect(html).toContain('aria-label="Recommended"');
+        expect(html).not.toContain('aria-label="Missing"');
+        expect(html).not.toContain('bg-amber-100');
+      }
+    });
+
+    it('still labels a failing required row Missing', () => {
+      const required: ChecksRow = { ...orcid, optional: false };
+      const html = renderToStaticMarkup(<ChecksStep rows={[required]} integrity={null} />);
+      expect(html).toContain('aria-label="Missing"');
+      expect(html).not.toContain('aria-label="Recommended"');
+    });
+
+    it('labels it Passed once it passes', () => {
+      const passing: ChecksRow = { ...orcid, issues: [] };
+      const html = renderToStaticMarkup(<ChecksStep rows={[passing]} integrity={null} />);
+      expect(html).toContain('aria-label="Passed"');
+    });
+
+    it('shows no tag once it passes', () => {
+      const passing: ChecksRow = { ...orcid, issues: [] };
+      const html = renderToStaticMarkup(
+        <ChecksStep rows={[passing]} integrity={null} editing={editing} authorEditor={null} />,
+      );
+      expect(html).not.toContain('Recommended');
+    });
+  });
+
   describe('when the author can fill in the missing rows', () => {
-    const editing: ChecksEditing = { authorMetadata: { authors: [], affiliations: [] } };
+    const editing: ChecksEditing = {
+      authorMetadata: { authors: [], affiliations: [] },
+      values: { title: 'A careful note-taking strategy' },
+    };
     const fillable: ChecksRow[] = [
       { id: 'title-exists', label: 'Title', value: 'A careful note-taking strategy', issues: [] },
       {
@@ -119,52 +192,120 @@ describe('ChecksStep', () => {
       expect(html).not.toContain('name="check:title"');
     });
 
-    it('offers no other item while one is open, so nothing typed is lost', async () => {
+    it('keeps the other items buttons while one is open', async () => {
       const { form } = await renderedForm(
         <ChecksStep rows={twoMissing} integrity={null} editing={licensed} />,
         'Add abstract',
       );
       const buttons = [...form.querySelectorAll('button')].map((button) => button.textContent);
-      expect(buttons).not.toContain('Choose a license');
-      expect(form.querySelector('[name="check:abstract"]')).not.toBeNull();
+      expect(buttons).toContain('Choose a license');
+      expect(form.querySelector('textarea[placeholder="Abstract"]')).not.toBeNull();
     });
 
-    it('offers the other items again once the open one is cancelled', async () => {
+    it('opens another item once the open one is closed', async () => {
       const { form } = await renderedForm(
         <ChecksStep rows={twoMissing} integrity={null} editing={licensed} />,
-        ['Add abstract', 'Cancel', 'Choose a license'],
+        ['Add abstract', 'Close', 'Choose a license'],
       );
-      expect(form.querySelector('[name="check:abstract"]')).toBeNull();
+      expect(form.querySelector('textarea[placeholder="Abstract"]')).toBeNull();
       expect(form.querySelector('[role="radiogroup"]')).not.toBeNull();
     });
 
-    it('saves only the open item', async () => {
+    it('offers the other items again once the open one is saved', async () => {
+      const abstractSaved: ChecksRow[] = [
+        { ...twoMissing[0], value: 'Gardeners swap new tips', issues: [] },
+        twoMissing[1],
+      ];
+      const { form } = await renderedForm(
+        <ChecksStep rows={twoMissing} integrity={null} editing={licensed} />,
+        'Add abstract',
+        <ChecksStep rows={abstractSaved} integrity={null} editing={licensed} />,
+      );
+      const buttons = [...form.querySelectorAll('button')].map((button) => button.textContent);
+      expect(buttons).toContain('Choose a license');
+    });
+
+    it('keeps the open item open when its save fails', async () => {
+      const { form } = await renderedForm(
+        <ChecksStep rows={twoMissing} integrity={null} editing={licensed} />,
+        'Add abstract',
+        <ChecksStep
+          rows={twoMissing.map((row) => ({ ...row }))}
+          integrity={null}
+          editing={licensed}
+        />,
+      );
+      expect(form.querySelector('textarea[placeholder="Abstract"]')).not.toBeNull();
+    });
+
+    it('posts nothing from the open item until it is edited', async () => {
       const { form, posted } = await renderedForm(
         <ChecksStep rows={twoMissing} integrity={null} editing={licensed} />,
         'Add abstract',
       );
-      expect(form.querySelectorAll('button[value="save"]')).toHaveLength(1);
-      expect([...posted.keys()]).toEqual(['check:abstract']);
+      expect(form.querySelectorAll('button[value="save"]')).toHaveLength(0);
+      expect([...posted.keys()]).toEqual([]);
     });
 
-    it('closes an item again on Cancel', async () => {
+    it('closes an item again on Close', async () => {
       const { form } = await renderedForm(
         <ChecksStep rows={twoMissing} integrity={null} editing={licensed} />,
-        ['Add abstract', 'Cancel'],
+        ['Add abstract', 'Close'],
       );
-      expect(form.querySelector('[name="check:abstract"]')).toBeNull();
+      expect(form.querySelector('textarea[placeholder="Abstract"]')).toBeNull();
     });
 
-    it('shows the author editor once, after the last author row', () => {
+    it('keeps a fixed row in its place', async () => {
+      const abstractSaved: ChecksRow[] = [
+        { ...twoMissing[0], value: 'Gardeners swap new tips', issues: [] },
+        twoMissing[1],
+      ];
+      const { form } = await renderedForm(
+        <ChecksStep rows={twoMissing} integrity={null} editing={licensed} />,
+        'Add abstract',
+        <ChecksStep rows={abstractSaved} integrity={null} editing={licensed} />,
+      );
+      const html = form.innerHTML;
+      expect(html.indexOf('Abstract')).toBeLessThan(html.indexOf('License'));
+    });
+
+    it('offers Edit authors on a passing author row and Edit on a passing row with a field', () => {
       const html = renderFillable();
-      expect(html.split('Author editor')).toHaveLength(2);
+      expect(html.match(/<button[^>]*>Edit<\/button>/g)).toHaveLength(1);
+      expect(rowHtml(html, 'Authors')).toContain('>Edit authors</button>');
+      expect(rowHtml(html, 'Authors')).toContain('Corresponding author');
+      expect(html.match(/>Edit authors<\/button>/g)).toHaveLength(1);
+      expect(rowHtml(html, 'Title')).toContain('>Edit</button>');
+      expect(rowHtml(html, 'License')).not.toContain('<button');
+    });
+
+    it('opens the author editor under the reviewed row, with Close', async () => {
+      const correspondingOnly = fillable.filter(
+        ({ id }) => id !== 'authors-exist' && id !== 'title-exists',
+      );
+      const { form } = await renderedForm(
+        <ChecksStep
+          rows={correspondingOnly}
+          integrity={null}
+          editing={editing}
+          authorEditor={<p>Author editor</p>}
+        />,
+        'Edit authors',
+      );
+      const html = form.innerHTML;
+      const buttons = [...form.querySelectorAll('button')].map((button) => button.textContent);
       expect(html.indexOf('Author editor')).toBeGreaterThan(html.indexOf('Corresponding author'));
       expect(html.indexOf('Author editor')).toBeLessThan(html.indexOf('License'));
+      expect(buttons).toContain('Close');
+      expect(buttons).not.toContain('Cancel');
     });
 
-    it('opens the author editor beside a missing author row, not under one that passes', async () => {
+    it('shows no author editor until an author row is opened', () => {
+      expect(renderFillable()).not.toContain('Author editor');
+    });
+
+    it('opens the author editor under the one Authors row, after all its checks', async () => {
       const affiliationsMissing: ChecksRow[] = [
-        { id: 'authors-exist', label: 'Authors', value: 'Wang', issues: [] },
         {
           id: 'authors-have-affiliations',
           label: 'Affiliations',
@@ -184,8 +325,52 @@ describe('ChecksStep', () => {
         'Edit authors',
       );
       const html = form.innerHTML;
-      expect(html.indexOf('Author editor')).toBeGreaterThan(html.indexOf('Affiliations'));
-      expect(html.indexOf('Author editor')).toBeLessThan(html.indexOf('From your work'));
+      expect(html.indexOf('Author editor')).toBeGreaterThan(html.indexOf('Corresponding author'));
+    });
+
+    it('offers Edit authors on the Authors row when Corresponding author fails', () => {
+      const correspondingMissing: ChecksRow[] = [
+        {
+          id: 'authors-corresponding',
+          label: 'Corresponding author',
+          value: '',
+          issues: [{ message: 'No corresponding author has an email' }],
+        },
+      ];
+      const html = rowHtml(renderFillable(correspondingMissing), 'Authors');
+      expect(html).toMatch(/<button[^>]*>Edit authors<\/button>/);
+    });
+
+    it('keeps the author editor open when the authors are saved', async () => {
+      const affiliationsMissing: ChecksRow[] = [
+        {
+          id: 'authors-have-affiliations',
+          label: 'Affiliations',
+          value: '',
+          issues: [{ message: 'Wang does not have an affiliation' }],
+        },
+        twoMissing[0],
+      ];
+      const affiliationsSaved: ChecksRow[] = [
+        { ...affiliationsMissing[0], value: 'Harvard Medical School', issues: [] },
+        twoMissing[0],
+      ];
+      const { form } = await renderedForm(
+        <ChecksStep
+          rows={affiliationsMissing}
+          integrity={null}
+          editing={editing}
+          authorEditor={<p>Author editor</p>}
+        />,
+        'Edit authors',
+        <ChecksStep
+          rows={affiliationsSaved}
+          integrity={null}
+          editing={editing}
+          authorEditor={<p>Author editor</p>}
+        />,
+      );
+      expect(form.innerHTML).toContain('Author editor');
     });
 
     it('offers no action for an item it has no field for', () => {

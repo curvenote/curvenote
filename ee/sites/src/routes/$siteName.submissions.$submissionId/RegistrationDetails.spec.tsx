@@ -12,9 +12,13 @@ const summary = {
   citationCount: 1,
 };
 
+const resolvesTo = 'https://example.com/articles/a-paper';
+
 describe('RegistrationDetails', () => {
   it('shows a Preprint without a journal', () => {
-    const html = renderToStaticMarkup(<RegistrationDetails prefix="10.62329" summary={summary} />);
+    const html = renderToStaticMarkup(
+      <RegistrationDetails prefix="10.62329" summary={summary} resolvesTo={resolvesTo} />,
+    );
     expect(html).toContain('Preprint');
     expect(html).not.toContain('>Journal<');
   });
@@ -23,6 +27,7 @@ describe('RegistrationDetails', () => {
     const html = renderToStaticMarkup(
       <RegistrationDetails
         prefix="10.69761"
+        resolvesTo={resolvesTo}
         summary={{
           ...summary,
           contentType: 'JOURNAL_ARTICLE',
@@ -32,5 +37,33 @@ describe('RegistrationDetails', () => {
     );
     expect(html).toContain('Journal Article');
     expect(html).toContain('Elemental Microscopy (10.69761/EM)');
+  });
+
+  it('shows a journal without DOI by its title alone', () => {
+    const html = renderToStaticMarkup(
+      <RegistrationDetails
+        prefix="10.55120"
+        resolvesTo={resolvesTo}
+        summary={{
+          ...summary,
+          contentType: 'JOURNAL_ARTICLE',
+          journal: { title: 'Coastal Ecology Letters' },
+        }}
+      />,
+    );
+    expect(html).toContain('Coastal Ecology Letters</dd>');
+  });
+
+  it('lists where the DOI resolves to and the versioning as rows of the details list', () => {
+    const html = renderToStaticMarkup(
+      <RegistrationDetails prefix="10.62329" summary={summary} resolvesTo={resolvesTo} />,
+    );
+    expect(html).toMatch(
+      /<dt[^>]*>Resolves to<\/dt><dd[^>]*><a href="https:\/\/example.com\/articles\/a-paper"/,
+    );
+    expect(html).toMatch(
+      /<dt[^>]*>Versioning<\/dt><dd[^>]*>Points to the latest published version of the Work<\/dd>/,
+    );
+    expect(html).not.toMatch(/<p[ >]/);
   });
 });

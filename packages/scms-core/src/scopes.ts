@@ -38,6 +38,8 @@ export const system = {
    * switches compute on for a site (Site → Settings).
    */
   computeHubs: { read: 'system:compute-hubs:read', manage: 'system:compute-hubs:manage' },
+  /** System → Peers; `manage` adds, activates, tests and removes the SCMS instances this one trusts. */
+  peers: { read: 'system:peers:read', manage: 'system:peers:manage' },
   /** Unpublish or make private despite a live DOI; bind, unlink or reset a Crossref role. */
   doi: { overrideLock: 'system:doi:override-lock', roles: { manage: 'system:doi:roles:manage' } },
   /** A site's own DOI prefix flag. */

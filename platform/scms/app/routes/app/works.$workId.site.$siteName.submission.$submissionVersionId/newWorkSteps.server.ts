@@ -11,7 +11,12 @@ import { zfd } from 'zod-form-data';
 import { confirmWorkVersion } from '../works.$workId.upload.$workVersionId/confirmWorkVersion.server';
 import { WORK_UPLOAD_CONFIGURATION } from '../works.$workId.upload.$workVersionId/uploadConfig.server';
 import { parseAuthorFieldMetadata } from '../works.$workId.upload.$workVersionId/workVersionEdit.server';
-import { uploadRefusalMessage } from './newWorkDraft.server';
+import { uploadRefusalMessage } from './draftUploads.server';
+
+export function hasWorkFiles(metadata: unknown): boolean {
+  const files = (metadata as { files?: unknown } | null | undefined)?.files;
+  return typeof files === 'object' && files !== null && Object.keys(files).length > 0;
+}
 
 export function hasManuscript(metadata: unknown): boolean {
   return getFilesForSlot(metadata, WORK_UPLOAD_CONFIGURATION.manuscript.slot).length > 0;
@@ -19,23 +24,9 @@ export function hasManuscript(metadata: unknown): boolean {
 
 function manuscriptUploadCheck(metadata: unknown): StepCheck {
   if (!hasManuscript(metadata)) {
-    return { ok: false, message: 'Upload your manuscript to continue' };
+    return { ok: false, message: 'Choose a manuscript on Files to continue' };
   }
   return { ok: true };
-}
-
-type SaveUploadStep = { submissionVersionId: string; complete: boolean };
-
-export async function saveUploadStep(
-  siteCtx: SiteContextWithUser,
-  { submissionVersionId, complete }: SaveUploadStep,
-): Promise<StepCheck> {
-  if (!complete) {
-    return { ok: true };
-  }
-  const draft = await sites.submissions.drafts.getOwnedFormDraft(siteCtx, submissionVersionId);
-  const version = await sites.submissions.drafts.dbGetDraftWorkVersion(draft.work_version_id);
-  return manuscriptUploadCheck(version.metadata);
 }
 
 function withoutKey(metadata: Prisma.JsonValue | undefined, key: string): Prisma.JsonObject | null {
@@ -47,7 +38,7 @@ function withoutKey(metadata: Prisma.JsonValue | undefined, key: string): Prisma
   return rest;
 }
 
-async function dropStartMarker(workVersionId: string, markerKey: string) {
+export async function dropStartMarker(workVersionId: string, markerKey: string) {
   await safeWorkVersionJsonUpdate(workVersionId, (metadata) => withoutKey(metadata, markerKey));
 }
 

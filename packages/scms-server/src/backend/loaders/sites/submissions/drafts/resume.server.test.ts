@@ -48,7 +48,11 @@ vi.mock('../../../../prisma.server.js', () => ({
   getPrismaClient: async () => ({ submissionVersion: { findFirst, findMany } }),
 }));
 
-import { dbGetDraftOnWorkVersion, dbGetUserFormDraftsOnWork } from './resume.server.js';
+import {
+  dbGetDraftOnWorkVersion,
+  dbGetUserDraftsOnSite,
+  dbGetUserFormDraftsOnWork,
+} from './resume.server.js';
 
 function row(change: Partial<Row>): Row {
   return {
@@ -136,5 +140,66 @@ describe('dbGetUserFormDraftsOnWork', () => {
         },
       }),
     );
+  });
+});
+
+describe('dbGetUserDraftsOnSite', () => {
+  const tx = { submissionVersion: { findMany } } as never;
+
+  function siteDraft(id: string, metadata: unknown) {
+    return {
+      id,
+      status: 'DRAFT',
+      metadata,
+      date_created: '2026-11-20T09:00:00.000Z',
+      date_modified: '2026-11-23T16:00:00.000Z',
+      work_version_id: 'wv_fgfr',
+      work_version: {
+        work_id: 'w_fgfr',
+        draft: true,
+        title: null,
+        metadata: {},
+        work: { _count: { versions: 0 } },
+      },
+    };
+  }
+
+  beforeEach(() => {
+    findMany.mockReset();
+  });
+
+  it('gives each draft the form stamp it was started with', async () => {
+    findMany.mockResolvedValue([
+      siteDraft('sv_fgfr', { form: { template: 'test-site-upload', version: 1 } }),
+    ]);
+
+    const [draft] = await dbGetUserDraftsOnSite(tx, 'site_test_site', 'u_maria');
+
+    expect(draft.stamp).toEqual({ template: 'test-site-upload', version: 1 });
+    expect(draft.workConfirmedVersions).toBe(0);
+  });
+
+  it('leaves out drafts on a new version of a finished work, and keeps Submit To drafts on a confirmed one', async () => {
+    findMany.mockResolvedValue([]);
+
+    await dbGetUserDraftsOnSite(tx, 'site_test_site', 'u_maria');
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          work_version: {
+            OR: [{ draft: true, work: { versions: { none: { draft: false } } } }, { draft: false }],
+          },
+        }),
+      }),
+    );
+  });
+
+  it('leaves out a draft whose form stamp does not parse', async () => {
+    findMany.mockResolvedValue([
+      siteDraft('sv_broken', { form: { template: 'test-site-upload' } }),
+    ]);
+
+    expect(await dbGetUserDraftsOnSite(tx, 'site_test_site', 'u_maria')).toEqual([]);
   });
 });

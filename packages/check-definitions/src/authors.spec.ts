@@ -3,6 +3,7 @@ import { describe, test, expect } from 'vitest';
 import {
   validateAuthorsExist,
   validateAuthorsHaveAffiliations,
+  validateAuthorsHaveOrcid,
   validateCorrespondingAuthor,
 } from './authors';
 
@@ -30,10 +31,11 @@ describe('validateCorrespondingAuthor', () => {
     });
   });
 
-  test('fails when no author has an email', () => {
-    expect(validateCorrespondingAuthor([{ name: 'Wang' }])).toMatchObject({
+  test('fails when no author is marked corresponding, even with emails', () => {
+    expect(validateCorrespondingAuthor([{ name: 'Wang', email: 'wang@lab.org' }])).toEqual({
       status: 'fail',
-      message: 'No authors provided an email',
+      message: 'No author is marked as corresponding',
+      help: 'Mark one author as corresponding and give them an email',
     });
   });
 
@@ -50,17 +52,15 @@ describe('validateCorrespondingAuthor', () => {
     });
   });
 
-  test('passes once for each author with an email', () => {
+  test('passes for the marked author only', () => {
     const results = validateCorrespondingAuthor([
       { name: 'Wang', email: 'wang@lab.org' },
-      { name: 'Zhu' },
+      { name: 'Zhu', email: 'zhu@lab.org', corresponding: true },
     ]);
-    expect(results).toEqual([
-      expect.objectContaining({
-        status: 'pass',
-        message: 'Wang provided an email: <wang@lab.org>',
-      }),
-    ]);
+    expect(results).toMatchObject({
+      status: 'pass',
+      message: 'Zhu is the corresponding author: <zhu@lab.org>',
+    });
   });
 });
 
@@ -74,5 +74,38 @@ describe('validateAuthorsHaveAffiliations', () => {
       expect.objectContaining({ status: 'pass', message: 'Wang has an affiliation' }),
       expect.objectContaining({ status: 'fail', message: 'Zhu does not have an affiliation' }),
     ]);
+  });
+});
+
+describe('validateAuthorsHaveOrcid', () => {
+  test('reports each author', () => {
+    const results = validateAuthorsHaveOrcid([
+      { name: 'Wang', orcid: '0000-0002-1825-0097' },
+      { name: 'Zhu' },
+    ]);
+    expect(results).toEqual([
+      expect.objectContaining({ status: 'pass', message: 'Wang has an ORCID' }),
+      expect.objectContaining({
+        status: 'fail',
+        message: 'Zhu does not have an ORCID',
+        help: 'Add an ORCID to each author',
+      }),
+    ]);
+  });
+
+  test('treats a blank ORCID as missing', () => {
+    expect(validateAuthorsHaveOrcid([{ name: 'Li', orcid: '  ' }])).toEqual([
+      expect.objectContaining({ status: 'fail' }),
+    ]);
+  });
+
+  test('errors when there are no authors', () => {
+    expect(validateAuthorsHaveOrcid([])).toEqual(
+      expect.objectContaining({
+        status: 'error',
+        message: 'No authors found',
+        cause: 'authors-exist',
+      }),
+    );
   });
 });

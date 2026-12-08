@@ -1,7 +1,18 @@
 import type { ActionFunctionArgs } from 'react-router';
 import { data, Outlet } from 'react-router';
-import { getConfiguredWorkflow, sites, withAppSiteContext } from '@curvenote/scms-server';
-import { getValidTransition, TrackEvent, scopes } from '@curvenote/scms-core';
+import {
+  getConfiguredWorkflow,
+  saveStatusText,
+  sites,
+  withAppSiteContext,
+} from '@curvenote/scms-server';
+import {
+  askedFields,
+  getValidTransition,
+  missingAskedText,
+  TrackEvent,
+  scopes,
+} from '@curvenote/scms-core';
 import type { WorkflowTransition } from '@curvenote/scms-core';
 
 // Helper function to get specific transition event names
@@ -92,7 +103,19 @@ export const action = async (args: ActionFunctionArgs) => {
       );
     }
 
+    const asked = askedFields(transition);
+    const text = Object.fromEntries(
+      asked.map((field) => [field.name, form.get(field.name)?.toString().trim() ?? '']),
+    );
+    const missing = missingAskedText(asked, text);
+    if (missing.length > 0) {
+      return data({ error: { message: `Missing ${missing.join(' and ')}` } }, { status: 400 });
+    }
+
     try {
+      if (asked.length > 0) {
+        await saveStatusText(submissionVersion.id, { transition: transition.name, fields: text });
+      }
       // Update the submission version status
       const item = await sites.submissions.versions.transition(
         ctx,

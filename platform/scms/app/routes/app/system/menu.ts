@@ -75,6 +75,13 @@ export function buildMenu(baseUrl: string) {
           requiredScope: system.cron.read,
         },
         {
+          name: 'admin.peers',
+          label: 'Peers',
+          icon: 'network',
+          url: `${baseUrl}/peers`,
+          requiredScope: system.peers.read,
+        },
+        {
           name: 'admin.compute-hubs',
           label: 'Compute Hubs',
           icon: 'cpu',

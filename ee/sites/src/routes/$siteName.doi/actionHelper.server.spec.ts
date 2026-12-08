@@ -6,6 +6,7 @@ import { scopes } from '@curvenote/scms-core';
 import { crossrefCredentialsFromConfig } from '../../backend/crossref/client.server.js';
 import { getSiteWithAppData } from '../../backend/db.server.js';
 import { configureCustom } from '../../backend/doi/configure.server.js';
+import { generateJournalDoi } from '../../backend/doi/journal.generate.server.js';
 import { searchSiteJournals } from '../../backend/doi/journal.search.server.js';
 import { removeJournal, updateJournal } from '../../backend/doi/journal.server.js';
 import { updateKindMapping } from '../../backend/doi/kinds.server.js';
@@ -32,6 +33,7 @@ vi.mock('../../backend/doi/journal.server.js', () => ({
   removeJournal: vi.fn(),
 }));
 vi.mock('../../backend/doi/journal.search.server.js', () => ({ searchSiteJournals: vi.fn() }));
+vi.mock('../../backend/doi/journal.generate.server.js', () => ({ generateJournalDoi: vi.fn() }));
 vi.mock('../../backend/doi/role.server.js', () => ({
   bindRole: vi.fn(),
   unlinkRole: vi.fn(),
@@ -236,6 +238,45 @@ describe('runDoiIntent', () => {
     expect(vi.mocked(searchSiteJournals).mock.calls[0][1]).toEqual({
       siteId: ctx.site.id,
       query: 'OpenNotes',
+    });
+  });
+
+  it('answers a generated journal DOI', async () => {
+    vi.mocked(generateJournalDoi).mockResolvedValue({
+      ok: true,
+      config: null,
+      doi: '10.62329/kfbw3816',
+    });
+    const result = await runDoiIntent(ctx, form({ intent: 'generate-journal-doi' }));
+    expect(result).toEqual({ doi: '10.62329/kfbw3816' });
+    expect(vi.mocked(generateJournalDoi).mock.calls[0][1]).toEqual({ siteId: ctx.site.id });
+  });
+
+  it('answers the journals Crossref has when a save is refused for them', async () => {
+    const matches = [
+      {
+        title: 'Coastal Ecology Letters',
+        doi: '10.55120/coastal-ecol',
+        issnElectronic: '2768-4512',
+        issnPrint: null,
+        takenByOtherSite: false,
+      },
+    ];
+    vi.mocked(updateJournal).mockResolvedValue({
+      ok: false,
+      status: 409,
+      error: 'Crossref already has a journal with ISSN 2768-4512.',
+      field: 'journalIds',
+      matches,
+    });
+    const result = (await runDoiIntent(ctx, form({ intent: 'update-journal' }))) as Rejection & {
+      data: { matches?: unknown };
+    };
+    expect(result.init.status).toBe(409);
+    expect(result.data).toEqual({
+      error: 'Crossref already has a journal with ISSN 2768-4512.',
+      field: 'journalIds',
+      matches,
     });
   });
 

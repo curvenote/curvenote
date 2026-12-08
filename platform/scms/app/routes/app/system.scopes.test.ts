@@ -79,6 +79,7 @@ const MODULES: Record<string, () => Promise<RouteModule>> = {
   'Analytics Dashboards': () => import('./system.analytics-dashboards/route'),
   'CSP Reports': () => import('./system.csp-reports/route'),
   'Compute Hubs': () => import('./system.compute-hubs/route'),
+  Peers: () => import('./system.peers/route'),
 };
 
 const PATHS: Record<string, string> = {
@@ -96,6 +97,7 @@ const PATHS: Record<string, string> = {
   'Analytics Dashboards': '/app/system/analytics-dashboards',
   'CSP Reports': '/app/system/csp-reports',
   'Compute Hubs': '/app/system/compute-hubs',
+  Peers: '/app/system/peers',
 };
 
 /** The form field each screen's action switches on. */
@@ -104,7 +106,6 @@ const INTENT_FIELD: Record<string, string> = {
   Roles: 'intent',
   Submissions: 'formAction',
   Storage: 'action',
-  Migrate: 'action',
   'Email Test': 'intent',
   Services: 'intent',
   Jobs: 'intent',
@@ -112,6 +113,7 @@ const INTENT_FIELD: Record<string, string> = {
   'Analytics Dashboards': 'intent',
   'CSP Reports': 'intent',
   'Compute Hubs': 'intent',
+  Peers: 'intent',
 };
 
 type Row = {
@@ -154,11 +156,6 @@ const ROWS: Row[] = [
     system.storage.manage,
   ),
   loader('Migrate', system.migrate.run, 302),
-  ...intents(
-    'Migrate',
-    ['site-integrity', 'work-owner', 'submission-work', 'list-domains', 'set-default-domain'],
-    system.migrate.run,
-  ),
   loader('Email Test', system.email.test),
   ...intents('Email Test', ['preview', 'send-templated'], system.email.test),
   loader('Services', system.services.test, 302),
@@ -204,6 +201,8 @@ const ROWS: Row[] = [
     ['check-health', 'create', 'update', 'delete', 'add-site', 'remove-site'],
     system.computeHubs.manage,
   ),
+  loader('Peers', system.peers.read, 302),
+  ...intents('Peers', ['add', 'set-status', 'remove', 'test-connection'], system.peers.manage),
 ];
 
 function argsFor(row: Row) {
@@ -269,7 +268,7 @@ describe('System screens and actions each ask for their scope', () => {
 
   test('an action with an unknown intent still answers 400, not a refusal', async () => {
     state.user = holderWithout(undefined);
-    for (const screen of ['Users', 'Roles', 'Migrate', 'Email Test', 'Jobs', 'Cron']) {
+    for (const screen of ['Users', 'Roles', 'Email Test', 'Jobs', 'Cron']) {
       const result = await outcome({
         screen,
         handler: 'action',

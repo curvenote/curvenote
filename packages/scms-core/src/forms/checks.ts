@@ -4,6 +4,7 @@ import {
   validateAbstractExists,
   validateAuthorsExist,
   validateAuthorsHaveAffiliations,
+  validateAuthorsHaveOrcid,
   validateCompetingInterestsExist,
   validateCorrespondingAuthor,
   validateCorrespondingAuthorPhone,
@@ -25,6 +26,7 @@ export type ChecksRow = {
   label: string;
   value: string;
   issues: ChecksIssue[];
+  optional?: boolean;
 };
 
 type RowCheck = {
@@ -44,6 +46,16 @@ function contactValue({ authors }: WorkFields): string {
     return author.name ?? '';
   }
   return `${author.name} <${author.email}>`;
+}
+
+function orcidValue({ authors }: WorkFields): string {
+  const withOrcid = [validateAuthorsHaveOrcid(authors)]
+    .flat()
+    .filter(({ status }) => status === CheckStatus.pass).length;
+  if (withOrcid === 0) {
+    return '';
+  }
+  return plural('%s author(s) with an ORCID', withOrcid);
 }
 
 function fundingValue({ funding }: WorkFields): string {
@@ -90,6 +102,11 @@ const ROW_CHECKS: Record<string, RowCheck> = {
     value: ({ authors }) => correspondingAuthor(authors)?.phone ?? '',
     validate: ({ authors }) => validateCorrespondingAuthorPhone(authors),
   },
+  'authors-have-orcid': {
+    label: 'ORCID',
+    value: orcidValue,
+    validate: ({ authors }) => validateAuthorsHaveOrcid(authors),
+  },
 
   'funding-exists': {
     label: 'Funding',
@@ -115,21 +132,17 @@ function issuesOf(results: CheckResult[], label: string): ChecksIssue[] {
 }
 
 export function checksRows(work: WorkFields, checks: Check[]): ChecksRow[] {
-  return checks.flatMap(({ id }) => {
+  return checks.flatMap(({ id, optional }) => {
     const rowCheck = ROW_CHECKS[id];
     if (!rowCheck) {
       return [];
     }
     const { label, value, validate } = rowCheck;
     const issues = issuesOf([validate(work)].flat(), label);
-    return [{ id, label, value: value(work), issues }];
+    return [{ id, label, value: value(work), issues, optional }];
   });
 }
 
 export function missingChecks(rows: ChecksRow[]): ChecksRow[] {
-  return rows.filter(({ issues }) => issues.length > 0);
-}
-
-export function passedChecks(rows: ChecksRow[]): ChecksRow[] {
-  return rows.filter(({ issues }) => issues.length === 0);
+  return rows.filter(({ issues, optional }) => issues.length > 0 && !optional);
 }

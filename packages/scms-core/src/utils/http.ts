@@ -12,6 +12,11 @@ export function withBaseUrl(req: Request) {
     `${url.protocol}//${url.hostname}${url.port ? `:${url.port}` : ''}${path}`;
 }
 
+// A reason phrase rides the HTTP status line, which some clients and proxies bound or choke
+// on (Python's http.client refuses a status line past 64KB), so the phrase stays short. The
+// full message always reaches the caller in the JSON body.
+const STATUS_TEXT_MAX_LENGTH = 256;
+
 export function httpError(status: number, message: string, body?: any, init?: ResponseInit) {
   // Reduce logging noise during tests - only log unexpected errors
   const isTestEnv = process.env.NODE_ENV === 'test' || process.env.APP_CONFIG_ENV === 'test';
@@ -22,8 +27,9 @@ export function httpError(status: number, message: string, body?: any, init?: Re
     if (body) console.error(body);
   }
 
-  // Sanitize the message to remove non-ASCII characters that can't be used in statusText
-  const sanitizedMessage = message.replace(/[^\x20-\x7E]/g, '?');
+  // Sanitize the message to remove non-ASCII characters that can't be used in statusText,
+  // and bound it so caller-supplied content can't grow the status line without limit
+  const sanitizedMessage = message.replace(/[^\x20-\x7E]/g, '?').slice(0, STATUS_TEXT_MAX_LENGTH);
 
   return new Response(JSON.stringify({ ...body, status, message }), {
     status,
@@ -89,6 +95,30 @@ export function looksLikeUUID(maybeUuid: string) {
 
 export function isSafeSlug(slug: string) {
   return /^[a-zA-Z0-9-_.]+$/.test(slug);
+}
+
+/**
+ * True when a URL's raw path contains a `.` or `..` segment, including
+ * percent-encoded forms (`%2e`, `%2e%2e`, `.%2e`, `%2e.`).
+ *
+ * URL parsing normalizes dot segments away before routing, so the router never
+ * sees them: `/v1/doi/%2e%2e/%2e%2e` collapses to `/` and a request addressed
+ * to the `/v1` API is routed to a document route instead. Rejecting these paths
+ * up front keeps a request inside the namespace it was addressed to.
+ *
+ * Backslashes are treated as separators too: for `http:`/`https:` URLs the
+ * WHATWG parser replaces `\` with `/`, so `/v1\..\..` collapses to `/` the
+ * same way `/v1/../..` does.
+ */
+export function pathHasDotSegments(url: string) {
+  const withoutQuery = url.split(/[?#]/, 1)[0].replace(/\\/g, '/');
+  const schemeEnd = withoutQuery.indexOf('://');
+  const pathStart = schemeEnd === -1 ? 0 : withoutQuery.indexOf('/', schemeEnd + 3);
+  const path = pathStart === -1 ? '/' : withoutQuery.slice(pathStart);
+  return path.split('/').some((segment) => {
+    const decoded = segment.replace(/%2e/gi, '.');
+    return decoded === '.' || decoded === '..';
+  });
 }
 
 /**

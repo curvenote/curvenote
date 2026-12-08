@@ -5,10 +5,11 @@ import { uuidv7 } from 'uuidv7';
 import { getPrismaClient } from '../../../../prisma.server.js';
 import type { SiteContext } from '../../../../context.site.server.js';
 import { dbGetWorkflowForCollection } from '../../../../../workflow/utils.server.js';
+import { peerSendRefusal, startPeerSend } from '../../../../jobs/handlers/peer/start.server.js';
 import { notifySubmissionVersionCreated } from '../versions/create.server.js';
-import { dbUpdateDraftVersion, type FormDraft } from './access.server.js';
+import { dbUpdateDraftVersion, type SiteDraft } from './access.server.js';
 
-async function dbSubmitRevision(draft: FormDraft, status: string, userId: string) {
+async function dbSubmitRevision(draft: SiteDraft, status: string, userId: string) {
   const prisma = await getPrismaClient();
   const now = formatDate();
   await prisma.$transaction(async (tx) => {
@@ -56,7 +57,7 @@ async function dbGetNewVersionNotice(submissionVersionId: string) {
 export async function submitRevision(
   ctx: SiteContext,
   extensions: ClientExtension[],
-  draft: FormDraft,
+  draft: SiteDraft,
   userId: string,
 ): Promise<CategorizeCheck> {
   const workflow = await dbGetWorkflowForCollection(
@@ -64,7 +65,12 @@ export async function submitRevision(
     draft.submission.collection_id,
     extensions,
   );
+  const refusal = peerSendRefusal(ctx, extensions, workflow);
+  if (refusal) {
+    return refusal;
+  }
   await dbSubmitRevision(draft, workflow.initialState, userId);
+  await startPeerSend(ctx, extensions, draft.id);
   await notifySubmissionVersionCreated(ctx, await dbGetNewVersionNotice(draft.id));
   return { ok: true };
 }

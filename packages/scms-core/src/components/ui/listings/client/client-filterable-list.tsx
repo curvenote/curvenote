@@ -159,9 +159,9 @@ export function ClientFilterableList<T>({
   // Note: This uses window.history.replaceState which doesn't trigger searchParams changes
   useEffect(() => {
     if (persist) {
-      updateURLWithState(activeFilters, searchTerm);
+      updateURLWithState(activeFilters, searchTerm, true, effectiveDefaultFilters);
     }
-  }, [activeFilters, searchTerm, persist]);
+  }, [activeFilters, searchTerm, persist, effectiveDefaultFilters]);
 
   // Save state to memory when persist is enabled
   useEffect(() => {

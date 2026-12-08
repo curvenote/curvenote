@@ -29,3 +29,8 @@ instances:
     apiUrl: 'https://echo.example.test'
     integrationName: 'checks-relay-test'
     integrationVersion: '1.0.0'
+  polling-fixture:
+    serviceName: checker
+    apiUrl: 'https://polling.example.test'
+    integrationName: 'checks-relay-test'
+    integrationVersion: '1.0.0'

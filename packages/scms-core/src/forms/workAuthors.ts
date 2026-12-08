@@ -8,6 +8,7 @@ const workAuthorSchema = z.object({
   phone: z.string().optional().catch(undefined),
   corresponding: z.boolean().optional().catch(undefined),
   affiliations: z.array(z.unknown()).optional().catch(undefined),
+  orcid: z.string().optional().catch(undefined),
 });
 
 export function readWorkAuthors(authorDetails: unknown, authorNames: string[]): AuthorFields[] {

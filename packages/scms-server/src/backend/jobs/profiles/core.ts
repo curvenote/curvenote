@@ -63,4 +63,10 @@ export const IN_PROCESS_CORE_JOB_TYPES: readonly string[] = Object.freeze([
   KnownJobTypes.JOB_FAILED_DEFAULT,
   // The stale job reaper, from a cron JOB row (no job token, no person)
   KnownJobTypes.REAP_STALE_JOBS,
+  KnownJobTypes.PEER_SUBMIT,
+  KnownJobTypes.PEER_FETCH_FILES,
+  KnownJobTypes.PEER_STATUS,
+  KnownJobTypes.PEER_DELIVER,
+  // The link metadata cache's fetches, queued by register-works (no job token, no person needed)
+  KnownJobTypes.FETCH_LINK_METADATA,
 ]);

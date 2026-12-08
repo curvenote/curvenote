@@ -117,8 +117,16 @@ export class GcsStorageProvider implements IStorageProvider {
     return buffer;
   }
 
-  async createReadStream(bucket: string, key: string): Promise<Readable> {
-    return this.getBucket(bucket).file(key).createReadStream();
+  async createReadStream(
+    bucket: string,
+    key: string,
+    opts?: { decompress?: boolean },
+  ): Promise<Readable> {
+    // Only a caller that asks for the stored bytes verbatim (staged-upload verification hashing
+    // them) skips the library's transparent gunzip
+    return this.getBucket(bucket)
+      .file(key)
+      .createReadStream(opts?.decompress === false ? { decompress: false } : {});
   }
 
   async writeStream(

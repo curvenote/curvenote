@@ -1,9 +1,16 @@
 import { checkCLIHandler, checkHandler } from './check.server.js';
 import { converterTaskHandler } from './converter-task.server.js';
+import { fetchLinkMetadataHandler } from './fetch-link-metadata.server.js';
 
 export { converterProfileJob } from './converter-task.server.js';
 import { jobFailedDefaultHandler } from './job-failed-default.server.js';
 import { loopbackHandler } from './loopback.server.js';
+import {
+  peerDeliverHandler,
+  peerFetchFilesHandler,
+  peerStatusHandler,
+  peerSubmitHandler,
+} from './peer/index.js';
 import { publishHandler } from './publish.server.js';
 import { reapStaleJobsHandler } from './reap-stale-jobs.server.js';
 import { unpublishHandler } from './unpublish.server.js';
@@ -27,6 +34,11 @@ export const coreHandlers: Record<string, JobHandler> = {
   [KnownJobTypes.LOOPBACK]: loopbackHandler,
   [KnownJobTypes.JOB_FAILED_DEFAULT]: jobFailedDefaultHandler,
   [KnownJobTypes.REAP_STALE_JOBS]: reapStaleJobsHandler,
+  [KnownJobTypes.PEER_SUBMIT]: peerSubmitHandler,
+  [KnownJobTypes.PEER_FETCH_FILES]: peerFetchFilesHandler,
+  [KnownJobTypes.PEER_STATUS]: peerStatusHandler,
+  [KnownJobTypes.PEER_DELIVER]: peerDeliverHandler,
+  [KnownJobTypes.FETCH_LINK_METADATA]: fetchLinkMetadataHandler,
 };
 
 export function getHandlers(extensionJobs: JobRegistration[]): Record<string, JobHandler> {
@@ -38,3 +50,4 @@ export function getHandlers(extensionJobs: JobRegistration[]): Record<string, Jo
 }
 
 export * from './db.server.js';
+export * from './peer/index.js';

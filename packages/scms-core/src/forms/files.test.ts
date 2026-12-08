@@ -175,6 +175,27 @@ describe('checkFilesAnswers', () => {
     });
   });
 
+  it('refuses a manuscript that is not a .docx or .pdf, even when the author leaves', () => {
+    const withRole: FilesStepConfig = {
+      ...step,
+      slots: step.slots.map((slot) =>
+        slot.slot === 'manuscript' ? { ...slot, role: 'manuscript' } : slot,
+      ),
+    };
+    const rows = valid.map((row) => {
+      if (row.path === manuscript.path) {
+        return { ...row, slot: 'supplementary' };
+      }
+      return row.path === figure.path ? { ...row, slot: 'manuscript' } : row;
+    });
+    expect(checkFilesAnswers(withRole, v3, { rows, certified: true }, { complete: false })).toEqual(
+      { ok: false, message: 'Only a .docx or .pdf file can be the Manuscript' },
+    );
+    expect(
+      checkFilesAnswers(withRole, v3, { rows: valid, certified: true }, { complete: true }).ok,
+    ).toBe(true);
+  });
+
   it('refuses a slot the step does not have, even when the author leaves', () => {
     const rows = valid.map((row) => (row.path === figure.path ? { ...row, slot: 'videos' } : row));
     expect(check(rows, true, false)).toEqual({ ok: false, message: 'Unknown slot: videos' });

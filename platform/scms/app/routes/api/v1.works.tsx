@@ -1,5 +1,4 @@
 import type { Route } from './+types/v1.works';
-import { z } from 'zod';
 import {
   error401,
   error405,
@@ -8,7 +7,7 @@ import {
   scopes,
 } from '@curvenote/scms-core';
 import {
-  ensureJsonBodyFromMethod,
+  readLimitedJsonBody,
   validate,
   withAPISecureContext,
   works,
@@ -20,64 +19,7 @@ import {
 import { formatDate, normalizeExplicitTags } from '@curvenote/common';
 import { ActivityType, WorkRole } from '@curvenote/scms-db';
 import { uuidv7 as uuid } from 'uuidv7';
-
-export const CreateMystWorkPostBodySchema = z.object({
-  cdn: z.url({
-    error: (issue) => (issue.input === undefined ? 'cdn is required (url)' : undefined),
-  }),
-  cdn_key: z
-    .string({
-      error: (issue) => (issue.input === undefined ? 'cdn_key is required (string)' : undefined),
-    })
-    .min(1, { error: 'cdn_key must be a non-empty string' }),
-  key: z
-    .string({
-      error: (issue) =>
-        issue.input === undefined ? 'key is required ([a-zA-Z][a-zA-Z0-9_-])' : undefined,
-    })
-    .min(8, { error: 'key must be at least 8 characters' })
-    .max(128, { error: 'key must be less than 128 characters' })
-    .regex(/[a-zA-Z][a-zA-Z0-9_-]{7,127}/)
-    .optional(),
-});
-
-export const CreateWorkPostBodySchema = z
-  .object({
-    cdn: z.url().optional(),
-    cdn_key: z.string().min(1).optional(),
-    key: z
-      .string()
-      .min(8, { error: 'key must be at least 8 characters' })
-      .max(128, { error: 'key must be less than 128 characters' })
-      .regex(/[a-zA-Z][a-zA-Z0-9_-]{7,127}/)
-      .optional(),
-    title: z.string().min(1).max(500).optional(),
-    description: z.string().max(5000).optional(),
-    authors: z.array(z.string()).optional(),
-    author_details: z.array(z.record(z.string(), z.any())).optional(),
-    date: z.string().optional(),
-    doi: z.string().max(255).optional(),
-    canonical: z.boolean().optional(),
-    contains: z.array(z.string().min(1)).optional(),
-    metadata: z.record(z.string(), z.any()).optional(),
-    tags: z.array(z.string().min(1).max(255)).max(64).optional(),
-  })
-  .superRefine((body, ctx) => {
-    const hasCdnPair = !!body.cdn && !!body.cdn_key;
-    const hasOnlyOneCdnField = (!!body.cdn && !body.cdn_key) || (!body.cdn && !!body.cdn_key);
-    if (hasOnlyOneCdnField) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'cdn and cdn_key must be provided together',
-      });
-    }
-    if (!hasCdnPair && !body.title) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'title is required when cdn/cdn_key are not provided',
-      });
-    }
-  });
+import { CreateWorkPostBodySchema } from './v1.works.schema.server';
 
 export async function loader() {
   throw error405();
@@ -173,7 +115,14 @@ export async function action(args: Route.ActionArgs) {
   // USER and SERVICE hold work:create
   if (!ctx.authorized.handshake) requireScopes(ctx.user, [scopes.work.create]);
 
-  const body = await ensureJsonBodyFromMethod(args.request, ['POST']);
+  // Capped at api.jobsApiLimits.payload.maxBytes.createWork (413), whatever the limit mode
+  const body = await readLimitedJsonBody(args.request, {
+    methods: ['POST'],
+    group: 'createWork',
+    config: ctx.$config,
+    principal: ctx.authorized.handshake ? 'job' : 'user',
+    enforce: true,
+  });
   const {
     cdn,
     cdn_key: requestedKey,

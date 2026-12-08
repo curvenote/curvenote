@@ -5,7 +5,7 @@ import { FILE_ICONS, type SlotOption } from './FilesTable.js';
 
 function tileCaption(option: SlotOption, row: FilesRow): string {
   if (option.slot === LEAVE_OUT_SLOT) {
-    return 'Left out';
+    return 'Not sent';
   }
   return `${option.label} · ${row.label}`;
 }

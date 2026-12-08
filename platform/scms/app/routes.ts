@@ -1,6 +1,7 @@
 import type { RouteConfig, RouteConfigEntry } from '@react-router/dev/routes';
 import { route, index, layout, prefix } from '@react-router/dev/routes';
 import { getConfig, registerExtensionRoutes } from '@curvenote/scms-server';
+import { STATUS_PATH, SUBMIT_PATH, WEBHOOK_PATH } from '@curvenote/scms-peer';
 import { extensions } from './extensions/server';
 import path from 'node:path';
 
@@ -122,6 +123,7 @@ export default [
       route('services', 'routes/app/system.services/route.tsx'),
       route('jobs', 'routes/app/system.jobs/route.tsx'),
       route('cron', 'routes/app/system.cron/route.tsx'),
+      route('peers', 'routes/app/system.peers/route.tsx'),
       route('design', 'routes/app/system.design/route.tsx'),
       route('users', 'routes/app/system.users/route.tsx'),
       route('analytics-dashboards', 'routes/app/system.analytics-dashboards/route.tsx'),
@@ -284,6 +286,8 @@ export default [
 
     // What relates to a DOI through work relations, across all public sites
     route('relations', 'routes/api/v1.relations/route.tsx'),
+    // The distinct subjects of a relation (every preprint with a review), across all public sites
+    route('relations/subjects', 'routes/api/v1.relations.subjects/route.tsx'),
 
     // ETL API Routes
     route('etl/register-work', 'routes/api/v1.etl.register-work.tsx'),
@@ -311,6 +315,13 @@ export default [
     route('jobs', 'routes/api/v1.jobs.tsx'),
     route('jobs/push-to-drain', 'routes/api/v1.jobs.push-to-drain/route.tsx'),
     route('jobs/promote-scheduled', 'routes/api/v1.jobs.promote-scheduled/route.tsx'),
+    route('peer/:integration/ping', 'routes/api/v1.peer.$integration.ping.tsx'),
+    route(
+      SUBMIT_PATH.replace('/v1/', ''),
+      'routes/api/v1.peer.submission-receiver.submissions.tsx',
+    ),
+    route(STATUS_PATH.replace('/v1/', ''), 'routes/api/v1.peer.submission-receiver.status.tsx'),
+    route(WEBHOOK_PATH.replace('/v1/', ''), 'routes/api/v1.peer.submission-sender.webhook.tsx'),
     route('cron/tick', 'routes/api/v1.cron.tick/route.tsx'),
     route('loopback', 'routes/api/v1.loopback/route.tsx'),
     route('jobs/:jobId/token/exchange', 'routes/api/v1.jobs.$jobId.token.exchange.tsx'),
@@ -333,6 +344,9 @@ export default [
 
     // Magic Link Routes
     route('magic/:linkId', 'routes/api/v1.magic.$linkId.tsx'),
+
+    // Edge rewrite target for paths containing dot segments (see vercel.json)
+    route('dot-segments', 'routes/api/v1.dot-segments.tsx'),
 
     // API Catch-all Route
     route('*', 'routes/api/v1.$.tsx'),

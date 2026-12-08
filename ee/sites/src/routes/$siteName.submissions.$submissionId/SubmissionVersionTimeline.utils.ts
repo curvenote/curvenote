@@ -1,9 +1,10 @@
 import {
   LIVE_DOI_BLOCKS_UNPUBLISH_SHORT,
+  askedFields,
   getValidTransition,
   takesVersionOffline,
 } from '@curvenote/scms-core';
-import type { Workflow, WorkflowTransition } from '@curvenote/scms-core';
+import type { AskedField, Workflow, WorkflowTransition } from '@curvenote/scms-core';
 import type { SubmissionDetailActivity, SubmissionDetailVersion } from './types.js';
 
 export type SubmissionActivitiesByVersion = {
@@ -119,8 +120,10 @@ export function transitionBlockedReason(
 
 export type StatusChangeConfirmation = {
   action: string;
+  title: string;
   confirmation: string;
   breaksDoi: string | null;
+  asks: AskedField[];
 };
 
 export function statusChangeConfirmation(
@@ -129,12 +132,16 @@ export function statusChangeConfirmation(
   toStatus: string,
   liveDoi: string | null,
 ): StatusChangeConfirmation {
-  const labels = getValidTransition(workflow, fromStatus, toStatus)?.labels;
+  const transition = getValidTransition(workflow, fromStatus, toStatus);
+  const labels = transition?.labels;
+  const action = labels?.action ?? 'Change status';
   return {
-    action: labels?.action ?? 'Change status',
+    action,
+    title: labels?.title ?? `${action} this version?`,
     confirmation:
       labels?.confirmation ?? `Change the status from "${fromStatus}" to "${toStatus}"?`,
     breaksDoi: liveDoi && takesVersionOffline(workflow, fromStatus, toStatus) ? liveDoi : null,
+    asks: askedFields(transition),
   };
 }
 

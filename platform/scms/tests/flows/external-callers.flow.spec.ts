@@ -3,8 +3,7 @@
  *
  * (a) The CLI path, as `curvenote submit` drives it over HTTP: a user API token is exchanged for a
  *     session at POST /v1/login, which creates a CLI_CHECK job (POST /v1/jobs), polls it, reports
- *     it RUNNING and COMPLETED, and opens /build/:jobId. The real CLI runs the same path nightly in
- *     the CLI smoke (scripts/cli-smoke.sh, tests/cli/smoke-cli-submit.ts); this flow
+ *     it RUNNING and COMPLETED, and opens /build/:jobId. This flow
  *     drives the calls itself to check the credentials at each step, and what a worker's token
  *     may not do there.
  * (b) A third party replaying a worker token captured from another host: after the job ended, on

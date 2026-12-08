@@ -1,5 +1,15 @@
 # @curvenote/scms-db
 
+## 0.38.0
+
+### Minor Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Two SCMS instances can trust each other's requests: each one signs requests with its own key and publishes the public keys at `/.well-known/jwks.json`, and a peer verifies them against the other instance's published keys. The new `Peer` table holds the trusted instances, and System › Peers lists them, adds a partner by origin for each direction, activates or deactivates it, tests the connection and stops it. A partner is Active or Inactive, and a new one starts Inactive. The `peer-keygen` script generates an instance's key pair.
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A site's journal can be set up by its ISSN, with the journal DOI optional: the Crossref search finds a journal by ISSN, a journal without DOI is registered by its ISSN, saving a new journal whose ISSN Crossref already has offers Crossref's journal instead, and a site on Curvenote's prefix can generate its journal DOI.
+
 ## 0.37.0
 
 ### Minor Changes

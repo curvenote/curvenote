@@ -12,6 +12,7 @@ export * from './CheckMaintenanceAdminPanel.js';
 export * from './email-templates.js';
 export * from './icons.js';
 export * from './navigation.js';
+export * from './peerSites.js';
 export * from './sanitize-admin-config.js';
 export * from './submitToSite.js';
 export * from './tasks.js';

@@ -4,7 +4,7 @@ title: Corresponding Author
 
 +++ { "id": "authors-corresponding:overview" }
 
-Include an `email` for at least one author.
+Mark one author as `corresponding` and give them an `email`. If no author is marked, MyST marks the first author who has an email and doesn't set `corresponding`, so it skips authors with `corresponding: false`.
 Feel free to also include other details of the corresponding author(s), including their affiliation, and other contact information (phone, fax, etc) if available.
 
 +++
@@ -13,8 +13,7 @@ Feel free to also include other details of the corresponding author(s), includin
 
 +++ { "id": "authors-corresponding:example:myst" }
 
-Add an `email` to the author that you wish to be corresponding. If there is more than one author with an email,
-you may mark that author specifically as `corresponding`.
+Mark the author you wish to be corresponding with `corresponding: true`, and add their `email`.
 
 ```{code-block} yaml
 :linenos:
@@ -35,8 +34,7 @@ See [MyST documentation](https://mystmd.org/guide/frontmatter#authors).
 
 +++ { "id": "authors-corresponding:example:quarto" }
 
-Add an `email` to the author that you wish to be corresponding. If there is more than one author with an email,
-you may mark that author specifically as `corresponding`.
+Mark the author you wish to be corresponding with `corresponding: true`, and add their `email`.
 
 ```{code-block} yaml
 :linenos:

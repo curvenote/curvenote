@@ -34,6 +34,13 @@ describe('checksEditing', () => {
         affiliations: [{ id: 'aff1', name: 'Harvard Medical School', city: 'Boston' }],
       },
       contactName: 'Wang',
+      values: {
+        title: 'A careful note-taking strategy',
+        abstract: undefined,
+        competingInterests: undefined,
+        license: undefined,
+        phone: undefined,
+      },
     });
   });
 
@@ -55,5 +62,27 @@ describe('checksEditing', () => {
       metadata: {},
     });
     expect(editing.contactName).toBeUndefined();
+  });
+
+  it('gives the stored text of the rows and the contact author phone', () => {
+    const editing = checksEditing({
+      title: 'A careful note-taking strategy',
+      authors: ['Wang'],
+      author_details: [{ ...wang, phone: '+1 555 0100' }],
+      metadata: {
+        'frontmatter.myst': {
+          abstract: 'Gardeners swap new tips.',
+          license: { content: 'CC-BY-4.0' },
+          parts: { competing_interests: 'None declared.' },
+        },
+      },
+    });
+    expect(editing.values).toEqual({
+      title: 'A careful note-taking strategy',
+      abstract: 'Gardeners swap new tips.',
+      competingInterests: 'None declared.',
+      license: 'CC-BY-4.0',
+      phone: '+1 555 0100',
+    });
   });
 });

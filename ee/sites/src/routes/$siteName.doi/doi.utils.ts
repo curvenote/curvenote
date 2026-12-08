@@ -7,6 +7,7 @@ export type DoiActionData = {
   info?: string;
   field?: DoiField;
   matches?: JournalMatchDTO[];
+  doi?: string;
 };
 
 /** Where a Site asks about DOI registration. */

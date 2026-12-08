@@ -7,9 +7,18 @@ import type { ChecksChoices } from './schema.js';
 import { readWorkFields, workAuthorRecords, type WorkVersionFields } from './workFields.js';
 import { mystRecordOf } from './workFieldsWriter.js';
 
+export type ChecksValues = {
+  title: string;
+  abstract?: string;
+  competingInterests?: string;
+  license?: string;
+  phone?: string;
+};
+
 export type ChecksEditing = {
   authorMetadata: AuthorFieldMetadata;
   contactName?: string;
+  values: ChecksValues;
   choices?: ChecksChoices;
 };
 
@@ -20,6 +29,13 @@ export function checksEditing(version: WorkVersionFields): ChecksEditing {
   return {
     authorMetadata: mystFrontmatterToAuthorField({ ...myst, authors }, version.authors),
     contactName: correspondingAuthor(work.authors)?.name,
+    values: {
+      title: work.title,
+      abstract: work.abstract,
+      competingInterests: work.competingInterests,
+      license: work.license,
+      phone: correspondingAuthor(work.authors)?.phone,
+    },
   };
 }
 

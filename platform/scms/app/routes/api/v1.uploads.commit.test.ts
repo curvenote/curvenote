@@ -15,6 +15,7 @@
  * proves `commitDestination` (used here unmocked, from the built package).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { Readable } from 'stream';
 import type { AuthorizationDetail } from '@curvenote/scms-core';
 import { routeCtx, users } from '@curvenote/scms-server/testing';
 
@@ -23,6 +24,37 @@ const withAPIWorkerContext = vi.fn();
 const assertCanCommitToCdnKey = vi.fn();
 const fileExists = vi.fn();
 const fileCopy = vi.fn();
+const fileMetadata = vi.fn();
+const fileDelete = vi.fn();
+const fileReadStream = vi.fn();
+const fileSetContentType = vi.fn();
+const copiedDelete = vi.fn();
+const copiedMetadata = vi.fn();
+const copiedReadStream = vi.fn();
+// verifiedStagedCopy's two hops: the staged file's `copy` lands the intermediate
+// (`fileCopy`), whose own `copy` lands the destination (`destCopy`); `pendingDelete`
+// tracks the intermediate's cleanup
+const pendingCopy = vi.fn();
+const pendingDelete = vi.fn();
+
+/** The file a staged object's `copy` returns: the intermediate verifiedStagedCopy verifies. */
+function pendingFile() {
+  return {
+    copy: pendingCopy,
+    delete: pendingDelete,
+    metadata: copiedMetadata,
+    readStream: copiedReadStream,
+    backend: { provider: { type: 's3' } },
+  };
+}
+/** Mock the copy chain for one file: staged → verified intermediate → destination. */
+function mockCopyChain() {
+  fileCopy.mockResolvedValue(pendingFile());
+  pendingCopy.mockResolvedValue({ setContentType: fileSetContentType, delete: copiedDelete });
+  pendingDelete.mockResolvedValue(undefined);
+  copiedMetadata.mockResolvedValue(storedMetadata());
+  copiedReadStream.mockImplementation(async () => Readable.from([Buffer.from('staged bytes')]));
+}
 
 // Reaper activity: counted after a successful request
 const countJobActivity = vi.fn(async () => undefined);
@@ -35,10 +67,23 @@ vi.mock('@curvenote/scms-server', async (importOriginal) => {
     withAPIWorkerContext,
     assertCanCommitToCdnKey,
     StorageBackend: vi.fn(function StorageBackend() {
-      return { concurrency: 2, knownBucketFromCDN: vi.fn(() => 'cdn') };
+      return {
+        concurrency: 2,
+        knownBucketFromCDN: vi.fn(() => 'cdn'),
+        provider: { type: 's3' },
+      };
     }),
-    File: vi.fn(function File(_backend: unknown, id: string) {
-      return { id, exists: fileExists, copy: fileCopy };
+    File: vi.fn(function File(backend: unknown, id: string, bucket: string) {
+      return {
+        id,
+        bucket,
+        backend,
+        exists: fileExists,
+        copy: fileCopy,
+        metadata: fileMetadata,
+        delete: fileDelete,
+        readStream: fileReadStream,
+      };
     }),
   };
 });
@@ -50,6 +95,19 @@ const KEY = '0190c3a4-0000-7000-8000-000000000001';
 const MD5 = 'd41d8cd98f00b204e9800998ecf8427e';
 
 const CDN = 'https://cdn.example.com';
+
+/** Metadata a staged object reports for the test `file()` declarations below. */
+function storedMetadata({ size = 1, contentType = 'text/html', etag = MD5 } = {}) {
+  return {
+    name: 'staged',
+    size,
+    etag,
+    md5Hash: '',
+    contentType,
+    bucket: 'hashstore',
+    metadata: {},
+  };
+}
 
 function args(method: 'GET' | 'POST', files: unknown[] = [], cdnKey = KEY) {
   const init: RequestInit = { method, headers: { 'Content-Type': 'application/json' } };
@@ -114,7 +172,12 @@ describe('/v1/uploads/commit with a scoped job token', () => {
     vi.clearAllMocks();
     assertCanCommitToCdnKey.mockResolvedValue(undefined);
     fileExists.mockResolvedValue(true);
-    fileCopy.mockResolvedValue(undefined);
+    mockCopyChain();
+    fileMetadata.mockResolvedValue(storedMetadata());
+    fileDelete.mockResolvedValue(undefined);
+    fileReadStream.mockResolvedValue(Readable.from([Buffer.from('staged bytes')]));
+    fileSetContentType.mockResolvedValue(undefined);
+    copiedDelete.mockResolvedValue(undefined);
   });
 
   it('reads jobs/<jobId>/<md5> and copies into the key', async () => {
@@ -129,7 +192,7 @@ describe('/v1/uploads/commit with a scoped job token', () => {
       CDN,
       KEY,
     );
-    expect(fileCopy).toHaveBeenCalledWith(`${KEY}/index.html`, 'cdn');
+    expect(pendingCopy).toHaveBeenCalledWith(`${KEY}/index.html`, 'cdn');
   });
 
   it('403 for a path outside the key prefix (w1/v10 vs w1/v1), before any storage call', async () => {
@@ -189,7 +252,12 @@ describe('/v1/uploads/commit key binding wiring', () => {
     withAPIWorkerContext.mockResolvedValue(ctx());
     assertCanCommitToCdnKey.mockResolvedValue(undefined);
     fileExists.mockResolvedValue(true);
-    fileCopy.mockResolvedValue(undefined);
+    mockCopyChain();
+    fileMetadata.mockResolvedValue(storedMetadata());
+    fileDelete.mockResolvedValue(undefined);
+    fileReadStream.mockResolvedValue(Readable.from([Buffer.from('staged bytes')]));
+    fileSetContentType.mockResolvedValue(undefined);
+    copiedDelete.mockResolvedValue(undefined);
   });
 
   it('asks assertCanCommitToCdnKey with the body’s cdn and cdnKey, then copies into the key', async () => {
@@ -201,7 +269,7 @@ describe('/v1/uploads/commit key binding wiring', () => {
       CDN,
       KEY,
     );
-    expect(fileCopy).toHaveBeenCalledWith(`${KEY}/index.html`, 'cdn');
+    expect(pendingCopy).toHaveBeenCalledWith(`${KEY}/index.html`, 'cdn');
   });
 
   it('a refused key copies nothing and does not look at staged files', async () => {
@@ -231,6 +299,31 @@ describe('/v1/uploads/commit key binding wiring', () => {
   });
 });
 
+describe('/v1/uploads/commit missing staged uploads', () => {
+  const file = (path: string) => ({ path, content_type: 'text/html', md5: MD5, size: 1 });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    withAPIWorkerContext.mockResolvedValue(ctx());
+    assertCanCommitToCdnKey.mockResolvedValue(undefined);
+    fileExists.mockResolvedValue(false);
+    // A staged object that was never uploaded reports not-found on its metadata read
+    fileMetadata.mockRejectedValue(new Response('Not Found', { status: 404 }));
+  });
+
+  it('422 with the paths in the body and a reason phrase caller input cannot grow', async () => {
+    const files = Array.from({ length: 1000 }, (_, i) => file(`f${i}`));
+    const thrown = (await action(args('POST', files)).catch((e: unknown) => e)) as Response;
+    expect(thrown.status).toBe(422);
+    // the reason phrase rides the status line, which some clients bound (~64KB refused)
+    expect(thrown.statusText.length).toBeLessThanOrEqual(256);
+    const body = await thrown.json();
+    expect(body.missing).toHaveLength(1000);
+    expect(body.missing[0].path).toBe('f0');
+    expect(fileCopy).not.toHaveBeenCalled();
+  });
+});
+
 describe('/v1/uploads/commit reaper activity', () => {
   const file = (path: string, md5 = MD5) => ({ path, content_type: 'text/html', md5, size: 1 });
 
@@ -238,7 +331,12 @@ describe('/v1/uploads/commit reaper activity', () => {
     vi.clearAllMocks();
     assertCanCommitToCdnKey.mockResolvedValue(undefined);
     fileExists.mockResolvedValue(true);
-    fileCopy.mockResolvedValue(undefined);
+    mockCopyChain();
+    fileMetadata.mockResolvedValue(storedMetadata());
+    fileDelete.mockResolvedValue(undefined);
+    fileReadStream.mockResolvedValue(Readable.from([Buffer.from('staged bytes')]));
+    fileSetContentType.mockResolvedValue(undefined);
+    copiedDelete.mockResolvedValue(undefined);
   });
 
   it('reaper activity: a commit by a job token or a legacy handshake counts as its job activity', async () => {
@@ -313,7 +411,12 @@ describe('/v1/uploads/commit: a job token is decided by its grant, never by a us
     vi.clearAllMocks();
     assertCanCommitToCdnKey.mockResolvedValue(undefined);
     fileExists.mockResolvedValue(true);
-    fileCopy.mockResolvedValue(undefined);
+    mockCopyChain();
+    fileMetadata.mockResolvedValue(storedMetadata());
+    fileDelete.mockResolvedValue(undefined);
+    fileReadStream.mockResolvedValue(Readable.from([Buffer.from('staged bytes')]));
+    fileSetContentType.mockResolvedValue(undefined);
+    copiedDelete.mockResolvedValue(undefined);
   });
   afterEach(() => setAuthzEnforceForTests(null));
 
@@ -326,7 +429,7 @@ describe('/v1/uploads/commit: a job token is decided by its grant, never by a us
       withAPIWorkerContext.mockResolvedValue(context);
       const response = await action(args('POST', [file('index.html')]));
       expect(response.status).toBe(200);
-      expect(fileCopy).toHaveBeenCalledOnce();
+      expect(pendingCopy).toHaveBeenCalledOnce();
     },
   );
 
@@ -341,4 +444,151 @@ describe('/v1/uploads/commit: a job token is decided by its grant, never by a us
       expect(fileCopy).not.toHaveBeenCalled();
     },
   );
+});
+
+/**
+ * a staged object is content-addressed by client claim (`<namespace>/<md5>`), so the
+ * commit verifies the stored object's size and md5 against the declared values before copying
+ * anything to the CDN, applies the declared content type to the copy, and re-checks the staged
+ * object's version after the copy. A mismatching object is deleted — for a caller whose namespace
+ * is its own — so a later stage signs a fresh PUT instead of returning it as already cached.
+ */
+describe('/v1/uploads/commit verifies the staged bytes', () => {
+  const file = (path: string, overrides: Record<string, unknown> = {}) => ({
+    path,
+    content_type: 'text/html',
+    md5: MD5,
+    size: 1,
+    ...overrides,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    withAPIWorkerContext.mockResolvedValue(jobCtx(grantOn(`${KEY}/`)));
+    assertCanCommitToCdnKey.mockResolvedValue(undefined);
+    fileMetadata.mockResolvedValue(storedMetadata());
+    mockCopyChain();
+    fileDelete.mockResolvedValue(undefined);
+    fileReadStream.mockResolvedValue(Readable.from([Buffer.from('staged bytes')]));
+    fileSetContentType.mockResolvedValue(undefined);
+    copiedDelete.mockResolvedValue(undefined);
+    fileExists.mockResolvedValue(false);
+  });
+
+  it('copies a file whose stored object matches the declared md5 and size, with the declared type', async () => {
+    const response = await action(args('POST', [file('index.html')]));
+    expect(response.status).toBe(200);
+    expect(pendingCopy).toHaveBeenCalledWith(`${KEY}/index.html`, 'cdn');
+    expect(fileSetContentType).toHaveBeenCalledWith('text/html');
+    expect(fileDelete).not.toHaveBeenCalled();
+  });
+
+  it('a stored content type that differs is not a mismatch: the declared type wins on the copy', async () => {
+    fileMetadata.mockResolvedValue(storedMetadata({ contentType: 'application/octet-stream' }));
+    const response = await action(args('POST', [file('index.html')]));
+    expect(response.status).toBe(200);
+    expect(fileSetContentType).toHaveBeenCalledWith('text/html');
+  });
+
+  it.each([
+    ['md5', storedMetadata({ etag: '0123456789abcdef0123456789abcdef' })],
+    ['size', storedMetadata({ size: 2 })],
+  ])(
+    '422 on a %s mismatch: nothing is copied and the bad object is deleted',
+    async (_f, metadata) => {
+      fileMetadata.mockResolvedValue(metadata);
+      const thrown = await action(args('POST', [file('index.html')])).catch((e: unknown) => e);
+      expect((thrown as Response).status).toBe(422);
+      expect(fileCopy).not.toHaveBeenCalled();
+      expect(fileDelete).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('a legacy handshake (a shared namespace) gets the same 422 but deletes nothing of another job', async () => {
+    withAPIWorkerContext.mockResolvedValue(ctx());
+    fileMetadata.mockResolvedValue(storedMetadata({ size: 2 }));
+    const thrown = await action(args('POST', [file('index.html')])).catch((e: unknown) => e);
+    expect((thrown as Response).status).toBe(422);
+    expect(fileCopy).not.toHaveBeenCalled();
+    expect(fileDelete).not.toHaveBeenCalled();
+  });
+
+  it('a staged object replaced after the check: the verified intermediate decides, matching bytes commit', async () => {
+    // The staged object's state after the intermediate copy is irrelevant — the
+    // intermediate's own bytes are what is verified before anything lands at the key
+    fileMetadata
+      .mockResolvedValueOnce(storedMetadata())
+      .mockResolvedValue(storedMetadata({ etag: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' }));
+    const response = await action(args('POST', [file('index.html')]));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.failed ?? []).toHaveLength(0);
+    expect(copiedDelete).not.toHaveBeenCalled();
+    expect(fileSetContentType).toHaveBeenCalledWith('text/html');
+  });
+
+  it('a staged object swapped to wrong bytes fails before the destination is written', async () => {
+    // The swap lands only in the throwaway intermediate, which fails verification:
+    // the file is reported failed and the key — live or fresh — is never written
+    copiedMetadata.mockResolvedValue(storedMetadata({ etag: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }));
+    copiedReadStream.mockImplementation(async () =>
+      Readable.from([Buffer.from('unverified bytes')]),
+    );
+    const response = await action(args('POST', [file('index.html')]));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.failed).toHaveLength(1);
+    expect(pendingCopy).not.toHaveBeenCalled();
+    // The poisoned intermediate is deleted; nothing was written at the destination to clean
+    expect(pendingDelete).toHaveBeenCalled();
+    expect(copiedDelete).not.toHaveBeenCalled();
+    expect(fileSetContentType).not.toHaveBeenCalled();
+  });
+
+  it('a staged object swapped to wrong bytes at a live key fails and the key is untouched', async () => {
+    // The destination was already live: the intermediate cannot be proven, so the file
+    // fails — and the key keeps serving the bytes it had, rather than a dropped copy
+    // leaving a 404 or wrong bytes serving under it
+    fileExists.mockResolvedValue(true);
+    copiedMetadata.mockResolvedValue(storedMetadata({ etag: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }));
+    copiedReadStream.mockImplementation(async () =>
+      Readable.from([Buffer.from('unverified bytes')]),
+    );
+    const response = await action(args('POST', [file('index.html')]));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.failed).toHaveLength(1);
+    expect(pendingCopy).not.toHaveBeenCalled();
+    expect(copiedDelete).not.toHaveBeenCalled();
+  });
+
+  it('an unreadable intermediate fails the file after retries; the destination is never written', async () => {
+    // Nothing is proven: the intermediate cannot be verified, so the file fails — and
+    // since nothing was written at the destination, there is no copy to drop or keep
+    copiedMetadata.mockRejectedValue(new Error('metadata read failed'));
+    const response = await action(args('POST', [file('index.html')]));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.failed).toHaveLength(1);
+    expect(pendingCopy).not.toHaveBeenCalled();
+    expect(pendingDelete).toHaveBeenCalled();
+    expect(copiedDelete).not.toHaveBeenCalled();
+  });
+
+  it('422 on a declared md5 that is not the md5 of the stored bytes (a poisoned upload)', async () => {
+    // The uploader declared MD5 but stored bytes of a different content
+    fileMetadata.mockResolvedValue(storedMetadata({ etag: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }));
+    const thrown = await action(args('POST', [file('index.html')])).catch((e: unknown) => e);
+    expect((thrown as Response).status).toBe(422);
+    expect(fileCopy).not.toHaveBeenCalled();
+  });
+
+  it.each([-1, -100])('400 on a declared size of %d bytes', async (size) => {
+    const thrown = await action(args('POST', [file('index.html', { size })])).catch(
+      (e: unknown) => e,
+    );
+    expect((thrown as Response).status).toBe(400);
+    expect(fileMetadata).not.toHaveBeenCalled();
+    expect(fileCopy).not.toHaveBeenCalled();
+  });
 });

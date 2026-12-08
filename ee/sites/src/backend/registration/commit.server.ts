@@ -56,7 +56,7 @@ async function lockJournal(tx: DoiTx, siteId: string, journal: DepositJournal) {
       site_id: siteId,
       type: SITE_DOI_CONTAINER_TYPE.JOURNAL,
       title: journal.title,
-      doi: journal.doi,
+      doi: journal.doi ?? null,
       issn_electronic: journal.issnElectronic ?? null,
       issn_print: journal.issnPrint ?? null,
     },

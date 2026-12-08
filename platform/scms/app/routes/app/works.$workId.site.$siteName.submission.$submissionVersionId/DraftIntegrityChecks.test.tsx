@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import type * as ReactRouter from 'react-router';
+import type * as scmsCore from '@curvenote/scms-core';
 import { DraftIntegrityChecks } from './DraftIntegrityChecks';
 
 const { useRouteLoaderData } = vi.hoisted(() => ({ useRouteLoaderData: vi.fn() }));
@@ -10,6 +11,13 @@ const { useRouteLoaderData } = vi.hoisted(() => ({ useRouteLoaderData: vi.fn() }
 vi.mock('react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof ReactRouter>()),
   useRouteLoaderData,
+}));
+
+const { checkSummaryRows } = vi.hoisted(() => ({ checkSummaryRows: vi.fn() }));
+
+vi.mock('@curvenote/scms-core', async (importOriginal) => ({
+  ...(await importOriginal<typeof scmsCore>()),
+  checkSummaryRows,
 }));
 
 vi.mock('../works.$workId/useClientCheckServices', () => ({
@@ -31,18 +39,36 @@ describe('DraftIntegrityChecks', () => {
     expect(html).toBe('');
   });
 
-  it('says when no integrity check ran on the version', () => {
+  it('lists the integrity checks that ran on the version', () => {
     useRouteLoaderData.mockReturnValue({
       userScopes: ['app:works:checks:feature'],
-      versions: [],
+      versions: [{ id: 'wv_v3', draft: false }],
       checkServiceRunsByWorkVersionId: {},
     });
+    checkSummaryRows.mockReturnValue([
+      { id: 'proofig', name: 'Proofig', entry: undefined, service: undefined },
+    ]);
     const html = renderToStaticMarkup(
       <MemoryRouter>
         <DraftIntegrityChecks workVersionId="wv_v3" />
       </MemoryRouter>,
     );
     expect(html).toContain('Integrity');
-    expect(html).toContain('No integrity checks ran on this version.');
+    expect(html).toContain('Proofig');
+  });
+
+  it('renders nothing when no integrity check ran on the version', () => {
+    useRouteLoaderData.mockReturnValue({
+      userScopes: ['app:works:checks:feature'],
+      versions: [],
+      checkServiceRunsByWorkVersionId: {},
+    });
+    checkSummaryRows.mockReturnValue([]);
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <DraftIntegrityChecks workVersionId="wv_v3" />
+      </MemoryRouter>,
+    );
+    expect(html).toBe('');
   });
 });

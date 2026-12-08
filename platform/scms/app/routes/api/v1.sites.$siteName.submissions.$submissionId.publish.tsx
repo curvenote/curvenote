@@ -5,6 +5,8 @@ import {
   validate,
   withScopedSubmissionContext,
   dbGetWorkflowForSubmission,
+  readCappedJsonBody,
+  payloadLimits,
   sites,
 } from '@curvenote/scms-server';
 import { extensions } from '../../extensions/server';
@@ -66,10 +68,15 @@ export async function action(args: Route.ActionArgs) {
     );
   }
 
+  // Optional body, capped like every other non-jobs JSON body: only its 413 rethrows
   let body: Record<string, any>;
   try {
-    body = await args.request.json();
-  } catch {
+    body = (await readCappedJsonBody(
+      args.request,
+      payloadLimits(ctx.$config).maxBytes.jsonBody,
+    )) as Record<string, any>;
+  } catch (err) {
+    if (err instanceof Response && err.status === 413) throw err;
     body = {};
   }
   const { date } = validate(CreatePublishPutBodySchema, body);

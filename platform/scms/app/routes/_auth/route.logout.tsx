@@ -28,7 +28,7 @@ export default function LogoutRoute() {
   const isSubmitting = navigation.state === 'submitting';
 
   return (
-    <div className="flex items-center justify-center w-full bg-white dark:bg-gray-900">
+    <div className="flex items-center justify-center w-full">
       <div className="px-4 space-y-10">
         <div className="space-y-2">
           <h1>Are you sure you want to log out?</h1>

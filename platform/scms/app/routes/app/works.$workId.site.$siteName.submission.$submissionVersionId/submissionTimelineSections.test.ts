@@ -4,7 +4,9 @@ import { SIMPLE_PUBLIC_WORKFLOW } from '@curvenote/scms-core';
 import type { CheckServiceRunRow } from '@curvenote/scms-core';
 import type { SubmissionActivity } from './submissionTimelineSections';
 import {
+  getLatestStatusChange,
   getSubmissionActivityMessage,
+  getSubmissionActivityNote,
   getSubmissionTimelineSections,
 } from './submissionTimelineSections';
 
@@ -189,5 +191,64 @@ describe('getSubmissionActivityMessage', () => {
         siteTitle: 'Neuro Letters',
       }),
     ).toBe('Status changed');
+  });
+});
+
+describe('getSubmissionActivityNote', () => {
+  it('reads the note a status change carries', () => {
+    const change = activity({
+      activity_type: 'SUBMISSION_VERSION_STATUS_CHANGE',
+      status: 'CHANGES_REQUESTED',
+      data: { note: 'Add the ethics statement' },
+    });
+    expect(getSubmissionActivityNote(change)).toBe('Add the ethics statement');
+  });
+
+  it('has no note for a status change without one, or for a submission', () => {
+    const change = activity({ activity_type: 'SUBMISSION_VERSION_STATUS_CHANGE', data: null });
+    const submitted = activity({ data: { note: 'Not a status change' } });
+    expect(getSubmissionActivityNote(change)).toBeNull();
+    expect(getSubmissionActivityNote(submitted)).toBeNull();
+  });
+});
+
+describe('getLatestStatusChange', () => {
+  const change = (overrides: Partial<SubmissionActivity>) =>
+    activity({
+      activity_type: 'SUBMISSION_VERSION_STATUS_CHANGE',
+      status: 'CHANGES_REQUESTED',
+      submission_version_id: v1.id,
+      ...overrides,
+    });
+  const viewing = { submissionVersionId: v1.id, status: 'CHANGES_REQUESTED' };
+
+  it('reads the note of the latest change into the current status of the viewed version', () => {
+    const notes = [
+      change({ date_created: '2026-11-20T10:00:00.000Z', data: { note: 'Add the funding.' } }),
+      change({
+        date_created: '2026-11-25T10:00:00.000Z',
+        data: { note: 'Add the ethics statement.' },
+      }),
+      change({
+        submission_version_id: v2.id,
+        date_created: '2026-11-26T10:00:00.000Z',
+        data: { note: 'Another version' },
+      }),
+    ];
+    expect(getLatestStatusChange(notes, viewing)).toEqual({
+      note: 'Add the ethics statement.',
+      date: '2026-11-25T10:00:00.000Z',
+    });
+  });
+
+  it('has no note when the latest change into the status has none', () => {
+    const notes = [
+      change({ date_created: '2026-11-20T10:00:00.000Z', data: { note: 'Add the funding.' } }),
+      change({ date_created: '2026-11-25T10:00:00.000Z', data: null }),
+    ];
+    expect(getLatestStatusChange(notes, viewing)).toEqual({
+      note: null,
+      date: '2026-11-25T10:00:00.000Z',
+    });
   });
 });

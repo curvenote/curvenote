@@ -1,9 +1,11 @@
 import type { Route } from './+types/v1.works.$workId.versions.$workVersionId.contains';
 import { z } from 'zod';
 import {
-  ensureJsonBodyFromMethod,
+  readLimitedJsonBody,
   validate,
   withAPIWorkerContext,
+  MAX_FIELD_ITEM_CHARS,
+  MAX_CONTAINS_ITEMS,
   countJobActivity,
   registerExtensionJobs,
   requireJobGrant,
@@ -17,7 +19,7 @@ import { extensions } from '../../extensions/server';
 
 /** PATCH body: labels to merge into Work.contains and WorkVersion.contains. */
 const MergeContainsPatchBodySchema = z.object({
-  contains: z.array(z.string().min(1)).min(1),
+  contains: z.array(z.string().min(1).max(MAX_FIELD_ITEM_CHARS)).min(1).max(MAX_CONTAINS_ITEMS),
 });
 
 export async function loader() {
@@ -77,7 +79,14 @@ export async function action(args: Route.ActionArgs) {
     }
   }
 
-  const body = await ensureJsonBodyFromMethod(args.request, ['PATCH']);
+  // Capped at api.jobsApiLimits.payload.maxBytes.jsonBody (413), whatever the limit mode
+  const body = await readLimitedJsonBody(args.request, {
+    methods: ['PATCH'],
+    group: 'jsonBody',
+    config: ctx.$config,
+    principal: 'job',
+    enforce: true,
+  });
   const { contains: incoming } = validate(MergeContainsPatchBodySchema, body);
 
   const work = await prisma.work.findUnique({

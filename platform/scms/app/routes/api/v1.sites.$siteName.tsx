@@ -34,7 +34,7 @@ export async function action(args: Route.ActionArgs) {
   const ctx = await withAPISiteContext(args, [site.update]);
 
   if (!ctx.user) throw error401();
-  const body = await ensureJsonBodyFromMethod(args.request, ['PATCH']);
+  const body = await ensureJsonBodyFromMethod(args.request, ['PATCH'], { config: ctx.$config });
   const { content } = validate(UpdateSitePatchBodySchema, body);
   const work = await works.dbGetWorkForUser(ctx.user, content);
   if (!work) throw httpError(400, `content work ID not found: ${content}`);

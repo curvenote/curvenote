@@ -1,5 +1,18 @@
 # @curvenote/task-converter
 
+## 0.5.0
+
+### Minor Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - A new converter conversion, `myst-curvenote-pdf`, builds a PDF from a work version's MyST package with Curvenote and the typst-plain template, and adds it to the version's files, as the Word to PDF conversions do.
+
+### Patch Changes
+
+- Updated dependencies:
+  - @curvenote/scms-core@0.38.0
+  - @curvenote/common@0.14.0
+  - @curvenote/scms-tasks@0.38.0
+
 ## 0.4.8
 
 ### Patch Changes

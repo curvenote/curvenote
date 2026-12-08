@@ -15,6 +15,7 @@ import type {
 import type { SubmissionActivity } from './submissionTimelineSections';
 import {
   getSubmissionActivityMessage,
+  getSubmissionActivityNote,
   getSubmissionTimelineSections,
 } from './submissionTimelineSections';
 
@@ -24,6 +25,20 @@ type TimelineVersion = {
   date_created: string;
   work_version_id: string;
 };
+
+type ActivityMessageProps = { message: string; note: string | null };
+
+function ActivityMessage({ message, note }: ActivityMessageProps) {
+  if (!note) {
+    return message;
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <span>{message}</span>
+      <span className="whitespace-pre-line text-muted-foreground">{note}</span>
+    </div>
+  );
+}
 
 export function SubmissionTimeline({
   submissionVersions,
@@ -77,11 +92,16 @@ export function SubmissionTimeline({
               <TimelineItemPlain
                 key={entry.activity.id}
                 icon={<Send className="w-4 h-4" aria-hidden />}
-                message={getSubmissionActivityMessage({
-                  activity: entry.activity,
-                  workflow,
-                  siteTitle,
-                })}
+                message={
+                  <ActivityMessage
+                    message={getSubmissionActivityMessage({
+                      activity: entry.activity,
+                      workflow,
+                      siteTitle,
+                    })}
+                    note={getSubmissionActivityNote(entry.activity)}
+                  />
+                }
                 date={
                   <DateWithPopover
                     date={entry.activity.date_created}

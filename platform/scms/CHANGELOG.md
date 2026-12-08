@@ -1,5 +1,90 @@
 # @curvenote/scms
 
+## 0.38.0
+
+### Minor Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Two SCMS instances can trust each other's requests: each one signs requests with its own key and publishes the public keys at `/.well-known/jwks.json`, and a peer verifies them against the other instance's published keys. The new `Peer` table holds the trusted instances, and System › Peers lists them, adds a partner by origin for each direction, activates or deactivates it, tests the connection and stops it. A partner is Active or Inactive, and a new one starts Inactive. The `peer-keygen` script generates an instance's key pair.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The SCMS answers a partner's submissions (`/v1/peer/submission-receiver/submissions`), status questions (`/v1/peer/submission-receiver/status`) and status messages (`/v1/peer/submission-sender/webhook`). Each reads only the partner's signed note, never a session. An accepted submission queues the fetch of its files. A status message finds its site from the submission it names, and a stranger gets the same 401 `not-trusted` whether or not that submission exists.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - On a submission that started from a finished version of a work, authors can add files on the Files step. Submitting then asks for confirmation and saves the files in a new version of the work, and the steps menu shows which draft version it is. When files can't be added, Files says why, that the listed files can still be sent, and links to the work page.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - `GET /v1/relations/subjects?relation=<term>` lists the distinct subjects of a work relation across public sites, such as every preprint with a review on a site (`?relation=hasReview&object_site=<site>`). Each subject is a hosted work or an identifier, with how many matching objects it has, the newest publication date at either end of its edges, and a link to its relations. It filters by `object_site` and `subject_site`, sorts by `latest_desc` or `latest_asc`, and paginates in the database. `scms-server` exports `works.dbListRelationSubjects`, and `works.dbLatestPublicRowsForWorks` and `works.publicWorkFormatter`, which moved there from the `/v1/relations` route.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A submission draft's Files step takes many files or a whole folder in one drop zone. Each file gets a slot guessed from its name and type, which the author can change; only a .docx or .pdf can be the manuscript. Saving the step moves a new work's files to the chosen slots, so the manuscript check and metadata extraction read the manuscript the author picked. A Files slot in a form template can name its role (manuscript, figure, supplementary). A file the author marks Do not send (before, Leave out) shows greyed out. A template's Files step can hide the label column with `labels: false`; labels are still generated from file names and saved, and a file moved to another slot gets a label no other file there has.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Starting a submission to a site again (its dashboard card or Create new) opens the resume dialog when the author has a draft in progress, instead of creating another work. The dialog lists their drafts, most recently changed first, with the step where each stopped. From there they resume one, delete one or all of them, or create a new submission. Drafts past Details and drafts opened with Submit To count too, and saving a draft's step now counts as a change to it. When deleting a draft from a resume dialog fails, in PMC and Foundry too, the dialog now says why in an error toast.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - A link metadata cache: what doi.org says about DOIs we don't host (titles, authors, dates) is kept in a new `LinkMetadata` table, one row per normalized DOI with doi.org's raw CSL-JSON, a status and an expiry from `api.linkMetadata.ttlMinutes` (found rows never expire by default). Requests to doi.org carry `User-Agent: Curvenote-SCMS (mailto:support@curvenote.com)` unless `api.linkMetadata.contactEmail` names another address. `register-works` queues the DOIs at the ends of its edges on every call, dry runs included, as `FETCH_LINK_METADATA` jobs of up to 50 keys, so a harvest fills the cache for edges already ingested. Identifier items in `/v1/relations` and `/v1/relations/subjects` gain `external`, an `ExternalWorkDTO` (new in `@curvenote/common`) shaped like a hosted work, or null; `/v1/relations` sets it for the DOI asked about when we don't host it. `scms-server` exports the `links` loaders.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - Link metadata fetches from doi.org share a limit across every SCMS instance: 5 requests a second by default (`api.linkMetadata.requestsPerSecond`), counted in `RateLimitCounter`, and at most 3 at once per instance. A fetch waits for room within its deadline (an API response's 1.5-second budget, or about 3.5 minutes in a job); a DOI still waiting then is put off without being written, and queued again, and `FETCH_LINK_METADATA` results count it as `deferred`.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - System › Migrate has a Work distribution section: pick user, site, month or week and a date range, and see works created, versions, submissions, works submitted and submissions by status, with a totals row.
+
+### Patch Changes
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - 🛡️ The dev server rejects request paths containing `.` or `..` segments (including percent-encoded forms like `%2e%2e`) with 400 before they reach routing, so a request addressed to `/v1/*` cannot escape the API namespace and hit document/SPA routes in local dev and the CI e2e server.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - On the Checks step of a submission, every row can be edited in place with a plain text button: passing rows get Edit, the open row gets Close where you clicked, the four author checks share one Authors row, and a bar with Cancel and Save appears once something changed. Opening another row asks before discarding unsaved changes, and the authors editor opens straight on the author cards and saves with the same Save.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - 🔥 System › Migrate: the legacy migration controls (site/collection/kind integrity, work owner and submission work backfills, default domain management) and the page's action are removed. The page keeps its `system:migrate:run` gate and its System menu entry.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A site that sends its submissions to a partner refuses submissions and new versions over the API, which `curvenote submit` uses, with 409 and a message to use the site's submission form. Before, the version waited as pending and was never sent.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - When a site asks for changes, the author's submission page shows the request like a review comment (who asked, when, and their note) and, below it, a next-step box. When the workflow names that next step, the box has the Create new version button, the same one as on the Work page (Resume Draft Version when a draft exists). Opening the version after a newer one was sent points to that newer version instead.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Extensions can declare a site that sends peer submissions to a partner, or the site that receives them. Only an extension enabled in `app.extensions` counts, and a receiving site that isn't installed yet answers 404, as if none were declared.
+
+  The SCMS builds the body it sends to a partner for a submission version, keeps the exact text sent, and applies the partner's status messages in order, so an older message never overwrites a newer status.
+
+  Submitting a version to a site that sends to a partner queues the send (`PEER_SUBMIT`), retried after 1 s, 5 s, 30 s and 120 s before the version is marked not sent. A receiving SCMS fetches a submission's files (`PEER_FETCH_FILES`), sends a staff status change to the partner (`PEER_STATUS`), and retries status messages that could not be delivered (`PEER_DELIVER`).
+
+  A status change can ask the site's staff for notes for the author, a reason, or a DOI and link (`options.asks` on the transition). The text goes with the status message to the partner and is stored on the status change on both sides; the author sees it under the status line on their submission page. The receiving site's staff timeline doesn't show it yet.
+
+  A receiving SCMS writes a status change and the message it sends in one transaction, as it does a finished files fetch and its message. A fetch stuck for 10 minutes can be picked up again, and one whose job dies is marked failed and reported to the partner. Received files with the same name and slot are both kept. Submit on a sending site that isn't set up to send (no usable partner origin, or a workflow with no not-sent transition) keeps the draft a draft and says so. Each received file gets 4 minutes to download and may be up to 100 MB, and a download that fails for a moment, or a files job cut off mid-download, is retried by the queue instead of failing the version.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A workflow can declare the stops of the author's status tracker, each with the states it holds and a short sub-status for each state. The tracker then draws those stops, with the sub-status before the date ("In progress · Since Nov 25"), in amber for a warning state and in red for an error state, after which it stops. A stop not reached yet shows only its name, in grey. Workflows that declare none draw the tracker as before.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The Checks step shows one list in the kind's order, and a row stays in its place once it is fixed. Every author row opens the author editor: Review when it passes, Edit authors when it doesn't. A new ORCID row names each author without an ORCID. In the Summary, Checks keeps one line saying what is missing. The CLI's ORCID check now counts an ORCID of only spaces as missing. To add the ORCID check to an existing site, an admin adds `authors-have-orcid` with `optional: true` to a kind in the site's kind settings. An optional check in the kind shows a Recommended tag in Checks and no longer counts as missing in the steps menu or Summary. The draft form hides the Integrity block when no integrity check ran on the version.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - POST /v1/works and POST /v1/works/:workId/versions bound the free-form body fields — authors, author_details, contains and date get count/length caps, author_details and metadata a serialized-size cap — and read at most maxBytes.createWork (4 MiB) of JSON, refusing larger bodies with 413. Every other non-jobs JSON body is capped too: a new maxBytes.jsonBody group (4 MiB) is enforced inside ensureJsonBodyFromMethod, the ETL register-work(s) reads, and PATCH /v1/works/:workId/versions/:workVersionId/contains, whose contains array now also gets count/length caps.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Staged uploads are verified at commit: a staged object is content-addressed by client claim (`<namespace>/<md5>` in the hashstore), and `POST /v1/uploads/commit`, the browser upload's complete step and `storeSubmissionAsset` (a submission's own images staged the same way) now compare the stored object's size and md5 — the provider's own digest when it is trustworthy (S3's ETag, GCS's md5Hash), the object's hashed bytes otherwise — against the declared values before copying anything into a used key, and apply the declared content type to the copy — re-checked against the slot's upload config at the complete step. A mismatching object is deleted so a later stage can re-upload it under the same md5, and a staged object replaced between the check and the copy is caught before its copy is used. A declared `size` must now be a non-negative integer at stage, commit and complete.
+  The `uploadConfig` parameters stay optional for compatibility: a caller on the earlier signatures (no `uploadConfig`, or `{ md5, name }` for `storeSubmissionAsset`) compiles and runs as before — its staged bytes are still verified against the declared md5, with the slot match, size and content-type restrictions applying only to callers that pass the config.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - GET /v1/checks/:checkId/docs answers a clean 404 when the fetch to checks.curvenote.com fails, instead of an unhandled 500 leaking the raw error.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - A `uri` work-relation identifier must now be an http or https URL of at most 2,048 characters, with no credentials in it (`https://example.org@evil.com`): `normalizeWorkRelationIdentifier` rejects anything else, so `POST /v1/etl/register-works` refuses `javascript:` and other non-web schemes instead of storing them, and the work details timeline renders a stored `uri` identifier through the same check — a non-web value shows as text rather than reaching `href`.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - 💄 The log out screen no longer sits on a white panel: it shows on the page background like the other sign-in screens, in light and dark mode.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - PostHog session recordings start behind a capture proxy that doesn't serve `/static/`, such as Pluto. The SCMS and `@curvenote/analytics-posthog` bundle posthog-js's lazy recorder and tracing headers instead of fetching `/static/lazy-recorder.js` and `/static/tracing-headers.js` from `api_host`.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A ping that fails before its signature checks out gets one answer, 401 `not-trusted`, whether its origin isn't a partner or its signature doesn't match, so a stranger can't map an SCMS's partners. A partner's row is checked for Active only after its signature verifies. Test connection says "`<host>` doesn't trust this SCMS yet (not added, or the keys don't match)". `refusalForCaller` in `scms-peer` gives the answer a caller sees for any refusal.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The SCMS builds again: the `/v1/works` request body schemas moved out of the route module, so the server package no longer lands in the client bundle.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - Work listings and the relations API keep working on a site with more than 1,000 works. The cache of signed private CDN links now drops the entry used longest ago when it is full, rather than failing every response that includes a work it hadn't yet signed with a 500 (`ECACHEFULL`).
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - `httpError` bounds the reason phrase it writes to the HTTP status line (256 chars): caller-supplied content — like the staged-upload paths `POST /v1/uploads/commit` used to concatenate — can no longer grow the status line until clients refuse the response. The full message still rides in the JSON body, and the commit route now reports `Missing staged uploads: N file(s)` there with the paths in `missing`.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - 🛡️ Vercel edge rewrites any request path containing a `.`/`..` segment (raw or percent-encoded) to a new `/v1/dot-segments` route that returns 400, so a `/v1/*` request can never escape the API namespace on deployed environments either.
+
+- Updated dependencies:
+  - @curvenote/scms-core@0.38.0
+  - @curvenote/scms-server@0.38.0
+  - @curvenote/scms-sites-ext@0.38.0
+  - @curvenote/scms-db@0.38.0
+  - @curvenote/scms-peer@0.3.0
+  - @curvenote/check-definitions@0.20.0
+  - @curvenote/common@0.14.0
+  - @curvenote/render-base@2.3.0
+  - @curvenote/app-shell@0.1.3
+  - @curvenote/scms-doc-preview@0.38.0
+  - @curvenote/cdn@0.14.0
+  - @curvenote/check-ui@2.2.4
+
 ## 0.37.0
 
 ### Minor Changes

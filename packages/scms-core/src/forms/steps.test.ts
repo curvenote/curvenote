@@ -68,7 +68,7 @@ describe('hasOwnHeading', () => {
     [{ type: 'preview', title: 'Summary' }, true],
     [{ type: 'questions', title: 'Categorize', questions: [] }, true],
     [{ type: 'checks', title: 'Checks' }, false],
-    [{ type: 'upload', title: 'Upload' }, false],
+    [{ type: 'details', title: 'Details' }, false],
   ] as const)('says whether %o leads with its own heading', (step, expected) => {
     expect(hasOwnHeading(step as Parameters<typeof hasOwnHeading>[0])).toBe(expected);
   });

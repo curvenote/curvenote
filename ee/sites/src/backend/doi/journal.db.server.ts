@@ -83,6 +83,42 @@ export async function dbJournalDoiUsedByOtherSite(
   return found !== null;
 }
 
+/** An ISSN names one journal, so it belongs to one Site, whichever column holds it. */
+async function dbJournalIssnUsedByOtherSite(
+  client: Pick<DoiDeps['prisma'], 'siteDoiContainer'>,
+  siteId: string,
+  issns: string[],
+) {
+  const found = await client.siteDoiContainer.findFirst({
+    where: {
+      site_id: { not: siteId },
+      OR: [{ issn_electronic: { in: issns } }, { issn_print: { in: issns } }],
+    },
+    select: { id: true },
+  });
+  return found !== null;
+}
+
+export type JournalIdTaken = 'doi' | 'issn';
+
+/** The identifier of this journal that another Site already holds, DOI first; null when none. */
+export async function dbJournalTakenByOtherSite(
+  client: Pick<DoiDeps['prisma'], 'siteDoiContainer'>,
+  siteId: string,
+  journal: { doi: string | null; issns: string[] },
+): Promise<JournalIdTaken | null> {
+  if (journal.doi && (await dbJournalDoiUsedByOtherSite(client, siteId, journal.doi))) {
+    return 'doi';
+  }
+  if (
+    journal.issns.length > 0 &&
+    (await dbJournalIssnUsedByOtherSite(client, siteId, journal.issns))
+  ) {
+    return 'issn';
+  }
+  return null;
+}
+
 export type JournalRegistrationState = 'locked' | 'submitting';
 
 /** A deposit Crossref received may have created the journal, even though its article failed. */

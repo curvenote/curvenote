@@ -41,7 +41,7 @@ export const ADMIN_ONLY_SCOPES: Readonly<Record<string, string>> = {
   [system.storage.read]: 'R/app/route.system.storage loader, query-by-key; System menu',
   [system.storage.manage]:
     'R/app/route.system.storage manage-submissions, publish-to-cdn, update-cdn-reference',
-  [system.migrate.run]: 'R/app/system.migrate loader and every intent; System menu',
+  [system.migrate.run]: 'R/app/system.migrate loader; System menu',
   [system.email.test]: 'R/app/system.email-test loader, preview, send-templated; System menu',
   [system.services.test]: 'R/app/system.services loader and its connection test; System menu',
   [system.jobs.read]: 'R/app/system.jobs loader, poll-job; System menu',
@@ -58,6 +58,8 @@ export const ADMIN_ONLY_SCOPES: Readonly<Record<string, string>> = {
   [system.computeHubs.read]: 'R/app/system.compute-hubs loader; System menu',
   [system.computeHubs.manage]:
     "R/app/system.compute-hubs check-health, create, update, delete, add-site, remove-site; the computeEnabled switch in a site's settings (ee/sites $siteName.advanced)",
+  [system.peers.read]: 'R/app/system.peers loader; System menu',
+  [system.peers.manage]: 'R/app/system.peers add, set-status, remove, test-connection',
   [system.doi.overrideLock]:
     'S/jobs/liveDoi.server.ts canOverrideLiveDoiLock; EE/routes/$siteName.advanced loader and site privacy',
   [system.doi.roles.manage]:
@@ -101,7 +103,7 @@ export const TOKEN_ONLY_PREFIXES: readonly string[] = ['machine:'];
  * `NOT_FOR_ADMIN_SCOPES`). 130 entries.
  */
 export const CORE_ADMIN_SCOPES: readonly string[] = Object.freeze([
-  // system (27)
+  // system (29)
   system.admin,
   system.users.read,
   system.users.manage,
@@ -126,6 +128,8 @@ export const CORE_ADMIN_SCOPES: readonly string[] = Object.freeze([
   system.cspReports.manage,
   system.computeHubs.read,
   system.computeHubs.manage,
+  system.peers.read,
+  system.peers.manage,
   system.doi.overrideLock,
   system.doi.roles.manage,
   system.sites.doiPrefix.manage,

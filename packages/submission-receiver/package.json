@@ -1,0 +1,39 @@
+{
+  "name": "@curvenote/submission-receiver",
+  "version": "0.4.0",
+  "description": "The receiving side of a submission between two SCMS instances: checks a peer's submit, keeps each version once, fetches its files and sends status messages back through an outbox that retries, and lists them for a peer that missed one.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@curvenote/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./memory": {
+      "@curvenote/source": "./src/memory.ts",
+      "types": "./dist/memory.d.ts",
+      "default": "./dist/memory.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint \"src/**/!(*.spec).ts\" -c ./.eslintrc.cjs",
+    "lint:format": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\"",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@curvenote/scms-peer": "0.3.0"
+  },
+  "devDependencies": {
+    "@curvenote/tsconfig": "workspace:*"
+  }
+}

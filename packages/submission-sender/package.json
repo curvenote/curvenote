@@ -1,0 +1,39 @@
+{
+  "name": "@curvenote/submission-sender",
+  "version": "0.3.1",
+  "description": "The sending side of a submission between two SCMS instances: sends a submission to a peer and turns its status messages into workflow transitions and timeline notes, catching up on any it missed.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@curvenote/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./memory": {
+      "@curvenote/source": "./src/memory.ts",
+      "types": "./dist/memory.d.ts",
+      "default": "./dist/memory.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint \"src/**/!(*.spec).ts\" -c ./.eslintrc.cjs",
+    "lint:format": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\"",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@curvenote/scms-peer": "0.3.0"
+  },
+  "devDependencies": {
+    "@curvenote/tsconfig": "workspace:*"
+  }
+}

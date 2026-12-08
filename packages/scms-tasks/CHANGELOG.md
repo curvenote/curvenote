@@ -1,5 +1,12 @@
 # @curvenote/scms-tasks
 
+## 0.38.0
+
+### Patch Changes
+
+- Updated dependencies:
+  - @curvenote/common@0.14.0
+
 ## 0.37.0
 
 ### Patch Changes

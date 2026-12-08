@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { Link2 } from 'lucide-react';
-import { workRelationLabel } from '@curvenote/common';
+import { uriIdentifierHref, workRelationLabel } from '@curvenote/common';
 import { DateWithPopover, TimelineItemPlain } from '@curvenote/scms-core';
 import type { WorkRelationTimelineRow } from '../../works.$workId/relations.server';
 
@@ -36,7 +36,7 @@ function OtherEnd({ other }: { other: WorkRelationTimelineRow['other'] }) {
       other.identifierType === 'doi'
         ? `https://doi.org/${other.identifier}`
         : other.identifierType === 'uri'
-          ? other.identifier
+          ? uriIdentifierHref(other.identifier) // only http(s); a javascript: URI reads as text
           : null;
     return href ? (
       <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-2">

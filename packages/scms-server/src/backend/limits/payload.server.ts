@@ -41,7 +41,7 @@ export function jsonDepth(value: unknown, stopAt: number): number {
 }
 
 /** The body's bytes, counted as they arrive. With `cap`, stops (cancelling the reader) past it. */
-async function readBytes(
+export async function readBytes(
   request: Request,
   cap: number | undefined,
 ): Promise<{ bytes: Uint8Array; length: number } | 'too_large'> {
@@ -75,6 +75,8 @@ export async function readLimitedJsonBody(
     group: PayloadLimitGroup;
     config: AppConfig;
     principal: LimitPrincipalKind;
+    /** Read as `enforce` whatever the configured mode (as `readTokenRouteBody`'s `enforce`). */
+    enforce?: boolean;
   },
 ): Promise<unknown> {
   if (!opts.methods.includes(request.method)) throw error405();
@@ -82,7 +84,8 @@ export async function readLimitedJsonBody(
     throw httpError(400, 'invalid/missing content-type header');
   }
   const limits = payloadLimits(opts.config);
-  if (limits.mode === 'off') {
+  const mode = opts.enforce ? 'enforce' : limits.mode;
+  if (mode === 'off') {
     try {
       return await request.json();
     } catch {
@@ -90,7 +93,6 @@ export async function readLimitedJsonBody(
     }
   }
 
-  const { mode } = limits;
   const max = limits.maxBytes[opts.group];
   const report = (limit: 'payload_bytes' | 'payload_depth', observed: number, of: number) =>
     reportLimit({

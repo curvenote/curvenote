@@ -193,6 +193,14 @@ describe('POST /v1/jobs wiring', () => {
     expect(enqueueAndDispatchJob).not.toHaveBeenCalled();
   });
 
+  it('the link metadata fetch (FETCH_LINK_METADATA) cannot be created over the API', async () => {
+    const status = await thrownStatus(
+      run({ job_type: 'FETCH_LINK_METADATA', payload: { keys: ['doi:10.1101/x'] } }),
+    );
+    expect([400, 403]).toContain(status);
+    expect(enqueueAndDispatchJob).not.toHaveBeenCalled();
+  });
+
   it('an unknown job_type is still 400', async () => {
     const status = await thrownStatus(run({ job_type: 'NOT_A_JOB_TYPE', payload: {} }));
     expect(status).toBe(400);

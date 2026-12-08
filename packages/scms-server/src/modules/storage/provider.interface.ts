@@ -75,8 +75,8 @@ export interface IStorageProvider {
   /** Download an object to a buffer */
   download(bucket: string, key: string): Promise<Buffer>;
 
-  /** Create a readable stream for an object */
-  createReadStream(bucket: string, key: string): Promise<Readable>;
+  /** Create a readable stream for an object; `decompress: false` reads the stored bytes verbatim */
+  createReadStream(bucket: string, key: string, opts?: { decompress?: boolean }): Promise<Readable>;
 
   /** Write a readable stream to an object */
   writeStream(bucket: string, key: string, stream: Readable, contentType: string): Promise<void>;

@@ -1,6 +1,6 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, it } from 'vitest';
-import { checksRows, missingChecks, passedChecks, type ChecksRow } from './checks.js';
+import { checksRows, missingChecks, type ChecksRow } from './checks.js';
 import type { WorkFields } from './workFields.js';
 
 const title = 'A careful note-taking strategy for small garden projects';
@@ -8,6 +8,7 @@ const wang = {
   name: 'Wang',
   email: 'wang@lab.example.edu',
   phone: '+1 617 555 0100',
+  corresponding: true,
   affiliations: ['aff1'],
 };
 const zhu = { name: 'Zhu', affiliations: ['aff1'] };
@@ -114,6 +115,21 @@ describe('checksRows', () => {
     ]);
   });
 
+  it('names nobody when no author is marked corresponding, even with an email', () => {
+    const unmarked = { ...wang, corresponding: false };
+    expect(row({ ...complete, authors: [unmarked] }, 'authors-corresponding')).toEqual({
+      id: 'authors-corresponding',
+      label: 'Corresponding author',
+      value: '',
+      issues: [
+        {
+          message: 'No author is marked as corresponding',
+          help: 'Mark one author as corresponding and give them an email',
+        },
+      ],
+    });
+  });
+
   it('names the marked corresponding author without an email, and does not pick another', () => {
     const li = { name: 'Li', corresponding: true };
     expect(row({ ...complete, authors: [li, wang] }, 'authors-corresponding')).toMatchObject({
@@ -135,9 +151,42 @@ describe('checksRows', () => {
       ],
     });
   });
+
+  it('lists each author without an ORCID', () => {
+    const work = { ...complete, authors: [{ ...wang, orcid: '0000-0002-1825-0097' }, zhu] };
+    expect(row(work, 'authors-have-orcid')).toMatchObject({
+      label: 'ORCID',
+      issues: [{ message: 'Zhu does not have an ORCID', help: 'Add an ORCID to each author' }],
+    });
+  });
+
+  it('passes when every author has an ORCID', () => {
+    const authors = [
+      { ...wang, orcid: '0000-0002-1825-0097' },
+      { ...zhu, orcid: '0000-0001-5109-3700' },
+    ];
+    expect(row({ ...complete, authors }, 'authors-have-orcid')).toMatchObject({
+      value: '2 authors with an ORCID',
+      issues: [],
+    });
+  });
 });
 
-describe('missingChecks and passedChecks', () => {
+describe('checksRows optional', () => {
+  const noOrcid = { ...complete, authors: [wang, zhu] };
+
+  it('carries optional from the kind entry onto the row', () => {
+    const rows = checksRows(noOrcid, [{ id: 'authors-have-orcid', optional: true }]);
+    expect(rows[0]).toMatchObject({ id: 'authors-have-orcid', optional: true });
+    expect(rows[0].issues).toHaveLength(2);
+  });
+
+  it('leaves a required entry required', () => {
+    expect(row(noOrcid, 'authors-have-orcid').optional).toBeFalsy();
+  });
+});
+
+describe('missingChecks', () => {
   const rows: ChecksRow[] = [
     { id: 'title', label: 'Title', value: title, issues: [] },
     { id: 'abstract', label: 'Abstract', value: '', issues: [{ message: 'No abstract found' }] },
@@ -148,7 +197,11 @@ describe('missingChecks and passedChecks', () => {
     expect(missingChecks(rows).map(({ id }) => id)).toEqual(['abstract', 'license']);
   });
 
-  it('lists the rows with no issue left', () => {
-    expect(passedChecks(rows).map(({ id }) => id)).toEqual(['title']);
+  it('leaves out an optional row', () => {
+    const withOptional: ChecksRow[] = [
+      ...rows,
+      { id: 'orcid', label: 'ORCID', value: '', issues: [{ message: 'No ORCID' }], optional: true },
+    ];
+    expect(missingChecks(withOptional).map(({ id }) => id)).toEqual(['abstract', 'license']);
   });
 });

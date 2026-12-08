@@ -2,6 +2,7 @@ import { expect, test, type Page } from './fixtures';
 import {
   ARCHIVE_WORK,
   expectRefused,
+  followLink,
   removeRole,
   SEEDED_WORKS,
   SHARE_WORK,
@@ -100,8 +101,11 @@ test.describe('U, an author', () => {
 
   test('the Files page lists what the latest version holds', async ({ page }) => {
     await page.goto(`/app/works/${SEEDED_WORKS.twoVersions.id}/details`);
-    await page.getByRole('link', { name: 'Files', exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/app/works/${SEEDED_WORKS.twoVersions.id}/files$`));
+    await followLink(
+      page,
+      page.getByRole('link', { name: 'Files', exact: true }),
+      new RegExp(`/app/works/${SEEDED_WORKS.twoVersions.id}/files$`),
+    );
     await expect(page.getByRole('heading', { name: 'Files', level: 1 })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Slot' })).toBeVisible();
   });
@@ -298,5 +302,12 @@ test.describe('ALL makes and uploads a work', () => {
       timeout: 30_000,
     });
     await expect(page.getByRole('button', { name: 'Create New Work' })).toBeVisible();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /^Actions for / })
+      .first()
+      .click();
+    await expect(page.getByRole('menuitem', { name: 'Resume uploading' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Delete work' })).toBeVisible();
   });
 });

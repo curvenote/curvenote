@@ -139,7 +139,7 @@ export async function action(args: ActionFunctionArgs) {
   // The change is attributed to the user who started the job, never to a user the caller names
   const actingUserId = job.invoked_by_id ?? ctx.$config.api.submissionsServiceAccount.id;
 
-  const body = await ensureJsonBodyFromMethod(args.request, ['PUT']);
+  const body = await ensureJsonBodyFromMethod(args.request, ['PUT'], { config: ctx.$config });
   const { status, userId } = validate(SubmissionStatusUpdateSchema, body);
   if (userId !== undefined && userId !== actingUserId) {
     console.warn('[status] ignoring userId from body', {

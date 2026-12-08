@@ -4,6 +4,7 @@ import {
   draftFromJournal,
   isJournalDraftDirty,
   issnSummary,
+  journalKey,
   withSavedJournal,
   resetWhenIdle,
   searchStatus,
@@ -93,8 +94,8 @@ describe('searchStatus', () => {
 });
 
 describe('issnSummary', () => {
-  it('says Crossref has no ISSN', () => {
-    expect(issnSummary({ issnElectronic: null, issnPrint: null })).toBe('No ISSN on Crossref');
+  it('says nothing when Crossref has no ISSN', () => {
+    expect(issnSummary({ issnElectronic: null, issnPrint: null })).toBeNull();
   });
 
   it('names both ISSNs', () => {
@@ -133,5 +134,19 @@ describe('withSavedJournal', () => {
   it('adds nothing for a journal saved without Crossref', () => {
     expect(withSavedJournal([other], journal)).toEqual([other]);
     expect(withSavedJournal([other], null)).toEqual([other]);
+  });
+
+  describe('journalKey', () => {
+    it('is the journal DOI when there is one', () => {
+      expect(
+        journalKey({ doi: '10.55120/coastal-ecol', issnElectronic: '2768-4512', issnPrint: null }),
+      ).toBe('10.55120/coastal-ecol');
+    });
+
+    it('is the ISSN for a journal without DOI', () => {
+      expect(journalKey({ doi: null, issnElectronic: null, issnPrint: '2768-4512' })).toBe(
+        '2768-4512',
+      );
+    });
   });
 });

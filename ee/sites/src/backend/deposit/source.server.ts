@@ -10,11 +10,12 @@ import type { SavedAuthor } from './authorTypes.js';
 import { mergeFrontmatter } from './overlay.js';
 import { depositSourceSelect } from './select.server.js';
 import type { DepositSourceRow } from './select.server.js';
+import { NO_WEB_VERSION } from './types.js';
 import type { DepositJournal, DepositSource } from './types.js';
 
 export class DepositSourceError extends Error {
   constructor(
-    readonly code: 'not_found' | 'no_cdn' | 'no_page',
+    readonly code: 'not_found' | 'no_cdn' | 'no_web_version' | 'no_page',
     message: string,
   ) {
     super(message);
@@ -62,7 +63,7 @@ function journalOf(row: DepositSourceRow): DepositJournal | null {
   return {
     title: container.title,
     abbrevTitle: container.abbrev_title ?? undefined,
-    doi: container.doi,
+    doi: container.doi ?? undefined,
     issnElectronic: container.issn_electronic ?? undefined,
     issnPrint: container.issn_print ?? undefined,
   };
@@ -89,7 +90,16 @@ async function loadCdn(ctx: Context, row: DepositSourceRow) {
     ? getSignedCDNQuery(ctx, baseUrl)
     : undefined;
   const host = { ...location, query };
-  const config = await getConfig(host);
+  let config: Awaited<ReturnType<typeof getConfig>>;
+  try {
+    config = await getConfig(host);
+  } catch (e) {
+    if (e instanceof Response && e.status === 404) {
+      console.warn('[doi] no config.json on the CDN', cdn, cdn_key);
+      throw new DepositSourceError('no_web_version', NO_WEB_VERSION);
+    }
+    throw e;
+  }
   const page = await getPage(host, { loadIndexPage: true });
   if (!page) {
     throw new DepositSourceError('no_page', 'The index page was not found on the CDN.');

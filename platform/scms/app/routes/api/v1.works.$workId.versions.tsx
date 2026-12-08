@@ -1,13 +1,13 @@
 import type { Route } from './+types/v1.works.$workId.versions';
 import {
-  ensureJsonBodyFromMethod,
+  readLimitedJsonBody,
   validate,
   withAPISecureContext,
   checkWorkExists,
   works,
 } from '@curvenote/scms-server';
 import { error401, error404, error405, httpError } from '@curvenote/scms-core';
-import { CreateWorkPostBodySchema } from './v1.works';
+import { CreateWorkPostBodySchema } from './v1.works.schema.server';
 
 export async function loader() {
   throw error405();
@@ -27,7 +27,14 @@ export async function action(args: Route.ActionArgs) {
     const exists = await checkWorkExists(workId);
     if (!exists) throw httpError(404, 'work not found');
 
-    const body = await ensureJsonBodyFromMethod(args.request, ['POST']);
+    // Same body cap and schema as POST /v1/works
+    const body = await readLimitedJsonBody(args.request, {
+      methods: ['POST'],
+      group: 'createWork',
+      config: ctx.$config,
+      principal: ctx.authorized.handshake ? 'job' : 'user',
+      enforce: true,
+    });
     const { cdn, cdn_key, ...metadata } = validate(CreateWorkPostBodySchema, body);
     const { url } = args.request;
     const query = new URL(url).search.slice(1);

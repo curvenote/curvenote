@@ -254,6 +254,19 @@ describe('loadDoiReadiness', () => {
     });
   });
 
+  it('logs the HTTP status when the check throws a Response', async () => {
+    deposit.loadDepositAssembler.mockRejectedValue(
+      new Response(null, { status: 404, statusText: 'Article was not found' }),
+    );
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await loadDoiReadiness(ctxWith(crossref), 'sub-1', SIMPLE_PUBLIC_WORKFLOW, noKindAccess);
+    expect(log).toHaveBeenCalledWith(
+      '[doi] readiness check failed',
+      'sub-1',
+      '404 Article was not found',
+    );
+  });
+
   describe('when the kind has no DOI content type', () => {
     const notEligible: DepositIssue = {
       severity: 'blocking',

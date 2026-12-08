@@ -1,0 +1,39 @@
+{
+  "name": "@curvenote/scms-peer",
+  "version": "0.3.0",
+  "description": "The contract two SCMS instances share when one sends a submission to the other: status messages, the submit body, the status query, the workflow shape, the trust checks on a signed request and the retry schedule, with an in-memory network for tests.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@curvenote/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./memory": {
+      "@curvenote/source": "./src/memory/index.ts",
+      "types": "./dist/memory/index.d.ts",
+      "default": "./dist/memory/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint \"src/**/!(*.spec).ts\" -c ./.eslintrc.cjs",
+    "lint:format": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\"",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@curvenote/tsconfig": "workspace:*"
+  }
+}

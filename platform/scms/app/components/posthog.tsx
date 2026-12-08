@@ -1,9 +1,12 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import posthog from 'posthog-js';
-// Bundle the session recorder so posthog-js does not fetch it from `api_host` (a capture proxy
-// such as Pluto does not serve it).
-import 'posthog-js/dist/recorder';
+// Bundle the extensions posthog-js would otherwise fetch from `api_host`'s `/static/` (a capture
+// proxy such as Pluto does not serve it). `dist/recorder` alone is not enough: it registers rrweb
+// but not `initSessionRecording`, so the SDK still loads `/static/lazy-recorder.js`.
+// `dist/tracing-headers` is for `__add_tracing_headers` below.
+import 'posthog-js/dist/lazy-recorder';
+import 'posthog-js/dist/tracing-headers';
 import { PostHogProvider } from '@posthog/react';
 import type { ClientDeploymentConfig } from '@curvenote/scms-core';
 

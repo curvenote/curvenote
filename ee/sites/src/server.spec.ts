@@ -28,8 +28,14 @@ describe('sites extension admin', () => {
     });
   });
 
-  it('registers the DOI service test connection', () => {
+  it('registers the DOI service test connection and the sites router intents', () => {
     const names = extension.getExtensionAdminActionHandlers!().map((h) => h.name);
-    expect(names).toEqual(['sites-doi-service-test-connection']);
+    expect(names).toEqual([
+      'sites-doi-service-test-connection',
+      'sites-router-list',
+      'sites-router-create',
+      'sites-router-update',
+      'sites-router-delete',
+    ]);
   });
 });

@@ -6,6 +6,19 @@ const MAX_BODY_CHARS = 8_192;
 const SENSITIVE_KEY =
   /password|secret|token|apikey|api_key|authorization|credentials|bearer|webhooksigningsecret|signingsecret|notify_?url/i;
 
+/** Manuscript text, and the text of each window of it: confidential, never logged. */
+const TEXT_KEY = /^text$/i;
+
+/** A signed link keeps its origin and path in the log; its query string holds the token. */
+function withoutQuery(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return "[REDACTED]";
+  }
+}
+
 const SENSITIVE_HEADER =
   /^authorization$|^cookie$|^set-cookie$|^x-api-key$/i;
 
@@ -57,8 +70,16 @@ export function redactSensitiveInJson(value: unknown): unknown {
   if (typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (SENSITIVE_KEY.test(k)) {
+      if (SENSITIVE_KEY.test(k) || (TEXT_KEY.test(k) && typeof v === "string")) {
         out[k] = "[REDACTED]";
+      } else if (k === "files" && Array.isArray(v)) {
+        out[k] = v.map((file) => {
+          const redacted = redactSensitiveInJson(file);
+          const url = (file as { url?: unknown } | null)?.url;
+          return typeof url === "string" && redacted && typeof redacted === "object"
+            ? { ...redacted, url: withoutQuery(url) }
+            : redacted;
+        });
       } else {
         out[k] = redactSensitiveInJson(v);
       }

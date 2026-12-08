@@ -17,6 +17,16 @@ properties:
   apiKey:
     type: string
     minLength: 1
+  clientKeys:
+    type: object
+    description: >
+      Optional additional client keys, one per named client, as { <client name>: <key> }. The
+      bearer check accepts any of them as well as `apiKey`, and logs which client name
+      authenticated (never the key). Use one per client so a key can be rotated or revoked alone.
+    additionalProperties:
+      type: string
+      minLength: 1
+      secret: true
   publicBaseUrl:
     type: string
     minLength: 1
@@ -34,11 +44,22 @@ properties:
   notifyUrlAllowlist:
     type: array
     description: >
-      Required in practice: allowlist of callback base URLs for `notify_url`. Each entry must
+      Required in practice when clients send `notify_url`; not needed for clients that poll the
+      status route and omit it. Allowlist of callback base URLs for `notify_url`. Each entry must
       be an absolute http(s) URL and may include a path prefix. Upload requests and recovered
       ingest notify URLs must match protocol + host + port + path prefix of an entry. When
       unset or empty, every `notify_url` is refused (uploads answer 400 "notify_url allowlist
       is not configured"; ingest webhooks are not forwarded).
+    items:
+      type: string
+      minLength: 1
+  fileUrlAllowlist:
+    type: array
+    description: >
+      Allowlist of base URLs for `files[].url` at upload (an origin, or origin + path prefix; protocol,
+      host, port and path prefix must match). When set, an upload with any file URL outside it is
+      refused (400) before a plugin is called, for every plugin. A plugin that
+      fetches the file itself can refuse to run without it. List where your clients store files.
     items:
       type: string
       minLength: 1
@@ -61,7 +82,6 @@ properties:
         - serviceName
         - apiKey
         - apiUrl
-        - signingSecret
         - integrationName
         - integrationVersion
       properties:
@@ -78,10 +98,17 @@ properties:
         signingSecret:
           type: string
           minLength: 1
-          description: Base64-encoded webhook signing secret for HMAC verification.
+          description: >
+            Base64-encoded webhook signing secret for HMAC verification. Optional: leave it out
+            for a provider that sends no webhooks. Without it, ingest and configure for this
+            instance are refused.
         integrationName:
           type: string
           minLength: 1
         integrationVersion:
           type: string
           minLength: 1
+        model:
+          type: string
+          minLength: 1
+          description: Provider model selector, for plugins that have one.

@@ -13,6 +13,11 @@ import type { Readable } from 'stream';
 import type { IStorageProvider } from '../provider.interface.js';
 import type { FileMetadata, S3StorageConfig, SignedUploadResult } from '../types.js';
 
+/** CopySource is a URL path: each segment is percent-encoded, the slashes kept — a raw key fails on non-ASCII or spaces */
+function copySourceFor(bucketName: string, key: string): string {
+  return `${bucketName}/${key.split('/').map(encodeURIComponent).join('/')}`;
+}
+
 export class S3StorageProvider implements IStorageProvider {
   readonly type = 's3' as const;
 
@@ -101,7 +106,7 @@ export class S3StorageProvider implements IStorageProvider {
       new CopyObjectCommand({
         Bucket: bucketName,
         Key: key,
-        CopySource: `${bucketName}/${key}`,
+        CopySource: copySourceFor(bucketName, key),
         ContentType: meta.contentType ?? existing.contentType,
         Metadata: newMetadata,
         MetadataDirective: 'REPLACE',
@@ -207,7 +212,7 @@ export class S3StorageProvider implements IStorageProvider {
       new CopyObjectCommand({
         Bucket: this.getBucketName(toBucket),
         Key: toKey,
-        CopySource: `${this.getBucketName(fromBucket)}/${fromKey}`,
+        CopySource: copySourceFor(this.getBucketName(fromBucket), fromKey),
       }),
     );
   }

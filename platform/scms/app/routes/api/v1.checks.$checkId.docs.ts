@@ -10,9 +10,13 @@ function api404(message = 'No API route found at this URL') {
 export async function loader(args: Route.LoaderArgs) {
   await withContext(args);
   const { checkId } = args.params;
-  if (!checkId) return api404();
-  const resp = await fetch(`${DOCS_SITE}${checkId}.json`);
-  if (!resp.ok) return api404();
-  const json = await resp.json();
-  return Response.json(json);
+  if (!checkId || checkId.includes('/') || checkId.includes('..')) return api404();
+  try {
+    const resp = await fetch(`${DOCS_SITE}${checkId}.json`);
+    if (!resp.ok) return api404();
+    const json = await resp.json();
+    return Response.json(json);
+  } catch {
+    return api404(`Documentation for ${checkId} is unavailable`);
+  }
 }

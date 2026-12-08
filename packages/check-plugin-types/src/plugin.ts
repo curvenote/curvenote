@@ -57,8 +57,11 @@ export interface ServiceManifest {
   version: string;
   /** Absolute URL, or root-relative path on the relay (plugin static files: `/api/assets/<name>/...`). */
   logo: string;
-  /** Plugin-defined service metadata (capabilities, UI hints, etc). */
-  metadata: Record<string, unknown>;
+  /**
+   * Plugin-defined service metadata (capabilities, UI hints, etc). `delivery: 'polling'` marks a
+   * provider that sends no webhooks: uploads may then omit `notify_url` and clients poll status.
+   */
+  metadata: Record<string, unknown> & { delivery?: 'polling' };
 }
 
 // ── Webhooks ──

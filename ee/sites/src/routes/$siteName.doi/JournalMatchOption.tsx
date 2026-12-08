@@ -1,37 +1,50 @@
 import { cn, ui } from '@curvenote/scms-core';
 import type { JournalMatchDTO } from '../../backend/doi/types.js';
-import { issnSummary } from './journal.utils.js';
+import { issnSummary, journalKey } from './journal.utils.js';
 
 type JournalMatchOptionProps = {
   match: JournalMatchDTO;
   picked: boolean;
 };
 
+/** Why a match can't be picked, or null when it can. */
+export function unavailableReason(match: JournalMatchDTO): string | null {
+  if (match.takenByOtherSite) {
+    return 'Used by another Site';
+  }
+  if (match.outsidePrefix) {
+    return 'Registered under another prefix';
+  }
+  return null;
+}
+
 export function JournalMatchOption({ match, picked }: JournalMatchOptionProps) {
-  const id = `doi-journal-match-${match.doi}`;
+  const key = journalKey(match);
+  const id = `doi-journal-match-${key}`;
+  const unavailable = unavailableReason(match);
+  const issns = issnSummary(match);
   return (
     <label
       htmlFor={id}
       className={cn(
         'flex items-start gap-3 p-3 border rounded-sm',
         picked && 'border-primary bg-primary/5',
-        match.takenByOtherSite ? 'opacity-60' : 'cursor-pointer',
+        unavailable ? 'opacity-60' : 'cursor-pointer',
       )}
     >
-      <ui.RadioGroupItem
-        value={match.doi}
-        id={id}
-        disabled={match.takenByOtherSite}
-        className="mt-1"
-      />
+      <ui.RadioGroupItem value={key} id={id} disabled={!!unavailable} className="mt-1" />
       <span className="space-y-1">
         <span className="block text-sm font-medium">{match.title}</span>
         <span className="block text-sm font-light">
-          Journal DOI <span className="font-mono">{match.doi}</span> · {issnSummary(match)}
+          {match.doi && (
+            <>
+              Journal DOI <span className="font-mono">{match.doi}</span>
+            </>
+          )}
+          {match.doi && issns && ' · '}
+          {issns}
         </span>
-        {match.takenByOtherSite && (
-          <span className="block text-sm text-muted-foreground">Used by another Site</span>
-        )}
+        {unavailable && <span className="block text-sm text-muted-foreground">{unavailable}</span>}
       </span>
     </label>
   );

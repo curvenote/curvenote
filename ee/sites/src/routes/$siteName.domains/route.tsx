@@ -34,18 +34,13 @@ import {
   UnsavedChangesGuard,
 } from '../$siteName.website/UnsavedChangesGuard.js';
 import { useSiteCrumbs } from '../../sitesCrumb.js';
+import { isValidDomain } from '../../domains.js';
 
 interface LoaderData {
   site: SiteDTO;
   domains: Domain[];
   scopes: string[];
   redirects: ThemeRedirectsConfig | undefined;
-}
-
-function isValidDomain(hostname: string): boolean {
-  // Domain validation regex
-  const domainRegex = /^([a-zA-Z0-9][a-zA-Z0-9-]{0,61}[a-zA-Z0-9]\.)+[a-zA-Z]{2,}$/;
-  return domainRegex.test(hostname);
 }
 
 export async function loader(args: LoaderFunctionArgs): Promise<LoaderData> {

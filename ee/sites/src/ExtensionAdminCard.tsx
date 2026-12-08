@@ -1,6 +1,7 @@
 import { ExtensionAdminCardContent, type ExtensionAdminCardProps } from '@curvenote/scms-core';
 import { DoiServicePanel } from './admin/DoiServicePanel.js';
 import type { DoiServiceAdminConfig } from './admin/doiServiceAdmin.js';
+import { SitesRouterPanel } from './admin/SitesRouterPanel.js';
 
 function ExtensionAdminCard({ name, extension, record, ExtensionIcon }: ExtensionAdminCardProps) {
   const video = record?.video as { title?: string; url?: string; thumbnail?: string } | undefined;
@@ -47,6 +48,7 @@ function ExtensionAdminCard({ name, extension, record, ExtensionIcon }: Extensio
         </div>
       )}
       {doiService && <DoiServicePanel config={doiService} />}
+      <SitesRouterPanel />
     </ExtensionAdminCardContent>
   );
 }

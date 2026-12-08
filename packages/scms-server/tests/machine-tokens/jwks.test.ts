@@ -177,12 +177,49 @@ describe('jwksResponse', () => {
     expect(await response.text()).toBe('');
   });
 
+  it('jwksResponse lists the peer signing keys, public half only, even when publishJwks is off', async () => {
+    const peer = peerKeys('peer-1');
+    const response = await jwksResponse(get(), testConfig({ api: { signingKeys: peer } } as any));
+    expect(response.status).toBe(200);
+    const { keys } = await response.json();
+    expect(keys.map((key: { kid: string }) => key.kid)).toEqual(['peer-1']);
+    expect(keys[0]).not.toHaveProperty('d');
+  });
+
+  it('jwksResponse lists the machine token keys, then the peer signing keys', async () => {
+    const response = await jwksResponse(get(), withPeerKeys(config(), peerKeys('peer-1')));
+    const { keys } = await response.json();
+    expect(keys.map((key: { kid: string }) => key.kid)).toEqual([
+      TEST_MACHINE_KEYS.kid,
+      STAGED.kid,
+      OLD.kid,
+      'peer-1',
+    ]);
+  });
+
+  it('jwksResponse is 500 when a peer signing key has a machine token kid', async () => {
+    const response = await jwksResponse(
+      get(),
+      withPeerKeys(config(), peerKeys(TEST_MACHINE_KEYS.kid)),
+    );
+    expect(response.status).toBe(500);
+  });
+
   it('POST is 405', async () => {
     expect((await jwksResponse(get('POST'), config())).status).toBe(405);
     // Even when publishing is off, a POST is not answered as a GET would be
     expect((await jwksResponse(get('POST'), testConfig())).status).toBe(405);
   });
 });
+
+function peerKeys(kid: string) {
+  const { privateKey } = generateKeyPairSync('ed25519');
+  return { current: kid, keys: [{ ...privateKey.export({ format: 'jwk' }), kid }] };
+}
+
+function withPeerKeys(cfg: AppConfig, signingKeys: ReturnType<typeof peerKeys>): AppConfig {
+  return { ...cfg, api: { ...cfg.api, signingKeys } } as AppConfig;
+}
 
 /** The protected header of a compact JWS. */
 function headerOf(token: string): { typ?: string; kid?: string } {

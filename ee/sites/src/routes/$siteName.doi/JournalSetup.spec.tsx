@@ -162,4 +162,99 @@ describe('JournalSetup, open', () => {
       '10.69761/EM',
     );
   });
+
+  it('keeps the abbreviation typed in the form when it switches to Crossref’s journal', () => {
+    mount({ prefix: '10.55120' });
+    continueWithoutJournal();
+    const abbrev = container.querySelector<HTMLInputElement>('#doi-journal-abbrevTitle');
+    act(() => typeInto(abbrev!, 'Coast. Ecol. Lett.'));
+    Object.assign(fetcher, {
+      data: {
+        error: 'Crossref already has a journal with ISSN 2768-4512.',
+        field: 'journalIds',
+        matches: [
+          {
+            title: 'Coastal Ecology Letters',
+            doi: '10.55120/coastal-ecol',
+            issnElectronic: '2768-4512',
+            issnPrint: null,
+            takenByOtherSite: false,
+          },
+        ],
+      },
+    });
+    try {
+      mount({ prefix: '10.55120' });
+      expect(container.querySelector<HTMLInputElement>('#doi-journal-search-abbrev')?.value).toBe(
+        'Coast. Ecol. Lett.',
+      );
+    } finally {
+      fetcher.data = undefined;
+    }
+  });
+
+  it('shows Crossref’s notice once, not again as a save error', () => {
+    mount({ prefix: '10.55120' });
+    continueWithoutJournal();
+    fetcher.reset.mockImplementationOnce(() => {
+      fetcher.data = undefined;
+    });
+    fetcher.data = {
+      error: 'Crossref already has a journal with ISSN 2768-4512.',
+      field: 'journalIds',
+      matches: [
+        {
+          title: 'Coastal Ecology Letters',
+          doi: '10.55120/coastal-ecol',
+          issnElectronic: '2768-4512',
+          issnPrint: null,
+          takenByOtherSite: false,
+        },
+      ],
+    };
+    try {
+      mount({ prefix: '10.55120' });
+      expect(container.textContent?.split('Crossref already has a journal')).toHaveLength(2);
+      expect(container.querySelector('#doi-journal-search-abbrev-error')).toBeNull();
+    } finally {
+      fetcher.data = undefined;
+    }
+  });
+
+  it('switches a refused save to the journal Crossref has, and back to the form', () => {
+    fetcher.reset.mockClear();
+    mount({ prefix: '10.55120' });
+    continueWithoutJournal();
+    fetcher.data = {
+      error: 'Crossref already has a journal with ISSN 2768-4512.',
+      field: 'journalIds',
+      matches: [
+        {
+          title: 'Coastal Ecology Letters',
+          doi: '10.55120/coastal-ecol',
+          issnElectronic: '2768-4512',
+          issnPrint: null,
+          takenByOtherSite: false,
+        },
+      ],
+    };
+    try {
+      mount({ prefix: '10.55120' });
+      expect(container.textContent).toContain(
+        'Crossref already has a journal with ISSN 2768-4512.',
+      );
+      expect(container.querySelector('#doi-journal-search')).toBeNull();
+      fetcher.reset.mockClear();
+      const back = [...container.querySelectorAll('button')].find(
+        (el) => el.textContent === 'Back',
+      );
+      act(() => back?.click());
+      expect(fetcher.reset).toHaveBeenCalledOnce();
+    } finally {
+      fetcher.data = undefined;
+    }
+    mount({ prefix: '10.55120' });
+    expect(container.textContent).not.toContain('Crossref already has a journal');
+    expect(container.querySelector('input[name="title"]')).not.toBeNull();
+  });
 });

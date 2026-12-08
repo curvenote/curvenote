@@ -3,7 +3,6 @@ import { ensureTrailingSlash } from '@curvenote/scms-core/server';
 import { createHmac } from 'crypto';
 import jwt from 'jsonwebtoken';
 import type { DBO as SiteDBO } from './loaders/sites/get.server.js';
-import NodeCache from 'node-cache';
 import type { Context } from './context.server.js';
 import { cdnKeyFolders, isPlainName, isUuid } from './cdnKeys.js';
 
@@ -118,7 +117,49 @@ export function getSignedCDNQuery(ctx: Context, baseUrl: string) {
   return `${policy}&Signature=${signature}`;
 }
 
-const cache = new NodeCache({ stdTTL: 60 * 60 * 12, checkperiod: 60, maxKeys: 1000 });
+/**
+ * How many signed queries one server instance keeps, and for how long (a signature lasts 24h).
+ * @internal Exported for tests.
+ */
+export const SIGNED_QUERY_CACHE_MAX = 10_000;
+const SIGNED_QUERY_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * A bounded cache of signed CDN queries, keyed by the URL prefix each one signs. When it is full,
+ * the entry used longest ago makes room. A cache that refused new entries instead (node-cache's
+ * `maxKeys` throws ECACHEFULL) failed every response reaching a work it hadn't signed yet, once
+ * one instance had signed its limit of works.
+ * @internal Exported for tests.
+ */
+export function createSignedQueryCache(
+  max = SIGNED_QUERY_CACHE_MAX,
+  ttlMs = SIGNED_QUERY_CACHE_TTL_MS,
+) {
+  // At least one entry: with none, making room for a new entry would never finish.
+  const limit = Math.max(1, max);
+  const entries = new Map<string, { query: string; expires: number }>();
+  return {
+    get(key: string): string | undefined {
+      const entry = entries.get(key);
+      if (!entry) return undefined;
+      entries.delete(key);
+      if (entry.expires <= Date.now()) return undefined;
+      // Re-inserted, so the Map's order stays least recently used first.
+      entries.set(key, entry);
+      return entry.query;
+    },
+    set(key: string, query: string): void {
+      entries.delete(key);
+      while (entries.size >= limit) entries.delete(entries.keys().next().value as string);
+      entries.set(key, { query, expires: Date.now() + ttlMs });
+    },
+    get size() {
+      return entries.size;
+    },
+  };
+}
+
+const cache = createSignedQueryCache();
 
 /**
  * Will automatically sign urls for known private CDNs, for a `cdn_key` that names a folder
@@ -140,10 +181,8 @@ export function signPrivateUrls(ctx: Context, host: HostSpec, thumbnail: string,
   const unsigned = { host: normalizedHost, thumbnail, social, config: `${cdnBaseUrl}config.json` };
   if (!isSignableCdnKey(key)) return unsigned;
 
-  let query;
-  if (cache.has(cdnBaseUrl)) {
-    query = cache.get(cdnBaseUrl);
-  } else {
+  let query = cache.get(cdnBaseUrl);
+  if (query === undefined) {
     if (!ctx.privateCdnUrls().has(cdn)) return unsigned;
 
     query = getSignedCDNQuery(ctx, cdnBaseUrl);
@@ -168,7 +207,7 @@ export function signSubmissionAssets(ctx: Context, submissionId: string): string
   const prvCdn = ctx.$config.api.knownBucketInfoMap.prv.cdn;
   if (!prvCdn) return '';
   const baseUrl = `${ensureTrailingSlash(prvCdn)}sub/${submissionId}/`;
-  const cached = cache.get<string>(baseUrl);
+  const cached = cache.get(baseUrl);
   if (cached !== undefined) return cached;
   const query = getSignedCDNQuery(ctx, baseUrl);
   cache.set(baseUrl, query);

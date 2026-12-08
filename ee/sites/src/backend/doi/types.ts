@@ -14,6 +14,7 @@ export const DOI_INTENTS = [
   'update-kind-mapping',
   'update-journal',
   'search-journal',
+  'generate-journal-doi',
   'remove-journal',
 ] as const;
 export type DoiIntent = (typeof DOI_INTENTS)[number];
@@ -37,34 +38,49 @@ export type DoiConfigRowData = Partial<
   Pick<DoiConfigSnapshot, 'prefix' | 'prefix_owner' | 'role' | 'status'>
 >;
 
-/** `field` names the input the error belongs to, shown next to it. */
+/**
+ * `field` names the input the error belongs to, shown next to it. `matches` carries the journals
+ * Crossref already has when a save is refused for that reason.
+ */
 export type DoiFailure = {
   ok: false;
   status: 400 | 403 | 409 | 502;
   error: string;
   field?: DoiField;
+  matches?: JournalMatchDTO[];
 };
 
 export type JournalField = 'title' | 'abbrevTitle' | 'doi' | 'issnElectronic' | 'issnPrint';
-export type DoiField = JournalField | 'prefix';
+/** `journalIds` is the ISSN-or-DOI group as a whole. */
+export type JournalErrorField = JournalField | 'journalIds';
+export type DoiField = JournalErrorField | 'prefix';
 
 /** A journal as Crossref has it, shown in the modal before the admin uses it. */
 export type CrossrefJournalDTO = {
   title: string;
-  doi: string;
+  /** Null for a journal Crossref knows by its ISSN alone. */
+  doi: string | null;
   issnElectronic: string | null;
   issnPrint: string | null;
 };
 
-export type JournalMatchDTO = CrossrefJournalDTO & { takenByOtherSite: boolean };
+/** `outsidePrefix`: a journal DOI under another prefix, which this Site can't register into. */
+export type JournalMatchDTO = CrossrefJournalDTO & {
+  takenByOtherSite: boolean;
+  outsidePrefix?: boolean;
+};
 
-/** `info` replaces the intent's default success message; `matches` answers search-journal. */
+/**
+ * `info` replaces the intent's default success message; `matches` answers search-journal and
+ * `doi` answers generate-journal-doi.
+ */
 export type DoiResult =
   | {
       ok: true;
       config: SiteDoiConfigDTO | null;
       info?: string;
       matches?: JournalMatchDTO[];
+      doi?: string;
     }
   | DoiFailure;
 
@@ -98,7 +114,8 @@ export const SITE_DOI_CONTAINER_TYPE = { JOURNAL: 'JOURNAL' } as const;
 export type SiteJournalDTO = {
   title: string;
   abbrevTitle: string | null;
-  doi: string;
+  /** Null for a journal identified by its ISSN alone. */
+  doi: string | null;
   issnElectronic: string | null;
   issnPrint: string | null;
   /** Crossref had this journal when its title, DOI and ISSNs were last saved. */

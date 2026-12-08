@@ -1,6 +1,6 @@
 # Local development
 
-## SCMS
+## Curvenote Open Core Platform
 
 You need Git, [Bun](https://bun.sh) (the version in the `packageManager` field of the root `package.json`), Node.js 22 or later, and Docker with Compose. Run commands from the repository root unless a step says otherwise.
 
@@ -36,10 +36,10 @@ auth:
       host: localhost:9099
       projectId: demo-curvenote
 api:
-  # SCMS looks up each new user in a separate editor service that isn't in this
-  # repository. Pointing at SCMS itself makes the lookup return "not found".
+  # The platform looks up each new user in a separate editor service that isn't in this
+  # repository. Pointing at the platform itself makes the lookup return "not found".
   editorApiUrl: http://localhost:3031/v1
-  # Lets workers running in Docker call back to SCMS on your machine
+  # Lets workers running in Docker call back to the platform on your machine
   tasksCallbackUrl: http://host.docker.internal:3031/v1
 ```
 
@@ -97,13 +97,13 @@ cd platform/scms
 bun run dev
 ```
 
-SCMS listens on **http://localhost:3031**. Sign in at `/login` with **Sign in with Google** (the Google button), as described in [Sign-in](#sign-in). The first sign-in creates your user and walks you through sign-up.
+The platform listens on **http://localhost:3031**. Sign in at `/login` with **Sign in with Google** (the Google button), as described in [Sign-in](#sign-in). The first sign-in creates your user and walks you through sign-up.
 
 To make yourself a system administrator, run `bun run db:studio` from the root, set `system_role` to `ADMIN` on your row in `User`, then sign out and in again.
 
 ---
 
-## SCMS: daily
+## Day to day
 
 ```bash
 bun run dx:up          # if the containers are down
@@ -128,8 +128,8 @@ To use Google Cloud Storage instead, you need your own project, buckets, and cre
 ```bash
 bun run build
 bun run typecheck
-bun run test          # packages, without SCMS
-bun run test:scms     # SCMS unit tests
+bun run test          # packages, without the platform's web app
+bun run test:scms     # the web app's unit tests
 ```
 
 ---
@@ -148,11 +148,18 @@ bun run test:scms     # SCMS unit tests
 | `bun run dev:db:migrate`       | Create and apply a Prisma migration                                                |
 | `bun run db:studio`            | Open Prisma Studio                                                                 |
 
+`psql` doesn't need installing on the host: run the one in the Postgres container, `scms-postgres`.
+
+```bash
+docker exec scms-postgres psql -U journals -d journals -c 'select count(*) from "User";'
+docker exec -it scms-postgres psql -U journals -d journals_test   # an interactive prompt on the test database
+```
+
 ## Local URLs
 
 | What                   | URL                    |
 | ---------------------- | ---------------------- |
-| SCMS                   | http://localhost:3031  |
+| Platform               | http://localhost:3031  |
 | MinIO S3 API           | http://127.0.0.1:9000  |
 | MinIO console          | http://127.0.0.1:9001  |
 | Task converter         | http://127.0.0.1:8080/ |
@@ -173,12 +180,3 @@ bun run test:scms     # SCMS unit tests
 | Check relay      | [`platform/relay/README.md`](platform/relay/README.md)                           |
 
 ---
-
-## Curvenote CLI (local package work)
-
-```bash
-bun run install:workspace
-bun run dev          # watch the packages
-# or
-bun run build:cli
-```

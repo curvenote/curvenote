@@ -1,34 +1,24 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { works, sites, dbLatestPublicRowsForWorks, formatSiteWorkDTO } = vi.hoisted(() => {
-  const format = vi.fn();
-  return {
-    works: {
-      dbFindWorkIdsByDoi: vi.fn(),
-      dbGetRelationsOfIdentifier: vi.fn(),
-    },
-    sites: { dbGetSite: vi.fn(), works: { formatSiteWorkDTO: format } },
+const { works, links, formatSiteWorkDTO } = vi.hoisted(() => ({
+  links: { externalWorksFor: vi.fn(), EXTERNAL_WORK_BUDGET_MS: 1500 },
+  works: {
+    dbFindWorkIdsByDoi: vi.fn(),
+    dbGetRelationsOfIdentifier: vi.fn(),
     dbLatestPublicRowsForWorks: vi.fn(),
-    formatSiteWorkDTO: format,
-  };
-});
-
-vi.mock('@curvenote/scms-server', () => ({
-  works,
-  sites,
-  SiteContext: class {
-    site: unknown;
-    constructor(_ctx: unknown, site: unknown) {
-      this.site = site;
-    }
+    publicWorkFormatter: vi.fn(),
   },
+  formatSiteWorkDTO: vi.fn(),
 }));
-vi.mock('./db.server', () => ({ dbLatestPublicRowsForWorks }));
+
+vi.mock('@curvenote/scms-server', () => ({ works, links }));
 
 import { loadRelations } from './relations.server';
 
 const PREPRINT = '10.0000/preprint.1';
+/** What doi.org says about the preprint; nothing else has a record. */
+const EXTERNAL = { title: 'A preprint', authors: [{ name: 'Ada Lovelace' }], doi: PREPRINT };
 const ctx = { asApiUrl: (path: string) => `https://scms.test/v1${path}` } as never;
 const ALL = { page: 0, limit: 50 };
 
@@ -56,8 +46,14 @@ function edge(type: string, term: string, end: 'from' | 'to', other: string) {
 describe('loadRelations', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    // Only the identifiers it was asked for have a row, as the real cache lookup does.
+    links.externalWorksFor.mockImplementation(
+      async (ids: { type: string; value: string }[]) =>
+        ({ value }: { value: string }) =>
+          ids.some((id) => id.value === value) && value === PREPRINT ? EXTERNAL : null,
+    );
     works.dbFindWorkIdsByDoi.mockResolvedValue([]);
-    dbLatestPublicRowsForWorks.mockImplementation(async (ids: string[]) => {
+    works.dbLatestPublicRowsForWorks.mockImplementation(async (ids: string[]) => {
       const rows = new Map();
       for (const id of ids) {
         const published = PUBLISHED[id];
@@ -69,7 +65,11 @@ describe('loadRelations', () => {
       }
       return rows;
     });
-    sites.dbGetSite.mockImplementation(async (name: string) => ({ name }));
+    // Each row formatted for the site it is published on, as scms-server's formatter does.
+    works.publicWorkFormatter.mockResolvedValue(
+      ({ siteName, row }: { siteName: string; row: unknown }) =>
+        formatSiteWorkDTO({ site: { name: siteName } }, row),
+    );
     formatSiteWorkDTO.mockImplementation((siteCtx, row) => ({
       id: row.work_version.work_id,
       site: siteCtx.site.name,
@@ -90,8 +90,10 @@ describe('loadRelations', () => {
       [],
     );
     const self = `https://scms.test/v1/relations?doi=${encodeURIComponent(PREPRINT)}`;
+    // A preprint we don't host comes with what doi.org says about it
     expect(dto).toEqual({
       doi: PREPRINT,
+      external: EXTERNAL,
       items: [
         {
           relations: [{ type: 'hasReview', label: 'Reviewed by' }],
@@ -109,8 +111,8 @@ describe('loadRelations', () => {
       total: 3,
       links: { self: `${self}&page=0&limit=50`, doi: `https://doi.org/${PREPRINT}` },
     });
-    // Each site is loaded once for all its works.
-    expect(sites.dbGetSite).toHaveBeenCalledTimes(1);
+    // One formatter for the page, which loads each site once.
+    expect(works.publicWorkFormatter).toHaveBeenCalledTimes(1);
   });
 
   it('formats each work for the site it is published on', async () => {
@@ -153,6 +155,11 @@ describe('loadRelations', () => {
       ['w_review_1'],
     );
     expect(dto.work).toEqual({ id: 'w_review_1', site: 'test-site' });
+    // A hosted DOI is a work, so only the identifier at the other end is looked up
+    expect(dto).not.toHaveProperty('external');
+    expect(links.externalWorksFor).toHaveBeenCalledWith([{ type: 'doi', value: PREPRINT }], {
+      budgetMs: 1500,
+    });
     expect(dto.items).toEqual([
       {
         relations: [{ type: 'hasReply', label: 'Replied to by' }],
@@ -161,9 +168,48 @@ describe('loadRelations', () => {
       {
         relations: [{ type: 'isReviewOf', label: 'Reviews' }],
         identifier: { type: 'doi', value: PREPRINT },
+        external: EXTERNAL,
         links: { doi: `https://doi.org/${PREPRINT}` },
       },
     ]);
+  });
+
+  it('looks up no external record for a DOI nothing relates to', async () => {
+    works.dbGetRelationsOfIdentifier.mockResolvedValue([]);
+
+    const dto = await loadRelations(ctx, '10.1234/made.up', ALL);
+
+    // An arbitrary DOI must not mint a link-metadata row or a doi.org request
+    expect(links.externalWorksFor).toHaveBeenCalledWith([], { budgetMs: 1500 });
+    expect(dto).toMatchObject({ doi: '10.1234/made.up', external: null, items: [], total: 0 });
+  });
+
+  it('looks up no external record for a DOI whose only edges lead to non-public works', async () => {
+    // A private site's review relates to the preprint; nothing in the response may
+    // reveal the DOI is in the graph.
+    works.dbGetRelationsOfIdentifier.mockResolvedValue([
+      edge('isReviewOf', 'hasReview', 'to', 'w_unpublished'),
+    ]);
+
+    const dto = await loadRelations(ctx, PREPRINT, ALL);
+
+    expect(links.externalWorksFor).toHaveBeenCalledWith([], { budgetMs: 1500 });
+    expect(dto).toMatchObject({ external: null, items: [], total: 0 });
+  });
+
+  it('still enriches a DOI whose visible edges the type filter excludes', async () => {
+    works.dbGetRelationsOfIdentifier.mockResolvedValue([
+      edge('isReviewOf', 'hasReview', 'to', 'w_review_1'),
+    ]);
+
+    const dto = await loadRelations(ctx, PREPRINT, { ...ALL, type: 'isReplyTo' });
+
+    // items is empty for the filter, but the DOI's own record still comes along
+    expect(dto.items).toHaveLength(0);
+    expect(dto.external).toEqual(EXTERNAL);
+    expect(links.externalWorksFor).toHaveBeenCalledWith([{ type: 'doi', value: PREPRINT }], {
+      budgetMs: 1500,
+    });
   });
 
   it('does not read edges at a hosted work that is not published on a public site', async () => {

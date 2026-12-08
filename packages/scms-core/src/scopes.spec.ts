@@ -193,6 +193,7 @@ describe('system scopes', () => {
       analytics: { read: 'system:analytics:read', manage: 'system:analytics:manage' },
       cspReports: { read: 'system:csp-reports:read', manage: 'system:csp-reports:manage' },
       computeHubs: { read: 'system:compute-hubs:read', manage: 'system:compute-hubs:manage' },
+      peers: { read: 'system:peers:read', manage: 'system:peers:manage' },
       doi: {
         overrideLock: 'system:doi:override-lock',
         roles: { manage: 'system:doi:roles:manage' },
@@ -201,8 +202,8 @@ describe('system scopes', () => {
     });
   });
 
-  it('system has 27 leaves', () => {
-    expect(flattenScopeTree(system)).toHaveLength(27);
+  it('system has 29 leaves', () => {
+    expect(flattenScopeTree(system)).toHaveLength(29);
   });
 
   it('every system leaf matches the scope format and starts with system:', () => {

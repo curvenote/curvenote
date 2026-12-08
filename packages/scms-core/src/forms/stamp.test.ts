@@ -1,6 +1,11 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, it, expect } from 'vitest';
-import type { FormTemplate, QuestionsStepConfig, StatementsStepConfig } from './schema.js';
+import {
+  LEAVE_OUT_SLOT,
+  type FormTemplate,
+  type QuestionsStepConfig,
+  type StatementsStepConfig,
+} from './schema.js';
 import {
   formTemplateStamp,
   isFormDraft,
@@ -9,6 +14,7 @@ import {
   readFormDraft,
   readQuestionAnswers,
   readResumeStep,
+  withAnswerSlots,
   withFilesAnswers,
   withFormAnswers,
   withResumeStep,
@@ -109,6 +115,37 @@ describe('withFilesAnswers', () => {
     };
     expect(withFilesAnswers(metadata, answers)).toEqual({
       form: { template: 'deposit-form', version: 1, files: answers },
+    });
+  });
+});
+
+describe('withAnswerSlots', () => {
+  const metadata = {
+    title: 'Nutrition',
+    files: {
+      'draft/manuscript/old.docx': { name: 'old.docx', slot: 'manuscript' },
+      'draft/other/new.docx': { name: 'new.docx', slot: 'other' },
+      'draft/figures/fig1.png': { name: 'fig1.png', slot: 'figures' },
+    },
+  };
+  const answers = {
+    certified: true,
+    files: {
+      'draft/manuscript/old.docx': { slot: LEAVE_OUT_SLOT, label: '' },
+      'draft/other/new.docx': { slot: 'manuscript', label: 'Main text' },
+      'draft/figures/fig1.png': { label: 'Figure 1' },
+      'draft/gone.pdf': { slot: 'supplementary', label: 'Gone' },
+    },
+  };
+
+  it('moves each file to the slot the author chose, and a left-out file to the given slot', () => {
+    expect(withAnswerSlots(metadata, answers, 'other')).toEqual({
+      title: 'Nutrition',
+      files: {
+        'draft/manuscript/old.docx': { name: 'old.docx', slot: 'other' },
+        'draft/other/new.docx': { name: 'new.docx', slot: 'manuscript' },
+        'draft/figures/fig1.png': { name: 'fig1.png', slot: 'figures' },
+      },
     });
   });
 });

@@ -15,9 +15,10 @@ How the SCMS `/v1` HTTP API is put together, who calls it, and what else moves w
 - `loader` handles GET, HEAD and OPTIONS; `action` handles everything else. React Router sends `OPTIONS` to
   the loader. A route that supports only one throws `error405()` from the other (`v1.tsx`,
   `v1.sites.$siteName.sign.tsx`).
-- In an action, `ensureJsonBodyFromMethod(request, ['POST'])`
-  (`packages/scms-server/src/backend/utils.server.ts`) pins the method and parses the body: 405
-  for the wrong method, 400 for a missing `application/json` content-type or bad JSON. Input is validated
+- In an action, `ensureJsonBodyFromMethod(request, ['POST'], { config: ctx.$config })`
+  (`packages/scms-server/src/utils.server.ts`) pins the method and parses the body: 405
+  for the wrong method, 400 for a missing `application/json` content-type or bad JSON, 413 over
+  `api.jobsApiLimits.payload.maxBytes.jsonBody` (4 MiB). Input is validated
   with `validate(Schema, input)` (`packages/scms-server/src/api.schemas.ts`), which turns zod
   issues into a 400.
 - Errors are thrown `Response`s from `httpError` and `error401/403/404/405` in
@@ -27,7 +28,7 @@ How the SCMS `/v1` HTTP API is put together, who calls it, and what else moves w
 
 ## Who calls it
 
-- **The `curvenote` CLI** (`packages/curvenote-cli`). `src/utils/api.ts` (`getFromJournals` /
+- **The `curvenote` CLI** (`@curvenote/cli` on npm). `src/utils/api.ts` (`getFromJournals` /
   `postToJournals`) prefixes `session.config.apiUrl`, which ends in `/v1`
   (`src/session/utils/makeDefaultConfig.ts`). `session.getHeaders()` (`src/session/session.ts`) sends
   `X-Client-Name`, `X-Client-Version` and a bearer **session token** it mints by POSTing the user token to
@@ -78,9 +79,10 @@ Contexts live in `packages/scms-server/src/backend/context*.server.ts`.
   `ctx.site.private ? PRIVATE_CACHE_OPTIONS : SEMI_STATIC_BURST_PROTECTION`
   (`v1.sites.$siteName.works/route.tsx`); `PRIVATE_CACHE_OPTIONS` emits `Cache-Control: private, max-age=60`.
   The CORS header is a constant `*`, so no `Vary: Origin` is needed.
-- A site-less route can be cached at the edge only if it answers everyone the same. `GET /v1/relations` does
-  this by showing only works published on public, non-external sites, whoever asks (see
-  [work relations](work-relations.md)).
+- A site-less route can be cached at the edge only if it answers everyone the same. `GET /v1/relations` and
+  `GET /v1/relations/subjects` do this by showing only works published on public, non-external sites,
+  whoever asks (see [work relations](work-relations.md)). `subjects` lists the subjects of a term read as
+  *subject term object*: with `hasReview`, the articles that have reviews.
 
 ## Response types (DTOs), and tests
 

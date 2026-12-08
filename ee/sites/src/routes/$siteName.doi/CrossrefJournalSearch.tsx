@@ -3,13 +3,15 @@ import type { FetcherWithComponents } from 'react-router';
 import { useFetcher } from 'react-router';
 import { Loader2, Search } from 'lucide-react';
 import { ui } from '@curvenote/scms-core';
-import { normalizeDoi, sameDoi } from '../../backend/crossref/doi.js';
-import type { SiteJournalDTO } from '../../backend/doi/types.js';
+import { normalizeDoi } from '../../backend/crossref/doi.js';
+import { normalizeIssn } from '../../backend/crossref/issn.js';
+import type { JournalMatchDTO, SiteJournalDTO } from '../../backend/doi/types.js';
 import type { DoiActionData } from './doi.utils.js';
-import { JournalMatchOption } from './JournalMatchOption.js';
+import { unavailableReason } from './JournalMatchOption.js';
+import { JournalMatchPicker } from './JournalMatchPicker.js';
 import { JournalSearchStatus } from './JournalSearchStatus.js';
-import { searchStatus, withSavedJournal } from './journal.utils.js';
-import type { SearchStatus } from './journal.utils.js';
+import { journalKey, searchStatus, withSavedJournal } from './journal.utils.js';
+import type { JournalPrefill, SearchStatus } from './journal.utils.js';
 
 type CrossrefJournalSearchProps = {
   journal: SiteJournalDTO | null;
@@ -17,21 +19,39 @@ type CrossrefJournalSearchProps = {
   prefix: string;
   fetcher: FetcherWithComponents<DoiActionData>;
   onCancel: () => void;
-  onSetUpNew: (doi?: string) => void;
+  onSetUpNew: (prefill: JournalPrefill) => void;
 };
 
 const NEW = 'new';
 const SEARCH_DELAY_MS = 300;
-const ABBREV_ERROR_ID = 'doi-journal-search-abbrev-error';
 
 function initialPick(journal: SiteJournalDTO | null): string {
   if (!journal) {
     return '';
   }
   if (journal.crossrefKnown) {
-    return journal.doi;
+    return journalKey(journal);
   }
   return NEW;
+}
+
+function onlyUsableKey(matches: JournalMatchDTO[]): string {
+  if (matches.length !== 1 || unavailableReason(matches[0])) {
+    return '';
+  }
+  return journalKey(matches[0]);
+}
+
+function prefillFrom(query: string): JournalPrefill {
+  const doi = normalizeDoi(query);
+  if (doi) {
+    return { doi };
+  }
+  const issn = normalizeIssn(query);
+  if (issn) {
+    return { issnElectronic: issn };
+  }
+  return {};
 }
 
 export function CrossrefJournalSearch({
@@ -45,7 +65,6 @@ export function CrossrefJournalSearch({
   const search = useFetcher<DoiActionData>();
   const [query, setQuery] = useState(journal?.title ?? siteTitle);
   const [picked, setPicked] = useState(() => initialPick(journal));
-  const [abbrevTitle, setAbbrevTitle] = useState(journal?.abbrevTitle ?? '');
   const trimmed = query.trim();
   const { submit } = search;
   useEffect(() => {
@@ -62,15 +81,12 @@ export function CrossrefJournalSearch({
     ? searchStatus({ busy: search.state !== 'idle', data: search.data })
     : { kind: 'idle' };
   const matches = withSavedJournal(status.kind === 'results' ? status.matches : [], journal);
-  const match = matches.find((m) => !m.takenByOtherSite && sameDoi(m.doi, picked));
-  const saveError =
-    fetcher.state === 'idle' && fetcher.data?.field ? fetcher.data.error : undefined;
-  const abbrevError = fetcher.data?.field === 'abbrevTitle' && saveError !== undefined;
+  const pick = picked || onlyUsableKey(matches);
   return (
     <div className="flex flex-col gap-4">
       <div className="space-y-2">
         <label htmlFor="doi-journal-search" className="block text-sm font-medium">
-          Search Crossref by journal name or DOI
+          Search Crossref by journal name, DOI or ISSN
         </label>
         <div className="relative">
           <Search
@@ -95,84 +111,45 @@ export function CrossrefJournalSearch({
           <JournalSearchStatus status={status} query={trimmed} prefix={prefix} />
         </div>
       </div>
-      <fetcher.Form method="POST" className="m-0 space-y-4">
-        {match && (
+      <JournalMatchPicker
+        matches={matches}
+        picked={pick}
+        onPick={setPicked}
+        initialAbbrevTitle={journal?.abbrevTitle ?? ''}
+        fetcher={fetcher}
+        moreOptions={
           <>
-            <input type="hidden" name="intent" value="update-journal" />
-            <input type="hidden" name="title" value={match.title} />
-            <input type="hidden" name="doi" value={match.doi} />
-            <input type="hidden" name="issnElectronic" value={match.issnElectronic ?? ''} />
-            <input type="hidden" name="issnPrint" value={match.issnPrint ?? ''} />
-          </>
-        )}
-        <ui.RadioGroup value={match?.doi ?? picked} onValueChange={setPicked} className="gap-3">
-          {matches.map((m) => (
-            <JournalMatchOption key={m.doi} match={m} picked={m === match} />
-          ))}
-          <div className="flex items-center gap-3 text-sm text-muted-foreground" aria-hidden>
-            <span className="flex-1 border-t" />
-            or
-            <span className="flex-1 border-t" />
-          </div>
-          <label htmlFor="doi-journal-new" className="flex items-start gap-3 p-3 cursor-pointer">
-            <ui.RadioGroupItem value={NEW} id="doi-journal-new" className="mt-1" />
-            <span className="space-y-1">
-              <span className="block text-sm font-medium">
-                My journal isn&apos;t on Crossref yet
+            <div className="flex items-center gap-3 text-sm text-muted-foreground" aria-hidden>
+              <span className="flex-1 border-t" />
+              or
+              <span className="flex-1 border-t" />
+            </div>
+            <label htmlFor="doi-journal-new" className="flex items-start gap-3 p-3 cursor-pointer">
+              <ui.RadioGroupItem value={NEW} id="doi-journal-new" className="mt-1" />
+              <span className="space-y-1">
+                <span className="block text-sm font-medium">
+                  My journal isn&apos;t on Crossref yet
+                </span>
+                <span className="block text-sm font-light">
+                  Crossref creates it when you register your first article.
+                </span>
               </span>
-              <span className="block text-sm font-light">
-                Crossref creates it when you register your first article.
-              </span>
-            </span>
-          </label>
-        </ui.RadioGroup>
-        {match && (
-          <div className="space-y-2">
-            <label htmlFor="doi-journal-search-abbrev" className="block text-sm font-medium">
-              Abbreviated title (optional)
             </label>
-            <ui.Input
-              id="doi-journal-search-abbrev"
-              name="abbrevTitle"
-              value={abbrevTitle}
-              onChange={(e) => setAbbrevTitle(e.target.value)}
-              aria-invalid={abbrevError}
-              aria-describedby={abbrevError ? ABBREV_ERROR_ID : undefined}
-            />
-          </div>
-        )}
-        {saveError && (
-          <p id={ABBREV_ERROR_ID} className="text-sm text-destructive">
-            {saveError}
-          </p>
-        )}
-        {match && (
-          <ui.SimpleAlert
-            type="warning"
-            size="compact"
-            message="The journal title, DOI and ISSNs can't be changed after your first article is registered."
-          />
-        )}
-        <div className="flex justify-end gap-3 pt-4 border-t border-stone-200 dark:border-stone-700">
+          </>
+        }
+        cancel={
           <ui.Button type="button" variant="outline" onClick={onCancel}>
             Cancel
           </ui.Button>
-          {picked === NEW ? (
-            <ui.Button type="button" onClick={() => onSetUpNew(normalizeDoi(query) ?? undefined)}>
+        }
+        instead={
+          pick === NEW ? (
+            <ui.Button type="button" onClick={() => onSetUpNew(prefillFrom(query))}>
               Continue without a journal
             </ui.Button>
-          ) : (
-            <ui.StatefulButton
-              type="submit"
-              busy={fetcher.state !== 'idle'}
-              disabled={!match}
-              overlayBusy
-            >
-              Use this journal
-            </ui.StatefulButton>
-          )}
-        </div>
-      </fetcher.Form>
+          ) : undefined
+        }
+      />
     </div>
   );
 }

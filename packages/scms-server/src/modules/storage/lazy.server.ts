@@ -67,8 +67,12 @@ export class LazyStorageProvider implements IStorageProvider {
     return (await this.get()).download(bucket, key);
   }
 
-  async createReadStream(bucket: string, key: string): Promise<Readable> {
-    return (await this.get()).createReadStream(bucket, key);
+  async createReadStream(
+    bucket: string,
+    key: string,
+    opts?: { decompress?: boolean },
+  ): Promise<Readable> {
+    return (await this.get()).createReadStream(bucket, key, opts);
   }
 
   async writeStream(

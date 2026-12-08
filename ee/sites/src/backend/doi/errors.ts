@@ -27,6 +27,10 @@ export const DOI_ERRORS = {
   issnFormat: 'Enter a valid ISSN such as 2049-3630.',
   issnSame: 'The print and electronic ISSNs must differ.',
   journalDoiTaken: 'This journal DOI is already used by another Site.',
+  journalIdsMissing: 'Add an ISSN or a journal DOI.',
+  journalIssnTaken: 'This ISSN is already used by another Site.',
+  journalDoiGenerateCurvenoteOnly: "Only Sites on Curvenote's prefix can generate a journal DOI.",
+  journalDoiGenerateFailed: "Couldn't generate a free journal DOI. Try again.",
   journalLocked:
     'These journal details are locked to keep future registrations consistent with Crossref. Contact Curvenote support if you need a correction. Nothing was saved.',
   journalBusy:
@@ -43,6 +47,8 @@ export const journalDoiPrefixMismatch = (prefix: string, onCurvenotePrefix: bool
     : `The journal DOI must use your prefix ${prefix}.`;
 export const journalDoiNotAJournal = (type: string) =>
   `This DOI is registered at Crossref as ${type}, not a journal.`;
+export const journalIssnKnown = (issn: string) =>
+  `Crossref already has a journal with ISSN ${issn}. Articles with this ISSN can only be registered in it, so this is the journal to use.`;
 export const journalTitleMismatch = (title: string) => `Crossref has this journal as "${title}".`;
 export const journalIssnMismatch = (issns: string[]) =>
   issns.length === 0

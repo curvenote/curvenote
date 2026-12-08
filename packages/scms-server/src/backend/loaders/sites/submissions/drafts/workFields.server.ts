@@ -26,23 +26,31 @@ function withChange(version: WorkVersionFields, change: WorkFieldsChange): WorkV
   return writeWorkFields(edited, { phone }, contactOf(edited));
 }
 
+export const WORK_CHANGED =
+  'This work changed while you were saving. Reload the page and try again.';
+
 const MAX_WRITE_ATTEMPTS = 5;
 
 class WorkVersionChanged extends Error {}
 
-type WriteWorkFields = {
+type VersionWrite = {
   workVersionId: string;
-  change: WorkFieldsChange;
   date_modified: string;
 };
 
-async function dbWriteWorkFields(
+type EditFields = (version: WorkVersionFields) => WorkVersionFields | undefined;
+
+export async function dbWriteVersionFields(
   tx: Prisma.TransactionClient,
-  { workVersionId, change, date_modified }: WriteWorkFields,
-) {
+  { workVersionId, date_modified }: VersionWrite,
+  edit: EditFields,
+): Promise<boolean> {
   for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt++) {
     const version = await dbGetDraftWorkVersion(workVersionId, tx);
-    const written = withChange(version, change);
+    const written = edit(version);
+    if (!written) {
+      return true;
+    }
     const updated = await tx.workVersion.updateManyAndReturn({
       where: { id: workVersionId, occ: version.occ },
       data: {
@@ -55,10 +63,28 @@ async function dbWriteWorkFields(
       },
     });
     if (updated.length > 0) {
-      return;
+      return true;
     }
   }
-  throw new WorkVersionChanged();
+  return false;
+}
+
+type WriteWorkFields = {
+  workVersionId: string;
+  change: WorkFieldsChange;
+  date_modified: string;
+};
+
+async function dbWriteWorkFields(
+  tx: Prisma.TransactionClient,
+  { workVersionId, change, date_modified }: WriteWorkFields,
+) {
+  const written = await dbWriteVersionFields(tx, { workVersionId, date_modified }, (version) =>
+    withChange(version, change),
+  );
+  if (!written) {
+    throw new WorkVersionChanged();
+  }
 }
 
 type SaveWorkFields = {
@@ -85,10 +111,7 @@ export async function saveWorkFields(
     });
   } catch (error) {
     if (error instanceof WorkVersionChanged) {
-      return {
-        ok: false,
-        message: 'This work changed while you were saving. Reload the page and try again.',
-      };
+      return { ok: false, message: WORK_CHANGED };
     }
     throw error;
   }

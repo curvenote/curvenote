@@ -51,6 +51,9 @@ cases:
   - title: GET /app/system/cron
     url: /app/system/cron
     status: 200
+  - title: GET /app/system/peers
+    url: /app/system/peers
+    status: 200
   - title: GET /app/system/analytics-dashboards
     url: /app/system/analytics-dashboards
     status: 200

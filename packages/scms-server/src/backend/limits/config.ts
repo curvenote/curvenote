@@ -3,7 +3,8 @@
  * so nothing changes until a deployment sets a mode; `log` records what `enforce` would refuse.
  */
 export type LimitMode = 'off' | 'log' | 'enforce';
-export type PayloadLimitGroup = 'createJob' | 'updateJob' | 'tokenRoutes';
+export type PayloadLimitGroup =
+  'createJob' | 'updateJob' | 'tokenRoutes' | 'createWork' | 'jsonBody';
 export type PayloadLimits = {
   mode: LimitMode;
   maxBytes: Record<PayloadLimitGroup, number>;
@@ -20,6 +21,10 @@ export const DEFAULT_PAYLOAD_LIMITS: Readonly<PayloadLimits> = Object.freeze({
     updateJob: 1_048_576,
     /** 16 KiB, job token renewal and exchange */
     tokenRoutes: 16_384,
+    /** 4 MiB, POST /v1/works and POST /v1/works/:workId/versions */
+    createWork: 4_194_304,
+    /** 4 MiB, every other non-jobs JSON body (`ensureJsonBodyFromMethod`, the ETL routes) */
+    jsonBody: 4_194_304,
   }),
   maxDepth: 32,
   maxMessageChars: 4096,
@@ -49,6 +54,8 @@ export function payloadLimits(config: AppConfig | undefined): PayloadLimits {
       createJob: positiveInteger(maxBytes.createJob, defaults.createJob),
       updateJob: positiveInteger(maxBytes.updateJob, defaults.updateJob),
       tokenRoutes: positiveInteger(maxBytes.tokenRoutes, defaults.tokenRoutes),
+      createWork: positiveInteger(maxBytes.createWork, defaults.createWork),
+      jsonBody: positiveInteger(maxBytes.jsonBody, defaults.jsonBody),
     },
     maxDepth: positiveInteger(payload.maxDepth, DEFAULT_PAYLOAD_LIMITS.maxDepth),
     maxMessageChars: positiveInteger(

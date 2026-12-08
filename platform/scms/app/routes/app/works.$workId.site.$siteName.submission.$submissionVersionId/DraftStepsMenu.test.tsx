@@ -29,7 +29,7 @@ const missingAbstract = {
 };
 const missingLicense = { id: 'license', label: 'License', value: '', issues: [{ message: 'y' }] };
 
-function render(stepIndex: number, checksRows: ScmsCore.ChecksRow[]) {
+function render(stepIndex: number, checksRows: ScmsCore.ChecksRow[], lane = 'confirmed') {
   const data = {
     workId: 'w_4f2a',
     siteName: 'test-site',
@@ -45,6 +45,7 @@ function render(stepIndex: number, checksRows: ScmsCore.ChecksRow[]) {
     },
     stepIndex,
     workVersionId: 'wv_v3',
+    lane,
     checksRows,
   } as unknown as DraftLoaderData;
   return renderToStaticMarkup(
@@ -60,6 +61,16 @@ describe('DraftStepsMenu', () => {
     expect(html).toContain('Test Site');
     expect(html).toContain('Draft');
     expect(html).toContain('Work version v1 · Nov 16, 2026');
+  });
+
+  it('names the draft version on the new-version lane', () => {
+    versions = [
+      { id: 'wv_v1', draft: false, date_created: '2026-11-10T10:00:00.000Z', authors: [] },
+      { id: 'wv_v3', draft: true, date_created: '2026-11-16T10:00:00.000Z', authors: [] },
+    ];
+    expect(render(0, [], 'new-version')).toContain('Work version 2 · Draft');
+    expect(render(0, [], 'confirmed')).not.toContain('Work version 2');
+    versions = published;
   });
 
   it('counts the missing checks on the Checks step', () => {

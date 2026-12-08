@@ -105,8 +105,14 @@ describe('core token profiles', () => {
     expect([...IN_PROCESS_CORE_JOB_TYPES].sort()).toEqual(
       [
         'CLI_CHECK',
+        // The link metadata cache's fetches, queued by register-works
+        'FETCH_LINK_METADATA',
         'JOB_FAILED_DEFAULT',
         'LOOPBACK',
+        'PEER_DELIVER',
+        'PEER_FETCH_FILES',
+        'PEER_STATUS',
+        'PEER_SUBMIT',
         'PUBLISH',
         // The stale job reaper runs inside the SCMS, from a cron JOB row
         'REAP_STALE_JOBS',

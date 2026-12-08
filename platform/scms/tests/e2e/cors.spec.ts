@@ -25,6 +25,8 @@ const PUBLIC_CORS = [
   `sites/science/kinds/${original.id}`,
   'sites/science/works/CRV0001/published',
   'sites/science/doi/10.5281/zenodo.5634114',
+  // Relations across public sites, which a review site's own pages read
+  'relations/subjects?relation=hasReview&object_site=science',
 ];
 
 /** Shortlisted endpoints on the private site, including the ones an anonymous visitor can read. */

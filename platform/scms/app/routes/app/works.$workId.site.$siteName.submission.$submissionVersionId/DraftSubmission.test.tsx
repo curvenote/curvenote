@@ -1,6 +1,8 @@
+// @vitest-environment jsdom
 /* eslint-disable import/no-extraneous-dependencies */
-import { describe, expect, it, vi } from 'vitest';
-import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, type ReactNode } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import type * as ReactRouter from 'react-router';
@@ -15,8 +17,10 @@ vi.mock('react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof ReactRouter>();
   return {
     ...actual,
-    Form: ({ children, action }: { children: ReactNode; action: string }) => (
-      <form action={action}>{children}</form>
+    Form: ({ children, action, id }: { children: ReactNode; action: string; id?: string }) => (
+      <form id={id} action={action}>
+        {children}
+      </form>
     ),
     useActionData: () => undefined,
     useNavigation: () => ({ state: 'idle' }),
@@ -47,13 +51,40 @@ type RenderOptions = {
   checksRows?: ScmsCore.ChecksRow[];
   workFiles?: ScmsCore.WorkFile[];
   questionAnswers?: ScmsCore.QuestionAnswers;
+  addedPaths?: string[];
 };
 
 function render(
   stepIndex: number,
-  { submitUnavailable, steps, checksRows, workFiles, questionAnswers }: RenderOptions = {},
+  {
+    submitUnavailable,
+    steps,
+    checksRows,
+    workFiles,
+    questionAnswers,
+    addedPaths,
+  }: RenderOptions = {},
 ) {
-  const data = {
+  const data = buildData(stepIndex, {
+    submitUnavailable,
+    steps,
+    checksRows,
+    workFiles,
+    questionAnswers,
+    addedPaths,
+  });
+  return renderToStaticMarkup(
+    <MemoryRouter>
+      <DraftSubmission data={data} workTitle="A careful note-taking strategy" />
+    </MemoryRouter>,
+  );
+}
+
+function buildData(
+  stepIndex: number,
+  { submitUnavailable, steps, checksRows, workFiles, questionAnswers, addedPaths }: RenderOptions,
+) {
+  return {
     mode: 'draft',
     workId: 'w_4f2a',
     siteName: 'neuro-letters',
@@ -79,12 +110,44 @@ function render(
     checksRows: checksRows ?? [],
     workFiles: workFiles ?? [],
     questionAnswers: questionAnswers ?? {},
+    addedPaths: addedPaths ?? [],
   } as unknown as DraftLoaderData;
-  return renderToStaticMarkup(
-    <MemoryRouter>
-      <DraftSubmission data={data} workTitle="A careful note-taking strategy" />
-    </MemoryRouter>,
+}
+
+let root: Root | undefined;
+
+async function mount(addedPaths: string[]) {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  const data = buildData(1, { addedPaths });
+  await act(async () =>
+    root?.render(
+      <MemoryRouter>
+        <DraftSubmission data={data} workTitle="A careful note-taking strategy" />
+      </MemoryRouter>,
+    ),
   );
+  return container;
+}
+
+function submitButton(container: HTMLElement) {
+  return [...container.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Submit to Neuro Letters',
+  ) as HTMLButtonElement;
+}
+
+function dialogButton(name: string) {
+  return [...document.body.querySelectorAll('[role="dialog"] button')].find(
+    (button) => button.textContent === name,
+  ) as HTMLButtonElement;
+}
+
+function submitted(container: HTMLElement) {
+  const sent = vi.fn((event: Event) => event.preventDefault());
+  container.querySelector('form')?.addEventListener('submit', sent);
+  return sent;
 }
 
 describe('DraftSubmission', () => {
@@ -154,8 +217,8 @@ describe('DraftSubmission', () => {
     const checksRows = [
       { id: 'title', label: 'Title', value: 'A careful note-taking strategy', issues: [] },
     ];
-    expect(render(0, { steps, checksRows })).toContain('From your work');
-    expect(render(1, { steps, checksRows })).toContain('1 found in your work: Title');
+    expect(render(0, { steps, checksRows })).toContain('A careful note-taking strategy');
+    expect(render(1, { steps, checksRows })).toContain('Nothing missing from your paper');
   });
 
   it.each(['update-title', 'update-author-metadata'])(
@@ -215,5 +278,65 @@ describe('DraftSubmission', () => {
       { path: 'other/notes.txt', name: 'notes.txt', slot: 'other' },
     ];
     expect(render(1, { steps, workFiles })).toContain('Files · 1 included');
+  });
+
+  describe('when files were added', () => {
+    afterEach(() => {
+      act(() => root?.unmount());
+      document.body.innerHTML = '';
+      vi.unstubAllGlobals();
+    });
+
+    it('asks before submitting, naming the one file added', async () => {
+      const container = await mount(['other/a.pdf']);
+      const sent = submitted(container);
+      await act(async () => submitButton(container).click());
+      const dialog = document.body.querySelector('[role="dialog"]');
+      expect(dialog?.textContent).toContain('Submit to Neuro Letters?');
+      expect(dialog?.textContent).toContain(
+        'You added 1 file. When you submit, a new version of A careful note-taking strategy is saved.',
+      );
+      expect(sent).not.toHaveBeenCalled();
+    });
+
+    it('says files when more than one was added', async () => {
+      const container = await mount(['other/a.pdf', 'other/b.pdf']);
+      await act(async () => submitButton(container).click());
+      expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
+        'You added 2 files.',
+      );
+    });
+
+    it('submits the draft form from the dialog', async () => {
+      const container = await mount(['other/a.pdf']);
+      const sent = submitted(container);
+      await act(async () => submitButton(container).click());
+      const confirm = dialogButton('Submit to Neuro Letters') as HTMLButtonElement;
+      expect(confirm.getAttribute('form')).toBe(container.querySelector('form')?.id);
+      expect(confirm.name).toBe('intent');
+      expect(confirm.value).toBe('submit');
+      await act(async () => confirm.click());
+      expect(sent).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes on Cancel without submitting', async () => {
+      const container = await mount(['other/a.pdf']);
+      const sent = submitted(container);
+      await act(async () => submitButton(container).click());
+      await act(async () => dialogButton('Cancel').click());
+      expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+      expect(sent).not.toHaveBeenCalled();
+    });
+  });
+
+  it('submits straight away, with no dialog, when nothing was added', async () => {
+    const container = await mount([]);
+    const sent = submitted(container);
+    await act(async () => submitButton(container).click());
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    expect(sent).toHaveBeenCalledTimes(1);
+    act(() => root?.unmount());
+    document.body.innerHTML = '';
+    vi.unstubAllGlobals();
   });
 });

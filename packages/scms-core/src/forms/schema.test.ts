@@ -103,6 +103,37 @@ describe('formTemplateSchema', () => {
     expect(formTemplateSchema.safeParse(template).success).toBe(false);
   });
 
+  it('accepts a role on each Files slot, and refuses one given to two slots', () => {
+    const [files, preview] = depositForm.steps;
+    const withRoles = (second: string) => ({
+      ...depositForm,
+      steps: [
+        {
+          ...files,
+          slots: [
+            { slot: 'manuscript', label: 'Manuscript', role: 'manuscript' },
+            { slot: 'figures', label: 'Figures', role: second },
+          ],
+        },
+        preview,
+      ],
+    });
+    expect(formTemplateSchema.safeParse(withRoles('figure')).success).toBe(true);
+    expect(formTemplateSchema.safeParse(withRoles('manuscript')).success).toBe(false);
+  });
+
+  it('refuses the manuscript role on a slot not named manuscript, where the work keeps it', () => {
+    const [files, preview] = depositForm.steps;
+    const template = {
+      ...depositForm,
+      steps: [
+        { ...files, slots: [{ slot: 'main', label: 'Main text', role: 'manuscript' }] },
+        preview,
+      ],
+    };
+    expect(formTemplateSchema.safeParse(template).success).toBe(false);
+  });
+
   it('rejects a Files step without slots', () => {
     const [files, preview] = depositForm.steps;
     const template = { ...depositForm, steps: [{ ...files, slots: [] }, preview] };

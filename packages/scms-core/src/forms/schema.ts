@@ -3,6 +3,8 @@ import { FileUploadConfigSchema } from '../backend/uploads/schema.js';
 
 export const LEAVE_OUT_SLOT = 'leave-out';
 
+export const MANUSCRIPT_SLOT = 'manuscript';
+
 const kindAndCollectionStepSchema = z.strictObject({
   type: z.literal('kind-and-collection'),
   title: z.string().min(1),
@@ -13,19 +15,43 @@ const previewStepSchema = z.strictObject({
   title: z.string().min(1),
 });
 
+const FILE_ROLES = ['manuscript', 'figure', 'supplementary'] as const;
+
+export type FileRole = (typeof FILE_ROLES)[number];
+
 const filesSlotSchema = z
-  .strictObject(
-    FileUploadConfigSchema.pick({ slot: true, label: true, optional: true, multiple: true }).shape,
-  )
+  .strictObject({
+    ...FileUploadConfigSchema.pick({ slot: true, label: true, optional: true, multiple: true })
+      .shape,
+    role: z.enum(FILE_ROLES).optional(),
+  })
   .refine(({ slot }) => slot !== LEAVE_OUT_SLOT, {
-    message: `${LEAVE_OUT_SLOT} is the Leave out option every Files step adds`,
+    message: `${LEAVE_OUT_SLOT} is the Do not send option every Files step adds`,
   });
+
+type RoleSlot = { slot: string; role?: FileRole };
+
+function manuscriptInItsSlot(slots: RoleSlot[]): boolean {
+  return slots.every(({ slot, role }) => role !== 'manuscript' || slot === MANUSCRIPT_SLOT);
+}
+
+function rolesAreUnique(slots: RoleSlot[]): boolean {
+  const roles = slots.flatMap(({ role }) => (role ? [role] : []));
+  return new Set(roles).size === roles.length;
+}
 
 const filesStepSchema = z.strictObject({
   type: z.literal('files'),
   title: z.string().min(1),
   certification: z.string().min(1),
-  slots: z.array(filesSlotSchema).min(1),
+  labels: z.boolean().optional(),
+  slots: z
+    .array(filesSlotSchema)
+    .min(1)
+    .refine(rolesAreUnique, { message: 'Each role goes to one slot at most' })
+    .refine(manuscriptInItsSlot, {
+      message: `The manuscript role goes on the ${MANUSCRIPT_SLOT} slot, where the work keeps its manuscript`,
+    }),
 });
 
 const questionOptionSchema = z.strictObject({

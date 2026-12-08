@@ -10,6 +10,7 @@ import { runDocxPandocMystPdf } from './docx-pandoc-myst-pdf/index.js';
 import { runDocxLowriterPdf } from './docx-lowriter-pdf.js';
 import { runDocxPandocMystWeb } from './docx-pandoc-myst-web/index.js';
 import { runMystCurvenoteWeb } from './myst-curvenote-web/index.js';
+import { runMystCurvenotePdf } from './myst-curvenote-pdf/index.js';
 
 export type { ConversionHandler, ConversionHandlerContext } from './types.js';
 
@@ -20,6 +21,7 @@ export const HANDLERS: Record<ConversionType, ConversionHandler> = {
   'docx-pd-curvenote-web': runDocxPandocMystWeb,
   'docx-pandoc-myst-web': runDocxPandocMystWeb,
   'myst-curvenote-web': runMystCurvenoteWeb,
+  'myst-curvenote-pdf': runMystCurvenotePdf,
 };
 
 export function getHandler(conversionType: ConversionType): ConversionHandler {

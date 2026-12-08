@@ -49,7 +49,11 @@ export function JournalSetupDialog({
             )}
           </ui.DialogDescription>
         </ui.DialogHeader>
-        <JournalSetup {...setup} onCancel={() => onOpenChange(false)} />
+        <JournalSetup
+          {...setup}
+          onCurvenotePrefix={onCurvenotePrefix}
+          onCancel={() => onOpenChange(false)}
+        />
       </ui.DialogContent>
     </ui.Dialog>
   );

@@ -107,11 +107,31 @@ export interface SimilarityReportWire {
   top_matches?: SimilarityTopMatchWire[];
 }
 
+/**
+ * Canonical AI-writing detection summary (snake_case wire).
+ * Maps any vendor's AI-writing verdict into one SCMS-facing shape.
+ */
+export interface AiWritingReportWire {
+  prediction_short: 'AI' | 'Mixed' | 'Human';
+  headline: string;
+  prediction: string;
+  fraction_ai: number;
+  fraction_ai_assisted: number;
+  fraction_human: number;
+  num_ai_segments: number;
+  num_ai_assisted_segments: number;
+  num_human_segments: number;
+  version: string;
+  model?: string;
+}
+
 export interface ProcessingPhasePayloadBase {
   /**
    * Similarity report when this phase completes with similarity data (preferred over legacy blobs).
    */
   similarity_report?: SimilarityReportWire;
+  /** AI-writing report when this phase completes with an AI-writing detection verdict. */
+  ai_writing_report?: AiWritingReportWire;
   /**
    * @deprecated Prefer {@link similarity_report}. Raw vendor JSON must not be required by SCMS.
    */

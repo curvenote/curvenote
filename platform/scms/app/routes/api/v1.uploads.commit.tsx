@@ -15,6 +15,8 @@ import {
   assertCanCommitToCdnKey,
   commitDestination,
   requireScopes,
+  checkStagedUpload,
+  verifiedStagedCopy,
 } from '@curvenote/scms-server';
 import { app, httpError, machine } from '@curvenote/scms-core';
 import { extensions } from '../../extensions/server';
@@ -28,7 +30,7 @@ const UploadCommitPostBodySchema = z.object({
       content_type: z.string(),
       // Names the staged object (`<namespace>/<md5>` in the hashstore), so a hex digest only
       md5: z.string().regex(/^[a-f0-9]{32}$/i, 'md5 must be a hex digest'),
-      size: z.number(),
+      size: z.number().int().nonnegative(),
     }),
   ),
 });
@@ -55,7 +57,7 @@ export async function action(args: Route.ActionArgs) {
   if (!ctx.authorized.handshake && !ctx.authorized.job) {
     requireScopes(ctx.user, [app.uploads.create]);
   }
-  const body = await ensureJsonBodyFromMethod(args.request, ['POST']);
+  const body = await ensureJsonBodyFromMethod(args.request, ['POST'], { config: ctx.$config });
   const data = validate(UploadCommitPostBodySchema, body);
   // Every file must land under the key (400 otherwise), before anything is read or copied
   const destinations = data.files.map((info) => commitDestination(data.cdnKey, info.path));
@@ -83,46 +85,77 @@ export async function action(args: Route.ActionArgs) {
   console.info(`Committing ${files.length} files`);
 
   const limit = pLimit(backend.concurrency);
-  const missing = (
-    await Promise.all(
-      files.map(async ({ file, info }) =>
-        limit(async () => {
-          let exists = false;
-          try {
-            exists = await file.exists();
-            // eslint-disable-next-line @typescript-eslint/no-unused-vars
-          } catch (_e) {
-            exists = await file.exists();
-          }
-          if (!exists) return info; // return info on missing files
-          return null;
-        }),
-      ),
-    )
-  ).filter((f) => f != null);
+  // A staged object is content-addressed by client claim: what was actually uploaded must match
+  // the declared size and md5 before anything is copied to the CDN; the copy then sets the
+  // declared content type on the destination object
+  const checks = await Promise.all(
+    files.map(async ({ file, info }) =>
+      limit(async () => {
+        let check;
+        try {
+          check = await checkStagedUpload(file, info);
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        } catch (_e) {
+          check = await checkStagedUpload(file, info);
+        }
+        return { file, info, check };
+      }),
+    ),
+  );
+  const missing = checks.filter((c) => c.check.status === 'missing');
+  const mismatched = checks.filter((c) => c.check.status === 'mismatch');
 
   if (missing.length > 0) {
-    throw httpError(422, `Missing staged uploads: ${missing.map((f) => f?.path).join(', ')}`, {
-      missing,
+    // The paths ride in the `missing` body field: the message is also the response's reason
+    // phrase, and a caller-supplied path list would grow the status line without limit
+    throw httpError(422, `Missing staged uploads: ${missing.length} file(s)`, {
+      missing: missing.map((c) => c.info),
+    });
+  }
+  if (mismatched.length > 0) {
+    // Drop the objects that don't match their name, so a later stage signs a fresh PUT instead
+    // of returning them as already cached. Only a caller whose namespace is its own does this: a
+    // legacy handshake reads a shared one.
+    if (!ctx.authorized.handshake) {
+      await Promise.all(mismatched.map(({ file }) => file.delete().catch(() => undefined)));
+    }
+    throw httpError(422, 'Staged uploads failed verification', {
+      mismatched: mismatched.map(({ info, check }) => ({
+        path: info.path,
+        ...(check.status === 'mismatch' ? check : {}),
+      })),
     });
   }
 
   const failed = (
     await Promise.all(
-      files.map(async ({ file, info, destination }) =>
+      checks.map(async ({ file, info }, index) =>
         limit(async () => {
-          try {
-            await file.copy(destination, backend.knownBucketFromCDN(data.cdn));
-            // eslint-disable-next-line @typescript-eslint/no-unused-vars
-          } catch (_e) {
+          const target = backend.knownBucketFromCDN(data.cdn);
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const dest = new File(backend, destinations[index], target);
+            let destWasLive = true;
+            let copied: File | null = null;
             try {
-              await file.copy(destination, backend.knownBucketFromCDN(data.cdn));
+              destWasLive = await dest.exists();
+              // The staged object could be re-uploaded between the check above and this
+              // copy: verifiedStagedCopy stages the bytes through a private intermediate
+              // and verifies it, so this key — live or fresh — only ever receives proven
+              // bytes; a swapped staged object fails the file without touching it
+              copied = await verifiedStagedCopy(file, dest, info);
+              // The declared type is what the CDN serves; the staged object's stored type can
+              // differ (two files in one upload may share bytes but declare different types)
+              await copied.setContentType(info.content_type);
+              return null;
               // eslint-disable-next-line @typescript-eslint/no-unused-vars
-            } catch (__e) {
-              return info;
+            } catch (_e) {
+              // A copy this request wrote must not stay at a fresh key when its write fails;
+              // a live key is left alone — the object may already serve the verified bytes
+              if (!destWasLive) await copied?.delete().catch(() => undefined);
+              // retry once
             }
           }
-          return null;
+          return info;
         }),
       ),
     )

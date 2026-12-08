@@ -19,7 +19,7 @@ export function SubmissionStatusCard({
   workVersionLabel: string;
   tracker: ReactNode;
   children: ReactNode;
-  footer: ReactNode;
+  footer?: ReactNode;
 }) {
   return (
     <ui.Card className="rounded-lg divide-y shadow-md">
@@ -38,7 +38,7 @@ export function SubmissionStatusCard({
         <div className="mt-8">{tracker}</div>
       </div>
       <div className="p-4 space-y-8 sm:p-6">{children}</div>
-      <div className="p-4 text-sm sm:p-6 text-muted-foreground">{footer}</div>
+      {footer && <div className="p-4 text-sm sm:p-6 text-muted-foreground">{footer}</div>}
     </ui.Card>
   );
 }

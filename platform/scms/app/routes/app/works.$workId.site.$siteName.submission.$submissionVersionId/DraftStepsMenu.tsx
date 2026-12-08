@@ -53,8 +53,12 @@ type DraftStepsMenuProps = { data: DraftLoaderData };
 
 export function DraftStepsMenu({ data }: DraftStepsMenuProps) {
   const layout = useRouteLoaderData<typeof workLayoutLoader>('routes/app/works.$workId/route');
-  const { workVersion, versionNumber } = useWorkVersion(data.workVersionId);
-  const versionLabel = workVersionLabel({ versionNumber, date: workVersion?.date_created });
+  const { workVersion, versionNumber, workVersionNumberById } = useWorkVersion(data.workVersionId);
+  let versionLabel = workVersionLabel({ versionNumber, date: workVersion?.date_created });
+  if (data.lane === 'new-version') {
+    const draftNumber = versionNumber ?? Object.keys(workVersionNumberById).length + 1;
+    versionLabel = `${draftNumber} · Draft`;
+  }
   return (
     <FormStepsNav
       steps={data.template.steps}

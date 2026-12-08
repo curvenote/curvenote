@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { filesAnswersSchema, type FilesAnswers } from './files.js';
 import { questionAnswersSchema, type QuestionAnswers } from './questions.js';
 import {
+  LEAVE_OUT_SLOT,
   stepEntryIds,
   type FormTemplate,
   type QuestionsStepConfig,
@@ -74,6 +75,30 @@ export function readFilesAnswers(metadata: unknown): FilesAnswers | undefined {
 
 export function withFilesAnswers(metadata: unknown, files: FilesAnswers): Prisma.InputJsonObject {
   return withFormMetadata(metadata, { files });
+}
+
+type FileEntries = Record<string, Prisma.InputJsonObject>;
+
+function workSlotOf(slot: string, leftOutSlot: string): string {
+  if (slot === LEAVE_OUT_SLOT) {
+    return leftOutSlot;
+  }
+  return slot;
+}
+
+export function withAnswerSlots(
+  metadata: unknown,
+  answers: FilesAnswers,
+  leftOutSlot: string,
+): Prisma.InputJsonObject {
+  const current = (metadata ?? {}) as Prisma.InputJsonObject;
+  const files = { ...(current.files as FileEntries | undefined) };
+  for (const [path, { slot }] of Object.entries(answers.files)) {
+    if (slot && files[path]) {
+      files[path] = { ...files[path], slot: workSlotOf(slot, leftOutSlot) };
+    }
+  }
+  return { ...current, files };
 }
 
 export function readQuestionAnswers(metadata: unknown): QuestionAnswers {

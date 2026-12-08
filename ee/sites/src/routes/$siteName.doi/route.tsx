@@ -121,7 +121,8 @@ export function shouldRevalidate({
   formData,
   defaultShouldRevalidate,
 }: ShouldRevalidateFunctionArgs) {
-  if (formData?.get('intent') === 'search-journal') {
+  const intent = formData?.get('intent');
+  if (intent === 'search-journal' || intent === 'generate-journal-doi') {
     return false;
   }
   return defaultShouldRevalidate;

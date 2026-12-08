@@ -11,6 +11,7 @@ import {
   checksEditing,
   checksRows,
   error403,
+  findFilesStep,
   isLastStep,
   missingFunderError,
   parseStepIndex,
@@ -36,10 +37,12 @@ import {
   draftForm,
   handleUploadEdit,
   isUploadEditIntent,
-  loadNewWorkUpload,
+  loadDraftUpload,
   nextStepIndex,
 } from './newWorkDraft.server';
-import { saveDetailsStep, saveUploadStep } from './newWorkSteps.server';
+import { submitOnNewVersion } from './newVersionDraft.server';
+import { saveDetailsStep } from './newWorkSteps.server';
+import { OTHER_FILES_UPLOAD } from './otherFilesUpload';
 
 type DraftParams = {
   workId: string;
@@ -91,7 +94,7 @@ export async function loadDraft(ctx: Context, params: DraftParams, search: URLSe
   const { collections, siteKinds } = await sites.submissions.drafts.dbGetCategorizeData(site.id);
   const workFiles = await sites.submissions.drafts.dbGetDraftWorkFiles(draft.work_version_id);
   const workChecks = await loadChecks(template, site, draft);
-  const newWorkUpload = await loadNewWorkUpload(ctx, draft, template);
+  const newWorkUpload = await loadDraftUpload(ctx, draft, template);
   return {
     mode: 'draft' as const,
     ...params,
@@ -114,6 +117,7 @@ export async function loadDraft(ctx: Context, params: DraftParams, search: URLSe
     acceptedStatements: readAcceptedStatements(draft.metadata),
     ...workChecks,
     ...newWorkUpload,
+    lane: sites.submissions.drafts.draftLane(draft),
   };
 }
 
@@ -141,12 +145,14 @@ const CategorizeFieldsSchema = zfd.formData({
 const FilesFieldsSchema = zfd
   .formData({
     certified: zfd.checkbox(),
+    uploading: zfd.checkbox(),
     path: zfd.repeatable(z.array(z.string())),
     slot: zfd.repeatable(z.array(z.string())),
     label: zfd.repeatable(z.array(z.string())),
   })
   .refine(({ path, slot, label }) => slot.length === path.length && label.length === path.length)
-  .transform(({ path, slot, label, certified }) => ({
+  .transform(({ path, slot, label, certified, uploading }) => ({
+    uploading,
     certified,
     rows: path.map((filePath, index) => ({
       path: filePath,
@@ -184,11 +190,16 @@ async function saveDraftStep(
       if (!posted.success) {
         return reloadPage;
       }
+      const { uploading, ...filesPosted } = posted.data;
+      if (validate && uploading) {
+        return { ok: false, message: 'Wait for your files to finish uploading' };
+      }
       return sites.submissions.drafts.saveFiles(siteCtx, {
         submissionVersionId,
         step,
-        posted: posted.data,
+        posted: filesPosted,
         complete: validate,
+        leftOutSlot: OTHER_FILES_UPLOAD.slot,
       });
     }
     case 'questions':
@@ -217,8 +228,6 @@ async function saveDraftStep(
     }
     case 'preview':
       return { ok: true };
-    case 'upload':
-      return saveUploadStep(siteCtx, { submissionVersionId, complete: validate });
     case 'details':
       return saveDetailsStep(siteCtx, { submissionVersionId, form });
     default: {
@@ -263,6 +272,14 @@ async function saveTitle(
   return { error: { message: saved.message } };
 }
 
+function filesStepHref(params: DraftParams, template: DraftForm): string {
+  const filesStep = findFilesStep(template);
+  if (!filesStep) {
+    return draftHref(params);
+  }
+  return draftHref(params, template.steps.indexOf(filesStep));
+}
+
 export async function draftAction(
   ctx: Context,
   params: DraftParams,
@@ -282,10 +299,10 @@ export async function draftAction(
   if (isAuthorLookupIntent(lookupIntent)) {
     return answerAuthorLookup(lookupIntent, form);
   }
-  if (isUploadEditIntent(form.get('intent'))) {
-    return handleUploadEdit(ctx, draft, form);
-  }
   const siteCtx = new SiteContextWithUser(ctx, site);
+  if (isUploadEditIntent(form.get('intent'))) {
+    return handleUploadEdit(siteCtx, draft, form);
+  }
   const parsed = DraftIntentSchema.safeParse(form);
   if (parsed.success && parsed.data.intent === 'update-author-metadata') {
     return saveAuthorMetadata(siteCtx, params.submissionVersionId, form);
@@ -299,8 +316,12 @@ export async function draftAction(
     return { error: 'Reload the page and try again' };
   }
   const { intent } = parsed.data;
-  if (intent === 'submit' && draft.workVersionDraft) {
+  const lane = sites.submissions.drafts.draftLane(draft);
+  if (intent === 'submit' && lane === 'new-work') {
     return { error: 'Finish the Details step before you submit' };
+  }
+  if (intent === 'submit' && readFilesAnswers(draft.metadata)?.certified === false) {
+    return { error: 'Confirm the files before you submit' };
   }
   if (intent === 'submit' && template.submitUnavailable) {
     return { error: template.submitUnavailable };
@@ -342,16 +363,24 @@ export async function draftAction(
   if (intent === 'leave') {
     return { ok: true };
   }
-  if (intent === 'finish-later' && draft.workVersionDraft) {
+  if (intent === 'finish-later' && lane === 'new-work') {
     return redirect('/app/works');
   }
   if (intent === 'finish-later') {
     return redirect(`/app/works/${params.workId}`);
   }
-  const submitted = await sites.submissions.drafts.submit(
-    siteCtx,
-    extensions,
-    params.submissionVersionId,
-  );
+  const submitDraft = () =>
+    sites.submissions.drafts.submit(siteCtx, extensions, params.submissionVersionId);
+  if (lane === 'new-version') {
+    const sent = await submitOnNewVersion(siteCtx, draft, submitDraft);
+    if (!sent.ok) {
+      return { error: sent.message };
+    }
+    if (sent.backToFiles) {
+      return redirect(filesStepHref(params, template));
+    }
+    return redirect(draftHref(params));
+  }
+  const submitted = await submitDraft();
   return submitted.ok ? redirect(draftHref(params)) : { error: submitted.message };
 }

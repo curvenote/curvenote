@@ -146,8 +146,9 @@ function toItem(menu: Menu, base: string, extensions?: ClientExtension[]): SideN
     to: absolute(url, base),
     end,
     active,
-    // Its sub-items (the sites a work went to, say) are always shown.
-    open: !!subMenus?.length,
+    // Its sub-items (the sites a work went to, say) are shown, unless the menu says otherwise:
+    // then only while it or one of them is the page.
+    open: ('open' in menu ? menu.open : undefined) ?? !!subMenus?.length,
     children: subMenus?.map(toSubItem),
   };
 }

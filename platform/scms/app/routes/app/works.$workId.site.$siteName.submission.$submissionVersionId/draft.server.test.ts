@@ -1,8 +1,10 @@
 /* eslint-disable import/no-extraneous-dependencies */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ScmsCore from '@curvenote/scms-core';
+import type * as ScmsServer from '@curvenote/scms-server';
 
 const {
+  saveFiles,
   saveWorkFields,
   answerAuthorLookup,
   dbGetFormDraft,
@@ -14,7 +16,15 @@ const {
   findWorkByVersion,
   submit,
   saveResumeStep,
+  startDraftVersion,
+  endDraftVersionIfEmpty,
+  draftVersionRefusal,
+  userCanAddVersion,
+  safeWorkVersionJsonUpdate,
+  dbReturnUnsubmittedVersionToDraft,
+  userHasScope,
 } = vi.hoisted(() => ({
+  saveFiles: vi.fn(),
   saveWorkFields: vi.fn(),
   answerAuthorLookup: vi.fn(),
   dbGetFormDraft: vi.fn(),
@@ -26,47 +36,68 @@ const {
   findWorkByVersion: vi.fn(),
   submit: vi.fn(),
   saveResumeStep: vi.fn(),
+  startDraftVersion: vi.fn(),
+  endDraftVersionIfEmpty: vi.fn(),
+  draftVersionRefusal: vi.fn(),
+  userCanAddVersion: vi.fn(),
+  safeWorkVersionJsonUpdate: vi.fn(),
+  dbReturnUnsubmittedVersionToDraft: vi.fn(),
+  userHasScope: vi.fn(),
 }));
 
-vi.mock('@curvenote/scms-server', () => ({
-  SiteContextWithUser: class {
-    site: unknown;
-    constructor(_ctx: unknown, site: unknown) {
-      this.site = site;
-    }
-  },
-  SecureContext: class {},
-  safeWorkVersionJsonUpdate: vi.fn(),
-  userHasScope: () => true,
-  getPrimaryDomain: () => ({ hostname: 'test-site.curve.space' }),
-  isAuthorLookupIntent: (intent: unknown) => intent === 'search-ror',
-  answerAuthorLookup,
-  findWorkByVersion,
-  sites: {
-    dbGetSite: vi.fn(async () => ({
-      id: 'site_test',
-      name: 'test-site',
-      title: 'Test Site',
-      description: 'Preprint server for the biological sciences',
-      metadata: { logo: 'test-site.svg' },
-      submissionKinds: [],
-      domains: [],
-    })),
-    submissions: {
-      drafts: {
-        dbGetFormDraft,
-        getOwnedFormDraft: vi.fn(async () => dbGetFormDraft()),
-        dbGetDraftWorkVersion,
-        userCanChangeDraft: vi.fn(async () => true),
-        saveWorkFields,
-        submit,
-        saveResumeStep,
-        dbGetCategorizeData: vi.fn(async () => ({ collections: [], siteKinds: [] })),
-        dbGetDraftWorkFiles: vi.fn(async () => []),
+vi.mock('@curvenote/scms-server', async (importOriginal) => {
+  const { draftLane, addedFilePaths, newVersionCdnKey } = (
+    await importOriginal<typeof ScmsServer>()
+  ).sites.submissions.drafts;
+  return {
+    SiteContextWithUser: class {
+      site: unknown;
+      constructor(_ctx: unknown, site: unknown) {
+        this.site = site;
+      }
+    },
+    SecureContext: class {},
+    safeWorkVersionJsonUpdate,
+    userHasScope,
+    getPrimaryDomain: () => ({ hostname: 'test-site.curve.space' }),
+    isAuthorLookupIntent: (intent: unknown) => intent === 'search-ror',
+    answerAuthorLookup,
+    findWorkByVersion,
+    sites: {
+      dbGetSite: vi.fn(async () => ({
+        id: 'site_test',
+        name: 'test-site',
+        title: 'Test Site',
+        description: 'Preprint server for the biological sciences',
+        metadata: { logo: 'test-site.svg' },
+        submissionKinds: [],
+        domains: [],
+      })),
+      submissions: {
+        drafts: {
+          dbGetFormDraft,
+          getOwnedFormDraft: vi.fn(async () => dbGetFormDraft()),
+          dbGetDraftWorkVersion,
+          userCanChangeDraft: vi.fn(async () => true),
+          saveFiles,
+          saveWorkFields,
+          submit,
+          saveResumeStep,
+          dbGetCategorizeData: vi.fn(async () => ({ collections: [], siteKinds: [] })),
+          dbGetDraftWorkFiles: vi.fn(async () => []),
+          draftLane,
+          addedFilePaths,
+          newVersionCdnKey,
+          startDraftVersion,
+          endDraftVersionIfEmpty,
+          draftVersionRefusal,
+          userCanAddVersion,
+          dbReturnUnsubmittedVersionToDraft,
+        },
       },
     },
-  },
-}));
+  };
+});
 vi.mock('@curvenote/scms-core', async (importOriginal) => {
   const actual = await importOriginal<typeof ScmsCore>();
   return { ...actual, getFormTemplate };
@@ -88,6 +119,7 @@ vi.mock('../../../extensions/client', () => ({ extensions: [] }));
 vi.mock('../../../extensions/server', () => ({ extensions: [] }));
 
 import { CHECKS_FIELD, stepAfterConfirm, withNewWorkSteps } from '@curvenote/scms-core';
+import { sites } from '@curvenote/scms-server';
 import { draftAction, loadDraft } from './draft.server';
 import { draftHref } from './draftHref';
 
@@ -116,8 +148,10 @@ const newWorkTemplate = {
   ],
 };
 
-function formDraft(workVersionDraft: boolean) {
+function formDraft(workVersionDraft: boolean, workConfirmedVersions = 0) {
   return {
+    id: 'sv_81c2',
+    workConfirmedVersions,
     workId: 'w_4f2a',
     work_version_id: 'wv_7d31',
     stamp: { template: 'test-form' },
@@ -143,7 +177,28 @@ beforeEach(() => {
   saveResumeStep.mockReset();
   saveResumeStep.mockResolvedValue({ ok: true });
   submit.mockReset();
+  startDraftVersion.mockReset();
+  startDraftVersion.mockResolvedValue({ ok: true });
+  endDraftVersionIfEmpty.mockReset();
+  endDraftVersionIfEmpty.mockResolvedValue({ ok: true, ended: true });
+  draftVersionRefusal.mockReset();
+  draftVersionRefusal.mockResolvedValue(undefined);
+  userCanAddVersion.mockReset();
+  userCanAddVersion.mockResolvedValue(true);
+  safeWorkVersionJsonUpdate.mockReset();
+  dbReturnUnsubmittedVersionToDraft.mockReset();
+  dbReturnUnsubmittedVersionToDraft.mockResolvedValue(true);
+  userHasScope.mockReset();
+  userHasScope.mockReturnValue(true);
 });
+
+const v1Path = 'cdn_v1/paper.pdf';
+const addedPath = 'sv_81c2/table-s1.xlsx';
+
+function workOnVersion(paths: string[]) {
+  const files = Object.fromEntries(paths.map((path) => [path, { path, slot: 'manuscript' }]));
+  return { id: 'w_4f2a', version_id: 'wv_7d31', cdn_key: 'sv_81c2', metadata: { files } };
+}
 
 function post(search: string, entries: Record<string, string>) {
   const form = new FormData();
@@ -237,11 +292,11 @@ describe('draftAction on the Checks step', () => {
 });
 
 describe('loadDraft', () => {
-  it('starts the form with Upload manuscript for a new work', async () => {
+  it('starts the form with Files for a new work, where the article is dropped', async () => {
     dbGetFormDraft.mockResolvedValue(formDraft(true));
     getFormTemplate.mockReturnValue(newWorkTemplate);
     const loaded = await loadDraft(ctx, params, new URLSearchParams());
-    expect(loaded?.template.steps[0].type).toBe('upload');
+    expect(loaded?.template.steps.map(({ type }) => type)).toEqual(['files', 'details', 'preview']);
   });
 
   it("shows the form's own steps for a confirmed work version", async () => {
@@ -290,12 +345,89 @@ describe('loadDraft', () => {
     expect(loaded?.checksEditing?.choices).toEqual({ licenses, noFunding: 'Unfunded.' });
   });
 
-  it('loads no upload details for a confirmed work version', async () => {
+  it("loads version 1's files as a drop target stored under the draft's reserved key for a confirmed work version", async () => {
+    loadWorkUploadDetails.mockResolvedValue({ cdnKey: 'cdn_v1', title: 'Coral heat stress' });
+    getFormTemplate.mockReturnValue(newWorkTemplate);
+    const loaded = await loadDraft(ctx, params, new URLSearchParams());
+    const reserved = sites.submissions.drafts.newVersionCdnKey({
+      id: 'sv_81c2',
+      work_version_id: 'wv_7d31',
+    });
+    expect(loaded?.uploadDetails).toEqual({ cdnKey: reserved, title: 'Coral heat stress' });
+    expect(Object.keys(loaded?.uploadConfig ?? {})).toEqual(['manuscript', 'other']);
+    expect(loaded?.uploadNote).toBeUndefined();
+    expect(loaded?.addedPaths).toEqual([]);
+    expect(loaded?.lane).toBe('confirmed');
+  });
+
+  it('shows why files cannot be added instead of a drop target when a draft version could not start', async () => {
+    const message =
+      "You can't add files here, because this work has a new version with files in progress on its work page. You can still send the files below. To add files, finish that version on the work page, then choose Submit to a venue there again.";
+    draftVersionRefusal.mockResolvedValue(message);
+    getFormTemplate.mockReturnValue(newWorkTemplate);
+    const loaded = await loadDraft(ctx, params, new URLSearchParams());
+    expect(loaded?.uploadNote).toBe(message);
+    expect(loaded?.uploadDetails).toBeUndefined();
+    expect(loadWorkUploadDetails).not.toHaveBeenCalled();
+  });
+
+  it('offers no drop target and no note on a confirmed work version to an owner who cannot upload works', async () => {
+    userHasScope.mockReturnValue(false);
     getFormTemplate.mockReturnValue(newWorkTemplate);
     const loaded = await loadDraft(ctx, params, new URLSearchParams());
     expect(loaded?.uploadDetails).toBeUndefined();
-    expect(loaded?.uploadConfig).toBeUndefined();
-    expect(loadWorkUploadDetails).not.toHaveBeenCalled();
+    expect(loaded?.uploadNote).toBeUndefined();
+    expect(loaded?.addedPaths).toEqual([]);
+    expect(draftVersionRefusal).not.toHaveBeenCalled();
+  });
+
+  it('offers no drop target and no note on a confirmed work version to an owner who cannot add a version to the work', async () => {
+    userCanAddVersion.mockResolvedValue(false);
+    getFormTemplate.mockReturnValue(newWorkTemplate);
+    const loaded = await loadDraft(ctx, params, new URLSearchParams());
+    expect(userCanAddVersion).toHaveBeenCalledWith(expect.anything(), 'w_4f2a');
+    expect(loaded?.uploadDetails).toBeUndefined();
+    expect(loaded?.uploadNote).toBeUndefined();
+    expect(loaded?.addedPaths).toEqual([]);
+    expect(draftVersionRefusal).not.toHaveBeenCalled();
+  });
+
+  it('lists the files added on a new version, without a Details step', async () => {
+    loadWorkUploadDetails.mockResolvedValue({ cdnKey: 'sv_81c2', title: 'Coral heat stress' });
+    findWorkByVersion.mockResolvedValue(workOnVersion([v1Path, addedPath]));
+    dbGetFormDraft.mockResolvedValue(formDraft(true, 1));
+    getFormTemplate.mockReturnValue(newWorkTemplate);
+    const loaded = await loadDraft(ctx, params, new URLSearchParams());
+    expect(loaded?.template.steps).toEqual(newWorkTemplate.steps);
+    expect(loaded?.addedPaths).toEqual([addedPath]);
+    expect(loaded?.lane).toBe('new-version');
+  });
+
+  it.each([
+    ['cannot upload works', () => userHasScope.mockReturnValue(false)],
+    ['cannot add a version to the work', () => userCanAddVersion.mockResolvedValue(false)],
+  ])(
+    'marks the added files on a new version without a drop target to an owner who %s',
+    async (_, refuse) => {
+      refuse();
+      findWorkByVersion.mockResolvedValue(workOnVersion([v1Path, addedPath]));
+      dbGetFormDraft.mockResolvedValue(formDraft(true, 1));
+      getFormTemplate.mockReturnValue(newWorkTemplate);
+      const loaded = await loadDraft(ctx, params, new URLSearchParams());
+      expect(loaded?.addedPaths).toEqual([addedPath]);
+      expect(loaded?.uploadDetails).toBeUndefined();
+      expect(loaded?.uploadConfig).toBeUndefined();
+    },
+  );
+
+  it('lists no added files for a new work, whose files are all its own', async () => {
+    loadWorkUploadDetails.mockResolvedValue({ cdnKey: 'sv_81c2', title: '' });
+    findWorkByVersion.mockResolvedValue(workOnVersion([addedPath]));
+    dbGetFormDraft.mockResolvedValue(formDraft(true));
+    getFormTemplate.mockReturnValue(newWorkTemplate);
+    const loaded = await loadDraft(ctx, params, new URLSearchParams());
+    expect(loaded?.addedPaths).toEqual([]);
+    expect(loaded?.lane).toBe('new-work');
   });
 });
 
@@ -415,18 +547,34 @@ describe("draftAction on the upload page's edits", () => {
     expect(response).toEqual({ ok: true });
   });
 
+  it("starts a draft version with the address's site when a file is staged on a confirmed work version", async () => {
+    getFormTemplate.mockReturnValue(newWorkTemplate);
+    dbGetFormDraft
+      .mockResolvedValueOnce(formDraft(false, 1))
+      .mockResolvedValueOnce({ ...formDraft(true, 1), work_version_id: 'wv_9e04' });
+    await post('', { intent: 'stage', slot: 'manuscript' });
+    expect(startDraftVersion).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      'test-site',
+    );
+    expect(handleWorkVersionEdit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ workVersionId: 'wv_9e04' }),
+      expect.any(FormData),
+    );
+  });
+
   it('refuses file edits on a draft for a confirmed work version', async () => {
     getFormTemplate.mockReturnValue(newWorkTemplate);
-    const response = await post('', { intent: 'stage', slot: 'manuscript' });
+    const response = await post('', { intent: 'complete', slot: 'manuscript' });
     expect(response).toMatchObject({ init: { status: 403 } });
     expect(handleWorkVersionEdit).not.toHaveBeenCalled();
     expect(saveWorkFields).not.toHaveBeenCalled();
   });
 });
 
-const UPLOAD_STEP = 'step=1';
-const DETAILS_STEP = 'step=3';
-const FILES_INDEX = 1;
+const DETAILS_STEP = 'step=2';
 const fgfrTitle = 'FGFR2/3 signalling in the developing cortex';
 const wangAndZhu = {
   authors: [
@@ -447,7 +595,32 @@ function storedVersion(title: string, files: Record<string, unknown> = {}) {
   };
 }
 
-describe("draftAction on a new work's Upload manuscript and Details", () => {
+describe("draftAction on a new work's Files", () => {
+  const FILES_STEP = 'step=1';
+
+  beforeEach(() => {
+    dbGetFormDraft.mockResolvedValue(formDraft(true));
+    getFormTemplate.mockReturnValue(newWorkTemplate);
+    saveFiles.mockReset();
+    saveFiles.mockResolvedValue({ ok: true });
+  });
+
+  it('keeps the author on Files while dropped files are still uploading', async () => {
+    const response = await post(FILES_STEP, { intent: 'next', uploading: 'on' });
+    expect(response).toEqual({ error: 'Wait for your files to finish uploading' });
+    expect(saveFiles).not.toHaveBeenCalled();
+  });
+
+  it('saves what is there when the author leaves while files upload', async () => {
+    await post(FILES_STEP, { intent: 'finish-later', uploading: 'on' });
+    expect(saveFiles).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ posted: { certified: false, rows: [] }, complete: false }),
+    );
+  });
+});
+
+describe("draftAction on a new work's Details", () => {
   beforeEach(() => {
     dbGetFormDraft.mockResolvedValue(formDraft(true));
     getFormTemplate.mockReturnValue(newWorkTemplate);
@@ -456,18 +629,11 @@ describe("draftAction on a new work's Upload manuscript and Details", () => {
     saveWorkFields.mockResolvedValue({ ok: true });
   });
 
-  it('asks for the manuscript before leaving Upload manuscript', async () => {
-    dbGetDraftWorkVersion.mockResolvedValue(storedVersion(''));
-    const response = await post(UPLOAD_STEP, { intent: 'next' });
-    expect(response).toEqual({ error: 'Upload your manuscript to continue' });
-  });
-
-  it('goes on to Files once the manuscript is uploaded', async () => {
-    dbGetDraftWorkVersion.mockResolvedValue(
-      storedVersion('', { 'manuscript/cortex.docx': { slot: 'manuscript', name: 'cortex.docx' } }),
-    );
-    const response = await post(UPLOAD_STEP, { intent: 'next' });
-    expect((response as Response).headers.get('Location')).toBe(draftHref(params, FILES_INDEX));
+  it('sends the author back to Files when Details has no manuscript', async () => {
+    dbGetDraftWorkVersion.mockResolvedValue(storedVersion(fgfrTitle));
+    const response = await post(DETAILS_STEP, { intent: 'next', thumbnail: '' });
+    expect(response).toEqual({ error: 'Choose a manuscript on Files to continue' });
+    expect(confirmWorkVersion).not.toHaveBeenCalled();
   });
 
   it('asks for a title before confirming the work', async () => {
@@ -501,7 +667,7 @@ describe("draftAction on a new work's Upload manuscript and Details", () => {
     );
   });
 
-  it("saves the step after Files counted in the confirmed work's form, which drops Upload and Details", async () => {
+  it("saves the step after Files counted in the confirmed work's form, which drops Details", async () => {
     dbGetDraftWorkVersion.mockResolvedValue(storedVersion(fgfrTitle, manuscriptFiles));
     await post(DETAILS_STEP, { intent: 'next', thumbnail: '' });
     const afterFiles = stepAfterConfirm(newWorkTemplate as ScmsCore.FormTemplate);
@@ -520,7 +686,7 @@ describe("draftAction on a new work's Upload manuscript and Details", () => {
     expect(response).toEqual({ ok: true });
     expect(confirmWorkVersion).not.toHaveBeenCalled();
     expect(saveResumeStep).toHaveBeenCalledWith(expect.anything(), 'sv_81c2', {
-      index: 2,
+      index: 1,
       version: 1,
     });
   });
@@ -570,7 +736,7 @@ describe("draftAction on a new work's Upload manuscript and Details", () => {
       authorMetadata: JSON.stringify(wangAndZhu),
     });
     expect(confirmWorkVersion).not.toHaveBeenCalled();
-    expect((response as Response).headers.get('Location')).toBe(draftHref(params, 2));
+    expect((response as Response).headers.get('Location')).toBe(draftHref(params, 1));
   });
 });
 
@@ -582,5 +748,151 @@ describe("draftAction submitting a new work's draft", () => {
     const response = await post(`step=${lastStep}`, { intent: 'submit' });
     expect(response).toEqual({ error: 'Finish the Details step before you submit' });
     expect(submit).not.toHaveBeenCalled();
+  });
+});
+
+describe('draftAction on a new version of a confirmed work', () => {
+  const PREVIEW_STEP = 'step=2';
+
+  beforeEach(() => {
+    dbGetFormDraft.mockResolvedValue(formDraft(true, 1));
+    getFormTemplate.mockReturnValue(newWorkTemplate);
+    submit.mockResolvedValue({ ok: true });
+    endDraftVersionIfEmpty.mockResolvedValue({ ok: true, ended: false });
+  });
+
+  it('confirms the new version as it is, drops its start marker, then submits', async () => {
+    findWorkByVersion.mockResolvedValue(workOnVersion([v1Path, addedPath]));
+    const response = await post(PREVIEW_STEP, { intent: 'submit' });
+    expect(confirmWorkVersion).toHaveBeenCalledWith(
+      expect.anything(),
+      { workId: 'w_4f2a', workVersionId: 'wv_7d31' },
+      {},
+    );
+    expect(safeWorkVersionJsonUpdate).toHaveBeenCalledWith('wv_7d31', expect.any(Function));
+    const dropMarker = safeWorkVersionJsonUpdate.mock.calls[0][1];
+    expect(dropMarker({ 'test-site': { from: 'wv_1' }, files: {} })).toEqual({ files: {} });
+    expect(submit).toHaveBeenCalledWith(expect.anything(), [], 'sv_81c2');
+    expect((response as Response).headers.get('Location')).toBe(draftHref(params));
+  });
+
+  it('submits nothing when the new version cannot be confirmed', async () => {
+    findWorkByVersion.mockResolvedValue(workOnVersion([v1Path, addedPath]));
+    const message = 'You do not have permission to dispatch checks for this work';
+    confirmWorkVersion.mockResolvedValue({ ok: false, status: 403, type: 'general', message });
+    const response = await post(PREVIEW_STEP, { intent: 'submit' });
+    expect(response).toEqual({ error: message });
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('puts the version back to a draft, keeping its start marker, when the site refuses the submission', async () => {
+    const message = 'Choose a collection that is open for submissions';
+    submit.mockResolvedValue({ ok: false, message });
+    const response = await post(PREVIEW_STEP, { intent: 'submit' });
+    expect(confirmWorkVersion).toHaveBeenCalled();
+    expect(dbReturnUnsubmittedVersionToDraft).toHaveBeenCalledWith('wv_7d31', 'sv_81c2');
+    expect(safeWorkVersionJsonUpdate).not.toHaveBeenCalled();
+    expect(response).toEqual({ error: message });
+  });
+
+  it('puts the version back to a draft when the submission throws while still a draft', async () => {
+    const refused = new Error('You can no longer submit to this site');
+    submit.mockRejectedValue(refused);
+    await expect(post(PREVIEW_STEP, { intent: 'submit' })).rejects.toBe(refused);
+    expect(dbReturnUnsubmittedVersionToDraft).toHaveBeenCalledWith('wv_7d31', 'sv_81c2');
+    expect(safeWorkVersionJsonUpdate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the version confirmed and drops its start marker when the submission throws after it was sent', async () => {
+    const notifyFailed = new Error('No Submission found');
+    submit.mockRejectedValue(notifyFailed);
+    dbReturnUnsubmittedVersionToDraft.mockResolvedValue(false);
+    await expect(post(PREVIEW_STEP, { intent: 'submit' })).rejects.toBe(notifyFailed);
+    expect(safeWorkVersionJsonUpdate).toHaveBeenCalledWith('wv_7d31', expect.any(Function));
+  });
+
+  it('reports a sent submission as sent, and logs it, when its start marker cannot be dropped', async () => {
+    const markerFailed = new Error('Could not update the work version');
+    safeWorkVersionJsonUpdate.mockRejectedValue(markerFailed);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const response = await post(PREVIEW_STEP, { intent: 'submit' });
+    expect((response as Response).headers.get('Location')).toBe(draftHref(params));
+    expect(dbReturnUnsubmittedVersionToDraft).not.toHaveBeenCalled();
+    expect(logged).toHaveBeenCalledWith(expect.any(String), markerFailed);
+    logged.mockRestore();
+  });
+
+  it('ends the new version and sends the author back to Files when no added file was saved', async () => {
+    endDraftVersionIfEmpty.mockResolvedValue({ ok: true, ended: true });
+    const response = await post(PREVIEW_STEP, { intent: 'submit' });
+    expect(endDraftVersionIfEmpty).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ id: 'sv_81c2' }),
+      'test-site',
+    );
+    expect((response as Response).headers.get('Location')).toBe(draftHref(params, 0));
+    expect(confirmWorkVersion).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('tells the author why the new version could not end, and submits nothing', async () => {
+    const message = 'This submission is no longer a draft';
+    endDraftVersionIfEmpty.mockResolvedValue({ ok: false, message });
+    const response = await post(PREVIEW_STEP, { intent: 'submit' });
+    expect(response).toEqual({ error: message });
+    expect(confirmWorkVersion).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['cannot upload works', () => userHasScope.mockReturnValue(false)],
+    ['cannot add a version to the work', () => userCanAddVersion.mockResolvedValue(false)],
+  ])(
+    'neither ends, confirms nor submits the new version for an owner who %s',
+    async (_, refuse) => {
+      refuse();
+      const response = await post(PREVIEW_STEP, { intent: 'submit' });
+      expect(response).toEqual({ error: 'You do not have permission to upload files' });
+      expect(endDraftVersionIfEmpty).not.toHaveBeenCalled();
+      expect(confirmWorkVersion).not.toHaveBeenCalled();
+      expect(submit).not.toHaveBeenCalled();
+    },
+  );
+
+  it('confirms and submits when the new version was not ended', async () => {
+    findWorkByVersion.mockResolvedValue(workOnVersion([v1Path, addedPath]));
+    await post(PREVIEW_STEP, { intent: 'submit' });
+    expect(endDraftVersionIfEmpty).toHaveBeenCalled();
+    expect(confirmWorkVersion).toHaveBeenCalled();
+    expect(submit).toHaveBeenCalled();
+  });
+
+  it('goes back to the work page on Save and close', async () => {
+    const response = await post('step=1', { intent: 'finish-later', certified: 'on' });
+    expect((response as Response).headers.get('Location')).toBe('/app/works/w_4f2a');
+  });
+});
+
+describe('draftAction submitting files that are not confirmed', () => {
+  it('refuses to submit while the files answers are not confirmed', async () => {
+    const unconfirmed = {
+      form: { template: 'test-form', version: 1, files: { certified: false, files: {} } },
+    };
+    dbGetFormDraft.mockResolvedValue({ ...formDraft(false, 1), metadata: unconfirmed });
+    getFormTemplate.mockReturnValue(newWorkTemplate);
+    const response = await post('step=2', { intent: 'submit' });
+    expect(response).toEqual({ error: 'Confirm the files before you submit' });
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('submits a draft whose files are confirmed', async () => {
+    const confirmed = {
+      form: { template: 'test-form', version: 1, files: { certified: true, files: {} } },
+    };
+    dbGetFormDraft.mockResolvedValue({ ...formDraft(false, 1), metadata: confirmed });
+    getFormTemplate.mockReturnValue(newWorkTemplate);
+    submit.mockResolvedValue({ ok: true });
+    await post('step=2', { intent: 'submit' });
+    expect(submit).toHaveBeenCalled();
   });
 });

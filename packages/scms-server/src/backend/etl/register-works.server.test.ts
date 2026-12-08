@@ -1,7 +1,8 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as LinkMetadata from '../loaders/links/metadata.server.js';
 
-const { prisma, relations, registerWorkInTx } = vi.hoisted(() => ({
+const { prisma, relations, registerWorkInTx, queueLinkMetadata } = vi.hoisted(() => ({
   prisma: {
     $transaction: vi.fn(),
     work: { findMany: vi.fn() },
@@ -13,11 +14,16 @@ const { prisma, relations, registerWorkInTx } = vi.hoisted(() => ({
     dbUpsertWorkRelation: vi.fn(),
   },
   registerWorkInTx: vi.fn(),
+  queueLinkMetadata: vi.fn(),
 }));
 
 vi.mock('../prisma.server.js', () => ({ getPrismaClient: async () => prisma }));
 vi.mock('../loaders/works/relations.server.js', () => relations);
 vi.mock('./register-work.server.js', () => ({ registerWorkInTx }));
+vi.mock('../loaders/links/metadata.server.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof LinkMetadata>()),
+  queueLinkMetadata,
+}));
 vi.mock('./auth.server.js', () => ({
   authorizeEtlSite: async () => ({
     auth: { userId: 'u_etl', systemRole: null },
@@ -133,6 +139,11 @@ describe('findRegisterWorksProblems', () => {
           from: { ref: 'a' },
           to: { identifier: { type: 'doi', value: 'nope' } },
         },
+        {
+          type: 'isReviewOf',
+          from: { ref: 'a' },
+          to: { identifier: { type: 'uri', value: 'javascript:alert(document.domain)' } },
+        },
       ],
     });
     expect(problems).toEqual([
@@ -143,6 +154,7 @@ describe('findRegisterWorksProblems', () => {
       'relation 1 (isPreprintOf): one end must be a work in this call',
       'relation 2 (references): a work cannot relate to itself',
       'relation 3 (isReviewOf): nope is not a valid doi',
+      'relation 4 (isReviewOf): javascript:alert(document.domain) is not a valid uri',
     ]);
   });
 });
@@ -298,6 +310,57 @@ describe('etlRegisterWorks', () => {
       ],
       relations: [{ status: 'created' }, { status: 'created' }],
     });
+  });
+
+  it('queues the DOIs at the ends of its edges for the link metadata cache, after the commit', async () => {
+    prisma.$transaction.mockImplementation(async (run: (tx: unknown) => unknown) => {
+      expect(queueLinkMetadata).not.toHaveBeenCalled();
+      return run(prisma);
+    });
+
+    await etlRegisterWorks(request, body());
+
+    expect(queueLinkMetadata).toHaveBeenCalledTimes(1);
+    expect(queueLinkMetadata).toHaveBeenCalledWith([`doi:${PREPRINT_DOI}`], {
+      invokedById: 'u_etl',
+    });
+  });
+
+  it('queues the DOIs in a dry run too, so a harvest that changed nothing still fills the cache', async () => {
+    prisma.work.findMany.mockResolvedValue([
+      storedWork('review-1', 'sha256:review-1'),
+      storedWork('response', 'sha256:response'),
+    ]);
+    relations.dbFindWorkRelation.mockResolvedValue({ id: 'r_1' });
+
+    await etlRegisterWorks(request, body({ dry_run: true }));
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(queueLinkMetadata).toHaveBeenCalledWith([`doi:${PREPRINT_DOI}`], {
+      invokedById: 'u_etl',
+    });
+  });
+
+  it('still answers when the DOIs cannot be queued', async () => {
+    queueLinkMetadata.mockRejectedValueOnce(new Error('queue down'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await expect(etlRegisterWorks(request, body())).resolves.toMatchObject({ dry_run: false });
+    expect(error).toHaveBeenCalledWith(
+      '[register-works] could not queue link metadata',
+      expect.objectContaining({ keys: 1 }),
+    );
+    error.mockRestore();
+  });
+
+  it('queues nothing for edges with no DOI end', async () => {
+    await etlRegisterWorks(
+      request,
+      body({
+        relations: [{ type: 'isReplyTo', from: { ref: 'response' }, to: { ref: 'review-1' } }],
+      }),
+    );
+    expect(queueLinkMetadata).not.toHaveBeenCalled();
   });
 
   it('refuses to create or update a work without content', async () => {

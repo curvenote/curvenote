@@ -10,8 +10,8 @@ describe('correspondingAuthor', () => {
     expect(correspondingAuthor([wang, zhu])).toBe(zhu);
   });
 
-  test('picks the first author with an email when none is marked', () => {
-    expect(correspondingAuthor([{ name: 'Li' }, wang])).toBe(wang);
+  test('finds none when no author is marked, even with emails', () => {
+    expect(correspondingAuthor([{ name: 'Li' }, wang])).toBeUndefined();
   });
 
   test('keeps the author marked corresponding even without an email', () => {
@@ -26,7 +26,9 @@ describe('correspondingAuthor', () => {
 
 describe('validateCorrespondingAuthorPhone', () => {
   test('passes when the corresponding author has a phone', () => {
-    expect(validateCorrespondingAuthorPhone([wang]).status).toBe('pass');
+    expect(validateCorrespondingAuthorPhone([{ ...wang, corresponding: true }]).status).toBe(
+      'pass',
+    );
   });
 
   test('fails when the corresponding author has no phone', () => {
@@ -38,7 +40,7 @@ describe('validateCorrespondingAuthorPhone', () => {
   });
 
   test('cannot run without a corresponding author', () => {
-    expect(validateCorrespondingAuthorPhone([{ name: 'Li' }])).toMatchObject({
+    expect(validateCorrespondingAuthorPhone([wang])).toMatchObject({
       status: 'error',
       message: 'No corresponding author found',
       cause: 'authors-corresponding',

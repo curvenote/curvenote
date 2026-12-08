@@ -190,6 +190,35 @@ describe('loadDepositSource', () => {
     await expect(loadDepositSource(ctx, 'sv-1')).rejects.toMatchObject({ code: 'no_cdn' });
   });
 
+  it('fails with no_web_version when the CDN has no config.json for the version', async () => {
+    server.prisma.submissionVersion.findUnique.mockResolvedValue(row());
+    cdn.getConfig.mockRejectedValue(new Response(null, { status: 404 }));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await expect(loadDepositSource(ctx, 'sv-1')).rejects.toMatchObject({
+      code: 'no_web_version',
+    });
+    expect(warn).toHaveBeenCalledWith(
+      '[doi] no config.json on the CDN',
+      'https://prv.curvenote.example/',
+      'abc.def',
+    );
+    warn.mockRestore();
+  });
+
+  it('rethrows a config.json failure that is not a 404', async () => {
+    server.prisma.submissionVersion.findUnique.mockResolvedValue(row());
+    const outage = new Error('503 - Service Unavailable');
+    cdn.getConfig.mockRejectedValue(outage);
+    await expect(loadDepositSource(ctx, 'sv-1')).rejects.toBe(outage);
+  });
+
+  it('rethrows a 404 from the page, which also covers a CDN outage on the page JSON', async () => {
+    server.prisma.submissionVersion.findUnique.mockResolvedValue(row());
+    const missing = new Response(null, { status: 404 });
+    cdn.getPage.mockRejectedValue(missing);
+    await expect(loadDepositSource(ctx, 'sv-1')).rejects.toBe(missing);
+  });
+
   it('reads the journal and the Site URL', async () => {
     server.prisma.submissionVersion.findUnique.mockResolvedValue(row());
     const source = await loadDepositSource(ctx, 'sv-1');

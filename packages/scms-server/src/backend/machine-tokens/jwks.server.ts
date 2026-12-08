@@ -1,7 +1,7 @@
 /**
  * The public verification keys of job and cron tokens as a JWK set, for verifiers
- * outside the SCMS: `GET /.well-known/jwks.json`, served only while
- * `api.machineTokens.publishJwks` is `true`.
+ * outside the SCMS: `GET /.well-known/jwks.json`, listed only while
+ * `api.machineTokens.publishJwks` is `true`. The same page lists the peer signing keys.
  *
  * Each key is built from its PEM with `node:crypto` (`createPublicKey(...).export({ format: 'jwk'
  * })`) and only its public members are copied, so the set never holds a private member, and the
@@ -9,6 +9,8 @@
  */
 import { createPrivateKey, createPublicKey } from 'node:crypto';
 import { error405 } from '@curvenote/scms-core/server';
+import type { PublicJwk } from '@curvenote/scms-peer';
+import { publicPeerJwks, readSigningKeys } from '../peer/keys.server.js';
 import { loadMachineTokenKeys } from './keys.server.js';
 
 export type MachineTokenJwk = {
@@ -70,27 +72,39 @@ export async function publicJwks(config: AppConfig): Promise<{ keys: MachineToke
   };
 }
 
+async function publishedKeys(config: AppConfig): Promise<PublicJwk[]> {
+  const machineKeys =
+    machineTokensBlock(config)?.publishJwks === true ? (await publicJwks(config)).keys : [];
+  const keys = [...machineKeys, ...publicPeerJwks(readSigningKeys(config)).keys];
+  if (new Set(keys.map((key) => key.kid)).size !== keys.length) {
+    throw new Error('A kid is in both api.machineTokens and api.signingKeys');
+  }
+  return keys;
+}
+
 /**
  * The whole HTTP answer, so the route stays a one-liner. GET or HEAD only (else 405).
- * `api.machineTokens` absent or `publishJwks` not `true` → 404 with an empty body, as before the
- * route existed. Otherwise 200, `Content-Type: application/json`, `Cache-Control: public,
- * max-age=300`, no CORS header (verifiers are servers). An invalid key block is a bare 500; its
+ * The set holds the machine token keys while `publishJwks` is `true`, then the peer signing keys
+ * (`api.signingKeys`); with neither, 404 with an empty body, as before the route existed.
+ * Otherwise 200, `Content-Type: application/json`, `Cache-Control: public, max-age=300`, no CORS
+ * header (verifiers are servers). An invalid key block, or a kid in both, is a bare 500; its
  * config error (paths only) is logged.
  */
 export async function jwksResponse(request: Request, config: AppConfig): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD') return error405();
-  if (machineTokensBlock(config)?.publishJwks !== true) {
-    return new Response(null, { status: 404 });
-  }
-  let body: string;
+  let keys: PublicJwk[];
   try {
-    body = JSON.stringify(await publicJwks(config));
+    keys = await publishedKeys(config);
   } catch (err) {
-    console.error('[jwks] cannot publish the machine token keys', {
+    console.error('[jwks] cannot publish the signing keys', {
       error: err instanceof Error ? err.message : 'unknown',
     });
     return new Response(null, { status: 500 });
   }
+  if (keys.length === 0) {
+    return new Response(null, { status: 404 });
+  }
+  const body = JSON.stringify({ keys });
   return new Response(request.method === 'HEAD' ? null : body, {
     status: 200,
     headers: {

@@ -108,6 +108,15 @@ describe('EnableKindFields', () => {
     }
   });
 
+  it('lists where the DOI resolves to as a row, with no versioning policy section', () => {
+    const html = render('PREPRINT');
+    expect(html).toMatch(
+      /Resolves to<\/dt><dd[^>]*><a href="https:\/\/example.com\/articles\/a-paper"/,
+    );
+    expect(html).not.toContain('Versioning policy');
+    expect(html).not.toContain('DOI resolves to');
+  });
+
   it('puts the note under Content type when there is only one type', () => {
     expect(render('PREPRINT', undefined, [preprint])).toMatch(
       /Content type<\/dt><dd[^>]*>Preprint<span[^>]*>Post doesn&#x27;t get DOIs yet\. Registering turns them on, as Preprint, for every Post on OpenNotes Journal\.<\/span>/,

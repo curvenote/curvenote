@@ -1,5 +1,13 @@
 # @curvenote/check-definitions
 
+## 0.20.0
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The Checks step shows one list in the kind's order, and a row stays in its place once it is fixed. Every author row opens the author editor: Review when it passes, Edit authors when it doesn't. A new ORCID row names each author without an ORCID. In the Summary, Checks keeps one line saying what is missing. The CLI's ORCID check now counts an ORCID of only spaces as missing. To add the ORCID check to an existing site, an admin adds `authors-have-orcid` with `optional: true` to a kind in the site's kind settings. An optional check in the kind shows a Recommended tag in Checks and no longer counts as missing in the steps menu or Summary. The draft form hides the Integrity block when no integrity check ran on the version.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The Corresponding author check now passes only for the author marked as corresponding, who needs an email. On the Checks step of a submission an email on an unmarked author no longer counts, the phone and contact details no longer fall back to the first author with an email, and the button reads "Set corresponding author". `curvenote check` keeps MyST's default, which marks the first author with an email when nobody is marked.
+
 ## 0.19.2
 
 ## 0.19.1

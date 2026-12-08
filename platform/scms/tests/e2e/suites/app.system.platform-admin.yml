@@ -84,13 +84,6 @@ cases:
           action: update-cdn-reference
         status: 403
 
-      - title: POST Migrate work-owner is refused
-        url: /app/system/migrate
-        method: POST
-        form:
-          action: work-owner
-        status: 403
-
       - title: POST Email Test send-templated is refused
         url: /app/system/email-test
         method: POST

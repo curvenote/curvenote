@@ -32,6 +32,11 @@ notifyUrlAllowlist:
   - http://localhost:3031/v1/hooks/text-integrity/notify
   - http://127.0.0.1:3031/v1/hooks/text-integrity/notify
 
+# Base URLs `files[].url` must match at upload (400 otherwise). Without it any file URL is
+# accepted, and a plugin that fetches the file itself can refuse to run.
+# fileUrlAllowlist:
+#   - https://scms.example.com/v1/files
+
 instances:
   default:
     serviceName: echo

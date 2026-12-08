@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { navLink, SEEDED_WORKS, storageState } from './personas.js';
+import { followLink, navLink, SEEDED_WORKS, storageState } from './personas.js';
 
 /** A side menu by its title: a section's (System Settings, Platform) or a page's own (Roles). */
 const menu = (page: Page, title: string) =>
@@ -89,12 +89,14 @@ test.describe('PA, platform admin', () => {
     // The first view (an extension, or External Sites with none configured) is current
     await expect(currentItem(page, 'Extensions')).toHaveCount(1);
 
-    await menuLink(page, 'Extensions', 'External Sites').click();
-    await expect(page).toHaveURL(/\/app\/platform\/extensions\?tab=external-sites$/);
+    await followLink(
+      page,
+      menuLink(page, 'Extensions', 'External Sites'),
+      /\/app\/platform\/extensions\?tab=external-sites$/,
+    );
     await expect(currentItem(page, 'Extensions')).toHaveText('External Sites');
 
-    await menuLink(page, 'Extensions', 'Platform').click();
-    await expect(page).toHaveURL(/\/app\/platform\/users$/);
+    await followLink(page, menuLink(page, 'Extensions', 'Platform'), /\/app\/platform\/users$/);
     await expect(menu(page, 'Platform')).toBeVisible();
   });
 
@@ -128,6 +130,16 @@ test.describe('SYS, system admin', () => {
     await expect(page.getByRole('heading', { name: 'Role Management' })).toBeVisible();
   });
 
+  test('the system admin sees the Peers page with its Send to dialog', async ({ page }) => {
+    await page.goto('/app/system/peers');
+    await expect(page.getByRole('heading', { name: 'Peers', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'This SCMS' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Receive from an SCMS' })).toBeVisible();
+    await page.getByRole('button', { name: 'Send to an SCMS' }).click();
+    await expect(page.getByRole('heading', { name: 'Send submissions to an SCMS' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Origin' })).toBeVisible();
+  });
+
   test('System › Users keeps the System Settings menu', async ({ page }) => {
     await page.goto('/app/system/users');
     await expect(menu(page, 'System Settings')).toBeVisible();
@@ -145,14 +157,16 @@ test.describe('SYS, system admin', () => {
     await expect(currentItem(page, 'Roles')).toHaveText('Custom Roles');
     await expect(page.getByRole('heading', { name: 'Existing Roles' })).toBeVisible();
 
-    await menuLink(page, 'Roles', 'System Roles').click();
-    await expect(page).toHaveURL(/\/app\/system\/roles\?tab=system-roles$/);
+    await followLink(
+      page,
+      menuLink(page, 'Roles', 'System Roles'),
+      /\/app\/system\/roles\?tab=system-roles$/,
+    );
     await expect(currentItem(page, 'Roles')).toHaveText('System Roles');
     await expect(page.getByRole('heading', { name: 'System Roles' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Existing Roles' })).toHaveCount(0);
 
-    await menuLink(page, 'Roles', 'System Settings').click();
-    await expect(page).toHaveURL(/\/app\/system\/users$/);
+    await followLink(page, menuLink(page, 'Roles', 'System Settings'), /\/app\/system\/users$/);
     await expect(menu(page, 'System Settings')).toBeVisible();
   });
 
@@ -173,8 +187,7 @@ test.describe('SYS, system admin', () => {
     await expect(currentItem(page, 'Jobs')).toHaveText('Job types');
     await expect(page.getByRole('heading', { name: 'Registered Job Types' })).toBeVisible();
 
-    await menuLink(page, 'Jobs', 'Queues').click();
-    await expect(page).toHaveURL(/\/app\/system\/jobs\?tab=queues$/);
+    await followLink(page, menuLink(page, 'Jobs', 'Queues'), /\/app\/system\/jobs\?tab=queues$/);
     await expect(currentItem(page, 'Jobs')).toHaveText('Queues');
     await expect(page.getByRole('heading', { name: 'Queue', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Registered Job Types' })).toHaveCount(0);
@@ -191,8 +204,7 @@ test.describe('SYS, system admin', () => {
     await expect(currentItem(page, 'Cron')).toHaveText('Cron jobs');
     await expect(page.getByRole('button', { name: 'Refresh' })).toBeVisible();
 
-    await menuLink(page, 'Cron', 'Config').click();
-    await expect(page).toHaveURL(/\/app\/system\/cron\?tab=config$/);
+    await followLink(page, menuLink(page, 'Cron', 'Config'), /\/app\/system\/cron\?tab=config$/);
     await expect(currentItem(page, 'Cron')).toHaveText('Config');
     await expect(page.getByRole('heading', { name: 'Tick config' })).toBeVisible();
   });

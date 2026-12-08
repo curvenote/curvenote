@@ -14,7 +14,7 @@ This document describes **edge** URL signing for **private** CDN traffic. It is 
    - **`KeyName=`** key name
    - **`Signature=`** base64url(HMAC-SHA1(policy, key))
 
-3. **`signPrivateUrls`** appends this query string to thumbnail, social, and config asset URLs for private sites. Results are cached (e.g. **`NodeCache`**, ~12h TTL).
+3. **`signPrivateUrls`** appends this query string to thumbnail, social, and config asset URLs for private sites. Results are cached per server instance, keyed by the signed URL prefix: up to 10,000 entries for 12h each, the one used longest ago dropped when full.
 
 ## Policy format (GCS Cloud CDN)
 

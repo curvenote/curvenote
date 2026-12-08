@@ -34,6 +34,7 @@ import {
   trackMetadataExtractionStarted,
   trackMetadataExtractionAnalytics,
 } from './docPreview.server';
+import { extractionSourcePath } from './extractionSource.server';
 import type { WorkUploadTarget } from './validateUpload.server';
 
 const METADATA_EXTRACT_SOURCE_KEY = 'frontmatter.myst.source';
@@ -229,8 +230,9 @@ export async function handleWorkVersionPreviews(
       ctx,
     );
     const previews = await readDocumentPreviewsFromObjectTable(workVersionId, signedMetadata);
+    const sourcePath = extractionSourcePath(currentMeta, targetPath);
     const selectedPreview =
-      (targetPath && previews.find((preview) => preview.path === targetPath)) || previews[0];
+      (sourcePath && previews.find((preview) => preview.path === sourcePath)) || previews[0];
     await trackMetadataExtractionStarted(ctx, {
       workId,
       workVersionId,
@@ -255,7 +257,7 @@ export async function handleWorkVersionPreviews(
       return data({ ok: true });
     }
     try {
-      const extracted = await extractMetadataFromPreviews({ previews }, ctx, targetPath);
+      const extracted = await extractMetadataFromPreviews({ previews }, ctx, sourcePath);
       if (extracted != null) {
         await safeWorkVersionJsonUpdate(workVersionId, (current?: Prisma.JsonValue) => {
           const m = (current as Record<string, unknown>) || {};

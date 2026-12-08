@@ -1,7 +1,8 @@
-import { Link, useNavigate, useFetcher } from 'react-router';
+import { Link } from 'react-router';
 import { ui } from '@curvenote/scms-core';
 import { Upload, Plus } from 'lucide-react';
-import { useEffect, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { useCreateWorkVersion } from '../works.$workId/useCreateWorkVersion';
 
 type WorkUser = {
   id: string;
@@ -43,48 +44,12 @@ export function WorkDetailsTopBar({
 }) {
   const { canUpload, workBasePath, canResumeDraft, resumeDraftVersionId, resumeDraftUploadPath } =
     uploadProps;
-  const navigate = useNavigate();
-  const fetcher = useFetcher<{
-    intent?: string;
-    success?: boolean;
-    workId?: string;
-    workVersionId?: string;
-    redirectPath?: string;
-  }>();
-
-  const uploadButtonLabel = canResumeDraft ? 'Resume Draft Version' : 'Create new version';
-
-  const handleUploadAction = () => {
-    if (!canUpload) return;
-    if (canResumeDraft && resumeDraftVersionId) {
-      navigate(
-        resumeDraftUploadPath ?? `${workBasePath}/upload/${resumeDraftVersionId}?from=details`,
-      );
-      return;
-    }
-    const formData = new FormData();
-    formData.append('intent', 'create-new-version');
-    fetcher.submit(formData, { method: 'post', action: workBasePath });
-  };
-
-  useEffect(() => {
-    if (
-      fetcher.data &&
-      'intent' in fetcher.data &&
-      fetcher.data.intent === 'create-new-version' &&
-      fetcher.state === 'idle'
-    ) {
-      if ('success' in fetcher.data && fetcher.data.success && fetcher.data.workId) {
-        if (fetcher.data.redirectPath) {
-          navigate(fetcher.data.redirectPath);
-          return;
-        }
-        if (fetcher.data.workVersionId) {
-          navigate(`${workBasePath}/upload/${fetcher.data.workVersionId}?from=details`);
-        }
-      }
-    }
-  }, [fetcher.state, fetcher.data, navigate, workBasePath]);
+  const { label, start, busy } = useCreateWorkVersion({
+    workBasePath,
+    canResumeDraft,
+    resumeDraftVersionId,
+    resumeDraftUploadPath,
+  });
 
   const usersPageHref = `/app/works/${workId}/users`;
 
@@ -118,12 +83,12 @@ export function WorkDetailsTopBar({
             type="button"
             size="lg"
             variant="default"
-            onClick={handleUploadAction}
-            disabled={fetcher.state !== 'idle'}
+            onClick={start}
+            disabled={busy}
             className="inline-flex gap-2 items-center"
           >
             <Upload className="w-4 h-4" />
-            {uploadButtonLabel}
+            {label}
           </ui.Button>
         ) : null}
         {actions}

@@ -11,6 +11,7 @@ import {
   configureCustom,
   updatePrefix,
 } from '../../backend/doi/configure.server.js';
+import { generateJournalDoi } from '../../backend/doi/journal.generate.server.js';
 import { removeJournal, updateJournal } from '../../backend/doi/journal.server.js';
 import { searchSiteJournals } from '../../backend/doi/journal.search.server.js';
 import { updateKindMapping } from '../../backend/doi/kinds.server.js';
@@ -126,6 +127,8 @@ async function dispatch(
       const { query } = validateFormData(SearchJournalSchema, formData);
       return searchSiteJournals(deps, { siteId, query: query ?? '' });
     }
+    case 'generate-journal-doi':
+      return generateJournalDoi(deps, { siteId });
     case 'remove-journal':
       return removeJournal(deps, { siteId, actor });
     default:
@@ -172,7 +175,11 @@ export async function runDoiIntent(ctx: SiteContextWithUser, formData: FormData)
   }
   if (!result.ok) {
     return data(
-      result.field ? { error: result.error, field: result.field } : { error: result.error },
+      {
+        error: result.error,
+        ...(result.field ? { field: result.field } : {}),
+        ...(result.matches ? { matches: result.matches } : {}),
+      },
       { status: result.status },
     );
   }
@@ -180,5 +187,6 @@ export async function runDoiIntent(ctx: SiteContextWithUser, formData: FormData)
   return {
     ...(info ? { info } : {}),
     ...(result.matches ? { matches: result.matches } : {}),
+    ...(result.doi ? { doi: result.doi } : {}),
   };
 }

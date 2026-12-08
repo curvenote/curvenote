@@ -1,5 +1,59 @@
 # @curvenote/scms-core
 
+## 0.38.0
+
+### Minor Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Extensions can declare a site that sends peer submissions to a partner, or the site that receives them. Only an extension enabled in `app.extensions` counts, and a receiving site that isn't installed yet answers 404, as if none were declared.
+
+  The SCMS builds the body it sends to a partner for a submission version, keeps the exact text sent, and applies the partner's status messages in order, so an older message never overwrites a newer status.
+
+  Submitting a version to a site that sends to a partner queues the send (`PEER_SUBMIT`), retried after 1 s, 5 s, 30 s and 120 s before the version is marked not sent. A receiving SCMS fetches a submission's files (`PEER_FETCH_FILES`), sends a staff status change to the partner (`PEER_STATUS`), and retries status messages that could not be delivered (`PEER_DELIVER`).
+
+  A status change can ask the site's staff for notes for the author, a reason, or a DOI and link (`options.asks` on the transition). The text goes with the status message to the partner and is stored on the status change on both sides; the author sees it under the status line on their submission page. The receiving site's staff timeline doesn't show it yet.
+
+  A receiving SCMS writes a status change and the message it sends in one transaction, as it does a finished files fetch and its message. A fetch stuck for 10 minutes can be picked up again, and one whose job dies is marked failed and reported to the partner. Received files with the same name and slot are both kept. Submit on a sending site that isn't set up to send (no usable partner origin, or a workflow with no not-sent transition) keeps the draft a draft and says so. Each received file gets 4 minutes to download and may be up to 100 MB, and a download that fails for a moment, or a files job cut off mid-download, is retried by the queue instead of failing the version.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A workflow can declare the stops of the author's status tracker, each with the states it holds and a short sub-status for each state. The tracker then draws those stops, with the sub-status before the date ("In progress · Since Nov 25"), in amber for a warning state and in red for an error state, after which it stops. A stop not reached yet shows only its name, in grey. Workflows that declare none draw the tracker as before.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The Files step marks files added to a new version as NEW and lets the author remove them, shows a note (text or links) in place of the drop zone when files can't be added, and exports `siteSubmissionMetadataKey` from the server entry.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A submission draft's Files step takes many files or a whole folder in one drop zone. Each file gets a slot guessed from its name and type, which the author can change; only a .docx or .pdf can be the manuscript. Saving the step moves a new work's files to the chosen slots, so the manuscript check and metadata extraction read the manuscript the author picked. A Files slot in a form template can name its role (manuscript, figure, supplementary). A file the author marks Do not send (before, Leave out) shows greyed out. A template's Files step can hide the label column with `labels: false`; labels are still generated from file names and saved, and a file moved to another slot gets a label no other file there has.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - A link metadata cache: what doi.org says about DOIs we don't host (titles, authors, dates) is kept in a new `LinkMetadata` table, one row per normalized DOI with doi.org's raw CSL-JSON, a status and an expiry from `api.linkMetadata.ttlMinutes` (found rows never expire by default). Requests to doi.org carry `User-Agent: Curvenote-SCMS (mailto:support@curvenote.com)` unless `api.linkMetadata.contactEmail` names another address. `register-works` queues the DOIs at the ends of its edges on every call, dry runs included, as `FETCH_LINK_METADATA` jobs of up to 50 keys, so a harvest fills the cache for edges already ingested. Identifier items in `/v1/relations` and `/v1/relations/subjects` gain `external`, an `ExternalWorkDTO` (new in `@curvenote/common`) shaped like a hosted work, or null; `/v1/relations` sets it for the DOI asked about when we don't host it. `scms-server` exports the `links` loaders.
+
+### Patch Changes
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - 🛡️ The dev server rejects request paths containing `.` or `..` segments (including percent-encoded forms like `%2e%2e`) with 400 before they reach routing, so a request addressed to `/v1/*` cannot escape the API namespace and hit document/SPA routes in local dev and the CI e2e server.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - On the Checks step of a submission, every row can be edited in place with a plain text button: passing rows get Edit, the open row gets Close where you clicked, the four author checks share one Authors row, and a bar with Cancel and Save appears once something changed. Opening another row asks before discarding unsaved changes, and the authors editor opens straight on the author cards and saves with the same Save.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The Checks step shows one list in the kind's order, and a row stays in its place once it is fixed. Every author row opens the author editor: Review when it passes, Edit authors when it doesn't. A new ORCID row names each author without an ORCID. In the Summary, Checks keeps one line saying what is missing. The CLI's ORCID check now counts an ORCID of only spaces as missing. To add the ORCID check to an existing site, an admin adds `authors-have-orcid` with `optional: true` to a kind in the site's kind settings. An optional check in the kind shows a Recommended tag in Checks and no longer counts as missing in the steps menu or Summary. The draft form hides the Integrity block when no integrity check ran on the version.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The Corresponding author check now passes only for the author marked as corresponding, who needs an email. On the Checks step of a submission an email on an unmarked author no longer counts, the phone and contact details no longer fall back to the first author with an email, and the button reads "Set corresponding author". `curvenote check` keeps MyST's default, which marks the first author with an email when nobody is marked.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - After the author saves a missing item on the Checks step, the items still missing show their edit or add buttons again, instead of losing them until the page is reloaded.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Starting a submission to a site again (its dashboard card or Create new) opens the resume dialog when the author has a draft in progress, instead of creating another work. The dialog lists their drafts, most recently changed first, with the step where each stopped. From there they resume one, delete one or all of them, or create a new submission. Drafts past Details and drafts opened with Submit To count too, and saving a draft's step now counts as a change to it. When deleting a draft from a resume dialog fails, in PMC and Foundry too, the dialog now says why in an error toast.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The resume draft dialog lists drafts as rows: the title resumes the draft, the version badge sits at the top right of the title, the last change sits in its own column, and Resume and Delete live in a ⋮ menu. A draft without a title shows the day it started, "Delete all drafts" moves to the footer, and the delete confirmation and empty state use the label each screen passes for its drafts (Article and Foundry keep "Delete Draft Work").
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - A draft an extension keeps itself, already in its collection and kind, submits without a form: `submitDraftWithoutForm` puts it in the workflow's first state and sends the same notices as a form draft, while a form draft is still submitted by its form. A menu can say `open: false` so its sub-items only show while it or one of them is the page.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - `httpError` bounds the reason phrase it writes to the HTTP status line (256 chars): caller-supplied content — like the staged-upload paths `POST /v1/uploads/commit` used to concatenate — can no longer grow the status line until clients refuse the response. The full message still rides in the JSON body, and the commit route now reports `Missing staged uploads: N file(s)` there with the paths in `missing`.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - A client filterable list that keeps its state in the URL (Platform › Users, Analytics Events) leaves the default filters out of the address, so opening the page no longer rewrites it to `?filters=…`.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - 💄 An extension's admin card shows its config full width with the YAML highlighted and long lines wrapped, and puts capabilities and the welcome video in a row below it.
+
+- Updated dependencies:
+  - @curvenote/scms-db@0.38.0
+  - @curvenote/scms-peer@0.3.0
+  - @curvenote/check-definitions@0.20.0
+  - @curvenote/common@0.14.0
+  - @curvenote/app-shell@0.1.3
+  - @curvenote/cdn@0.14.0
+
 ## 0.37.0
 
 ### Minor Changes

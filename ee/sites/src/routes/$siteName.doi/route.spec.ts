@@ -17,6 +17,10 @@ describe('shouldRevalidate', () => {
     expect(shouldRevalidate(args('search-journal'))).toBe(false);
   });
 
+  it('keeps the page data after generating a journal DOI, which writes nothing', () => {
+    expect(shouldRevalidate(args('generate-journal-doi'))).toBe(false);
+  });
+
   it('reloads the page data after a write', () => {
     expect(shouldRevalidate(args('update-journal'))).toBe(true);
   });

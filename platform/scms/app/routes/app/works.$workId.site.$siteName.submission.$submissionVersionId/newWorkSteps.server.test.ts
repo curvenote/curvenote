@@ -1,5 +1,6 @@
 /* eslint-disable import/no-extraneous-dependencies */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as ScmsServer from '@curvenote/scms-server';
 
 const {
   userHasScope,
@@ -15,12 +16,15 @@ const {
   safeWorkVersionJsonUpdate: vi.fn(),
 }));
 
-vi.mock('@curvenote/scms-server', () => ({
-  SecureContext: class {},
-  userHasScope,
-  safeWorkVersionJsonUpdate,
-  sites: { submissions: { drafts: { getOwnedFormDraft, dbGetDraftWorkVersion } } },
-}));
+vi.mock('@curvenote/scms-server', async (importOriginal) => {
+  const { draftLane } = (await importOriginal<typeof ScmsServer>()).sites.submissions.drafts;
+  return {
+    SecureContext: class {},
+    userHasScope,
+    safeWorkVersionJsonUpdate,
+    sites: { submissions: { drafts: { getOwnedFormDraft, dbGetDraftWorkVersion, draftLane } } },
+  };
+});
 vi.mock('../works.$workId.upload.$workVersionId/confirmWorkVersion.server', () => ({
   confirmWorkVersion,
 }));
@@ -65,7 +69,7 @@ describe('saveDetailsStep', () => {
       submissionVersionId: 'sv_81c2',
       form: nextForm(),
     });
-    expect(saved).toEqual({ ok: false, message: 'Upload your manuscript to continue' });
+    expect(saved).toEqual({ ok: false, message: 'Choose a manuscript on Files to continue' });
     expect(confirmWorkVersion).not.toHaveBeenCalled();
   });
 

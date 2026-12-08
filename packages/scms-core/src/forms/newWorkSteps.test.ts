@@ -49,23 +49,14 @@ const articleLike: FormTemplate = {
 };
 
 describe('withNewWorkSteps', () => {
-  it('puts Upload manuscript before Files and Details after it', () => {
+  it('starts at Files, where the article is dropped, and puts Details after it', () => {
     const steps = withNewWorkSteps(filesFirstForm).steps.map(({ type }) => type);
-    expect(steps).toEqual([
-      'upload',
-      'files',
-      'details',
-      'checks',
-      'questions',
-      'statements',
-      'preview',
-    ]);
+    expect(steps).toEqual(['files', 'details', 'checks', 'questions', 'statements', 'preview']);
   });
 
-  it('titles the inserted steps', () => {
+  it('titles the inserted step', () => {
     const steps = withNewWorkSteps(filesFirstForm).steps;
-    expect(steps[0]).toEqual({ type: 'upload', title: 'Upload' });
-    expect(steps[2]).toEqual({ type: 'details', title: 'Details' });
+    expect(steps[1]).toEqual({ type: 'details', title: 'Details' });
   });
 });
 
@@ -105,6 +96,6 @@ describe('findFilesStep', () => {
 describe('isNewWorkStep', () => {
   it("picks out only the steps a new work's draft inserts", () => {
     const inserted = withNewWorkSteps(filesFirstForm).steps.filter(isNewWorkStep);
-    expect(inserted.map(({ type }) => type)).toEqual(['upload', 'details']);
+    expect(inserted.map(({ type }) => type)).toEqual(['details']);
   });
 });

@@ -39,11 +39,11 @@ type SignedUploadResult = {
 };
 ```
 
-| Provider | protocol | Client behavior |
-|----------|-----------|-----------------|
-| GCS | `gcs-resumable` | POST init → PUT session URL |
-| Azure | `put` | PUT to **`upload.url`** (or **`signed_url`**) |
-| S3 | `put` | PUT to **`upload.url`** (or **`signed_url`**) |
+| Provider | protocol        | Client behavior                               |
+| -------- | --------------- | --------------------------------------------- |
+| GCS      | `gcs-resumable` | POST init → PUT session URL                   |
+| Azure    | `put`           | PUT to **`upload.url`** (or **`signed_url`**) |
+| S3       | `put`           | PUT to **`upload.url`** (or **`signed_url`**) |
 
 ## Browser helper (pattern)
 
@@ -62,19 +62,20 @@ return await performFileUpload(targetUrl, file, onProgress);
 ## CLI / tasks
 
 - **`packages/scms-tasks/src/uploads.ts`** — `gcs-resumable` vs **`performSimplePutUpload`** for **`put`**.
-- **`packages/curvenote-cli/src/uploads/`** — same protocol switch; **`upload`** types re-exported from **`@curvenote/common`** as **`SignedUploadInfo`**.
 
 ## Commit payloads
 
 Commit **`/uploads/commit`** must receive **`UploadFileInfo`** only (path, content_type, md5, size). Strip **`signed_url`** and **`upload`** from staged items before commit — they are upload-time credentials only.
 
+The staged object is content-addressed by client claim (`<namespace>/<md5>`), so the commit, the browser upload's complete step and `storeSubmissionAsset` (a submission's own images staged the same way) verify the stored object against the declared **`size`** and **`md5`** before copying, and apply the declared **`content_type`** to the copy (`checkStagedUpload` in **`packages/scms-server/src/backend/uploads/verify.server.ts`**). Only the digest the provider computed itself counts — S3's hex ETag, and GCS's `md5Hash` (the server computes or validates it at upload; absent on composite objects); Azure's `contentMD5` is client-settable metadata — so whenever it cannot confirm the declared md5 the object's bytes are hashed instead. The complete step also re-checks the declared `content_type` and `size` against the slot's `FileUploadConfig`, the same restrictions stage enforced. A mismatching object is deleted, so a later stage signs a fresh PUT instead of returning it as already cached; the staged object's version is re-checked after the copy, since the object could be re-uploaded between the check and the copy; when that re-check has no signal, the copy's own bytes are verified instead, so nothing unverified stays at a CDN key.
+
 ## Large files (not implemented as separate protocol)
 
-| Provider | Beyond simple PUT |
-|----------|-------------------|
-| GCS | Resumable upload (already used for `gcs-resumable`) |
-| Azure | Block blob — `stageBlock` / `commitBlockList` |
-| S3 | Multipart upload | 
+| Provider | Beyond simple PUT                                   |
+| -------- | --------------------------------------------------- |
+| GCS      | Resumable upload (already used for `gcs-resumable`) |
+| Azure    | Block blob — `stageBlock` / `commitBlockList`       |
+| S3       | Multipart upload                                    |
 
 Typical SCMS files stay under **~256MB** Azure block blob limit; extending **`SignedUploadResult`** with a **`multipart`** (or similar) protocol would be a separate change if needed.
 

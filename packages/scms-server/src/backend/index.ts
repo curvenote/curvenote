@@ -73,3 +73,4 @@ export * from './uploads/index.js';
 export * from './ai/index.js';
 
 export { CURVENOTE_CLIENT_MINIMUM_VERSION } from './minimumClient.server.js';
+export * from './peer/index.js';

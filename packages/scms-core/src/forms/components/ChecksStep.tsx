@@ -1,26 +1,21 @@
 import type { ReactNode } from 'react';
 import { cn } from '../../utils/index.js';
-import { missingChecks, passedChecks, type ChecksRow } from '../checks.js';
+import type { ChecksRow } from '../checks.js';
 import type { ChecksEditing } from '../checksEditing.js';
-import { ChecksMissingRows } from './ChecksMissingRows.js';
-import { AUTHOR_ROWS, ROW_COLUMNS, rowHelps } from './checksRow.js';
+import { ChecksRows } from './ChecksRows.js';
+import { checkStatus, ROW_COLUMNS, rowHelps } from './checksRow.js';
+import { RecommendedTag } from './RecommendedTag.js';
 import { StatusIcon } from './StatusIcon.js';
 
 type ChecksGroupProps = {
   title: string;
-  missing?: boolean;
   children: ReactNode;
 };
 
-export function ChecksGroup({ title, missing, children }: ChecksGroupProps) {
+export function ChecksGroup({ title, children }: ChecksGroupProps) {
   return (
-    <section className={cn(missing && 'bg-amber-50/60 dark:bg-amber-950/20')}>
-      <h3
-        className={cn(
-          'px-4 py-2 text-xs font-medium tracking-wider uppercase border-b bg-muted/50 text-muted-foreground',
-          missing && 'bg-amber-100/70 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200',
-        )}
-      >
+    <section>
+      <h3 className="px-4 py-2 text-xs font-medium tracking-wider uppercase border-b bg-muted/50 text-muted-foreground">
         {title}
       </h3>
       {children}
@@ -28,25 +23,18 @@ export function ChecksGroup({ title, missing, children }: ChecksGroupProps) {
   );
 }
 
-function checkStatus(passed: boolean): string {
-  if (passed) {
-    return 'Passed';
-  }
-  return 'Missing';
-}
-
 type ChecksRowItemProps = {
   row: ChecksRow;
-  children?: ReactNode;
 };
 
-function ChecksRowItem({ row, children }: ChecksRowItemProps) {
+function ChecksRowItem({ row }: ChecksRowItemProps) {
   const passed = row.issues.length === 0;
   return (
     <li className={cn('flex flex-col gap-2 px-4 py-3 text-sm', ROW_COLUMNS)}>
       <div className="flex gap-3 items-center">
-        <StatusIcon passed={passed} label={checkStatus(passed)} />
+        <StatusIcon passed={passed} label={checkStatus(row)} recommended={row.optional} />
         <span>{row.label}</span>
+        <RecommendedTag row={row} />
       </div>
       <div className="flex flex-col gap-1 min-w-0">
         {row.value && <span>{row.value}</span>}
@@ -58,37 +46,31 @@ function ChecksRowItem({ row, children }: ChecksRowItemProps) {
             {help}
           </span>
         ))}
-        {children}
       </div>
     </li>
   );
 }
 
-type ChecksRowListProps = {
+type ChecksListProps = {
   rows: ChecksRow[];
   editing?: ChecksEditing;
   authorEditor: ReactNode;
-  editorRow?: ChecksRow;
 };
 
-function ChecksRowList({ rows, editing, authorEditor, editorRow }: ChecksRowListProps) {
+function ChecksList({ rows, editing, authorEditor }: ChecksListProps) {
+  if (rows.length === 0) {
+    return null;
+  }
+  if (editing) {
+    return <ChecksRows rows={rows} editing={editing} authorEditor={authorEditor} />;
+  }
   return (
     <ul className="divide-y">
       {rows.map((row) => (
-        <ChecksRowItem key={row.id} row={row}>
-          {editing && row === editorRow && authorEditor}
-        </ChecksRowItem>
+        <ChecksRowItem key={row.id} row={row} />
       ))}
     </ul>
   );
-}
-
-function authorEditorRow(rows: ChecksRow[], missingRows: ChecksRow[]): ChecksRow | undefined {
-  const lastMissing = missingRows.filter(({ id }) => AUTHOR_ROWS.has(id)).pop();
-  if (lastMissing) {
-    return lastMissing;
-  }
-  return rows.filter(({ id }) => AUTHOR_ROWS.has(id)).pop();
 }
 
 const TABLE = 'overflow-hidden rounded-md border divide-y empty:hidden bg-background';
@@ -101,14 +83,6 @@ type ChecksStepProps = {
 };
 
 export function ChecksStep({ rows, integrity, editing, authorEditor }: ChecksStepProps) {
-  const missingRows = missingChecks(rows);
-  const passedRows = passedChecks(rows);
-  const list = { editing, authorEditor, editorRow: authorEditorRow(rows, missingRows) };
-  const passedGroup = passedRows.length > 0 && (
-    <ChecksGroup title="From your work">
-      <ChecksRowList rows={passedRows} {...list} />
-    </ChecksGroup>
-  );
   return (
     <div className="flex flex-col gap-4">
       {editing && (
@@ -117,16 +91,7 @@ export function ChecksStep({ rows, integrity, editing, authorEditor }: ChecksSte
         </p>
       )}
       <div className={TABLE}>
-        {missingRows.length > 0 && (
-          <ChecksGroup title="Missing from your paper" missing>
-            {editing ? (
-              <ChecksMissingRows rows={missingRows} editing={editing} authorEditor={authorEditor} />
-            ) : (
-              <ChecksRowList rows={missingRows} {...list} />
-            )}
-          </ChecksGroup>
-        )}
-        {passedGroup}
+        <ChecksList rows={rows} editing={editing} authorEditor={authorEditor} />
         {integrity}
       </div>
     </div>

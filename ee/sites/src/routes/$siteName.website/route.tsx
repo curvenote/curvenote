@@ -129,6 +129,17 @@ const logoUploadConfig: FileUploadConfig = {
   maxSize: 1 * 1024 * 1024,
 };
 
+/** The slot's upload config — stage validates and signs with it, complete re-checks it */
+function uploadConfigForSlot(slot: string | null): FileUploadConfig {
+  return slot === faviconUploadConfig.slot
+    ? faviconUploadConfig
+    : slot === fontUploadConfig.slot
+      ? fontUploadConfig
+      : slot === fontLicenseUploadConfig.slot
+        ? fontLicenseUploadConfig
+        : logoUploadConfig;
+}
+
 export async function loader(args: LoaderFunctionArgs): Promise<LoaderData> {
   const ctx = await withAppSiteContext(args, [siteScopes.update], {
     redirectTo: '/app',
@@ -170,18 +181,9 @@ export async function action(args: ActionFunctionArgs) {
   const formData = await args.request.formData();
   const intent = formData.get('intent') as string;
   if (intent === FILE_UPLOAD_INTENTS.uploadStage) {
-    const slot = formData.get('slot');
-    const uploadConfig =
-      slot === faviconUploadConfig.slot
-        ? faviconUploadConfig
-        : slot === fontUploadConfig.slot
-          ? fontUploadConfig
-          : slot === fontLicenseUploadConfig.slot
-            ? fontLicenseUploadConfig
-            : logoUploadConfig;
-    return siteUploadsStage(ctx, uploadConfig, formData);
+    return siteUploadsStage(ctx, uploadConfigForSlot(formData.get('slot') as string), formData);
   } else if (intent === FILE_UPLOAD_INTENTS.uploadComplete) {
-    return siteUploadsComplete(ctx, formData);
+    return siteUploadsComplete(ctx, uploadConfigForSlot(formData.get('slot') as string), formData);
   } else if (intent === 'site.update') {
     return $actionUpdateSiteDesign(ctx, formData);
   }

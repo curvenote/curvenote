@@ -17,7 +17,7 @@ Blob signing cannot replace edge prefix signing without **changing the client co
 
 - **`privateCDNSigningInfo`** maps CDN bases to HMAC **keyName** / **key**.
 - **`getSignedCDNQuery(ctx, baseUrl)`** returns **`URLPrefix=…&Expires=…&KeyName=…&Signature=…`**.
-- **`signPrivateUrls`** attaches that query to private asset URLs; results cached (e.g. **NodeCache**).
+- **`signPrivateUrls`** attaches that query to private asset URLs; results cached per instance (up to 10,000 entries for 12h each, the one used longest ago dropped when full).
 
 Downstream APIs can expose a single **`cdn_query`** (e.g. published work DTOs in **`formatSiteWorkDTO`**) so clients append the same query to every path under a work’s CDN prefix.
 

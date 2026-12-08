@@ -18,7 +18,11 @@ export interface SubmitManuscriptFile {
 export interface RelayUploadRequestBody {
   clientId: string;
   files: SubmitManuscriptFile[];
-  notifyUrl: string;
+  /**
+   * Where the relay forwards notifies. Absent when the client polls the status route instead
+   * (the relay then forwards nothing for this check).
+   */
+  notifyUrl?: string;
   /** Plugin-specific options (e.g. owner/title). Optional; defaults to `{}` before `upload`. */
   metadata?: Record<string, unknown>;
 }

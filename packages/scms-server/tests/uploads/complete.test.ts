@@ -21,12 +21,17 @@
  * routes authorize before they call these functions).
  */
 import { describe, test, expect, vi, beforeEach } from 'vitest';
+import { Readable } from 'stream';
 
 const calls = vi.hoisted(() => ({
   copies: [] as string[],
   exists: [] as string[],
   signed: [] as string[],
   meta: [] as unknown[],
+  deleted: [] as string[],
+  stored: new Map<string, Record<string, unknown>>(),
+  /** Per-key count of getMetadata calls that throw (a transient storage failure). */
+  metaErrors: new Map<string, number>(),
   versions: new Map<string, { id: string; work_id: string; cdn_key: string | null }>(),
 }));
 
@@ -45,6 +50,39 @@ vi.mock('../../src/modules/storage/factory.server.js', () => ({
     },
     copy: async (fb: string, fk: string, tb: string, tk: string) => {
       calls.copies.push(`${fb}:${fk} -> ${tb}:${tk}`);
+      // A real copy preserves the object's metadata: the destination reads back what the
+      // source held (the `.pending-` intermediate verifiedStagedCopy copies through)
+      const stored = calls.stored.get(`${fb}:${fk}`);
+      if (stored) calls.stored.set(`${tb}:${tk}`, { ...stored, bucket: tb, name: tk });
+    },
+    getMetadata: async (bucket: string, key: string) => {
+      const errorsLeft = calls.metaErrors.get(`${bucket}:${key}`) ?? 0;
+      if (errorsLeft > 0) {
+        calls.metaErrors.set(`${bucket}:${key}`, errorsLeft - 1);
+        throw new Error('ECONNRESET');
+      }
+      // The staged object carries the metadata the upload declared: size 10, etag = its md5.
+      // `calls.stored` overrides it per key for the mismatch cases.
+      return (
+        (calls.stored.get(`${bucket}:${key}`) as never) ?? {
+          name: key,
+          size: 10,
+          etag: '0123456789abcdef0123456789abcdef',
+          md5Hash: '',
+          contentType: '',
+          bucket,
+          metadata: {},
+        }
+      );
+    },
+    delete: async (bucket: string, key: string) => {
+      calls.deleted.push(`${bucket}:${key}`);
+    },
+    createReadStream: async () => Readable.from([Buffer.alloc(0)]),
+    setMetadata: async (bucket: string, key: string, md: Record<string, unknown>) => {
+      const stored = calls.stored.get(`${bucket}:${key}`);
+      if (stored) calls.stored.set(`${bucket}:${key}`, { ...stored, ...md });
+      return stored;
     },
   }),
 }));
@@ -121,16 +159,31 @@ function statusOf(result: any): number {
   return result?.init?.status ?? 200;
 }
 
-const completeWork = (files: Completed[], slot?: string) =>
-  workVersionUploadsComplete(makeCtx(), completeForm(files, slot), 'wv-bob', PRV);
-const completeSite = (files: Completed[], slot = 'logo') =>
-  siteUploadsComplete(makeCtx(), completeForm(files, slot));
+/** A permissive upload config for the slot: the complete step re-checks its restrictions. */
+const configFor = (slot: string, extra: Record<string, unknown> = {}) =>
+  ({ slot, label: slot, ...extra }) as never;
+
+const completeWork = (files: Completed[], slot = 'manuscript', config = configFor(slot)) =>
+  workVersionUploadsComplete(makeCtx(), config, completeForm(files, slot), 'wv-bob', PRV);
+const completeSite = (files: Completed[], slot = 'logo', config = configFor(slot)) =>
+  siteUploadsComplete(makeCtx(), config, completeForm(files, slot));
+
+// verifiedStagedCopy stages every copy through a `<key>.pending-<uuid>` intermediate: the
+// assertions below name the real destination keys and deletes, not the intermediates
+const destCopies = () =>
+  calls.copies
+    .filter((c) => !c.split(' -> ')[1].includes('.pending-'))
+    .map((c) => c.split(' -> ')[1]);
+const explicitDeletes = () => calls.deleted.filter((k) => !k.includes('.pending-'));
 
 beforeEach(() => {
   calls.copies.length = 0;
   calls.exists.length = 0;
   calls.signed.length = 0;
   calls.meta.length = 0;
+  calls.deleted.length = 0;
+  calls.stored.clear();
+  calls.metaErrors.clear();
   calls.versions.clear();
   // Bob's own version; another work's version holds the victim key
   calls.versions.set('wv-bob', { id: 'wv-bob', work_id: 'work-bob', cdn_key: MINE });
@@ -161,7 +214,7 @@ describe('a work version upload completes only into its own cdn_key', () => {
     test(`path ${JSON.stringify(path)} is refused (400), nothing copied or recorded`, async () => {
       const result = await completeWork([{ path }]);
       expect(statusOf(result)).toBe(400);
-      expect(calls.copies).toEqual([]);
+      expect(destCopies()).toEqual([]);
       expect(calls.meta).toEqual([]);
     });
   }
@@ -172,7 +225,7 @@ describe('a work version upload completes only into its own cdn_key', () => {
       { path: `${VICTIM}/index.html` },
     ]);
     expect(statusOf(result)).toBe(400);
-    expect(calls.copies).toEqual([]);
+    expect(destCopies()).toEqual([]);
     expect(calls.meta).toEqual([]);
   });
 
@@ -189,7 +242,7 @@ describe('a work version upload completes only into its own cdn_key', () => {
     test(`md5 ${JSON.stringify(md5)} is refused (400): it names the staged object`, async () => {
       const result = await completeWork([{ path: `${MINE}/manuscript/a.pdf`, md5 }]);
       expect(statusOf(result)).toBe(400);
-      expect(calls.copies).toEqual([]);
+      expect(destCopies()).toEqual([]);
       expect(calls.meta).toEqual([]);
     });
   }
@@ -197,23 +250,25 @@ describe('a work version upload completes only into its own cdn_key', () => {
   test('a version that is not of the work in the context is refused, nothing copied', async () => {
     const result = await workVersionUploadsComplete(
       makeCtx(),
+      configFor('manuscript'),
       completeForm([{ path: `${VICTIM}/manuscript/a.pdf` }]),
       'wv-victim',
       PRV,
     );
     expect(statusOf(result)).toBe(404);
-    expect(calls.copies).toEqual([]);
+    expect(destCopies()).toEqual([]);
   });
 
   test('a version that does not exist is refused, nothing copied', async () => {
     const result = await workVersionUploadsComplete(
       makeCtx(),
+      configFor('manuscript'),
       completeForm([{ path: `${MINE}/manuscript/a.pdf` }]),
       'wv-gone',
       PRV,
     );
     expect(statusOf(result)).toBe(404);
-    expect(calls.copies).toEqual([]);
+    expect(destCopies()).toEqual([]);
   });
 });
 
@@ -231,17 +286,116 @@ describe('legitimate uploads still complete, with the shapes each caller sends',
       const result: any = await completeWork([{ path }], slot);
       expect(statusOf(result)).toBe(200);
       expect(result.success).toBe(true);
-      expect(calls.copies).toEqual([`hashstore:bob/${MD5} -> prv:${path}`]);
+      expect(destCopies()).toEqual([`prv:${path}`]);
       expect(calls.meta).toHaveLength(1);
       expect(Object.keys((calls.meta[0] as any).files)).toEqual([path]);
     });
   }
 
+  test('a staged object whose bytes do not match the declared md5 is dropped and reported, not copied', async () => {
+    calls.stored.set(`hashstore:bob/${MD5}`, {
+      name: `bob/${MD5}`,
+      size: 10,
+      etag: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      md5Hash: '',
+      contentType: '',
+      bucket: 'hashstore',
+      metadata: {},
+    });
+    const result: any = await completeWork([{ path: `${MINE}/manuscript/a.pdf` }]);
+    expect(result.success).toBe(false);
+    expect(destCopies()).toEqual([]);
+    expect(explicitDeletes()).toEqual([`hashstore:bob/${MD5}`]);
+    expect(calls.meta).toHaveLength(1);
+  });
+
+  test('a transient error reading the staged object is retried per file, like a copy error', async () => {
+    // One ECONNRESET on the staged HEAD must not reject the whole request: the check sits
+    // inside the same retry the copy gets
+    calls.metaErrors.set(`hashstore:bob/${MD5}`, 1);
+    const result: any = await completeWork([{ path: `${MINE}/manuscript/a.pdf` }]);
+    expect(result.success).toBe(true);
+    expect(destCopies()).toEqual([`prv:${MINE}/manuscript/a.pdf`]);
+  });
+
+  test('a persistent read failure fails only that file: the rest are copied and recorded', async () => {
+    const okMd5 = 'fedcba9876543210fedcba9876543210';
+    calls.stored.set(`hashstore:bob/${okMd5}`, {
+      name: `bob/${okMd5}`,
+      size: 10,
+      etag: okMd5,
+      md5Hash: '',
+      contentType: '',
+      bucket: 'hashstore',
+      metadata: {},
+    });
+    calls.metaErrors.set(`hashstore:bob/${MD5}`, 10);
+    const bad = `${MINE}/manuscript/a.pdf`;
+    const ok = `${MINE}/manuscript/b.pdf`;
+    const result: any = await completeWork([
+      { path: ok, md5: okMd5 },
+      { path: bad, md5: MD5 },
+    ]);
+    expect(result.success).toBe(false);
+    expect(result.error_items).toEqual([{ path: bad, error: 'ECONNRESET', details: {} }]);
+    expect(destCopies()).toEqual([`prv:${ok}`]);
+    expect(calls.meta).toHaveLength(1);
+  });
+
   test('an upper-case hex md5 (as the commit route accepts) still completes', async () => {
     const md5 = MD5.toUpperCase();
     const result: any = await completeWork([{ path: `${MINE}/manuscript/a.pdf`, md5 }]);
     expect(result.success).toBe(true);
-    expect(calls.copies).toEqual([`hashstore:bob/${md5} -> prv:${MINE}/manuscript/a.pdf`]);
+    expect(destCopies()).toEqual([`prv:${MINE}/manuscript/a.pdf`]);
+  });
+});
+
+describe('The complete step enforces the slot’s upload config', () => {
+  test('a slot that is not the configured one is refused (400) before any copy', async () => {
+    const result = await completeWork(
+      [{ path: `${MINE}/manuscript/a.pdf` }],
+      'other',
+      configFor('manuscript'),
+    );
+    expect(statusOf(result)).toBe(400);
+    expect(destCopies()).toEqual([]);
+    expect(calls.meta).toEqual([]);
+  });
+
+  test('a declared content type outside the slot’s mimeTypes is not served: the file fails, nothing is copied', async () => {
+    // Stage an image/png in an image-only slot, then declare text/html at complete: the copy
+    // would be served as HTML — the slot restriction stage enforced still applies
+    const result: any = await completeWork(
+      [{ path: `${MINE}/manuscript/a.html`, content_type: 'text/html' }],
+      'manuscript',
+      configFor('manuscript', { mimeTypes: ['application/pdf'] }),
+    );
+    expect(result.success).toBe(false);
+    expect(result.error_items).toEqual([
+      { path: `${MINE}/manuscript/a.html`, error: 'Invalid file type', details: {} },
+    ]);
+    expect(destCopies()).toEqual([]);
+  });
+
+  test('a declared size over the slot’s maxSize fails the file, nothing is copied', async () => {
+    const result: any = await completeWork(
+      [{ path: `${MINE}/manuscript/a.pdf`, size: 10 }],
+      'manuscript',
+      configFor('manuscript', { maxSize: 5 }),
+    );
+    expect(result.success).toBe(false);
+    expect(destCopies()).toEqual([]);
+  });
+
+  test('a file inside the slot’s restrictions still completes alongside a refused one', async () => {
+    const ok = `${MINE}/manuscript/a.pdf`;
+    const result: any = await completeWork(
+      [{ path: ok }, { path: `${MINE}/manuscript/b.html`, content_type: 'text/html' }],
+      'manuscript',
+      configFor('manuscript', { mimeTypes: ['application/pdf'] }),
+    );
+    expect(result.success).toBe(false);
+    expect(destCopies()).toEqual([`prv:${ok}`]);
   });
 });
 
@@ -262,7 +416,7 @@ describe('a site website upload completes only under the site’s own folder', (
     test(`site admin path ${JSON.stringify(path)} in the public bucket is refused (400)`, async () => {
       const result = await completeSite([{ path }]);
       expect(statusOf(result)).toBe(400);
-      expect(calls.copies).toEqual([]);
+      expect(destCopies()).toEqual([]);
       expect(calls.meta).toEqual([]);
     });
   }
@@ -272,7 +426,7 @@ describe('a site website upload completes only under the site’s own folder', (
       { path: `static/site/bobs-site/${MD5}/logo.png`, md5: `../alice/${MD5}` },
     ]);
     expect(statusOf(result)).toBe(400);
-    expect(calls.copies).toEqual([]);
+    expect(destCopies()).toEqual([]);
   });
 
   test('site website upload still works: static/site/<site>/<md5>/<name> into the public bucket', async () => {
@@ -286,9 +440,53 @@ describe('a site website upload completes only under the site’s own folder', (
       const path = `static/site/bobs-site/${MD5}/${name}`;
       const result: any = await completeSite([{ path, content_type: 'image/png' }], slot);
       expect(result.success, slot).toBe(true);
-      expect(calls.copies).toEqual([`hashstore:bob/${MD5} -> pub:${path}`]);
+      expect(destCopies()).toEqual([`pub:${path}`]);
       expect(calls.meta).toHaveLength(1);
     }
+  });
+});
+
+describe('A caller on the pre-config signature still completes and is still verified', () => {
+  test('workVersionUploadsComplete(ctx, formData, workVersionId, cdn): honest upload completes', async () => {
+    const path = `${MINE}/pmc/Figure 1.png`;
+    const result: any = await workVersionUploadsComplete(
+      makeCtx(),
+      completeForm([{ path }], 'pmc/figures'),
+      'wv-bob',
+      PRV,
+    );
+    expect(result.success).toBe(true);
+    expect(destCopies()).toEqual([`prv:${path}`]);
+    expect(calls.meta).toHaveLength(1);
+  });
+
+  test('the legacy signature still verifies the staged object: a false digest is dropped, not copied', async () => {
+    calls.stored.set(`hashstore:bob/${MD5}`, {
+      name: `bob/${MD5}`,
+      size: 10,
+      etag: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      md5Hash: '',
+      contentType: '',
+      bucket: 'hashstore',
+      metadata: {},
+    });
+    const result: any = await workVersionUploadsComplete(
+      makeCtx(),
+      completeForm([{ path: `${MINE}/pmc/a.pdf` }], 'pmc'),
+      'wv-bob',
+      PRV,
+    );
+    expect(result.success).toBe(false);
+    expect(destCopies()).toEqual([]);
+    expect(explicitDeletes()).toEqual([`hashstore:bob/${MD5}`]);
+  });
+
+  test('siteUploadsComplete(ctx, formData): honest upload completes', async () => {
+    const path = `static/site/bobs-site/${MD5}/logo.png`;
+    const result: any = await siteUploadsComplete(makeCtx(), completeForm([{ path }], 'logo'));
+    expect(result.success).toBe(true);
+    expect(destCopies()).toEqual([`pub:${path}`]);
+    expect(calls.meta).toHaveLength(1);
   });
 });
 

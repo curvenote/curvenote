@@ -14,4 +14,14 @@ export const KnownJobTypes = {
    * cron row `stale-job-reaper` (seeded disabled); does nothing while `api.jobReaper.mode` is off.
    */
   REAP_STALE_JOBS: 'REAP_STALE_JOBS',
+  PEER_SUBMIT: 'PEER_SUBMIT',
+  PEER_FETCH_FILES: 'PEER_FETCH_FILES',
+  PEER_STATUS: 'PEER_STATUS',
+  PEER_DELIVER: 'PEER_DELIVER',
+  /**
+   * Fetches what doi.org says about DOIs we don't host into the link metadata cache (`links` in
+   * scms-server). In-process; queued by register-works for the DOIs in its edges, and by an API
+   * response that couldn't wait for one. Not creatable over POST /v1/jobs.
+   */
+  FETCH_LINK_METADATA: 'FETCH_LINK_METADATA',
 } as const;

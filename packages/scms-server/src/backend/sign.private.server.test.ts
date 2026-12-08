@@ -1,8 +1,10 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Context } from './context.server.js';
 import {
+  createSignedQueryCache,
   getSignedCDNQuery,
+  SIGNED_QUERY_CACHE_MAX,
   signCdnHost,
   signPrivateUrls,
   signSubmissionAssets,
@@ -169,5 +171,89 @@ describe('what private signing signs', () => {
     expect(getSignedCDNQuery(two, `https://evil.test/prv.curvenote.com/${UUID}/`)).toBe('');
     expect(getSignedCDNQuery(two, `https://prv.curvenote.com.evil.test/${UUID}/`)).toBe('');
     expect(getSignedCDNQuery(two, `https://evil.test/?h=prv.curvenote.com/${UUID}/`)).toBe('');
+  });
+});
+
+/**
+ * Signed queries are cached per server instance. A cache that refused entries once full made
+ * every listing that reached an unsigned work fail with ECACHEFULL (a 500), until the instance
+ * was replaced; a full cache makes room instead.
+ */
+describe('the signed query cache', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('makes room for a new entry when full, dropping the one used longest ago', () => {
+    const cache = createSignedQueryCache(2);
+    cache.set('a', 'qa');
+    cache.set('b', 'qb');
+    expect(cache.get('a')).toBe('qa');
+    cache.set('c', 'qc');
+    expect(cache.size).toBe(2);
+    expect(cache.get('b')).toBeUndefined();
+    expect(cache.get('a')).toBe('qa');
+    expect(cache.get('c')).toBe('qc');
+  });
+
+  it('replaces an entry set again without growing', () => {
+    const cache = createSignedQueryCache(2);
+    cache.set('a', 'old');
+    cache.set('a', 'new');
+    expect(cache.size).toBe(1);
+    expect(cache.get('a')).toBe('new');
+  });
+
+  it('forgets an entry once it is older than its lifetime', () => {
+    vi.useFakeTimers();
+    const cache = createSignedQueryCache(10, 1000);
+    cache.set('a', 'qa');
+    vi.advanceTimersByTime(999);
+    expect(cache.get('a')).toBe('qa');
+    vi.advanceTimersByTime(1);
+    expect(cache.get('a')).toBeUndefined();
+    expect(cache.size).toBe(0);
+  });
+
+  it('keeps an empty query, so a folder that cannot be signed is not signed again', () => {
+    const cache = createSignedQueryCache(2);
+    cache.set('a', '');
+    expect(cache.get('a')).toBe('');
+  });
+
+  it('holds one entry when asked for none, rather than never making room', () => {
+    const cache = createSignedQueryCache(0);
+    cache.set('a', 'qa');
+    cache.set('b', 'qb');
+    expect(cache.size).toBe(1);
+    expect(cache.get('b')).toBe('qb');
+  });
+
+  it('signs more distinct works than the cache holds, each for its own folder', () => {
+    const uuid = (n: number) => `0190c3a4-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
+    const sign = (n: number) =>
+      signPrivateUrls(
+        ctx,
+        { cdn: 'https://prv.curvenote.com/', key: uuid(n) },
+        'https://api/thumb',
+        'https://api/social',
+      );
+    for (let n = 0; n < SIGNED_QUERY_CACHE_MAX + 10; n += 1) {
+      expect(sign(n).host.query).toContain('Signature=');
+    }
+    // `privateCdnUrls` is only asked on a cache miss, so it tells a hit from a fresh signature.
+    const misses = vi.spyOn(ctx, 'privateCdnUrls');
+    try {
+      // The last work signed is still cached.
+      sign(SIGNED_QUERY_CACHE_MAX + 9);
+      expect(misses).not.toHaveBeenCalled();
+      // The first was dropped to make room, and is signed again for its own folder.
+      const first = sign(0);
+      expect(misses).toHaveBeenCalledTimes(1);
+      const prefix = Buffer.from(`https://prv.curvenote.com/${uuid(0)}/`).toString('base64url');
+      expect(first.host.query).toContain(`URLPrefix=${prefix}`);
+    } finally {
+      misses.mockRestore();
+    }
   });
 });

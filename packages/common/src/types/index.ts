@@ -184,6 +184,20 @@ export type SiteWorkVersionDTO = {
   tags: string[];
 };
 
+/**
+ * A work we don't host, as its registry describes it (doi.org, for a DOI): the fields of
+ * `SiteWorkDTO` a registry gives, under the same names, so a hosted work and an external one can
+ * be shown the same way. The SCMS caches these (`LinkMetadata`).
+ */
+export type ExternalWorkDTO = Pick<SiteWorkDTO, 'authors' | 'date_published' | 'doi'> & {
+  title: string;
+  /** The journal or preprint server, e.g. "Journal of Examples". */
+  container?: string;
+  publisher?: string;
+  /** The registry's type of work: `posted-content`, `journal-article`, `dataset`, … */
+  type?: string;
+};
+
 export type SiteWorkDTO = Pick<SubmissionDTO, 'slug' | 'kind' | 'date_published'> &
   Omit<Work, 'date'> & {
     /** @deprecated - date_published is favored over date */

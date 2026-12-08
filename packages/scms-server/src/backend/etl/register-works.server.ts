@@ -9,11 +9,15 @@ import { WorkRole } from '@curvenote/scms-db';
 import type { Prisma } from '@curvenote/scms-db';
 import { z } from 'zod';
 import { getPrismaClient } from '../prisma.server.js';
+import { readBytes } from '../limits/payload.server.js';
+import { payloadLimits } from '../limits/config.js';
+import { getConfig } from '../../app-config.server.js';
 import {
   dbFindWorkRelation,
   dbUpsertWorkRelation,
   type WorkRelationTarget,
 } from '../loaders/works/relations.server.js';
+import { linkMetadataKey, queueLinkMetadata } from '../loaders/links/metadata.server.js';
 import { authorizeEtlSite, verifyEtlBearerUserId, type EtlAuth } from './auth.server.js';
 import { registerWorkInTx } from './register-work.server.js';
 
@@ -24,6 +28,12 @@ import { registerWorkInTx } from './register-work.server.js';
  * A work is known by its `key`, so a work without a DOI can be registered and found again. A work
  * gets a new version only when its `content_hash` differs from its latest version's, so sending
  * the same call twice changes nothing. Edges that already exist are left as they are.
+ *
+ * Every call, a dry run included, also queues the DOIs at the ends of its edges for the link
+ * metadata cache (titles and authors from doi.org), skipping those already cached. A harvest that
+ * sends its whole manifest each run, as a dry run first, so fills the cache for edges it ingested
+ * before the cache existed. That writes no works or edges: a dry run still changes nothing of the
+ * site's.
  */
 
 /**
@@ -286,6 +296,26 @@ async function planRegisterWorks(
   return { works, relations };
 }
 
+/**
+ * Queues the DOIs at the ends of the call's edges for the link metadata cache. Never fails the
+ * call: the cache is filled in again the next time something asks for these DOIs.
+ */
+async function queueRelationDois(body: EtlRegisterWorksBody, auth: EtlAuth) {
+  const keys = (body.relations ?? []).flatMap((relation) =>
+    [relation.from, relation.to].flatMap((end) => {
+      const key =
+        'identifier' in end ? linkMetadataKey(end.identifier.type, end.identifier.value) : null;
+      return key ? [key] : [];
+    }),
+  );
+  if (keys.length === 0) return;
+  try {
+    await queueLinkMetadata(keys, { invokedById: auth.userId });
+  } catch (error) {
+    console.error('[register-works] could not queue link metadata', { keys: keys.length, error });
+  }
+}
+
 export async function etlRegisterWorks(
   request: Request,
   body: EtlRegisterWorksBody,
@@ -299,6 +329,7 @@ export async function etlRegisterWorks(
 
   if (body.dry_run) {
     const plan = await planRegisterWorks(prisma, auth, body);
+    await queueRelationDois(body, auth);
     return {
       dry_run: true,
       works: plan.works.map(({ work, found, status }) => ({
@@ -404,6 +435,8 @@ export async function etlRegisterWorks(
     },
     { timeout: 60_000 },
   );
+  // After the commit: a side effect, never part of the transaction
+  await queueRelationDois(body, auth);
   return result;
 }
 
@@ -414,8 +447,11 @@ export async function etlRegisterWorksFromRequest(request: Request): Promise<Res
 
   let raw: unknown;
   try {
-    raw = await request.json();
-  } catch {
+    const read = await readBytes(request, payloadLimits(await getConfig()).maxBytes.jsonBody);
+    if (read === 'too_large') throw httpError(413, 'payload too large');
+    raw = JSON.parse(new TextDecoder().decode(read.bytes));
+  } catch (err) {
+    if (err instanceof Response) throw err;
     throw httpError(400, 'Invalid JSON body');
   }
   const parsed = EtlRegisterWorksBodySchema.safeParse(raw);

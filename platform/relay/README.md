@@ -152,7 +152,7 @@ For each deployment environment, add an entry under **`instances:`** in the non-
 
 ### 4. Optional assets
 
-If the manifest references a logo path, use a root-relative URL under **`/api/assets/<serviceName>/…`** (for example **`/api/assets/echo/logo.svg`**). On disk, `copy-plugin-assets` still mirrors plugin packages into **`platform/relay/public/assets/<serviceName>/`** (see **`scripts/copy-plugin-assets.mjs`**); the relay serves that tree at **`GET /api/assets/<serviceName>/…`** so the same paths work behind Vercel’s **`api/[[...route]].ts`** entry without extra rewrites. The echo plugin is a concrete example.
+If the manifest references a logo path, use a root-relative URL under **`/api/assets/<serviceName>/…`** (for example **`/api/assets/echo/logo.svg`**). On disk, `copy-plugin-assets` still mirrors plugin packages into **`platform/relay/public/assets/<serviceName>/`** (see **`scripts/copy-plugin-assets.mjs`**); the relay serves that tree at **`GET /api/assets/<serviceName>/…`** so the same paths work behind Vercel’s **`api/[[...route]].ts`** entry. On Vercel that file alone answers only **`/api/<one segment>`**; the rewrite in **`vercel.json`** sends every other path to it, and the app routes on the URL that was requested. The echo plugin is a concrete example.
 
 ### 5. Types and contracts
 

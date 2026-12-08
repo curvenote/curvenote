@@ -180,7 +180,7 @@ describe('who holds each core scope', () => {
     const granular = flattenScopeTree(scopes.system).filter(
       (scope) => scope !== scopes.system.admin,
     );
-    expect(granular).toHaveLength(26);
+    expect(granular).toHaveLength(28);
     for (const scope of [...granular, scopes.app.editor.feature]) {
       expect(Object.prototype.hasOwnProperty.call(ADMIN_ONLY_SCOPES, scope), scope).toBe(true);
       expect(DEFAULT_ROLE_SCOPES.has(scope), scope).toBe(false);

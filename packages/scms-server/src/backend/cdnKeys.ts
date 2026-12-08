@@ -3,7 +3,7 @@
  * complete steps, private URL signing, the `/sign` route and the ETL register endpoint.
  */
 
-/** A UUID, the shape of every key the server hands out (`uuidv7`), in either case. */
+/** A UUID, the shape of every key the server hands out (`uuidv7`, or a name-based v5 for a draft version started from a submission), in either case. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isUuid(value: string): boolean {

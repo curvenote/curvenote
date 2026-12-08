@@ -774,6 +774,25 @@ describe('startRegistration: journal', () => {
     });
   });
 
+  it('holds a journal without DOI by its missing DOI', async () => {
+    mocks.assembleDeposit.mockResolvedValue({
+      ready: true,
+      summary: { authors: [] },
+      xml: '<doi_batch/>',
+      target: {
+        contentType: 'JOURNAL_ARTICLE',
+        journal: { title: 'Coastal Ecology Letters', issnElectronic: '2768-4512' },
+      },
+      issues: [],
+      doi: DOI,
+    });
+    expect(await run()).toEqual({ ok: true, doi: DOI });
+    expect(tx.siteDoiContainer.updateMany.mock.calls[0][0].where).toMatchObject({
+      doi: null,
+      issn_electronic: '2768-4512',
+    });
+  });
+
   it('refuses when the journal changed after the XML was built', async () => {
     tx.siteDoiContainer.updateMany.mockResolvedValue({ count: 0 });
 

@@ -1,5 +1,42 @@
 # @curvenote/scms-sites-ext
 
+## 0.38.0
+
+### Minor Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A site's journal can be set up by its ISSN, with the journal DOI optional: the Crossref search finds a journal by ISSN, a journal without DOI is registered by its ISSN, saving a new journal whose ISSN Crossref already has offers Crossref's journal instead, and a site on Curvenote's prefix can generate its journal DOI.
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Extensions can declare a site that sends peer submissions to a partner, or the site that receives them. Only an extension enabled in `app.extensions` counts, and a receiving site that isn't installed yet answers 404, as if none were declared.
+
+  The SCMS builds the body it sends to a partner for a submission version, keeps the exact text sent, and applies the partner's status messages in order, so an older message never overwrites a newer status.
+
+  Submitting a version to a site that sends to a partner queues the send (`PEER_SUBMIT`), retried after 1 s, 5 s, 30 s and 120 s before the version is marked not sent. A receiving SCMS fetches a submission's files (`PEER_FETCH_FILES`), sends a staff status change to the partner (`PEER_STATUS`), and retries status messages that could not be delivered (`PEER_DELIVER`).
+
+  A status change can ask the site's staff for notes for the author, a reason, or a DOI and link (`options.asks` on the transition). The text goes with the status message to the partner and is stored on the status change on both sides; the author sees it under the status line on their submission page. The receiving site's staff timeline doesn't show it yet.
+
+  A receiving SCMS writes a status change and the message it sends in one transaction, as it does a finished files fetch and its message. A fetch stuck for 10 minutes can be picked up again, and one whose job dies is marked failed and reported to the partner. Received files with the same name and slot are both kept. Submit on a sending site that isn't set up to send (no usable partner origin, or a workflow with no not-sent transition) keeps the draft a draft and says so. Each received file gets 4 minutes to download and may be up to 100 MB, and a download that fails for a moment, or a files job cut off mid-download, is retried by the queue instead of failing the version.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The DOI row on a site submission says the work has no web version, so it can't get a DOI until one is built, instead of "Could not check the DOI requirements. Reload the page to try again." Register DOI returns the same reason instead of failing. The "readiness check failed" log shows the status (for example "404 Article was not found") instead of "undefined" when the CDN loader throws a response.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Staged uploads are verified at commit: a staged object is content-addressed by client claim (`<namespace>/<md5>` in the hashstore), and `POST /v1/uploads/commit`, the browser upload's complete step and `storeSubmissionAsset` (a submission's own images staged the same way) now compare the stored object's size and md5 — the provider's own digest when it is trustworthy (S3's ETag, GCS's md5Hash), the object's hashed bytes otherwise — against the declared values before copying anything into a used key, and apply the declared content type to the copy — re-checked against the slot's upload config at the complete step. A mismatching object is deleted so a later stage can re-upload it under the same md5, and a staged object replaced between the check and the copy is caught before its copy is used. A declared `size` must now be a non-negative integer at stage, commit and complete.
+  The `uploadConfig` parameters stay optional for compatibility: a caller on the earlier signatures (no `uploadConfig`, or `{ md5, name }` for `storeSubmissionAsset`) compiles and runs as before — its staged bytes are still verified against the declared md5, with the slot match, size and content-type restrictions applying only to callers that pass the config.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A Crossref journal found by name or DOI saves as its card shows it: the card's ISSNs are normalized, an ISSN Crossref lists as both electronic and print is offered once, a record whose ISSNs have no type reads the first as print, as Crossref's deposit schema does, and the next as electronic, and the save is checked against the card's ISSNs rather than every ISSN Crossref lists.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - In the Register DOI dialog, where the DOI resolves to and the versioning are rows of the registration details list at the same size as the other rows, with more space between rows and between sections.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - A workspace can send `/sites/<slug>` to a lab site on its own domain: `/sites/<slug>/<path>?<query>` answers a 302 to `https://<domain>/<path>?<query>`, and an unknown slug answers 404. Platform admins add, edit and delete these routes in the Sites card on Platform > Extensions, which shows for each route the site that has its domain, or warns when no site has it yet or the site is private. Routes are stored as `sites-router` rows in the Object table, so no migration is needed.
+
+- Updated dependencies:
+  - @curvenote/scms-core@0.38.0
+  - @curvenote/scms-server@0.38.0
+  - @curvenote/scms-db@0.38.0
+  - @curvenote/check-definitions@0.20.0
+  - @curvenote/common@0.14.0
+  - @curvenote/cdn@0.14.0
+
 ## 0.37.0
 
 ### Minor Changes

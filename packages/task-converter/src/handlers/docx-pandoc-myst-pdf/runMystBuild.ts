@@ -1,5 +1,5 @@
 /**
- * Run curvenote build index.md --typst in tmpFolder. Expects output at exports/{outputFilename}.
+ * Run curvenote build <entry> --typst in tmpFolder (entry defaults to index.md). Expects output at exports/{outputFilename}.
  * Using --typst (with format: typst) avoids duplicate content by only substituting into the template.
  * Stdout and stderr are streamed to the console with [curvenote build] prefix.
  * tmpFolder should be an absolute path.
@@ -13,9 +13,10 @@ import { BUILD_CLI, INDEX_MD } from './constants.js';
 export async function runMystBuild(
   tmpFolder: string,
   outputFilename: string = DEFAULT_EXPORT_FILENAME,
+  entry: string = INDEX_MD,
 ): Promise<string> {
   const workDir = path.resolve(tmpFolder);
-  const indexPath = path.join(workDir, INDEX_MD);
+  const indexPath = path.join(workDir, entry);
   try {
     await runWithLogging(
       BUILD_CLI,

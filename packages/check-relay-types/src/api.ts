@@ -14,7 +14,8 @@ export type PluginStatus = 'submitted' | 'processing' | 'completed' | 'failed' |
 export interface RelayUploadRequestBodyWire {
   client_id: string;
   files: Array<{ url: string; filename: string }>;
-  notify_url: string;
+  /** Omit when polling the status route instead of receiving notifies. */
+  notify_url?: string;
   /** Plugin-specific options; validated/interpreted by the plugin. */
   metadata?: Record<string, unknown>;
 }

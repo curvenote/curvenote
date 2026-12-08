@@ -112,6 +112,13 @@ describe('describeDoiBlockers', () => {
     });
   });
 
+  it('says the work has no web version instead of asking to publish again', () => {
+    expect(describeDoiBlockers([issue('no_web_version')])).toEqual({
+      kind: 'submission',
+      sentences: ["This work has no web version, so it can't get a DOI until one is built."],
+    });
+  });
+
   it('collapses the content-missing codes into one sentence after the fields', () => {
     expect(
       describeDoiBlockers([issue('no_cdn'), issue('no_page'), issue('missing_title')]),

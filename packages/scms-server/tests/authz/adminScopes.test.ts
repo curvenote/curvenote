@@ -148,17 +148,17 @@ describe('the ADMIN scope list', () => {
     ).toEqual([]);
   });
 
-  test('ADMIN_SYSTEM_SCOPES is the core list then the extension groups, sorted, unique, and has 135 entries', () => {
+  test('ADMIN_SYSTEM_SCOPES is the core list then the extension groups, sorted, unique, and has 137 entries', () => {
     expect([...ADMIN_SYSTEM_SCOPES]).toEqual([...ADMIN_SYSTEM_SCOPES].sort());
     expect(new Set(ADMIN_SYSTEM_SCOPES).size).toBe(ADMIN_SYSTEM_SCOPES.length);
     expect([...ADMIN_SYSTEM_SCOPES]).toEqual(
       Array.from(new Set([...CORE_ADMIN_SCOPES, ...EXTENSION_LISTED])).sort(),
     );
-    // 130 core (system 27, site 55, work 17, app 30, job 1) and 5 extension scopes. The count is
+    // 132 core (system 29, site 55, work 17, app 30, job 1) and 5 extension scopes. The count is
     // pinned so a change is seen in review.
-    expect(CORE_ADMIN_SCOPES).toHaveLength(130);
+    expect(CORE_ADMIN_SCOPES).toHaveLength(132);
     expect(EXTENSION_LISTED).toHaveLength(5);
-    expect(ADMIN_SYSTEM_SCOPES).toHaveLength(135);
+    expect(ADMIN_SYSTEM_SCOPES).toHaveLength(137);
   });
 
   test('the core list holds no ext: scope, and every extension group only ext: scopes', () => {

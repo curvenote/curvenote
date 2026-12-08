@@ -118,9 +118,13 @@ export class File implements IFileObject {
     return this.backend.provider.download(this.bucket, this.id);
   }
 
-  async readStream() {
+  /**
+   * @param opts.decompress `false` reads the stored bytes verbatim (a provider like GCS
+   * otherwise transparently gunzips an object stored with gzip content-encoding)
+   */
+  async readStream(opts?: { decompress?: boolean }) {
     await this.assertExists();
-    return this.backend.provider.createReadStream(this.bucket, this.id);
+    return this.backend.provider.createReadStream(this.bucket, this.id, opts);
   }
 
   async writeString(fullData: string, contentType: string): Promise<void> {

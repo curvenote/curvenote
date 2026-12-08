@@ -11,6 +11,8 @@ import type { Config } from '@/types/app-config.js';
 import type { ClientDeploymentConfig, Context, SimpleNavItemType } from '@curvenote/scms-core';
 import { redirect } from 'react-router';
 import { userHasScopes } from './backend/scopes.helpers.server.js';
+import { DEFAULT_PAYLOAD_LIMITS, payloadLimits } from './backend/limits/config.js';
+import { readBytes } from './backend/limits/payload.server.js';
 
 /**
  * Throws a redirect or an error based on the provided options.
@@ -86,28 +88,63 @@ export function isJsonContentType(contentType: string | null | undefined): boole
 }
 
 /**
+ * The parsed JSON body, capped at `maxBytes` (default `maxBytes.jsonBody`): a Content-Length
+ * over the cap is refused 413 before reading, and so is a body that grows past the cap while
+ * streaming, so a missing or lying Content-Length cannot get around it.
+ */
+export async function readCappedJsonBody(
+  request: Request,
+  maxBytes = DEFAULT_PAYLOAD_LIMITS.maxBytes.jsonBody,
+): Promise<unknown> {
+  const declaredHeader = request.headers.get('content-length');
+  const declared =
+    declaredHeader !== null && /^\d+$/.test(declaredHeader.trim())
+      ? Number(declaredHeader.trim())
+      : undefined;
+  if (declared !== undefined && declared > maxBytes) {
+    throw httpError(413, 'payload too large');
+  }
+  const read = await readBytes(request, maxBytes);
+  if (read === 'too_large') throw httpError(413, 'payload too large');
+  try {
+    return JSON.parse(new TextDecoder().decode(read.bytes));
+  } catch {
+    throw httpError(400, 'invalid request body');
+  }
+}
+
+/**
  * Ensures that the request method is one of the accepted methods and that the request body is valid JSON.
  * Throws an error if the method is not accepted or if the content-type header is not 'application/json'.
+ * The body is capped at `api.jobsApiLimits.payload.maxBytes.jsonBody` (4 MiB, 413 `payload too
+ * large`), always enforced.
  *
  * @param {Request} request - The request object to validate.
  * @param {string[]} acceptMethods - An array of accepted HTTP methods.
+ * @param {{ config?: AppConfig }} [opts] - `config` tunes the byte cap; the default applies without it.
  * @returns {Promise<any>} - A promise that resolves to the parsed JSON body of the request.
  * @throws {Error} - Throws a 405 error if the request method is not accepted.
  * @throws {Error} - Throws a 400 error if the content-type header is invalid or missing.
  * @throws {Error} - Throws a 400 error if the request body is not valid JSON.
+ * @throws {Error} - Throws a 413 error if the request body is over the byte cap.
  */
-export async function ensureJsonBodyFromMethod(request: Request, acceptMethods: string[]) {
+export async function ensureJsonBodyFromMethod(
+  request: Request,
+  acceptMethods: string[],
+  opts?: { config?: AppConfig },
+) {
   if (!acceptMethods.includes(request.method)) throw error405();
   if (!isJsonContentType(request.headers.get('content-type')))
     throw httpError(400, 'invalid/missing content-type header');
-  let body;
+  const maxBytes = opts?.config
+    ? payloadLimits(opts.config).maxBytes.jsonBody
+    : DEFAULT_PAYLOAD_LIMITS.maxBytes.jsonBody;
   try {
-    body = await request.json();
+    return await readCappedJsonBody(request, maxBytes);
   } catch (err) {
-    console.error(err);
-    throw httpError(400, 'invalid request body');
+    if (!(err instanceof Response && err.status === 413)) console.error(err);
+    throw err;
   }
-  return body;
 }
 
 /**
@@ -255,3 +292,13 @@ export function sanitizeUserInput(text: string, maxLength: number = 2000): strin
 
   return sanitized;
 }
+
+/**
+ * Bounds for the free-form work fields: generous enough for real works — large
+ * collaboration author lists, submission metadata — while keeping stored rows small enough
+ * that the DTOs that echo them stay cheap to serve.
+ */
+export const MAX_FIELD_ITEMS = 4096;
+export const MAX_FIELD_ITEM_CHARS = 255;
+export const MAX_FIELD_JSON_BYTES = 262_144;
+export const MAX_CONTAINS_ITEMS = 1024;

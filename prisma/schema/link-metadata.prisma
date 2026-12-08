@@ -1,0 +1,17 @@
+/// What a source says about a DOI or link we don't host, kept for reuse (`links` in scms-server).
+/// Used as a key-value cache: nothing points at a row, and any row can be deleted and fetched again.
+model LinkMetadata {
+  /// Normalized: `doi:10.1101/2024.01.01.000001` (normalizeWorkRelationIdentifier). Later,
+  /// `url:<canonical url>` for other links.
+  key        String  @id
+  /// What produced `data`, decided by the kind of key: `doi.org` for a DOI.
+  source     String
+  /// `found` | `missing` (the source has no such thing) | `failed` (try again sooner)
+  status     String
+  /// The source's response as it came, when found; when missing or failed, why (reason, HTTP
+  /// status, time taken: LinkMetadataProblem in scms-server).
+  data       Json?
+  fetched_at String
+  /// When it may be fetched again; null never expires (api.linkMetadata.ttlMinutes).
+  expires_at String?
+}

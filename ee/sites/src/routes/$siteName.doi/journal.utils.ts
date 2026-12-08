@@ -12,6 +12,16 @@ export type JournalPath = 'registered' | 'new';
 
 export type JournalDraft = Record<JournalField, string>;
 
+/** What the search carries into the new-journal form: a typed DOI or ISSN. */
+export type JournalPrefill = Partial<Pick<JournalDraft, 'doi' | 'issnElectronic'>>;
+
+/** A journal's identity in the dialog: its DOI, or its ISSN when it has none. */
+export function journalKey(
+  journal: Pick<CrossrefJournalDTO, 'doi' | 'issnElectronic' | 'issnPrint'>,
+): string {
+  return journal.doi ?? journal.issnElectronic ?? journal.issnPrint ?? '';
+}
+
 export function draftFromJournal(journal: SiteJournalDTO | null): JournalDraft {
   return {
     title: journal?.title ?? '',
@@ -58,7 +68,7 @@ export function withSavedJournal(
   matches: JournalMatchDTO[],
   journal: SiteJournalDTO | null,
 ): JournalMatchDTO[] {
-  if (!journal?.crossrefKnown || matches.some((m) => sameDoi(m.doi, journal.doi))) {
+  if (!journal?.crossrefKnown || matches.some((m) => sameDoi(journalKey(m), journalKey(journal)))) {
     return matches;
   }
   const { title, doi, issnElectronic, issnPrint } = journal;
@@ -71,7 +81,7 @@ export function issnSummary(journal: Pick<CrossrefJournalDTO, 'issnElectronic' |
     journal.issnPrint && `${journal.issnPrint} (print)`,
   ].filter(Boolean);
   if (issns.length === 0) {
-    return 'No ISSN on Crossref';
+    return null;
   }
   return `ISSN ${issns.join(' · ')}`;
 }

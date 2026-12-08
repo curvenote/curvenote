@@ -25,7 +25,7 @@ const PUBLIC = { private: false };
  * work is the site listing's DTO for the site it is published on, so `links.html` is its public
  * page; something not hosted is listed by its identifier. Each item says how it relates to the DOI.
  *
- * - `doi` (required): a DOI, a `doi:` DOI or a DOI URL. A bioRxiv version (`…v2`) is dropped.
+ * - `doi` (required): a DOI, a `doi:` DOI or a DOI URL. A preprint version suffix (`…v2`) is dropped for the prefixes that use one.
  * - `type` (optional): only relations with this term, forward or inverse (`hasReview`).
  * - `limit` (default 50, at most 500) and `page` (from 0): offset pagination over `items`.
  *

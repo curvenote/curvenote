@@ -1,28 +1,37 @@
-import { data, redirect } from 'react-router';
 import {
-  findWorkByVersion,
   SecureContext,
-  userHasScope,
+  sites,
   type Context,
-  type sites,
+  type SiteContextWithUser,
 } from '@curvenote/scms-server';
 import {
   canStartFromUpload,
   findFilesStep,
   getFormTemplate,
-  scopes,
   stepAfterConfirm,
   withNewWorkSteps,
   type DraftForm,
   type DraftFormStep,
-  type FileUploadConfig,
+  type FilesStepConfig,
 } from '@curvenote/scms-core';
 import { extensions } from '../../../extensions/client';
-import {
-  loadWorkUploadDetails,
-  type WorkUploadDetails,
-} from '../works.$workId.upload.$workVersionId/loadWorkUploadDetails.server';
+import { loadWorkUploadDetails } from '../works.$workId.upload.$workVersionId/loadWorkUploadDetails.server';
 import { handleWorkVersionEdit } from '../works.$workId.upload.$workVersionId/workVersionEdit.server';
+import {
+  FILES_CANT_CHANGE,
+  findDraftWork,
+  NO_UPLOAD,
+  refusal,
+  RELOAD_PAGE,
+  userCanUpload,
+  type NewWorkUploadData,
+} from './draftUploads.server';
+import {
+  loadConfirmedUpload,
+  loadNewVersionUpload,
+  removeAddedFile,
+  stageOnNewVersion,
+} from './newVersionDraft.server';
 import { newWorkUploadConfig } from './newWorkUploadConfig.server';
 
 type FormDraft = sites.submissions.drafts.FormDraft;
@@ -43,39 +52,44 @@ export function isUploadEditIntent(intent: unknown): intent is UploadEditIntent 
   return UPLOAD_EDIT_INTENTS.some((known) => known === intent);
 }
 
-function formTemplate(ctx: Context, draft: FormDraft) {
+type DraftFormSource = Pick<FormDraft, 'stamp' | 'workVersionDraft' | 'workConfirmedVersions'>;
+
+function formTemplate(ctx: Context, draft: DraftFormSource) {
   return getFormTemplate(ctx.$config, extensions, draft.stamp.template);
 }
 
-export function draftForm(ctx: Context, draft: FormDraft): DraftForm | undefined {
+export function draftForm(ctx: Context, draft: DraftFormSource): DraftForm | undefined {
   const template = formTemplate(ctx, draft);
-  if (!template || !draft.workVersionDraft || !canStartFromUpload(template)) {
+  const lane = sites.submissions.drafts.draftLane(draft);
+  if (!template || lane !== 'new-work' || !canStartFromUpload(template)) {
     return template;
   }
   return withNewWorkSteps(template);
 }
 
-const RELOAD_PAGE = 'Reload the page and try again';
-
-function refusal(status: number, message: string) {
-  return data({ error: { type: 'general', message } }, { status });
+export async function handleUploadEdit(ctx: SiteContextWithUser, draft: FormDraft, form: FormData) {
+  if (!userCanUpload(ctx)) {
+    return refusal(403, NO_UPLOAD);
+  }
+  const intent = form.get('intent');
+  const edit = (onDraft: FormDraft) => editUploads(ctx, onDraft, form);
+  switch (sites.submissions.drafts.draftLane(draft)) {
+    case 'confirmed':
+      if (intent !== 'stage') {
+        return refusal(403, FILES_CANT_CHANGE);
+      }
+      return stageOnNewVersion(ctx, draft, edit);
+    case 'new-version':
+      if (intent === 'remove') {
+        return removeAddedFile(ctx, draft, { path: form.get('path'), edit });
+      }
+      return edit(draft);
+    case 'new-work':
+      return edit(draft);
+  }
 }
 
-export function uploadRefusalMessage(ctx: Context, draft: FormDraft): string | undefined {
-  if (!draft.workVersionDraft) {
-    return "This work's files can't change from its submission";
-  }
-  if (!userHasScope(ctx.user, scopes.app.works.upload)) {
-    return 'You do not have permission to upload files';
-  }
-  return undefined;
-}
-
-export async function handleUploadEdit(ctx: Context, draft: FormDraft, form: FormData) {
-  const refused = uploadRefusalMessage(ctx, draft);
-  if (refused) {
-    return refusal(403, refused);
-  }
+async function editUploads(ctx: Context, draft: FormDraft, form: FormData) {
   const template = draftForm(ctx, draft);
   if (!template) {
     return refusal(400, RELOAD_PAGE);
@@ -95,29 +109,33 @@ export async function handleUploadEdit(ctx: Context, draft: FormDraft, form: For
   );
 }
 
-type NewWorkUploadData = {
-  uploadDetails?: WorkUploadDetails;
-  uploadConfig?: Record<string, FileUploadConfig>;
-};
+async function loadNewWorkUpload(
+  ctx: Context,
+  draft: FormDraft,
+  filesStep: FilesStepConfig,
+): Promise<NewWorkUploadData> {
+  const work = await findDraftWork(draft);
+  const uploadDetails = await loadWorkUploadDetails(new SecureContext(ctx), work);
+  return { uploadDetails, uploadConfig: newWorkUploadConfig(filesStep), addedPaths: [] };
+}
 
-export async function loadNewWorkUpload(
+export async function loadDraftUpload(
   ctx: Context,
   draft: FormDraft,
   template: DraftForm,
 ): Promise<NewWorkUploadData> {
-  if (!draft.workVersionDraft) {
-    return {};
-  }
   const filesStep = findFilesStep(template);
   if (!filesStep) {
-    return {};
+    return { addedPaths: [] };
   }
-  const work = await findWorkByVersion(draft.work_version_id);
-  if (!work) {
-    throw redirect(`/app/works/${draft.workId}`);
+  switch (sites.submissions.drafts.draftLane(draft)) {
+    case 'new-work':
+      return loadNewWorkUpload(ctx, draft, filesStep);
+    case 'new-version':
+      return loadNewVersionUpload(ctx, draft, filesStep);
+    case 'confirmed':
+      return loadConfirmedUpload(ctx, draft, filesStep);
   }
-  const uploadDetails = await loadWorkUploadDetails(new SecureContext(ctx), work);
-  return { uploadDetails, uploadConfig: newWorkUploadConfig(filesStep) };
 }
 
 type SavedStep = { step: DraftFormStep; index: number };

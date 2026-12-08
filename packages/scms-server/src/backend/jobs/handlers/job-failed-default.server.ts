@@ -5,6 +5,8 @@ import { getPrismaClient } from '../../prisma.server.js';
 import { cancelSubmissionVersionTransitionOnJobFailure } from './cancelSubmissionVersionTransition.server.js';
 import { dbUpdateJob } from './db.server.js';
 import { lastJobMessage } from '../run/jobMessages.server.js';
+import { abandonFetchAfterJobFailure } from './peer/fetchFiles.server.js';
+import { markNotSentAfterJobFailure } from './peer/target.server.js';
 
 type JobFailedDefaultPayload = {
   failed_job_id: string;
@@ -17,7 +19,7 @@ type JobFailedDefaultPayload = {
 /**
  * Idempotent terminal cleanup when a parent job fails or transport is exhausted.
  */
-export async function jobFailedDefaultHandler(_ctx: Context, data: CreateJob) {
+export async function jobFailedDefaultHandler(ctx: Context, data: CreateJob) {
   const payload = data.payload as JobFailedDefaultPayload;
   const prisma = await getPrismaClient();
   const target = await prisma.job.findUnique({ where: { id: payload.failed_job_id } });
@@ -48,7 +50,9 @@ export async function jobFailedDefaultHandler(_ctx: Context, data: CreateJob) {
 
   if (
     target &&
-    (target.job_type === KnownJobTypes.PUBLISH || target.job_type === KnownJobTypes.UNPUBLISH)
+    (target.job_type === KnownJobTypes.PUBLISH ||
+      target.job_type === KnownJobTypes.UNPUBLISH ||
+      target.job_type === KnownJobTypes.PEER_STATUS)
   ) {
     const jobPayload = target.payload as Record<string, unknown> | null;
     const submissionVersionId = jobPayload?.submission_version_id;
@@ -64,6 +68,21 @@ export async function jobFailedDefaultHandler(_ctx: Context, data: CreateJob) {
         job_type: target.job_type,
       });
     }
+  }
+
+  const failedPayload = target?.payload as Record<string, unknown> | null;
+  if (
+    target?.job_type === KnownJobTypes.PEER_SUBMIT &&
+    typeof failedPayload?.submission_version_id === 'string'
+  ) {
+    await markNotSentAfterJobFailure(ctx, failedPayload.submission_version_id);
+  }
+
+  if (
+    target?.job_type === KnownJobTypes.PEER_FETCH_FILES &&
+    typeof failedPayload?.b_id === 'string'
+  ) {
+    await abandonFetchAfterJobFailure(ctx, failedPayload.b_id);
   }
 
   return dbUpdateJob(data.id, {

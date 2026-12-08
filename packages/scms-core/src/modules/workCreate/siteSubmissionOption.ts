@@ -1,13 +1,12 @@
 import { FileUp } from 'lucide-react';
 import type { WorkCreateOption } from '../extensions/types.js';
 import { scopes } from '../../scopes.js';
+import { siteSubmissionMetadataKey } from './siteSubmissionMetadataKey.js';
+
+export { siteSubmissionMetadataKey };
 
 export function siteSubmissionStartPath(siteName: string): string {
   return `/app/works/new/site/${siteName}`;
-}
-
-export function siteSubmissionMetadataKey(siteName: string): string {
-  return siteName;
 }
 
 type SiteSubmissionOptionArgs = {

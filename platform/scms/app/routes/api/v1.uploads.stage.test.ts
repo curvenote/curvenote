@@ -283,3 +283,40 @@ describe('/v1/uploads/stage: a job token is decided by its grant, never by a use
     },
   );
 });
+
+/** a declared size is a byte count the commit verifies — a negative one is a 400. */
+describe('/v1/uploads/stage takes only a non-negative size', () => {
+  const MD5 = '0123456789abcdef0123456789abcdef';
+
+  function stage(size: number) {
+    return {
+      params: {},
+      request: new Request('http://localhost/v1/uploads/stage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          files: [{ path: 'index.html', content_type: 'text/html', md5: MD5, size }],
+        }),
+      }),
+    } as never;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    withAPISecureContext.mockResolvedValue(ctx());
+    withAPIWorkerContext.mockResolvedValue(ctx());
+    stageFilesForUpload.mockResolvedValue({ cached_items: [], upload_items: [] });
+  });
+
+  it.each([-1, -0.5, 1.5])('size %j is a 400, nothing staged', async (size) => {
+    const thrown = await action(stage(size)).catch((e: unknown) => e);
+    expect((thrown as Response).status).toBe(400);
+    expect(stageFilesForUpload).not.toHaveBeenCalled();
+  });
+
+  it.each([0, 1])('size %j is staged', async (size) => {
+    const response = await action(stage(size));
+    expect(response.status).toBe(200);
+    expect(stageFilesForUpload).toHaveBeenCalledOnce();
+  });
+});

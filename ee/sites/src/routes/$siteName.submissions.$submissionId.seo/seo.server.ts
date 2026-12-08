@@ -221,7 +221,7 @@ const CompleteImageSchema = zfd.formData({
         z.object({
           md5: z.string().regex(/^[a-f0-9]{32}$/i),
           content_type: z.string(),
-          size: z.number(),
+          size: z.number().int().nonnegative(),
         }),
       )
       .length(1),
@@ -255,10 +255,12 @@ export async function actionCompleteSeoImageUpload(
         );
       }
       try {
-        const path = await storeSubmissionAsset(ctx, submissionId, { md5: image.md5, name });
+        const path = await storeSubmissionAsset(ctx, submissionId, { ...image, name });
         const url = await privateSubmissionAssetUrl(ctx, submissionId, path);
         return { path, url };
       } catch (error) {
+        // A staged object that fails verification answers 422 in its own words.
+        if (error instanceof Response) throw error;
         console.warn('[seo] storing the image failed', { submissionId, field, error });
         return data(
           { error: { type: 'general', message: 'The image couldn’t be stored' } },

@@ -43,7 +43,7 @@ export async function handleWorkVersionFiles(
       case 'stage':
         return workVersionUploadsStage(workContext, uploadConfig, formData, workVersionId);
       case 'complete':
-        return workVersionUploadsComplete(workContext, formData, workVersionId, cdn);
+        return workVersionUploadsComplete(workContext, uploadConfig, formData, workVersionId, cdn);
       case 'remove':
         return workVersionUploadRemove(workContext, formData, workVersionId, cdn);
       default:
