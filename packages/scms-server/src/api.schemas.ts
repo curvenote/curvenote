@@ -1,5 +1,10 @@
 import type { ZodError, z } from 'zod';
-import { httpError } from '@curvenote/scms-core/server';
+import { httpError, serializeValidationIssues } from '@curvenote/scms-core/server';
+
+export {
+  MAX_VALIDATION_ERROR_ISSUES,
+  MAX_VALIDATION_ERROR_MESSAGE_LENGTH,
+} from '@curvenote/scms-core/server';
 
 /**
  * Validates data against a Zod schema and returns the parsed result.
@@ -15,14 +20,6 @@ export function validate<U extends z.ZodObject<any>>(schema: U, data: any): z.in
   try {
     return schema.parse(data) as z.infer<typeof schema>;
   } catch (error: any) {
-    const statusText = (error as ZodError).issues.reduce((acc, issue) => {
-      const { message, code, path, expected, received } = issue as any;
-      let msg = `${message}[${code}](path: ${path.join('.')}`;
-      if (expected) msg += `, expected: ${expected}`;
-      if (received) msg += `, received: ${received}`;
-      msg += ')';
-      return acc.length > 0 ? `${acc}, ${msg}` : msg;
-    }, '');
-    throw httpError(400, statusText);
+    throw httpError(400, serializeValidationIssues((error as ZodError).issues));
   }
 }

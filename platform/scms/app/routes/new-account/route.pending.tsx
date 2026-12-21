@@ -1,12 +1,7 @@
 import type { Route } from './+types/route.pending';
 import { data, redirect, useNavigate, useSearchParams } from 'react-router';
 import type { ActionFunctionArgs } from 'react-router';
-import {
-  primitives,
-  useDeploymentConfig,
-  ui,
-  formatAuthProviderDisplayName,
-} from '@curvenote/scms-core';
+import { useDeploymentConfig, ui, formatAuthProviderDisplayName } from '@curvenote/scms-core';
 import { hasVerifiedEmail, updateSignupStep, withContext } from '@curvenote/scms-server';
 import { verifyEmailAction } from '../../lib/verify-email.server';
 import { SignupProgress } from './SignupProgress';
@@ -254,9 +249,9 @@ export default function SignupPending({ loaderData }: Route.ComponentProps) {
         <div className="text-xl font-light">Signup Checklist</div>
       </div>
       <div className="flex justify-center items-center w-full">
-        <primitives.Card lift className="p-0 pt-8 pb-0 max-w-xl bg-white">
+        <ui.Card className="p-0 pt-8 pb-0 w-full max-w-xl bg-card">
           <SignupProgress
-            className="px-8 pb-6 border-b border-stone-300"
+            className="px-8 pb-6 border-b"
             totalSteps={totalSteps}
             answeredSteps={answeredSteps}
           />
@@ -269,7 +264,7 @@ export default function SignupPending({ loaderData }: Route.ComponentProps) {
             />
           )}
           <SignupCompletionForm disabled={answeredSteps !== totalSteps} />
-        </primitives.Card>
+        </ui.Card>
       </div>
     </div>
   );

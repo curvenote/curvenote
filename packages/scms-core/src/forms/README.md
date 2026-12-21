@@ -38,7 +38,7 @@ formTemplateStamp(template) }` into the draft work version's metadata.
    wraps it with `withNewWorkSteps` (`newWorkSteps.ts`), inserting a `details` step after the files step. The
    files step is where a new work's files arrive: one drop zone takes many files or a folder, and each file gets a
    slot guessed from the template slots' `role` (`fileRoles.ts`, `filesDrop.ts`). `parseStepIndex` reads the 1-based `?step=` query parameter.
-4. **Render.** `DraftSubmission.tsx` draws the stepper with `FormFrame`; `DraftStep.tsx` switches on the step
+4. **Render.** `DraftSubmission.tsx` draws the steps in the page with `FormSteps` (a list beside the form, a stepper above it on narrow pages) and the step with `FormFrame`; `DraftStep.tsx` switches on the step
    type. `kind-and-collection`, `files`, `questions`, `statements` and `checks` use `CategorizeStep`,
    `FilesStep`, `QuestionsStep`, `StatementsStep` and `ChecksStep` from `components/`. `preview` and `details`
    come from that route folder (`PreviewStep.tsx`, `DetailsStep.tsx`).

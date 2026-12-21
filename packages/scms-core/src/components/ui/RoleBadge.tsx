@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { useFetcher } from 'react-router';
-import { Badge } from './badge.js';
+import { Badge } from '@curvenote/design/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip.js';
-import { X } from 'lucide-react';
+import { Shield, X } from 'lucide-react';
 import { toastSuccess, toastError } from './toast.js';
 import type { GeneralError } from '../../backend/types.js';
 
@@ -88,7 +88,7 @@ export function RoleBadge({ userRole, userId, onRemove }: RoleBadgeProps) {
               <input type="hidden" name="userRoleId" value={userRole.id} />
               <Badge
                 variant="outline"
-                className="pr-1 transition-colors cursor-pointer group hover:bg-red-50 hover:border-red-200 dark:hover:bg-red-950 dark:hover:border-red-800"
+                className="cursor-pointer group"
                 onClick={(e) => {
                   e.preventDefault();
                   const form = e.currentTarget.closest('form');
@@ -98,28 +98,20 @@ export function RoleBadge({ userRole, userId, onRemove }: RoleBadgeProps) {
                   }
                 }}
               >
-                <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                  {userRole.role.title}
-                </span>
-                <X className="w-3 h-3 ml-1 text-gray-400 transition-colors group-hover:text-red-500" />
+                <Shield data-icon="inline-start" aria-hidden />
+                {userRole.role.title}
+                <X
+                  data-icon="inline-end"
+                  className="transition-colors text-muted-foreground group-hover:text-destructive"
+                  aria-hidden
+                />
               </Badge>
             </fetcher.Form>
           </div>
         </TooltipTrigger>
-        <TooltipContent
-          side="top"
-          className="max-w-xs bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 [&>svg]:fill-white [&>svg]:dark:fill-gray-800"
-        >
-          <div className="space-y-2">
-            <div>
-              <div className="font-semibold text-gray-900 dark:text-gray-100">
-                {userRole.role.title}
-              </div>
-              <div className="text-sm text-gray-600 dark:text-gray-400">
-                {userRole.role.description}
-              </div>
-            </div>
-          </div>
+        <TooltipContent side="top" className="max-w-xs">
+          <div className="font-semibold">{userRole.role.title}</div>
+          <div>{userRole.role.description}</div>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

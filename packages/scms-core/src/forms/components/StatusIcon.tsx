@@ -36,7 +36,7 @@ export function StatusIcon({ passed, label, recommended, small }: StatusIconProp
         role="img"
         aria-label={label}
         className={cn(
-          'flex justify-center items-center text-gray-500 bg-gray-100 rounded-full dark:bg-gray-800 dark:text-gray-400 shrink-0',
+          'flex justify-center items-center text-muted-foreground bg-muted rounded-full shrink-0',
           sizeClass(small),
         )}
       >

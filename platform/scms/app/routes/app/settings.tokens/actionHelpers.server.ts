@@ -1,6 +1,4 @@
-import { z } from 'zod';
-import { zfd } from 'zod-form-data';
-import { TrackEvent } from '@curvenote/scms-core';
+import { TrackEvent, userTokens } from '@curvenote/scms-core';
 import {
   createUserToken,
   SlackEventType,
@@ -8,24 +6,13 @@ import {
   type SecureContext,
 } from '@curvenote/scms-server';
 import { dbCreateUserToken, dbDeleteUserTokens, dbListUserTokens, dtoUserToken } from './db.server';
-import { EXPIRY_VALUES, NAME_MAX, expiresAt, normalizeName } from './tokens';
+
+const { expiresAt, normalizeName } = userTokens;
 
 const errorFields = { type: 'general' };
 
-export const CreateUserTokenSchema = zfd.formData({
-  description: zfd.text(
-    z
-      .string({ error: 'Give the token a name.' })
-      .trim()
-      .min(1, 'Give the token a name.')
-      .max(NAME_MAX, `Use at most ${NAME_MAX} characters for the name.`),
-  ),
-  expiry: zfd.text(z.enum(EXPIRY_VALUES, 'Choose an expiration.')),
-});
-
-export const DeleteUserTokensSchema = zfd.formData({
-  tokenId: zfd.repeatable(z.array(zfd.text()).min(1, 'Choose a token to remove.')),
-});
+export const CreateUserTokenSchema = userTokens.CreateTokenSchema;
+export const DeleteUserTokensSchema = userTokens.DeleteTokensSchema;
 
 export async function actionCreateUserToken(ctx: SecureContext, formData: FormData) {
   return withValidFormData(

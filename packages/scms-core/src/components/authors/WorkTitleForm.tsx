@@ -4,6 +4,7 @@ import { cn } from '../../utils/cn.js';
 import * as ui from '../ui/index.js';
 import { useInlineSave } from '../../hooks/useInlineSave.js';
 import { InlineSaveIndicator } from '../ui/InlineSaveIndicator.js';
+import { Textarea } from '@curvenote/design/textarea';
 
 interface WorkTitleFormProps {
   title: string;
@@ -60,7 +61,7 @@ export function WorkTitleForm({
           Article Title
         </label>
         <div className="relative">
-          <ui.Textarea
+          <Textarea
             id="article-title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}

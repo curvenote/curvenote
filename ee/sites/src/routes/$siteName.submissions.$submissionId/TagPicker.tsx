@@ -3,6 +3,7 @@ import { cn, ui, TAG_LABEL_MAX_LENGTH } from '@curvenote/scms-core';
 import { Check, Plus } from 'lucide-react';
 import type { DisplayTagDTO } from './pendingTagChanges.js';
 import { filterTagOptions, getCreateTagOption } from './TagPicker.utils.js';
+import { PopoverContent } from '@curvenote/design/popover';
 
 type TagPickerCommandProps = {
   catalog: DisplayTagDTO[];
@@ -17,14 +18,14 @@ type TagPickerProps = TagPickerCommandProps & {
 };
 
 /**
- * Popover content only. The `ui.Popover` roots live in the consumer so the dropdown can
+ * Popover content only. The popover roots live in the consumer so the dropdown can
  * anchor to the chip row or to the add control.
  */
 export function TagPicker({ onCloseAutoFocus, ...command }: TagPickerProps) {
   return (
-    <ui.PopoverContent align="start" className="p-0 w-72" onCloseAutoFocus={onCloseAutoFocus}>
+    <PopoverContent align="start" className="p-0 w-72" onCloseAutoFocus={onCloseAutoFocus}>
       <TagPickerCommand {...command} />
-    </ui.PopoverContent>
+    </PopoverContent>
   );
 }
 

@@ -2,7 +2,6 @@ import { Link } from 'react-router';
 import {
   formatDate,
   formatToNow,
-  primitives,
   ui,
   WorkVersionTimelineHoverCard,
   SubmissionVersionTimelineHoverCard,
@@ -70,10 +69,7 @@ export function WorkListItem({
         <div className="flex flex-col flex-grow gap-1">
           <div className="flex flex-wrap gap-2 items-start">
             <h3 className="font-normal leading-tight transition-colors line-clamp-2">
-              <Link
-                to={`${work.id}`}
-                className="text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
-              >
+              <Link to={`${work.id}`} className="text-link hover:underline">
                 {latestVersion?.title || latestWorkVersion?.title || 'Untitled Work'}
               </Link>
             </h3>
@@ -85,7 +81,7 @@ export function WorkListItem({
             ) : null}
           </div>
 
-          <div className="flex flex-wrap gap-1 text-sm text-gray-600 dark:text-gray-400">
+          <div className="flex flex-wrap gap-1 text-sm text-muted-foreground">
             {latestVersion?.authors && latestVersion.authors.length > 0 && (
               <span>{latestVersion.authors.join(', ')}</span>
             )}
@@ -94,7 +90,7 @@ export function WorkListItem({
           {showBadgeRow && (
             <div className="flex flex-wrap gap-2 items-center mt-2">
               {work.doi && work.doi !== latestVersion?.doi && (
-                <ui.Badge variant="outline-muted" asChild>
+                <ui.Badge variant="outline" asChild>
                   <a
                     href={work.doi.startsWith('http') ? work.doi : `https://doi.org/${work.doi}`}
                     target="_blank"
@@ -107,7 +103,7 @@ export function WorkListItem({
                 </ui.Badge>
               )}
               {latestVersion?.doi && (
-                <ui.Badge variant="outline-muted" asChild>
+                <ui.Badge variant="outline" asChild>
                   <a
                     href={
                       latestVersion.doi.startsWith('http')
@@ -161,7 +157,6 @@ export function WorkListItem({
                         showSite
                         showLink={false}
                         variant="outline"
-                        className="border-gray-200 dark:border-gray-700"
                       />
                     </SubmissionVersionTimelineHoverCard>
                   );
@@ -181,23 +176,20 @@ export function WorkListItem({
         {/* Column 2: Date, activity, timeline */}
         <div className="flex flex-col flex-shrink-0 items-center w-48">
           {publishedDate ? (
-            <div className="text-xs text-center text-gray-600 dark:text-gray-400">
+            <div className="text-xs text-center text-muted-foreground">
               Published: {formatDate(publishedDate)}
             </div>
           ) : latestVersion ? (
-            <div className="text-xs text-center text-gray-600 dark:text-gray-400">
+            <div className="text-xs text-center text-muted-foreground">
               Created: {formatDate(latestVersion.date_created)}
             </div>
           ) : null}
 
           {activityTime ? (
             <div className="mt-2 flex flex-wrap gap-2 justify-center w-full">
-              <primitives.Chip
-                className="text-gray-500 border-[1px] border-gray-200 dark:border-gray-500 dark:text-gray-500"
-                title={`Last activity was ${activityTime}`}
-              >
+              <ui.Badge variant="outline" title={`Last activity was ${activityTime}`}>
                 Activity {activityTime}
-              </primitives.Chip>
+              </ui.Badge>
             </div>
           ) : null}
 
@@ -210,13 +202,15 @@ export function WorkListItem({
               side="left"
               title="Work Timeline"
             >
-              <button
+              <ui.Button
                 type="button"
-                className="mt-2 inline-flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-400"
+                variant="link"
+                size="xs"
+                className="mt-2 h-auto px-0 text-muted-foreground"
               >
                 <Timeline className="size-3.5 shrink-0" aria-hidden />
                 Timeline
-              </button>
+              </ui.Button>
             </WorkVersionTimelineHoverCard>
           ) : null}
         </div>

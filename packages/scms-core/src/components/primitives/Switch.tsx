@@ -20,7 +20,7 @@ export function Switch({ name, label }: SwitchProps) {
           checked={enabled}
           onChange={setEnabled}
           className={`${enabled ? 'bg-blue-900' : 'bg-gray-500/10'}
-          relative inline-flex h-[18px] w-[34px] shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden focus-visible:ring-2  focus-visible:ring-white focus-visible:ring-opacity-75`}
+          relative inline-flex h-[18px] w-[34px] shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden focus-visible:ring-2 focus-visible:ring-white`}
         >
           <span className="sr-only">{label}</span>
           <span

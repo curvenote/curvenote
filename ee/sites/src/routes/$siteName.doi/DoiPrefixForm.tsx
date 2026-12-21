@@ -6,6 +6,8 @@ import type { SiteDoiConfigDTO } from '../../backend/doi/types.js';
 import type { DoiActionData } from './doi.utils.js';
 import { resetWhenIdle } from './journal.utils.js';
 import { usePrefixFieldError } from './usePrefixFieldError.js';
+import { Input } from '@curvenote/design/input';
+import { Spinner } from '@curvenote/design/spinner';
 
 export type DoiPrefixFormProps = {
   config: SiteDoiConfigDTO;
@@ -29,7 +31,7 @@ export function DoiPrefixForm({ config, journalTitle, fetcher, onCancel }: DoiPr
         <label htmlFor="doi-prefix" className="sr-only">
           DOI prefix
         </label>
-        <ui.Input
+        <Input
           ref={prefixError.inputRef}
           id="doi-prefix"
           name="prefix"
@@ -42,9 +44,10 @@ export function DoiPrefixForm({ config, journalTitle, fetcher, onCancel }: DoiPr
           aria-invalid={!!prefixError.error}
           aria-describedby={prefixError.error ? 'doi-prefix-error' : undefined}
         />
-        <ui.StatefulButton type="submit" size="sm" disabled={!dirty} busy={busy} overlayBusy>
+        <ui.Button type="submit" size="sm" disabled={busy || !dirty}>
+          {busy && <Spinner data-icon="inline-start" />}
           Save
-        </ui.StatefulButton>
+        </ui.Button>
         <ui.Button
           type="button"
           variant="ghost"

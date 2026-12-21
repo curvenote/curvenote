@@ -95,7 +95,7 @@ export function AnalyticsDashboardsList({ dashboards, sites }: AnalyticsDashboar
                   href={dashboard.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="max-w-md text-sm text-blue-600 truncate hover:underline"
+                  className="max-w-md text-sm text-link truncate hover:underline"
                 >
                   {dashboard.url}
                 </a>

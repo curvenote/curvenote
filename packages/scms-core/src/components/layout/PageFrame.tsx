@@ -1,6 +1,7 @@
 import { forwardRef } from 'react';
 import { useLocation } from 'react-router';
-import { Crumbs, PageBar } from '@curvenote/app-shell';
+import { Crumbs } from './Crumbs.js';
+import { PageBar } from './PageBar.js';
 import { cn } from '../../utils/index.js';
 import { useDeploymentConfig } from '../../providers/DeploymentProvider.js';
 import { sectionCrumb } from './sectionCrumb.js';
@@ -56,7 +57,7 @@ export const PageFrame = forwardRef<HTMLDivElement, PageFrameProps>(function (
       ? sectionCrumb(navigation.items, pathname, finalTitle)
       : undefined;
 
-  // Breadcrumbs that only link go in the app shell's; one that acts (`onBack`) needs ours.
+  // Breadcrumbs that only link fold when long; one that acts (`onBack`) needs the configurable ones.
   const crumbs =
     finalBreadcrumbs && finalBreadcrumbs.length > 0 ? (
       finalBreadcrumbs.some((b) => b.onBack) ? (
@@ -90,7 +91,7 @@ export const PageFrame = forwardRef<HTMLDivElement, PageFrameProps>(function (
         titleClassName="text-base font-normal"
         followTitle={!titleInCrumbs}
         // The same as the page behind it (the body's), so the bar reads as part of it.
-        className="bg-stone-50 dark:bg-background"
+        className="bg-background"
       >
         {crumbs ?? <div className="h-5" />}
       </PageBar>

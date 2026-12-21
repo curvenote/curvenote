@@ -9,8 +9,8 @@ export const FEATURE_FLAG_ROLES = [
   {
     name: 'my-works-preview',
     title: 'My Works Preview',
-    description: 'Access to the My Works feature and upload functionality',
-    scopes: ['app:works:feature', 'app:works:upload', 'app:works:export'],
+    description: 'Access to the My Works feature, New Work and upload functionality',
+    scopes: ['app:works:feature', 'app:works:upload', 'app:works:create-draft', 'app:works:export'],
   },
   {
     name: 'checks-preview',

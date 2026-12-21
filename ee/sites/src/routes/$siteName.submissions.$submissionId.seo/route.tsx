@@ -21,6 +21,7 @@ import {
 } from './seo.server.js';
 import { SEO_DESCRIPTION_MAX, type SeoField } from './seo.js';
 import { seoImageUpload } from './upload.js';
+import { Textarea } from '@curvenote/design/textarea';
 
 type LoaderData = SubmissionSeoPage & {
   site: { name: string; title: string };
@@ -235,7 +236,7 @@ function DescriptionField({
       <fetcher.Form method="post" className="space-y-2">
         <input type="hidden" name="intent" value="seo.update" />
         <input type="hidden" name="field" value="description" />
-        <ui.Textarea
+        <Textarea
           name="value"
           rows={3}
           maxLength={SEO_DESCRIPTION_MAX}
@@ -425,7 +426,7 @@ function Previews({
   const host = url?.replace(/^https?:\/\//, '');
   return (
     <aside className="w-full max-w-md @4xl:sticky @4xl:top-24 @4xl:self-start">
-      <ui.Card className="p-4 space-y-6">
+      <ui.Card className="p-4 gap-6">
         <div>
           <h2 className="mb-2 text-xs font-medium tracking-wider uppercase text-muted-foreground">
             In search

@@ -19,7 +19,7 @@ import {
 } from './compute.js';
 import { HUB_INHERIT, HUB_KEEP, HUB_NONE } from './formState.js';
 
-/** Compute comes with the site's plan: a system admin switches it on in Site > Advanced. */
+/** Compute is an add-on: a system admin adds it in Site > Advanced. */
 export function siteHasCompute(site: { data?: Prisma.JsonValue | null }): boolean {
   return (site.data as SiteAppData | null)?.computeEnabled === true;
 }

@@ -33,14 +33,12 @@ export function DateWithPopover({
     dateCreated != null && dateCreated !== '' && dateModified != null && dateModified !== '';
 
   const tooltipBody = hasCreatedModified ? (
-    <div className="flex flex-col gap-1 tabular-nums text-left text-popover-foreground">
+    <div className="flex flex-col gap-1 tabular-nums text-left">
       <div>
-        <span className="text-muted-foreground">Created</span>{' '}
-        <span>{formatFull(dateCreated)}</span>
+        <span className="opacity-70">Created</span> <span>{formatFull(dateCreated)}</span>
       </div>
       <div>
-        <span className="text-muted-foreground">Modified</span>{' '}
-        <span>{formatFull(dateModified)}</span>
+        <span className="opacity-70">Modified</span> <span>{formatFull(dateModified)}</span>
       </div>
     </div>
   ) : (

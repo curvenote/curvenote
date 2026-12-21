@@ -4,6 +4,14 @@ import {
   ui,
   type ComputeHubDTO,
 } from '@curvenote/scms-core';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@curvenote/design/table';
 import { CurvenoteSupportLink } from '../../components/ContactCurvenote.js';
 import type { UnregisteredServer } from './HubSelect.js';
 
@@ -11,9 +19,8 @@ import type { UnregisteredServer } from './HubSelect.js';
 export type SiteHub = { hub: ComputeHubDTO; usedBy: string[] };
 export type UnregisteredUse = { server: UnregisteredServer; usedBy: string };
 
-const th =
-  'px-5 py-2.5 text-left text-xs font-medium tracking-wide text-muted-foreground uppercase';
-const td = 'px-5 py-3 align-top';
+const th = 'px-5 text-xs font-medium tracking-wide text-muted-foreground uppercase';
+const td = 'px-5 py-3 align-top whitespace-normal';
 
 function UsedBy({ usedBy }: { usedBy: string[] }) {
   return (
@@ -45,30 +52,30 @@ export function HubsTable({
       <ui.SectionHead title="Compute hubs">
         The hubs readers can run {site.title}’s code on. Curvenote adds hubs to the site.
       </ui.SectionHead>
-      <table className="w-full text-sm">
-        <thead className="border-b border-border bg-muted/40">
-          <tr>
-            <th className={th}>Hub</th>
-            <th className={`${th} w-32`}>Used by</th>
-            <th className={`${th} w-72`}>Health</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-stone-200 dark:divide-stone-600">
+      <Table>
+        <TableHeader className="bg-muted/40">
+          <TableRow className="hover:bg-transparent">
+            <TableHead className={th}>Hub</TableHead>
+            <TableHead className={`${th} w-32`}>Used by</TableHead>
+            <TableHead className={`${th} w-72`}>Health</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {hubs.length === 0 && unregistered.length === 0 && (
-            <tr>
-              <td colSpan={3} className={`${td} text-muted-foreground`}>
+            <TableRow className="hover:bg-transparent">
+              <TableCell colSpan={3} className={`${td} text-muted-foreground`}>
                 No compute hub is on this site, so its readers can’t run code. Contact{' '}
                 <CurvenoteSupportLink
                   title={`Add a compute hub to ${site.title}`}
                   prompt="Which hub should the site use, if you know?"
                 />{' '}
                 to add one.
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           )}
           {hubs.map(({ hub, usedBy }) => (
-            <tr key={hub.id}>
-              <td className={td}>
+            <TableRow key={hub.id}>
+              <TableCell className={td}>
                 <div className="space-y-1">
                   <div className="flex gap-2 items-center">
                     <span className="font-medium">{hub.title}</span>
@@ -79,11 +86,11 @@ export function HubsTable({
                   )}
                   <p className="font-mono text-xs break-all text-muted-foreground">{hub.url}</p>
                 </div>
-              </td>
-              <td className={td}>
+              </TableCell>
+              <TableCell className={td}>
                 <UsedBy usedBy={usedBy} />
-              </td>
-              <td className={td}>
+              </TableCell>
+              <TableCell className={td}>
                 <ComputeHubHealth
                   hubId={hub.id}
                   kind={hub.kind}
@@ -92,12 +99,12 @@ export function HubsTable({
                   compact
                   label="Check again"
                 />
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
           {unregistered.map(({ server, usedBy }) => (
-            <tr key={`${usedBy} ${server.url}`}>
-              <td className={td}>
+            <TableRow key={`${usedBy} ${server.url}`}>
+              <TableCell className={td}>
                 <div className="space-y-1">
                   <div className="flex gap-2 items-center">
                     <span className="font-medium">Legacy hub assignment</span>
@@ -105,17 +112,17 @@ export function HubsTable({
                   </div>
                   <p className="font-mono text-xs break-all text-muted-foreground">{server.url}</p>
                 </div>
-              </td>
-              <td className={td}>
+              </TableCell>
+              <TableCell className={td}>
                 <UsedBy usedBy={[usedBy]} />
-              </td>
-              <td className={`${td} text-muted-foreground`}>
+              </TableCell>
+              <TableCell className={`${td} text-muted-foreground`}>
                 Can’t be checked until a system admin registers it.
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </ui.Section>
   );
 }

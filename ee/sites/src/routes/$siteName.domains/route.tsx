@@ -10,7 +10,6 @@ import {
   clientHasScope,
   useMyUser,
   coerceToObject,
-  primitives,
   SectionWithHeading,
   ui,
 } from '@curvenote/scms-core';
@@ -24,6 +23,7 @@ import { z } from 'zod';
 import type { SiteDTO } from '@curvenote/common';
 import { useEffect, useState } from 'react';
 import { GlobeIcon, Route as RouteIcon, TriangleAlert } from 'lucide-react';
+import { TableCell, TableRow } from '@curvenote/design/table';
 import type { SiteThemeConfig, ThemeRedirectsConfig } from '../../themeConfig/types.js';
 import { redirectsError, redirectsWarnings } from '../../themeConfig/validate.js';
 import { RedirectsField, configFromState, stateFromConfig } from './RedirectsField.js';
@@ -191,7 +191,7 @@ function RedirectsSection({
       }
       icon={RouteIcon}
     >
-      <primitives.Card lift className="px-6 py-5 space-y-4">
+      <ui.Card className="px-6 py-5 space-y-4">
         <p className="text-sm text-muted-foreground">
           Send a page, or the whole site, somewhere else. Redirects happen before the page loads.
         </p>
@@ -199,7 +199,7 @@ function RedirectsSection({
         <RedirectsField value={state} onChange={setState} disabled={!canEdit} />
 
         {warnings.length > 0 && (
-          <ul className="space-y-1 text-sm text-amber-700 dark:text-amber-400">
+          <ul className="space-y-1 text-sm text-warning">
             {warnings.map((warning) => (
               <li key={warning} className="flex items-start gap-2">
                 <TriangleAlert className="w-4 h-4 mt-0.5 shrink-0" />
@@ -237,7 +237,7 @@ function RedirectsSection({
           onSave={save}
           onDiscard={reset}
         />
-      </primitives.Card>
+      </ui.Card>
     </SectionWithHeading>
   );
 }
@@ -280,14 +280,11 @@ export default function Domains({ loaderData }: { loaderData: LoaderData }) {
           <AddDomainForm />
           <ListTable>
             {sortedDomains.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={2}
-                  className="py-4 text-sm text-center text-stone-500 dark:text-stone-400"
-                >
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={2} className="py-4 text-center text-muted-foreground">
                   No domains configured
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : (
               sortedDomains.map((domain) => (
                 <DomainRow key={domain.id} domain={domain} canDelete={sortedDomains.length > 1} />

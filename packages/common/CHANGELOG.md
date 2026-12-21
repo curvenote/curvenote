@@ -1,5 +1,16 @@
 # @curvenote/common
 
+## 0.14.1
+
+### Patch Changes
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Bounds API and form validation error serialization (`MAX_VALIDATION_ERROR_ISSUES`, `MAX_VALIDATION_ERROR_MESSAGE_LENGTH`) so invalid array bodies cannot amplify a small request into a very large 400 response. Upload stage and commit file metadata also bound `path` and `content_type` lengths through shared `@curvenote/common` constants.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - `POST /v1/uploads/commit` caps its `files` array at `MAX_UPLOAD_COMMIT_FILES` (4096, exported from `@curvenote/common`): each entry costs a staged-object HEAD check and a copy into the CDN, so an uncapped array was an unbounded storage fan-out per request. `POST /v1/uploads/stage` gets the same bound (`MAX_UPLOAD_STAGE_FILES`, 4096): each entry costs a HEAD check and a presigned URL per miss. Over the cap either request is a 400 before any storage call. The CLI and the task converter commit a larger deploy in chunks (`chunkUploadCommitFiles`) and stage it in chunks too (`chunkUploadStageFiles`): `POST /v1/uploads/stage` takes an optional `cdnKey`, and the clients send back the key the first chunk minted, so the whole deploy still commits under one key.
+
+- Updated dependencies:
+  - @curvenote/blocks@1.6.4
+
 ## 0.14.0
 
 ### Minor Changes

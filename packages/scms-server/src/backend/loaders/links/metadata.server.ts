@@ -16,6 +16,7 @@ import {
   type LinkMetadataConfig,
   type LinkMetadataStatus,
 } from './config.js';
+import { BodyTooLargeError, discard, readBoundedBytes } from '../../http/index.js';
 import { externalWorkFromCsl } from './csl.js';
 import { sharedRequestLimiter, type RequestLimiter } from './limiter.server.js';
 
@@ -246,56 +247,9 @@ function isRefused(reason: LinkMetadataProblem['reason']): boolean {
   return (REFUSED_REASONS as readonly string[]).includes(reason);
 }
 
-/** Thrown by `readBoundedJson` when the body passes its byte cap. */
-class BodyTooLargeError extends Error {}
-
-/**
- * Stops downloading a body we won't read. An unread body keeps streaming in the background after
- * the fetch returns, holding the connection while the next fetch takes this one's slot, and with
- * redirects followed the server sending it can be any publisher's.
- */
-async function discard(response: Response) {
-  await response.body?.cancel().catch(() => {});
-}
-
-/**
- * The response body as parsed JSON, or a throw once it is over `maxBytes`. `response.json()`
- * alone has no size limit, so the body is read by chunks and counted: a declared length over the
- * cap is refused up front, and an undeclared or dishonest length is caught as it streams.
- */
 async function readBoundedJson(response: Response, maxBytes: number): Promise<unknown> {
-  const declared = Number(response.headers.get('content-length'));
-  if (declared > maxBytes) {
-    await discard(response);
-    throw new BodyTooLargeError('response body too large');
-  }
-  const body = response.body;
-  if (!body) {
-    const text = await response.text();
-    if (new TextEncoder().encode(text).length > maxBytes) {
-      throw new BodyTooLargeError('response body too large');
-    }
-    return JSON.parse(text);
-  }
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  let text = '';
-  let size = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) {
-        text += decoder.decode();
-        break;
-      }
-      size += value.byteLength;
-      if (size > maxBytes) throw new BodyTooLargeError('response body too large');
-      text += decoder.decode(value, { stream: true });
-    }
-  } finally {
-    await reader.cancel().catch(() => {});
-  }
-  return JSON.parse(text);
+  const bytes = await readBoundedBytes(response, maxBytes);
+  return JSON.parse(new TextDecoder().decode(bytes));
 }
 
 /**

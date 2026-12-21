@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Textarea } from './textarea.js';
+import { Textarea } from '@curvenote/design/textarea';
 import { CharacterCounter } from './character-counter.js';
 import { cn } from '../../utils/cn.js';
 
@@ -39,10 +39,7 @@ export const LimitedTextarea = React.forwardRef<HTMLTextAreaElement, LimitedText
           value={value}
           onChange={handleChange}
           maxLength={maxLength}
-          className={cn(
-            'w-full min-w-0 max-w-full break-words resize-none overflow-wrap-anywhere',
-            className,
-          )}
+          className={cn('w-full min-w-0 max-w-full break-words resize-none', className)}
           style={{ fieldSizing: 'fixed' } as React.CSSProperties}
           {...props}
         />

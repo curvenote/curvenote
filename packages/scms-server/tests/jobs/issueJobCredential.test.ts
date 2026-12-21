@@ -259,10 +259,11 @@ describe('scoped', () => {
     }
   });
 
-  test('scoped: a disabled or pending invoker who still holds the work role is refused', async () => {
+  test('scoped: a disabled, pending or not-yet-approved invoker who still holds the work role is refused', async () => {
     for (const inactive of [
       { ...users.workOwner(), disabled: true },
       { ...users.workOwner(), pending: true },
+      { ...users.workOwner(), ready_for_approval: true },
     ]) {
       const job = { ...CONVERTER_JOB, invokedBy: inactive.id };
       setDb({ users: [inactive, serviceAccount], jobs: [jobRow(job)] });
@@ -284,10 +285,11 @@ describe('scoped', () => {
     expect((thrown as JobCredentialRefused).reason).toBe('invoker_inactive');
   });
 
-  test('assertJobMayDelegate refuses a disabled or pending invoker', async () => {
+  test('assertJobMayDelegate refuses a disabled, pending or not-yet-approved invoker', async () => {
     for (const inactive of [
       { ...users.workOwner(), disabled: true },
       { ...users.workOwner(), pending: true },
+      { ...users.workOwner(), ready_for_approval: true },
     ]) {
       const job = { ...CONVERTER_JOB, invokedBy: inactive.id };
       setDb({ users: [inactive], jobs: [jobRow(job)] });

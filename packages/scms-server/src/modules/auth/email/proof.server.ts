@@ -1,7 +1,7 @@
 import type { Context } from '../../../backend/context.server.js';
 import { getPrismaClient } from '../../../backend/prisma.server.js';
 import { sessionStorageFactory } from '../../../session.server.js';
-import { liveCode } from './codes.server.js';
+import { ENTER_CODE, liveCode } from './codes.server.js';
 import { requestEmailCode, verifyEmailCode } from './sign-in.server.js';
 
 /**
@@ -93,8 +93,9 @@ export async function proveWithCode(
 ): Promise<{ ok: true; headers: { 'Set-Cookie': string } } | { ok: false; message: string }> {
   const address = await proofAddress(ctx.user!);
   if (!address) return { ok: false, message: 'Your account has no confirmed address yet.' };
+  if (!code.trim()) return { ok: false, message: ENTER_CODE };
   if (!(await verifyEmailCode(address, code))) {
-    return { ok: false, message: 'That code didn’t work. Check it, or send a new one.' };
+    return { ok: false, message: 'That code didn’t work. Check it and try again.' };
   }
   const { storage, session: current } = await session(ctx.request);
   current.set('emailProvedAt', new Date().toISOString());

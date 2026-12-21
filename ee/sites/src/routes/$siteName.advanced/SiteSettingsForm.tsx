@@ -1,11 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useFetcher } from 'react-router';
-import { ui, primitives } from '@curvenote/scms-core';
+import { ui } from '@curvenote/scms-core';
 import { InfoIcon } from 'lucide-react';
 import type { SiteDTO } from '@curvenote/common';
 import type { SiteWithAppData } from '../../backend/db.server.js';
 import { CurvenoteSupportLink } from '../../components/ContactCurvenote.js';
 import { makePrivateWarning } from './SiteSettingsForm.utils.js';
+import { Checkbox } from '@curvenote/design/checkbox';
+import { Input } from '@curvenote/design/input';
+import { Label } from '@curvenote/design/label';
+import { Textarea } from '@curvenote/design/textarea';
 
 export function SiteSettingsForm({
   site,
@@ -20,7 +24,19 @@ export function SiteSettingsForm({
   canManageCompute: boolean;
   siteWithAppData: SiteWithAppData;
 }) {
-  const fetcher = useFetcher<{ error?: string; info?: string }>();
+  const fetcher = useFetcher<{ error?: string | { message?: string }; info?: string }>();
+  useEffect(() => {
+    if (fetcher.state === 'idle' && fetcher.data) {
+      const { error } = fetcher.data;
+      if (error) {
+        ui.toastError(
+          typeof error === 'string' ? error : (error.message ?? 'Something went wrong'),
+        );
+      } else if (fetcher.data.info) {
+        ui.toastSuccess(fetcher.data.info);
+      }
+    }
+  }, [fetcher.state, fetcher.data]);
   const saved = {
     title: site.title ?? '',
     description: site.description ?? '',
@@ -59,7 +75,7 @@ export function SiteSettingsForm({
   };
 
   return (
-    <primitives.Card lift className="px-6 py-4 space-y-4" validateUsing={fetcher}>
+    <ui.Card className="px-6 py-4 space-y-4">
       <h2>Site Settings</h2>
       <p className="text-sm font-light">Configure core settings for your site.</p>
 
@@ -71,7 +87,7 @@ export function SiteSettingsForm({
           <label htmlFor="title" className="block text-sm font-medium">
             Site Title
           </label>
-          <ui.Input
+          <Input
             id="title"
             name="title"
             value={title}
@@ -85,7 +101,7 @@ export function SiteSettingsForm({
           <label htmlFor="description" className="block text-sm font-medium">
             Description
           </label>
-          <ui.Textarea
+          <Textarea
             id="description"
             name="description"
             value={description}
@@ -96,7 +112,7 @@ export function SiteSettingsForm({
         </div>
 
         <div className="flex items-center space-x-2">
-          <ui.Checkbox
+          <Checkbox
             id="private"
             name="private"
             value="private"
@@ -104,20 +120,19 @@ export function SiteSettingsForm({
             onCheckedChange={(checked) => setIsPrivate(checked === true)}
             disabled={busy || privateLocked}
           />
-          <ui.Label htmlFor="private">Private site</ui.Label>
+          <Label htmlFor="private">Private site</Label>
           <ui.TooltipProvider>
             <ui.Tooltip>
               <ui.TooltipTrigger asChild>
                 <InfoIcon className="w-4 h-4 text-muted-foreground" />
               </ui.TooltipTrigger>
-              <ui.TooltipContent sideOffset={5} className="max-w-sm bg-blue-600">
-                <p className="text-blue-50">
+              <ui.TooltipContent sideOffset={5} className="max-w-sm">
+                <p>
                   Private sites are only accessible to site members. The private site setting needs
                   to be set in conjunction with the correct theme_config.secure and
                   theme_config.default_workflow options in addition to each collection having the
                   appropriate workflow.
                 </p>
-                <ui.TooltipArrow className="fill-blue-600" />
               </ui.TooltipContent>
             </ui.Tooltip>
           </ui.TooltipProvider>
@@ -134,7 +149,7 @@ export function SiteSettingsForm({
         )}
 
         <div className="flex items-center space-x-2">
-          <ui.Checkbox
+          <Checkbox
             id="magicLinksEnabled"
             name="magicLinksEnabled"
             value="magicLinksEnabled"
@@ -150,20 +165,19 @@ export function SiteSettingsForm({
               <ui.TooltipTrigger asChild>
                 <InfoIcon className="w-4 h-4 text-muted-foreground" />
               </ui.TooltipTrigger>
-              <ui.TooltipContent sideOffset={5} className="max-w-sm bg-blue-600">
-                <p className="text-blue-50">
+              <ui.TooltipContent sideOffset={5} className="max-w-sm">
+                <p>
                   Enable the creation of secure, time-limited magic links for sharing submissions
                   with reviewers or collaborators. When disabled, the Access Links UI will be hidden
                   from submission detail pages.
                 </p>
-                <ui.TooltipArrow className="fill-blue-600" />
               </ui.TooltipContent>
             </ui.Tooltip>
           </ui.TooltipProvider>
         </div>
 
         <div className="flex items-center space-x-2">
-          <ui.Checkbox
+          <Checkbox
             id="computeEnabled"
             name="computeEnabled"
             value="computeEnabled"
@@ -179,14 +193,13 @@ export function SiteSettingsForm({
               <ui.TooltipTrigger asChild>
                 <InfoIcon className="w-4 h-4 text-muted-foreground" />
               </ui.TooltipTrigger>
-              <ui.TooltipContent sideOffset={5} className="max-w-sm bg-blue-600">
-                <p className="text-blue-50">
-                  Compute comes with the site's plan. When enabled, site admins use the Compute page
-                  to choose the site's compute hub and change its compute settings. When disabled,
-                  the page asks them to contact support to add compute. Only a Curvenote system
-                  admin can change this.
+              <ui.TooltipContent sideOffset={5} className="max-w-sm">
+                <p>
+                  Compute is a usage-based add-on, available on any plan. When it is added here,
+                  site admins use the Compute page to choose the site's compute hub and change its
+                  compute settings. When it is not, the page asks them to contact sales. Only a
+                  Curvenote system admin can change this.
                 </p>
-                <ui.TooltipArrow className="fill-blue-600" />
               </ui.TooltipContent>
             </ui.Tooltip>
           </ui.TooltipProvider>
@@ -206,6 +219,6 @@ export function SiteSettingsForm({
           </ui.Button>
         </div>
       </fetcher.Form>
-    </primitives.Card>
+    </ui.Card>
   );
 }

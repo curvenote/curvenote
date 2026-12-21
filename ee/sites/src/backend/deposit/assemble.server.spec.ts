@@ -31,6 +31,7 @@ describe('assembleDeposit', () => {
     expect(result.issues).toEqual([]);
     expect(result.doi).toBe('10.62329/abcd1234');
     expect(result.xml).toContain('<doi_batch_id>batch-1</doi_batch_id>');
+    expect(result.xml).toContain('<registrant>Curvenote Inc.</registrant>');
     expect(result.xml).toContain('<posted_content>');
     expect(result.ready).toBe(true);
     expect(result.target).toEqual({ contentType: 'PREPRINT' });
@@ -38,6 +39,9 @@ describe('assembleDeposit', () => {
       '<resource content_version="vor">https://doi.example.com/10.62329/abcd1234</resource>',
     );
     expect(result.summary?.title).toBe('La Palma Seismicity 2021');
+    expect(result.xml).toMatch(
+      /<\/posted_date>\s*<institution>\s*<institution_name>Volcano Lab<\/institution_name>\s*<\/institution>/,
+    );
   });
 
   it('deposits a Journal Article inside its journal', async () => {
@@ -61,6 +65,7 @@ describe('assembleDeposit', () => {
       '<resource content_version="vor">https://doi.example.com/10.69761/abcd1234</resource>',
     );
     expect(result.xml).not.toContain('<posted_content>');
+    expect(result.xml).not.toContain('<institution_name>Elemental Microscopy</institution_name>');
     expect(result.summary?.journal).toEqual({ title: 'Elemental Microscopy', doi: '10.69761/EM' });
   });
 

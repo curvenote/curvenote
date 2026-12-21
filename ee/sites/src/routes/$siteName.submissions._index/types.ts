@@ -26,6 +26,8 @@ export type SubmissionsIndexItem = {
   dateLastUpdated: string;
   doi?: string;
   versionTag?: string;
+  /** Finished versions, as the version history lists them. */
+  versionCount: number;
   status: string;
   statusLabel: string;
   publishedVersion?: { date_created: string };

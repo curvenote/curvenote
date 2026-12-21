@@ -122,7 +122,10 @@ describe('POST /v1/jobs wiring', () => {
 
   const LOG = { api: { handshakeRouteGuard: 'log' as const } };
 
-  function userCtx(request: Request, flags: { disabled?: boolean; pending?: boolean } = {}) {
+  function userCtx(
+    request: Request,
+    flags: { disabled?: boolean; pending?: boolean; ready_for_approval?: boolean } = {},
+  ) {
     return routeCtx({
       request,
       user: makeUser({ id: 'user-1', ...flags }),
@@ -372,6 +375,7 @@ describe('POST /v1/jobs wiring', () => {
   it.each([
     ['disabled', { disabled: true }],
     ['pending', { pending: true }],
+    ['not yet approved', { ready_for_approval: true }],
   ])('a %s user is 401', async (_label, flags) => {
     const status = await thrownStatus(
       run({ job_type: KnownJobTypes.CLI_CHECK, payload: {} }, (request) => userCtx(request, flags)),

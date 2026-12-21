@@ -37,7 +37,7 @@ export function RemovePeerDialog({
               Deactivate instead
             </ui.Button>
           )}
-          <ui.Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
+          <ui.Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
             Cancel
           </ui.Button>
           <ui.Button variant="destructive" size="sm" ref={removeButton} onClick={onRemove}>

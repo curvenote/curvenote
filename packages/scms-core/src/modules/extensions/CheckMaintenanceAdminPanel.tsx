@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useFetcher } from 'react-router';
 import * as ui from '../../components/ui/index.js';
 import type { CheckMaintenanceRecord } from './check-maintenance.js';
+import { Spinner } from '@curvenote/design/spinner';
 
 type ActionData = {
   error?: { type: string; message: string };
@@ -84,15 +85,10 @@ export function CheckMaintenanceAdminPanel({ intent, maintenance, serviceLabel }
           />
         </div>
 
-        <ui.StatefulButton
-          type="submit"
-          size="sm"
-          busy={isSubmitting}
-          overlayBusy
-          disabled={isSubmitting}
-        >
+        <ui.Button type="submit" size="sm" disabled={isSubmitting}>
+          {isSubmitting && <Spinner data-icon="inline-start" />}
           Save maintenance settings
-        </ui.StatefulButton>
+        </ui.Button>
       </fetcher.Form>
 
       {maintenance?.updatedAt ? (

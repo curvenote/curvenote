@@ -1,6 +1,6 @@
-import { Card } from '../primitives/index.js';
+import { Card } from '../ui/card.js';
 import { cn } from '../../utils/cn.js';
-import { RadioGroup, RadioGroupItem } from '../ui/radio-group.js';
+import { RadioGroup, RadioGroupItem } from '@curvenote/design/radio-group';
 
 /**
  * Generic question option interface - supports various question types
@@ -146,23 +146,22 @@ export function WizardQuestion<T = string | boolean>({
         {/* Custom radio indicator (position from radioPosition prop) */}
         <span
           className={cn(
-            'absolute z-10 block w-5 h-5 rounded-full border-2 border-blue-200 bg-white',
+            'absolute z-10 block w-5 h-5 rounded-full border-2 border-primary/30 bg-card',
             'transition-colors',
-            'peer-data-[state=checked]:border-blue-500',
+            'peer-data-[state=checked]:border-primary',
             radioLeft ? 'left-4 top-1/2 -translate-y-1/2' : 'top-2 right-2',
             disabled ? 'cursor-not-allowed' : 'cursor-pointer',
           )}
         />
         <span
           className={cn(
-            'absolute z-10 w-3 h-3 rounded-full bg-blue-500 transition-opacity',
+            'absolute z-10 w-3 h-3 rounded-full bg-primary transition-opacity',
             'opacity-0 peer-data-[state=checked]:opacity-100',
             radioLeft ? 'left-[20px] top-1/2 -translate-y-1/2' : 'top-[12px] right-[12px]',
             disabled ? 'cursor-not-allowed' : 'cursor-pointer',
           )}
         />
         <Card
-          lift={!disabled}
           className={cn(
             'relative flex flex-col justify-center',
             radioLeft ? 'pl-12 sm:items-start' : 'sm:items-center',
@@ -173,20 +172,17 @@ export function WizardQuestion<T = string | boolean>({
               (question.type !== 'vertical' && question.type !== 'radio_vertical')
               ? 'h-full'
               : '',
-            disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
-            'border border-stone-200 dark:border-stone-500',
-            !disabled && 'hover:border-stone-400 dark:hover:border-stone-400',
-            'peer-data-[state=checked]:border-blue-400 peer-data-[state=checked]:bg-blue-50',
+            disabled ? 'cursor-not-allowed opacity-60 shadow-none' : 'cursor-pointer',
+            'border',
+            !disabled && 'hover:border-muted-foreground/50',
+            'peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10',
             !disabled &&
-              'hover:peer-data-[state=checked]:border-blue-400 hover:peer-data-[state=checked]:bg-blue-50',
-            'dark:peer-data-[state=checked]:border-blue-600 dark:peer-data-[state=checked]:bg-blue-800',
-            !disabled &&
-              'dark:hover:peer-data-[state=checked]:border-blue-600 dark:hover:peer-data-[state=checked]:bg-blue-800',
+              'hover:peer-data-[state=checked]:border-primary hover:peer-data-[state=checked]:bg-primary/10',
             'transition-all duration-100',
             !disabled &&
               'peer-focus:outline-primary peer-focus:outline-2 peer-focus:outline-offset-2',
             buttonClassName,
-            'bg-white dark:bg-stone-900',
+            'bg-card',
           )}
         >
           <div
@@ -224,13 +220,9 @@ export function WizardQuestion<T = string | boolean>({
                   </div>
                 )}
             <div
-              className={cn(
-                'w-full text-md gap-[2px]',
-                radioLeft ? 'text-left' : 'text-center sm:w-fit',
-                {
-                  'font-semibold text-blue-600 dark:text-blue-400': isSelected,
-                },
-              )}
+              className={cn('w-full gap-[2px]', radioLeft ? 'text-left' : 'text-center sm:w-fit', {
+                'font-semibold text-link': isSelected,
+              })}
             >
               {label}
             </div>

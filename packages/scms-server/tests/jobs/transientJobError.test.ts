@@ -3,7 +3,8 @@
  * redelivers) and fails the job on any other. A credential refusal (`JobCredentialRefused`) or
  * missing machine token keys (`MachineTokensNotConfigured`) never gets better on a retry, so it is
  * never transient: classified by its type, never by its message (a refusal's message names job and
- * work UUIDs, about 3% of which hold `429` or `503`).
+ * work UUIDs, about 3% of which hold `429` or `503`). Nor is any other error whose message names such
+ * a UUID: a status counts only as a number of its own.
  */
 import { describe, expect, test } from 'vitest';
 import {
@@ -44,6 +45,24 @@ describe('isTransientJobError', () => {
     ]) {
       expect(isTransientJobError(new Error(message)), message).toBe(true);
       expect(isTransientJobError(message), message).toBe(true);
+    }
+  });
+
+  test('a 503 or 429 status as a word of its own stays transient', () => {
+    for (const message of ['503 Service Unavailable', 'status=429', 'Request failed (503)']) {
+      expect(isTransientJobError(new Error(message)), message).toBe(true);
+    }
+  });
+
+  test('digits 503 or 429 inside a UUID are not a status', () => {
+    for (const message of [
+      // a version id that happens to hold 503
+      'Submission version 0190c3a4-5036-7000-8000-000000000000 was sent to https://other-receiver.example, not http://localhost:3031',
+      `Job ${UUID_WITH_429} has no payload`,
+      'Work 0190c3a4-0503-7000-8000-000000000000 not found',
+    ]) {
+      expect(isTransientJobError(new Error(message)), message).toBe(false);
+      expect(isTransientJobError(message), message).toBe(false);
     }
   });
 

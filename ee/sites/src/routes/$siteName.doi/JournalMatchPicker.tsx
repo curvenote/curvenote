@@ -7,6 +7,9 @@ import type { JournalMatchDTO } from '../../backend/doi/types.js';
 import type { DoiActionData } from './doi.utils.js';
 import { JournalMatchOption, unavailableReason } from './JournalMatchOption.js';
 import { journalKey } from './journal.utils.js';
+import { Input } from '@curvenote/design/input';
+import { RadioGroup } from '@curvenote/design/radio-group';
+import { Spinner } from '@curvenote/design/spinner';
 
 const ABBREV_ERROR_ID = 'doi-journal-search-abbrev-error';
 
@@ -48,7 +51,7 @@ export function JournalMatchPicker({
           <input type="hidden" name="issnPrint" value={match.issnPrint ?? ''} />
         </>
       )}
-      <ui.RadioGroup
+      <RadioGroup
         value={match ? journalKey(match) : picked}
         onValueChange={onPick}
         className="gap-3"
@@ -57,13 +60,13 @@ export function JournalMatchPicker({
           <JournalMatchOption key={journalKey(m)} match={m} picked={m === match} />
         ))}
         {moreOptions}
-      </ui.RadioGroup>
+      </RadioGroup>
       {match && (
         <div className="space-y-2">
           <label htmlFor="doi-journal-search-abbrev" className="block text-sm font-medium">
             Abbreviated title (optional)
           </label>
-          <ui.Input
+          <Input
             id="doi-journal-search-abbrev"
             name="abbrevTitle"
             value={abbrevTitle}
@@ -89,17 +92,13 @@ export function JournalMatchPicker({
           }
         />
       )}
-      <div className="flex justify-end gap-3 pt-4 border-t border-stone-200 dark:border-stone-700">
+      <div className="flex justify-end gap-3 pt-4 border-t">
         {cancel}
         {instead ?? (
-          <ui.StatefulButton
-            type="submit"
-            busy={fetcher.state !== 'idle'}
-            disabled={!match}
-            overlayBusy
-          >
+          <ui.Button type="submit" disabled={fetcher.state !== 'idle' || !match}>
+            {fetcher.state !== 'idle' && <Spinner data-icon="inline-start" />}
             Use this journal
-          </ui.StatefulButton>
+          </ui.Button>
         )}
       </div>
     </fetcher.Form>

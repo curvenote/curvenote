@@ -1,4 +1,5 @@
 import { AlertTriangle, FileText, RotateCcw, Search } from 'lucide-react';
+import { cn } from '../../utils/cn.js';
 import { LoadingSpinner } from '../LoadingSpinner.js';
 import { DocumentPreviewer, PREVIEW_SURFACE_CLASS } from './DocumentPreviewer.js';
 import type { DocumentPreviewItem } from '../../utils/documentPreviewTypes.js';
@@ -32,12 +33,13 @@ export interface DocumentPreviewCardProps {
   onRetryPreview?: () => void;
 }
 
-const STATE_WRAPPER_CLASS =
-  'flex min-h-[280px] w-full flex-col items-center justify-center gap-3 text-center';
+const STATE_WRAPPER_CLASS = cn(
+  'flex min-h-[280px] w-full flex-col items-center justify-center gap-3 text-center',
+);
 
 function PreviewSlowMessage() {
   return (
-    <p className="max-w-sm text-xs text-stone-500">
+    <p className="max-w-sm text-xs text-muted-foreground">
       This is taking longer than expected, but the process is still running…
     </p>
   );
@@ -45,12 +47,12 @@ function PreviewSlowMessage() {
 
 function SkipPreviewHatch({ onSkip }: { onSkip: () => void }) {
   return (
-    <p className="max-w-sm text-xs text-stone-500">
+    <p className="max-w-sm text-xs text-muted-foreground">
       If this is taking too long you can{' '}
       <button
         type="button"
         onClick={onSkip}
-        className="font-medium text-primary underline underline-offset-2 hover:no-underline"
+        className="font-medium text-link underline underline-offset-2 hover:no-underline"
       >
         skip the unpack step
       </button>{' '}
@@ -62,13 +64,13 @@ function SkipPreviewHatch({ onSkip }: { onSkip: () => void }) {
 function PreviewEmptyState() {
   return (
     <div className={STATE_WRAPPER_CLASS}>
-      <div className="relative flex items-center justify-center text-stone-400">
+      <div className="relative flex items-center justify-center text-muted-foreground">
         <FileText className="h-14 w-14" strokeWidth={1.25} />
         <Search className="absolute -bottom-1 -right-1 h-6 w-6 opacity-80" strokeWidth={2} />
       </div>
       <div className="space-y-1">
-        <p className="text-sm font-medium text-stone-600">No preview yet</p>
-        <p className="text-sm text-stone-500">
+        <p className="text-sm font-medium text-foreground">No preview yet</p>
+        <p className="text-sm text-muted-foreground">
           Upload a manuscript file to see a preview of its contents here.
         </p>
       </div>
@@ -79,13 +81,13 @@ function PreviewEmptyState() {
 function PreviewSkippedState({ onRetry }: { onRetry?: () => void }) {
   return (
     <div className={STATE_WRAPPER_CLASS}>
-      <div className="relative flex items-center justify-center text-stone-400">
+      <div className="relative flex items-center justify-center text-muted-foreground">
         <FileText className="h-14 w-14" strokeWidth={1.25} />
         <RotateCcw className="absolute -bottom-1 -right-1 h-6 w-6 opacity-80" strokeWidth={2} />
       </div>
       <div className="space-y-1">
-        <p className="text-sm font-medium text-stone-600">Preview skipped</p>
-        <p className="max-w-sm text-sm text-stone-500">
+        <p className="text-sm font-medium text-foreground">Preview skipped</p>
+        <p className="max-w-sm text-sm text-muted-foreground">
           The file is still processing in the background, and we&apos;ll update the preview if we
           can. In the meantime, enter the details manually below
           {onRetry ? (
@@ -94,7 +96,7 @@ function PreviewSkippedState({ onRetry }: { onRetry?: () => void }) {
               <button
                 type="button"
                 onClick={onRetry}
-                className="font-medium text-primary underline underline-offset-2 hover:no-underline"
+                className="font-medium text-link underline underline-offset-2 hover:no-underline"
               >
                 retry preview
               </button>
@@ -121,7 +123,7 @@ function PreviewBusyState({
   return (
     <div className={STATE_WRAPPER_CLASS} aria-busy="true" aria-live="polite">
       <LoadingSpinner size={32} />
-      <p className="text-sm text-stone-500">{message}</p>
+      <p className="text-sm text-muted-foreground">{message}</p>
       {showSkipHatch && onSkipPreview ? (
         <SkipPreviewHatch onSkip={onSkipPreview} />
       ) : showSlowMessage ? (
@@ -134,10 +136,10 @@ function PreviewBusyState({
 function PreviewErrorState({ message }: { message: string }) {
   return (
     <div className={STATE_WRAPPER_CLASS} role="alert">
-      <AlertTriangle className="h-12 w-12 text-amber-500" strokeWidth={1.5} />
+      <AlertTriangle className="h-12 w-12 text-warning" strokeWidth={1.5} />
       <div className="space-y-1">
-        <p className="text-sm font-medium text-stone-700">Preview unavailable</p>
-        <p className="text-sm text-stone-500">{message}</p>
+        <p className="text-sm font-medium text-foreground">Preview unavailable</p>
+        <p className="text-sm text-muted-foreground">{message}</p>
       </div>
     </div>
   );

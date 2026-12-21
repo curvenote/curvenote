@@ -31,10 +31,15 @@ export function httpError(status: number, message: string, body?: any, init?: Re
   // and bound it so caller-supplied content can't grow the status line without limit
   const sanitizedMessage = message.replace(/[^\x20-\x7E]/g, '?').slice(0, STATUS_TEXT_MAX_LENGTH);
 
+  const headers = new Headers(init?.headers);
+  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (!headers.has('X-Content-Type-Options')) headers.set('X-Content-Type-Options', 'nosniff');
+
   return new Response(JSON.stringify({ ...body, status, message }), {
     status,
     statusText: sanitizedMessage,
     ...init,
+    headers,
   });
 }
 

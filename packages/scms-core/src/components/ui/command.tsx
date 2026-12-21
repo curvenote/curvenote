@@ -74,6 +74,8 @@ const CommandInput = React.forwardRef<
           data-slot="command-input"
           className={cn(
             'flex py-3 w-full h-10 text-sm bg-transparent rounded-md placeholder:text-muted-foreground outline-hidden disabled:cursor-not-allowed disabled:opacity-50',
+            // The forms plugin gives text inputs a blue focus; take the library input's instead.
+            'border-input focus:border-ring focus:ring-3 focus:ring-ring/50',
             'pl-8',
             trailingAction ? 'pr-10' : 'pr-3',
             className,

@@ -368,9 +368,9 @@ function generatePackageJson(packages) {
     extensionDependencies[pkg.name] = '*';
   });
 
-  // Merge extension dependencies into template dependencies
-  template.dependencies = {
-    ...template.dependencies,
+  // An extension may be absent from a checkout. Keep them optional so the install still resolves.
+  template.optionalDependencies = {
+    ...template.optionalDependencies,
     ...extensionDependencies,
   };
 
@@ -382,6 +382,14 @@ function generatePackageJson(packages) {
       sortedDependencies[key] = template.dependencies[key];
     });
   template.dependencies = sortedDependencies;
+
+  const sortedOptionalDependencies = {};
+  Object.keys(template.optionalDependencies)
+    .sort()
+    .forEach((key) => {
+      sortedOptionalDependencies[key] = template.optionalDependencies[key];
+    });
+  template.optionalDependencies = sortedOptionalDependencies;
 
   return JSON.stringify(template, null, 2) + '\n';
 }
@@ -460,4 +468,4 @@ if (process.argv[1] === __filename) {
   main();
 }
 
-export { packageNameToVarName };
+export { generatePackageJson, packageNameToVarName };

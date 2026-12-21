@@ -3,6 +3,7 @@ import { useDeploymentConfig, google, okta, orcid, firebase, email } from '@curv
 import { withContext } from '@curvenote/scms-server';
 import { redirect, useSearchParams } from 'react-router';
 import { useEffect, useState } from 'react';
+import { OrDivider } from './OrDivider';
 
 export async function loader(args: Route.LoaderArgs) {
   const ctx = await withContext(args);
@@ -20,16 +21,6 @@ interface Error {
   provider?: string;
   status?: string;
   message?: string;
-}
-
-function OrDivider() {
-  return (
-    <div className="flex items-center w-full gap-2">
-      <div className="w-full h-[1px] bg-stone-400 dark:bg-stone-600" />
-      <div className="px-2 font-light bg-inherit text-stone-600 dark:text-stone-400">or</div>
-      <div className="w-full h-[1px] bg-stone-400 dark:bg-stone-600" />
-    </div>
-  );
 }
 
 export default function LoginArea() {
@@ -74,12 +65,12 @@ export default function LoginArea() {
     <div className="flex flex-col items-center w-full space-y-10">
       <h1 className="mt-0 font-light text-center lg:text-2xl">Administrator Sign in</h1>
       {error && (
-        <div className="px-3 py-2 text-red-500 bg-red-100 border border-red-500 rounded">
+        <div className="px-3 py-2 text-destructive bg-destructive-tint border border-destructive-line rounded">
           <h2 className="text-sm font-semibold">
             Could not sign in{error.provider && <span> using {error?.provider}</span>}.
           </h2>
           {(error?.status || error?.message) && (
-            <p className="text-sm text-red-500">
+            <p className="text-sm text-destructive">
               {error?.status && <span>[{error?.status}] </span>}
               {error?.message}
             </p>

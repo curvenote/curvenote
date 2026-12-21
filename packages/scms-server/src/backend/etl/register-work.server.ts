@@ -12,11 +12,8 @@ import { deriveEtlThumbnailStorageKey } from './register-work-thumbnail.js';
 import { buildSubmissionMetadataWithSupersedes } from './register-work-lineage.js';
 import { mergeWorkContains } from '../loaders/works/contains.server.js';
 import { getConfig } from '../../app-config.server.js';
-import { knownBucketLookup } from '../storage/backend.server.js';
-import {
-  assertUserMayAttachLegacyCdnKey,
-  commitBucketFor,
-} from '../uploads/commitAccess.server.js';
+import { assertUserMayAttachLegacyCdnKey } from '../uploads/commitAccess.server.js';
+import { assertEtlMayRegisterOnCdn } from './register-work-cdn.server.js';
 
 export type EtlRegisterWorkInput = {
   site: string;
@@ -596,11 +593,12 @@ export async function etlRegisterWork(
   }
 
   // The key and cdn come from the request, and any site admin may call this:
-  // a legacy article-folder key (not a UUID, `sub/` or `static/`) on one of the deployment's CDN
+  // a legacy article-folder key (not a UUID, `sub/` or `static/`) on an external storage root in
+  // `api.etl.allowedCdns` (the pipeline's extract containers) or one of the deployment's CDN
   // buckets, that no key of a work the ETL user may not update, nor a router's, overlaps
   const cdnKey = input.cdn_key.trim();
   const config = await getConfig();
-  commitBucketFor(knownBucketLookup(config.api.knownBucketInfoMap), input.cdn);
+  assertEtlMayRegisterOnCdn(config.api, input.cdn);
   await assertUserMayAttachLegacyCdnKey(
     { id: auth.userId, system_role: auth.systemRole },
     cdnKey,

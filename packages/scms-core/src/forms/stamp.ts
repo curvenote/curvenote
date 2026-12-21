@@ -19,6 +19,7 @@ const formTemplateStampSchema = z.object({
 const resumeStepSchema = z.object({
   index: z.number().int().nonnegative(),
   version: z.number().int().positive(),
+  furthest: z.number().int().nonnegative().optional().catch(undefined),
 });
 
 const formMetadataSchema = formTemplateStampSchema.extend({
@@ -114,7 +115,10 @@ export function readResumeStep(metadata: unknown): ResumeStep | undefined {
 }
 
 export function withResumeStep(metadata: unknown, resumeStep: ResumeStep): Prisma.InputJsonObject {
-  return withFormMetadata(metadata, { resumeStep });
+  const saved = readResumeStep(metadata);
+  const reached = saved?.version === resumeStep.version ? (saved.furthest ?? saved.index) : 0;
+  const furthest = Math.max(reached, resumeStep.index);
+  return withFormMetadata(metadata, { resumeStep: { ...resumeStep, furthest } });
 }
 
 type FormAnswers = { questions?: QuestionAnswers; statements?: AcceptedStatements };

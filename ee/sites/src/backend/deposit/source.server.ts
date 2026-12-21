@@ -143,6 +143,7 @@ export async function loadDepositSource(
         ? row.submission.kind.doi_content_type
         : null,
     },
+    siteTitle: row.submission.site.title,
     doiConfig: row.submission.site.doiConfig,
     journal: journalOf(row),
     siteUrl: createSiteRootUrl(row.submission.site),

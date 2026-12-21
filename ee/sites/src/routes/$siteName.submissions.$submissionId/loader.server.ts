@@ -1,14 +1,16 @@
 import type { TagDTO } from '@curvenote/common';
-import { scopes } from '@curvenote/scms-core';
+import { getAllExtensionCheckServices, hiddenCheckServiceIds, scopes } from '@curvenote/scms-core';
 import type { Context, TimelineCheckServiceRunRow, Workflow } from '@curvenote/scms-core';
 import {
   canOverrideLiveDoiLock,
   createPreviewToken,
+  getAppExtensions,
   getConfiguredWorkflow,
   resolveWorkVersionCdnMedia,
   sites,
   userHasScope,
   userHasSiteScope,
+  userHasWorkScope,
   type SiteContext,
   type WorkVersionCdnMedia,
 } from '@curvenote/scms-server';
@@ -64,6 +66,8 @@ export type SubmissionDetailPageData = {
   activeVersionNumber: number;
   magicLinks: MagicLinkWithAccessCount[];
   checkServiceRunsByWorkVersionId: Record<string, TimelineCheckServiceRunRow[]>;
+  /** Check services this user may not see: the page leaves them out of its timeline. */
+  hiddenCheckServiceIds: string[];
   /** Active work version CDN config.json (null when no CDN). */
   activeVersionCdnConfig: WorkVersionCdnMedia['cdnConfig'];
   siteTags: TagDTO[];
@@ -116,6 +120,17 @@ export async function loadSubmissionDetailPage(
   const canEnableKind =
     doiAccess.canRegister && userHasSiteScope(ctx.user, scopes.site.doi.configure, ctx.site.id);
 
+  // Check runs belong to the work: only people with rights on the work see them here (its authors,
+  // a system admin), never someone who only administers the site
+  const checkedWorkVersionIds = loaded.submission.versions
+    .filter(({ work_version }) =>
+      userHasWorkScope(ctx.user, scopes.work.id.checks.read, work_version.work_id),
+    )
+    .map(({ work_version }) => work_version.id);
+  const hiddenCheckKinds = hiddenCheckServiceIds(
+    getAllExtensionCheckServices(getAppExtensions()),
+    (s) => userHasScope(ctx.user, s),
+  );
   const [
     siteWithAppData,
     slugs,
@@ -134,7 +149,9 @@ export async function loadSubmissionDetailPage(
     ),
     dbListMagicLinksForSubmission(ctx.site.name, submissionId),
     dbGetSubmissionCheckServiceRunsByWorkVersionIds(
-      submissionVersions.map((version) => version.site_work.version_id),
+      checkedWorkVersionIds,
+      // Runs of checks this user may not see (`ExtensionCheckService.scopes`) stay on the server
+      { excludeKinds: hiddenCheckKinds },
     ),
     sites.tags.dbListSiteTags(ctx.site.id),
     canSeeDoi ? loadDoiRegistrationView(ctx.site.id, submissionId) : null,
@@ -191,6 +208,7 @@ export async function loadSubmissionDetailPage(
     activeVersionNumber,
     magicLinks,
     checkServiceRunsByWorkVersionId,
+    hiddenCheckServiceIds: hiddenCheckKinds,
     activeVersionCdnConfig,
     siteTags,
     doiRow,

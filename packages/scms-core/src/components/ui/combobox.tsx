@@ -13,7 +13,7 @@ import {
   CommandItem,
   CommandList,
 } from './command.js';
-import { Popover, PopoverContent, PopoverTrigger } from './popover.js';
+import { Popover, PopoverContent, PopoverTrigger } from '@curvenote/design/popover';
 
 export interface ComboBoxOption {
   value: string;

@@ -11,9 +11,9 @@ import {
   siteWorkWorkVersionWithWorkSelect,
   userHasSiteScope,
   userHasWorkScope,
+  isInactiveAccount,
 } from '@curvenote/scms-server';
 import {
-  primitives,
   cn,
   formatDate,
   error404,
@@ -43,6 +43,7 @@ import {
   Wifi,
   KeyRound,
   AsteriskSquare,
+  Image as ImageIcon,
 } from 'lucide-react';
 import type { SiteDTO } from '@curvenote/common';
 import { Link } from 'react-router';
@@ -82,7 +83,15 @@ async function getViewableSite(ctx: Context, siteName: unknown): Promise<SiteDTO
   if (typeof siteName !== 'string' || !siteName) return undefined;
   const dbo = await sites.dbGetSite(siteName);
   if (!dbo || !dbo.metadata) return undefined;
-  if (dbo.private && !userHasSiteScope(ctx.user, scopes.site.read, dbo.id)) return undefined;
+  // An inactive account's credential never elevates: it reads a private site the
+  // way an anonymous viewer does
+  if (
+    dbo.private &&
+    (!ctx.user ||
+      isInactiveAccount(ctx.user) ||
+      !userHasSiteScope(ctx.user, scopes.site.read, dbo.id))
+  )
+    return undefined;
   return sites.formatSiteDTO(ctx, dbo);
 }
 
@@ -94,7 +103,9 @@ async function getViewableSite(ctx: Context, siteName: unknown): Promise<SiteDTO
  */
 function viewerMayReadSubmission(ctx: Context, dbo: DBO): boolean {
   const user = ctx.user;
-  if (!user) return false;
+  // An inactive account's credential never elevates: a session minted before the
+  // account was disabled, marked pending or sent for approval reads the job as anonymous
+  if (!user || isInactiveAccount(user)) return false;
   const { submission } = dbo;
   if (submission.submitted_by_id === user.id) return true;
   if (userHasWorkScope(user, scopes.work.id.read, submission.work_id)) return true;
@@ -205,11 +216,26 @@ export async function loader(args: any) {
   };
 }
 
+function Thumbnail({ src, alt, className }: { src?: string; alt: string; className?: string }) {
+  return (
+    <div className={cn('relative bg-muted', className)}>
+      <div className="flex absolute inset-0 justify-center items-center opacity-60 text-muted-foreground">
+        <ImageIcon className="w-10 h-10" />
+      </div>
+      <div
+        className="absolute inset-0 z-10 bg-cover"
+        title={alt}
+        style={{ backgroundImage: src ? `url("${src}")` : undefined }}
+      />
+    </div>
+  );
+}
+
 function MiniPanelItem({ title, content }: { title: string; content: React.ReactNode }) {
   return (
     <div>
-      <div className="font-light text-gray-600 dark:text-gray-200">{title}</div>
-      <div className="flex gap-1 items-center mt-1 text-sm dark:text-gray-200">{content}</div>
+      <div className="font-light text-muted-foreground">{title}</div>
+      <div className="flex gap-1 items-center mt-1 text-sm">{content}</div>
     </div>
   );
 }
@@ -221,7 +247,7 @@ function PreviewAndArtifacts({
 }) {
   if (!sv) return null;
   return (
-    <div className="flex flex-wrap gap-4 items-center shrink lg:items-start lg:flex-col dark:text-gray-200">
+    <div className="flex flex-wrap gap-4 items-center shrink lg:items-start lg:flex-col">
       {sv && (
         <div className="">
           <a
@@ -237,7 +263,7 @@ function PreviewAndArtifacts({
       )}
       {sv.work_version && (
         <div>
-          <div className="font-light text-gray-600 dark:text-gray-200">doi</div>
+          <div className="font-light text-muted-foreground">doi</div>
           <div className="font-mono text-sm">
             {!sv.work_version?.doi ? 'none' : sv.work_version?.doi}
           </div>
@@ -245,7 +271,7 @@ function PreviewAndArtifacts({
       )}
       {sv && (
         <div>
-          <div className="font-light text-gray-600 dark:text-gray-200">For Editors</div>
+          <div className="font-light text-muted-foreground">For Editors</div>
           <div className="space-y-1">
             <div className="font-mono text-sm">
               {' '}
@@ -298,7 +324,7 @@ export default function BuildScreen({ loaderData }: Route.ComponentProps) {
   const retentionPolicy = wv && wv.cdn ? getRetentionPolicyText(wv.cdn) : undefined;
 
   return (
-    <div className="relative flex flex-col *:border-b-[1px] *:border-gray-300 dark:bg-gray-900 min-h-screen">
+    <div className="relative flex flex-col *:border-b-[1px] *:border-border min-h-screen">
       <div className="w-full">
         <div className="p-2 max-w-[1280px] mx-auto flex justify-between">
           <div className="flex flex-col gap-2 justify-center items-center p-4 max-w-max">
@@ -324,9 +350,7 @@ export default function BuildScreen({ loaderData }: Route.ComponentProps) {
                     logo_dark={site.logo_dark}
                   />
                 </div>
-                <div className="hidden pt-1 text-gray-600 dark:text-white sm:flex">
-                  {site.title}
-                </div>
+                <div className="hidden pt-1 text-muted-foreground sm:flex">{site.title}</div>
               </div>
             </div>
           )}
@@ -338,17 +362,17 @@ export default function BuildScreen({ loaderData }: Route.ComponentProps) {
             <div className="sm:basis-1/3 sm:min-w-[340px] grow lg:grow-0">
               <>
                 {!wv && (
-                  <div className="border-[1px] border-black dark:border-gray-300 flex flex-col rounded-lg overflow-hidden">
-                    <div className="flex relative justify-center bg-gray-200">
-                      <primitives.Thumbnail
+                  <div className="border-[1px] border-black dark:border-muted-foreground flex flex-col rounded-lg overflow-hidden">
+                    <div className="flex relative justify-center bg-muted">
+                      <Thumbnail
                         className="w-full h-[260px]"
                         alt="thumbnail image"
                         src="https://source.unsplash.com/random/featured/?patience"
                       />
                     </div>
-                    <div className="flex p-1 px-3 text-sm bg-gray-200 text-stone-600">
+                    <div className="flex p-1 px-3 text-sm bg-muted text-muted-foreground">
                       <div className="font-semibold small-caps">Work Unavailable</div>
-                      <div className="pl-2 ml-2 font-light border-l border-gray-50">
+                      <div className="pl-2 ml-2 font-light border-l border-background">
                         Image courtesy of Unsplash
                       </div>
                     </div>
@@ -356,31 +380,29 @@ export default function BuildScreen({ loaderData }: Route.ComponentProps) {
                 )}
                 {wv && (
                   <a
-                    className="border-[1px] border-black dark:border-gray-300 flex flex-col rounded-lg overflow-hidden cursor-pointer"
+                    className="border-[1px] border-black dark:border-muted-foreground flex flex-col rounded-lg overflow-hidden cursor-pointer"
                     href={sv.links.preview}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    <div className="flex relative justify-center bg-gray-200">
-                      <primitives.Thumbnail
+                    <div className="flex relative justify-center bg-muted">
+                      <Thumbnail
                         className="w-full h-[200px]"
                         alt="thumbnail image"
                         src={sv?.links.thumbnail}
                       />
                     </div>
-                    <div className="flex p-1 px-3 text-sm bg-gray-200 text-stone-600">
+                    <div className="flex p-1 px-3 text-sm bg-muted text-muted-foreground">
                       <div className="font-semibold small-caps">{sv?.kind.name ?? ' '}</div>
                       {wv?.date && (
-                        <div className="pl-2 ml-2 font-light border-l border-gray-50">
+                        <div className="pl-2 ml-2 font-light border-l border-background">
                           <span className="">{formatDate(wv.date)}</span>
                         </div>
                       )}
                     </div>
-                    <div className="p-3 space-y-1 dark:text-gray-200">
+                    <div className="p-3 space-y-1">
                       <div className="text-lg font-semibold">{wv?.title ?? ' '}</div>
-                      <div className="text-sm text-gray-500 dark:text-gray-400">
-                        {wv?.description ?? ' '}
-                      </div>
+                      <div className="text-sm text-muted-foreground">{wv?.description ?? ' '}</div>
                       <div className="text-sm">{wv ? wv?.authors.join(', ') : ' '}</div>
                     </div>
                   </a>
@@ -413,7 +435,7 @@ export default function BuildScreen({ loaderData }: Route.ComponentProps) {
                       <div
                         className={cn(
                           'inline-block w-2 h-2 rounded-full',
-                          sv?.status ? getStatusDotClasses(sv.status) : 'bg-gray-400',
+                          sv?.status ? getStatusDotClasses(sv.status) : 'bg-muted-foreground',
                         )}
                       />
                       {sv?.status ?? 'unknown'}
@@ -426,7 +448,7 @@ export default function BuildScreen({ loaderData }: Route.ComponentProps) {
                 />
               </div>
               {!canViewDetails && (
-                <div className="text-sm text-gray-600 dark:text-gray-200">
+                <div className="text-sm text-muted-foreground">
                   {signedIn ? (
                     <>You don&rsquo;t have access to this build&rsquo;s report</>
                   ) : (
@@ -437,11 +459,11 @@ export default function BuildScreen({ loaderData }: Route.ComponentProps) {
                 </div>
               )}
               <div>
-                <div className="font-light text-gray-600 dark:text-gray-200">Submission</div>
-                <div className="mt-1 space-y-2 text-gray-800 dark:text-gray-200">
+                <div className="font-light text-muted-foreground">Submission</div>
+                <div className="mt-1 space-y-2 text-foreground">
                   {payload?.key && (
                     <div className="flex items-center font-mono text-sm" title="submission id">
-                      <KeyRound className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-gray-500 dark:stroke-gray-200" />
+                      <KeyRound className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-muted-foreground" />
                       {payload?.key}
                     </div>
                   )}
@@ -450,31 +472,31 @@ export default function BuildScreen({ loaderData }: Route.ComponentProps) {
                       className="flex items-center font-mono text-sm"
                       title="submission version id"
                     >
-                      <AsteriskSquare className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-gray-500 dark:stroke-gray-200" />
+                      <AsteriskSquare className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-muted-foreground" />
                       {sv?.id}
                     </div>
                   )}
                 </div>
               </div>
               <div>
-                <div className="font-light text-gray-600 dark:text-gray-200">Source</div>
-                <div className="mt-1 space-y-2 font-mono text-sm text-gray-800 cursor-default dark:text-gray-200">
+                <div className="font-light text-muted-foreground">Source</div>
+                <div className="mt-1 space-y-2 font-mono text-sm text-foreground cursor-default">
                   <div>
                     {job.job_type === KnownJobTypes.CLI_CHECK ? (
                       <span title="submitted from command line">
-                        <TerminalSquare className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-gray-500 dark:stroke-gray-200" />
+                        <TerminalSquare className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-muted-foreground" />
                         command line
                       </span>
                     ) : (
                       <span title="submitted online">
-                        <Wifi className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-gray-500 dark:stroke-gray-200" />
+                        <Wifi className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-muted-foreground" />
                         online
                       </span>
                     )}
                   </div>
                   {source?.repo && (
                     <div className="flex items-center" title="source repository">
-                      <FolderGit2 className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-gray-500 dark:stroke-gray-200" />
+                      <FolderGit2 className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-muted-foreground" />
                       <a
                         className="underline"
                         href={`https://${source.repo}`}
@@ -487,7 +509,7 @@ export default function BuildScreen({ loaderData }: Route.ComponentProps) {
                   )}
                   {source?.branch && (
                     <div className="flex items-center" title="source branch">
-                      <GitBranch className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-gray-500 dark:stroke-gray-200" />
+                      <GitBranch className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-muted-foreground" />
                       <a
                         className="underline"
                         href={`https://${source.repo}/tree/${source.branch}`}
@@ -500,7 +522,7 @@ export default function BuildScreen({ loaderData }: Route.ComponentProps) {
                   )}
                   {source?.commit && (
                     <div className="flex items-center" title="source commit">
-                      <GitCommitHorizontal className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-gray-500 dark:stroke-gray-200" />
+                      <GitCommitHorizontal className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-muted-foreground" />
                       <a
                         className="underline"
                         href={`https://${source.repo}/commit/${source.commit}`}
@@ -513,7 +535,7 @@ export default function BuildScreen({ loaderData }: Route.ComponentProps) {
                   )}
                   {source?.path && (
                     <div className="flex items-center" title="source path">
-                      <Folder className="inline-block w-5 h-5 stroke-[1.5px] mr-2 text-gray-500 dark:stroke-gray-200" />
+                      <Folder className="inline-block w-5 h-5 stroke-[1.5px] mr-2 text-muted-foreground" />
                       {source.path}
                     </div>
                   )}
@@ -521,25 +543,25 @@ export default function BuildScreen({ loaderData }: Route.ComponentProps) {
               </div>
               {wv && (
                 <div>
-                  <div className="font-light text-gray-600 dark:text-gray-200">Storage</div>
-                  <div className="mt-1 space-y-2 text-gray-800 dark:text-gray-200">
+                  <div className="font-light text-muted-foreground">Storage</div>
+                  <div className="mt-1 space-y-2 text-foreground">
                     <div className="flex items-center font-mono text-sm" title="CDN storage key">
-                      <FolderKey className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-gray-500 dark:stroke-gray-200" />
+                      <FolderKey className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-muted-foreground" />
                       {wv.cdn_key}
                     </div>
                     <div
                       className="flex items-center font-mono text-sm"
                       title="CDN storage location"
                     >
-                      <Server className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-gray-500 dark:stroke-gray-200" />
+                      <Server className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-muted-foreground" />
                       {wv.cdn}
                     </div>
                     {retentionPolicy && (
                       <div
-                        className="flex items-center text-sm text-gray-600 dark:text-gray-200 text-light"
+                        className="flex items-center text-sm text-muted-foreground"
                         title="storage class and retention policy"
                       >
-                        <FileClock className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-gray-500 dark:stroke-gray-200" />
+                        <FileClock className="inline-block w-5 h-5 stroke-[1.5px] mr-2 stroke-muted-foreground" />
                         {retentionPolicy}
                       </div>
                     )}
@@ -555,7 +577,7 @@ export default function BuildScreen({ loaderData }: Route.ComponentProps) {
       </div>
       {results.checks?.report && (
         <div className="w-full grow">
-          <div className="w-full h-full max-w-[1280px] mx-auto flex flex-col items-center justify-center px-4 py-6 md:py-16 space-y-4 dark:text-gray-200">
+          <div className="w-full h-full max-w-[1280px] mx-auto flex flex-col items-center justify-center px-4 py-6 md:py-16 space-y-4">
             <div className="flex justify-start w-full">
               <div id="checks" className="text-xl font-semibold">
                 Checks
@@ -571,7 +593,7 @@ export default function BuildScreen({ loaderData }: Route.ComponentProps) {
           </div>
         </div>
       )}
-      <div className="w-full grow bg-curvenote-blue dark:bg-gray-900">
+      <div className="w-full grow bg-curvenote-blue dark:bg-background">
         <div className="w-full h-full max-w-[1280px] mx-auto flex flex-col items-center justify-center px-4 py-8 space-y-4">
           <div className="flex justify-center">
             <CurvenoteText fill="#ffffff" />

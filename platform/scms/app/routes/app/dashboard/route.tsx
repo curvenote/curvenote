@@ -269,10 +269,10 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
         <PageFrame wide hasSecondaryNav={false} className="max-w-[1600px]">
           <div className="space-y-16">
             <div className="mx-auto max-w-3xl text-center">
-              <h1 className="mb-4 text-4xl font-light text-blue-900 dark:text-gray-100">
+              <h1 className="mb-4 text-4xl font-light text-foreground">
                 {title ?? 'Welcome to the Curvenote SCMS'}
               </h1>
-              <p className="mb-8 text-lg text-gray-600 dark:text-gray-400">
+              <p className="mb-8 text-lg text-muted-foreground">
                 {tagline ??
                   'Get started with your research workflow using the tools and resources below.'}
               </p>
@@ -282,9 +282,7 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
               <div className="space-y-10">
                 {renderTaskSections.map((section) => (
                   <section key={section.title} className="space-y-4">
-                    <h2 className="text-2xl font-light text-blue-900 dark:text-gray-100">
-                      {section.title}
-                    </h2>
+                    <h2 className="text-2xl font-light text-foreground">{section.title}</h2>
                     <div className={cn('flex flex-wrap gap-4 justify-start items-stretch')}>
                       {section.tasks.map((task) => {
                         const TaskComponent = task.component as React.ComponentType;
@@ -296,7 +294,7 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
                           <div key={task.id} className="flex w-md">
                             <ClientOnly
                               fallback={
-                                <div className="h-32 bg-gray-100 dark:bg-muted rounded animate-pulse w-md" />
+                                <div className="h-32 bg-muted rounded animate-pulse w-md" />
                               }
                             >
                               {() => <TaskComponent />}
@@ -311,7 +309,7 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
             )}
 
             {(description || welcomeVideos.length > 0) && (
-              <div className="pt-10 border-t border-gray-200 dark:border-gray-700">
+              <div className="pt-10 border-t">
                 {(description || featuredWelcomeVideo) && (
                   <div
                     className={cn(

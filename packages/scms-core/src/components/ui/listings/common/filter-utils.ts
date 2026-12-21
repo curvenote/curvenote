@@ -143,3 +143,50 @@ export function isAllFiltersActive(activeFilters: Record<string, any>): boolean 
 export function createAllFiltersState(): Record<string, any> {
   return { [ALL_FILTERS_KEY]: true };
 }
+
+function hasRegularFilters(activeFilters: Record<string, any>): boolean {
+  return Object.keys(activeFilters).some((key) => {
+    if (key === ALL_FILTERS_KEY) {
+      return false;
+    }
+    const value = activeFilters[key];
+    return value != null && value !== false;
+  });
+}
+
+/**
+ * The filters after turning one on or off. "All" is on only while nothing else is: turning a
+ * filter on turns "All" off, and turning the last one off turns "All" back on.
+ */
+export function applyFilterToggle(
+  activeFilters: Record<string, any>,
+  filter: FilterDefinition,
+): Record<string, any> {
+  const filterKey = filter.groupKey || getFilterId(filter);
+  if (isAllFiltersActive(activeFilters)) {
+    return { [filterKey]: filter.groupKey ? filter.value : true };
+  }
+  if (isFilterActive(activeFilters, filter)) {
+    const next = toggleFilter(activeFilters, filter);
+    return hasRegularFilters(next) ? next : createAllFiltersState();
+  }
+  const next = { ...activeFilters, [filterKey]: filter.groupKey ? filter.value : true };
+  delete next[ALL_FILTERS_KEY];
+  return next;
+}
+
+/** The filters after choosing a value for a group, or none (`undefined`) to show the whole group. */
+export function applyGroupValue(
+  activeFilters: Record<string, any>,
+  groupKey: string,
+  value: FilterDefinition['value'] | undefined,
+): Record<string, any> {
+  const next = { ...activeFilters };
+  delete next[ALL_FILTERS_KEY];
+  if (value === undefined) {
+    delete next[groupKey];
+    return hasRegularFilters(next) ? next : createAllFiltersState();
+  }
+  next[groupKey] = value;
+  return next;
+}

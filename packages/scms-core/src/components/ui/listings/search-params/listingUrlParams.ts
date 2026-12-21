@@ -133,6 +133,26 @@ export function setListingParam(
   return next;
 }
 
+export type ListingDateParams = { from?: string; to?: string; noDate?: boolean };
+
+/**
+ * Writes a date filter in one go. A range and "no date" never mix: `noDate` clears `from` and
+ * `to`, and a range clears the no-date param.
+ */
+export function setListingDateParams(
+  searchParams: URLSearchParams,
+  next: ListingDateParams,
+  noDateParamKey?: string,
+): URLSearchParams {
+  const noDate = next.noDate === true;
+  let updated = setListingParam(searchParams, 'from', noDate ? undefined : next.from);
+  updated = setListingParam(updated, 'to', noDate ? undefined : next.to);
+  if (noDateParamKey) {
+    updated = setListingParam(updated, noDateParamKey, noDate ? '1' : undefined);
+  }
+  return updated;
+}
+
 /** A multi-select param's value (`a,b,c`) as a list; missing or empty is `[]`. */
 export function parseListingCsv(value: string | null | undefined): string[] {
   return value ? value.split(',').filter(Boolean) : [];

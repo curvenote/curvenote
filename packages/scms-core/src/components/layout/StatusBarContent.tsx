@@ -63,7 +63,7 @@ function renderStatusBarItem(item: ClientStatusBarItem): React.ReactNode {
 
 function PlatformRole({ user }: { user: MyUser }) {
   const label = (
-    <div className="flex items-center px-2 text-xs border-r cursor-default sm:px-3 border-stone-300 dark:border-stone-600 text-stone-600 dark:text-stone-400">
+    <div className="flex items-center px-2 text-xs border-r cursor-default sm:px-3 text-muted-foreground">
       {user.scopes.includes(system.admin) ? 'SYSTEM ADMIN' : 'PLATFORM ADMIN'}
     </div>
   );

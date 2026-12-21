@@ -136,15 +136,15 @@ export function LoadableIframe({
       {/* Loading indicator overlay */}
       {showLoadingOverlay && (
         <div
-          className="absolute inset-0 z-10 flex items-center justify-center border border-gray-300 rounded bg-gray-50"
+          className="absolute inset-0 z-10 flex items-center justify-center border rounded bg-muted"
           style={{
             width: width === '100%' ? '100%' : width,
             height: height,
           }}
         >
           <div className="flex flex-col items-center gap-3">
-            {loadingState !== 'timeout' && <LoadingSpinner size={32} color="text-blue-500" />}
-            <span className="text-sm text-gray-600">{getLoadingMessage()}</span>
+            {loadingState !== 'timeout' && <LoadingSpinner size={32} color="text-primary" />}
+            <span className="text-sm text-muted-foreground">{getLoadingMessage()}</span>
           </div>
         </div>
       )}

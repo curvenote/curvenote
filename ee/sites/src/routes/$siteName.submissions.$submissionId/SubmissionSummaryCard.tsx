@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { ExternalLink } from 'lucide-react';
-import { personInitials, primitives, ui } from '@curvenote/scms-core';
+import { personInitials, ui } from '@curvenote/scms-core';
 import { getDoiHref, getNamedAuthors } from './SubmissionSummaryCard.utils.js';
+import { Avatar, AvatarFallback } from '@curvenote/design/avatar';
 
 export type SubmissionSummaryCardProps = {
   title: string;
@@ -24,7 +25,7 @@ export function SubmissionSummaryCard({
   const doiHref = getDoiHref(doi);
 
   return (
-    <primitives.Card lift className="p-8 rounded-md">
+    <ui.Card className="p-8 rounded-md">
       <div className="space-y-5">
         <div className="flex gap-4 justify-between items-start">
           <h3
@@ -43,11 +44,11 @@ export function SubmissionSummaryCard({
               return (
                 <li key={`${author.name}-${index}`} className="flex gap-2 items-center min-w-0">
                   {initials ? (
-                    <ui.Avatar className="w-6 h-6">
-                      <ui.AvatarFallback className="text-[10px] font-medium text-muted-foreground">
+                    <Avatar className="w-6 h-6">
+                      <AvatarFallback className="text-[10px] font-medium text-muted-foreground">
                         {initials}
-                      </ui.AvatarFallback>
-                    </ui.Avatar>
+                      </AvatarFallback>
+                    </Avatar>
                   ) : null}
                   <span className="text-sm truncate text-foreground">{author.name}</span>
                 </li>
@@ -87,6 +88,6 @@ export function SubmissionSummaryCard({
           )}
         </div>
       </div>
-    </primitives.Card>
+    </ui.Card>
   );
 }

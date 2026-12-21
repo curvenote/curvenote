@@ -21,7 +21,7 @@ export function JournalSearchStatus({ status, query, prefix }: JournalSearchStat
     case 'invalid':
       return <p className="text-sm text-destructive">{status.message}</p>;
     case 'unavailable':
-      return <p className="text-sm text-amber-700 dark:text-amber-400">{status.message}</p>;
+      return <p className="text-sm text-warning">{status.message}</p>;
     default:
       return null;
   }

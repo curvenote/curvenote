@@ -2,6 +2,7 @@ import { data } from 'react-router';
 import type { Route } from './+types/request-help';
 import { requireScopes, withAppContext, sanitizeUserInput } from '@curvenote/scms-server';
 import { app, KnownResendEvents } from '@curvenote/scms-core';
+import { helpRequestEmailSubject } from '@curvenote/scms-core/server';
 
 export async function loader() {
   // This route only handles POST requests
@@ -22,6 +23,8 @@ export async function action(args: Route.ActionArgs) {
   const formData = await args.request.formData();
   const rawMessage = formData.get('message') as string;
   const currentPage = formData.get('currentPage') as string | null;
+  const intent = formData.get('intent') as string | null;
+  const siteTitle = formData.get('siteTitle') as string | null;
 
   if (!rawMessage) {
     return data({ success: false, error: 'Missing required fields' }, { status: 400 });
@@ -40,9 +43,15 @@ export async function action(args: Route.ActionArgs) {
   }
 
   const userName = ctx.user.display_name || 'Unknown User';
-  const userEmail = ctx.user.email || 'No email provided';
-  const deploymentName = ctx.$config.app?.branding?.title ?? ctx.$config.name ?? 'Curvenote SCMS';
-  const subject = `${deploymentName} - Help Requested`;
+  const userEmail = ctx.user.email || undefined;
+  const computeSiteTitle = siteTitle ? sanitizeUserInput(siteTitle, 200) : '';
+  const subject =
+    intent === 'compute-upsell' && computeSiteTitle
+      ? `Adding Compute to ${computeSiteTitle}`
+      : helpRequestEmailSubject(userName, {
+          ...ctx.$config.app?.branding,
+          title: ctx.$config.app?.branding?.title || ctx.$config.name,
+        });
 
   try {
     await ctx.sendEmail({
@@ -53,7 +62,7 @@ export async function action(args: Route.ActionArgs) {
         userName,
         userEmail,
         message,
-        currentPage: currentPage || undefined,
+        currentPage: currentPage ? sanitizeUserInput(currentPage, 500) || undefined : undefined,
       },
       ignoreUnsubscribe: true,
     });

@@ -1,10 +1,12 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { PARTNER_IDS } from '@curvenote/email';
 import { DoiEmail } from './DoiEmail.js';
 import type { DoiEmailProps } from './types.js';
 
 const asBaseUrl = (path: string) => `https://app.test${path}`;
+const emailAssets = 'https://cdn.curvenote.com/static/email';
 const props: DoiEmailProps = {
   preview: 'Crossref found a problem with the metadata. Fix it and retry.',
   heading: 'Crossref rejected the metadata',
@@ -27,8 +29,13 @@ const props: DoiEmailProps = {
   reason: 'You’re getting this because you started this DOI registration.',
 };
 
-function render(overrides: Partial<DoiEmailProps & { unsubscribeUrl: string }> = {}) {
-  return renderToStaticMarkup(<DoiEmail {...props} {...overrides} asBaseUrl={asBaseUrl} />);
+type Overrides = Partial<DoiEmailProps & { unsubscribeUrl: string; branding: Branding }>;
+type Branding = Parameters<typeof DoiEmail>[0]['branding'];
+
+function render(overrides: Overrides = {}) {
+  return renderToStaticMarkup(
+    <DoiEmail {...props} {...overrides} asBaseUrl={asBaseUrl} emailAssets={emailAssets} />,
+  );
 }
 
 describe('DoiEmail', () => {
@@ -61,6 +68,18 @@ describe('DoiEmail', () => {
     const url = 'https://app.test/unsubscribe?token=t';
 
     expect(render()).not.toContain('unsubscribe?token');
-    expect(render({ unsubscribeUrl: url })).toContain(`href="${url}"`);
+    expect(render({ unsubscribeUrl: url })).toMatch(/unsubscribe\?token=t"[^>]*>Unsubscribe</);
+  });
+
+  it('links to the email preferences, like every SCMS email', () => {
+    expect(render()).toContain('href="https://app.test/app/settings/account#emails"');
+  });
+
+  it('wears the partner look when the deployment names a partner brand', () => {
+    const partnerId = PARTNER_IDS[0];
+    const html = render({ branding: { title: 'Test Partner', brand: partnerId } as Branding });
+
+    expect(html).toContain(`/static/email/partners/${partnerId}/logo-white.png`);
+    expect(html).toContain('Crossref rejected the metadata');
   });
 });

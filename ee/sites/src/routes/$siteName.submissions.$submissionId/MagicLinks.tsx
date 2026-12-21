@@ -1,8 +1,8 @@
 import { useFetcher, useLoaderData } from 'react-router';
 import { useState, useEffect } from 'react';
 import {
+  cn,
   formatDate,
-  primitives,
   SectionWithHeading,
   ui,
   clientHasScope,
@@ -15,6 +15,8 @@ import { DeleteMagicLinkDialog } from './DeleteMagicLinkDialog.js';
 import { ConfirmMagicLinkActionDialog } from './ConfirmMagicLinkActionDialog.js';
 import type { SubmissionDetailPageData } from './loader.server.js';
 import type { MagicLinkWithAccessCount } from './types.js';
+import { Input } from '@curvenote/design/input';
+import { Label } from '@curvenote/design/label';
 
 export function MagicLinks() {
   const {
@@ -107,21 +109,21 @@ export function MagicLinks() {
 
   const getLinkStatus = (link: MagicLinkWithAccessCount) => {
     if (link.revoked) {
-      return { label: 'Revoked', color: 'text-red-600', icon: XCircle };
+      return { label: 'Revoked', color: cn('text-destructive'), icon: XCircle };
     }
     if (link.expiry && new Date(link.expiry) < new Date()) {
-      return { label: 'Expired', color: 'text-orange-600', icon: Clock };
+      return { label: 'Expired', color: cn('text-warning'), icon: Clock };
     }
-    return { label: 'Active', color: 'text-green-600', icon: CheckCircle2 };
+    return { label: 'Active', color: cn('text-success'), icon: CheckCircle2 };
   };
 
   return (
     <SectionWithHeading heading="Access Links" icon={Link2}>
-      <primitives.Card lift className="p-8">
+      <ui.Card className="p-8">
         <div className="space-y-4">
           <div className="flex gap-4 justify-between items-start">
             <div className="flex-1">
-              <p className="text-sm text-gray-600">
+              <p className="text-sm text-muted-foreground">
                 Create secure, time-limited links to share this submission with reviewers or
                 collaborators. These links provide access to the latest active version of the
                 submission (e.g., pending review or published), allowing recipients to view content
@@ -137,22 +139,22 @@ export function MagicLinks() {
           </div>
 
           {showForm && (
-            <fetcher.Form onSubmit={handleSubmit} className="p-4 space-y-4 bg-gray-50 rounded-md">
+            <fetcher.Form onSubmit={handleSubmit} className="p-4 space-y-4 bg-muted/50 rounded-md">
               <div className="space-y-2">
-                <ui.Label htmlFor="name">Link Label (optional)</ui.Label>
-                <ui.Input
+                <Label htmlFor="name">Link Label (optional)</Label>
+                <Input
                   id="name"
                   name="name"
                   type="text"
                   placeholder="e.g., Reviewer 1, Editorial Board, etc."
                 />
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   A descriptive label to help you identify this link
                 </p>
               </div>
 
               <div className="space-y-2">
-                <ui.Label htmlFor="expiryDuration">Expires In</ui.Label>
+                <Label htmlFor="expiryDuration">Expires In</Label>
                 <ui.Select name="expiryDuration" defaultValue="0">
                   <ui.SelectTrigger>
                     <ui.SelectValue placeholder="Select duration" />
@@ -200,7 +202,7 @@ export function MagicLinks() {
                     key={link.id}
                     className={classNames(
                       'border rounded-md p-3 md:p-4',
-                      link.revoked ? 'bg-gray-50 border-gray-300' : 'bg-white border-gray-200',
+                      link.revoked ? 'bg-muted/50 border-border' : 'bg-card border-border',
                     )}
                   >
                     <div className="space-y-2">
@@ -209,11 +211,13 @@ export function MagicLinks() {
                         <span className={classNames('text-sm font-medium', status.color)}>
                           {status.label}
                         </span>
-                        {data.name && <span className="text-sm text-gray-600">• {data.name}</span>}
+                        {data.name && (
+                          <span className="text-sm text-muted-foreground">• {data.name}</span>
+                        )}
                       </div>
 
                       {/* Metadata on same line for wide screens */}
-                      <div className="flex flex-wrap gap-y-1 gap-x-4 text-xs text-gray-500">
+                      <div className="flex flex-wrap gap-y-1 gap-x-4 text-xs text-muted-foreground">
                         <span>Created {formatDate(link.date_created, 'MMM dd, y')}</span>
                         {link.expiry && <span>Expires {formatDate(link.expiry, 'MMM dd, y')}</span>}
                         <span>
@@ -224,7 +228,7 @@ export function MagicLinks() {
                       {/* Link URL with inline copy and revoke/reactivate buttons */}
                       {link.revoked ? (
                         <div className="flex gap-2 items-center">
-                          <code className="flex-1 px-2 py-1 text-xs text-gray-400 truncate bg-gray-50 rounded border border-gray-200 opacity-60">
+                          <code className="flex-1 px-2 py-1 text-xs text-muted-foreground truncate bg-muted/50 rounded border border-border opacity-60">
                             {url}
                           </code>
                           <ui.Button
@@ -238,9 +242,9 @@ export function MagicLinks() {
                           </ui.Button>
                           <ui.Button
                             size="icon-sm"
-                            variant="action"
+                            variant="outline"
                             onClick={() => handleDeleteClick(link.id, data.name)}
-                            className="text-red-600 shrink-0 hover:text-red-700"
+                            className="shrink-0 hover:[&_svg]:text-destructive focus-visible:[&_svg]:text-destructive"
                           >
                             <Trash2 className="w-4 h-4" />
                             <span className="sr-only">Delete</span>
@@ -248,7 +252,7 @@ export function MagicLinks() {
                         </div>
                       ) : (
                         <div className="flex gap-2 items-center">
-                          <code className="flex-1 px-2 py-1 text-xs text-gray-600 truncate bg-gray-100 rounded">
+                          <code className="flex-1 px-2 py-1 text-xs text-muted-foreground truncate bg-muted rounded">
                             {url}
                           </code>
                           <ui.Button
@@ -259,7 +263,7 @@ export function MagicLinks() {
                           >
                             {isCopied ? (
                               <>
-                                <CheckCircle2 className="w-3 h-3 text-green-600" />
+                                <CheckCircle2 className="w-3 h-3 text-success" />
                                 <span className="ml-1">Copied</span>
                               </>
                             ) : (
@@ -288,14 +292,14 @@ export function MagicLinks() {
           )}
 
           {!showForm && magicLinks.length === 0 && (
-            <div className="py-8 text-center text-gray-500">
+            <div className="py-8 text-center text-muted-foreground">
               <Link2 className="mx-auto mb-3 w-12 h-12 opacity-50" />
               <p>No magic links created yet</p>
               <p className="text-sm">Create a link to share this submission securely</p>
             </div>
           )}
         </div>
-      </primitives.Card>
+      </ui.Card>
       {linkToDelete && (
         <DeleteMagicLinkDialog
           isOpen={deleteDialogOpen}

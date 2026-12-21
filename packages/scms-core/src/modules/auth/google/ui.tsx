@@ -1,12 +1,14 @@
 import { useFetcher } from 'react-router';
 import logo from './logo.svg';
+import type { LoginButton } from '../types.js';
 import { useEffect } from 'react';
 import { ProfileContentLayout } from '../common.js';
-import { Avatar, AvatarFallback, AvatarImage } from '../../../components/ui/avatar.js';
+import { Avatar, AvatarFallback, AvatarImage } from '@curvenote/design/avatar';
 import type { FirebaseProfile } from '../firebase/types.js';
 import { cn } from '../../../utils/cn.js';
 import { Shield } from 'lucide-react';
-import { StatefulButton } from '../../../components/ui/index.js';
+import { Button } from '../../../components/ui/index.js';
+import { Spinner } from '@curvenote/design/spinner';
 import { ClientOnly } from '../../../components/ClientOnly.js';
 
 export function Badge({
@@ -50,11 +52,11 @@ export function ProfileCardContent({
               {profile.email}
               {profile.emailVerified && (
                 <span className="inline-block ml-[2px]" title="email is verified">
-                  <Shield className="w-3 h-3 fill-blue-200 stroke-blue-600 dark:fill-stone-600 dark:stroke-stone-200" />
+                  <Shield className="w-3 h-3 fill-info-tint stroke-info" />
                 </span>
               )}
             </p>
-            <p title="UID" className="inline-block pt-1 font-mono text-xs text-stone-400">
+            <p title="UID" className="inline-block pt-1 font-mono text-xs text-muted-foreground">
               {profile.uid}
             </p>
           </div>
@@ -81,11 +83,14 @@ export function LoginUI({
   setSubmitting,
   className,
   returnTo,
+  button: DesignButton,
 }: {
   disabled: boolean;
   setSubmitting: (flag: boolean) => void;
   className?: string;
   returnTo?: string;
+  /** A design's own button, drawn in place of the default one. */
+  button?: LoginButton;
 }) {
   const fetcher = useFetcher();
   const action =
@@ -97,21 +102,22 @@ export function LoginUI({
     } else setSubmitting(false);
   }, [fetcher.state]);
 
+  const busy = fetcher.state !== 'idle';
+  const isDisabled = busy || !!disabled;
+
   return (
-    <fetcher.Form method="post" action={action} aria-disabled={disabled}>
-      <StatefulButton
-        variant="outline"
-        type="submit"
-        disabled={disabled || fetcher.state !== 'idle'}
-        busy={fetcher.state !== 'idle'}
-        overlayBusy
-        className={className}
-      >
-        <div className="flex items-center justify-center space-x-1">
-          <img src={logo} alt="Sign in with Google" width={20} height={20} />
-          <div>Google</div>
-        </div>
-      </StatefulButton>
+    <fetcher.Form method="post" action={action} aria-disabled={disabled} className="w-full">
+      {DesignButton ? (
+        <DesignButton type="submit" busy={busy} disabled={isDisabled} />
+      ) : (
+        <Button variant="outline" type="submit" disabled={isDisabled} className={className}>
+          {busy && <Spinner data-icon="inline-start" />}
+          <div className="flex items-center justify-center space-x-1">
+            <img src={logo} alt="Sign in with Google" width={20} height={20} />
+            <div>Google</div>
+          </div>
+        </Button>
+      )}
     </fetcher.Form>
   );
 }

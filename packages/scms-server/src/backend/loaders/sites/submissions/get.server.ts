@@ -3,6 +3,7 @@ import type { SubmissionActivityDTO, SubmissionDTO, SubmissionLinksDTO } from '@
 import type { Prisma } from '@curvenote/scms-db';
 import type { SiteContext } from '../../../context.site.server.js';
 import { getPrismaClient } from '../../../prisma.server.js';
+import { paramContainsNulByte } from '../../../db-params.server.js';
 import {
   activitySubmissionVersionRefSelect,
   activityWorkVersionRefSelect,
@@ -21,6 +22,8 @@ import { findImportantVersions } from './utils.server.js';
 import { formatSubmissionKindSummaryDTO } from '../kinds/get.server.js';
 
 export async function dbGetSubmission(where: Prisma.SubmissionFindUniqueArgs['where']) {
+  if (Object.values(where).some((v) => typeof v === 'string' && paramContainsNulByte(v)))
+    return null;
   const prisma = await getPrismaClient();
   return prisma.submission.findUnique({
     where,

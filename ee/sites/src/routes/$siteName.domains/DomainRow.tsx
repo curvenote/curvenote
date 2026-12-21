@@ -1,6 +1,7 @@
 import { format } from 'date-fns';
 import { Star, Trash2 } from 'lucide-react';
-import { cn, ui } from '@curvenote/scms-core';
+import { ui } from '@curvenote/scms-core';
+import { TableCell, TableRow } from '@curvenote/design/table';
 import type { Domain } from './db.server.js';
 import { useFetcher } from 'react-router';
 
@@ -28,14 +29,14 @@ export function DomainRow({ domain, canDelete }: DomainRowProps) {
   };
 
   return (
-    <tr className="hover:bg-stone-50 dark:hover:bg-stone-800/50">
-      <td className="px-4 py-3">
+    <TableRow>
+      <TableCell className="px-4 py-3 whitespace-normal break-all">
         <div className="flex items-center gap-2">
           <a
             href={`https://${domain.hostname}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-stone-900 dark:text-stone-100 hover:underline"
+            className="font-medium text-foreground hover:underline"
           >
             {domain.hostname}
           </a>
@@ -46,11 +47,11 @@ export function DomainRow({ domain, canDelete }: DomainRowProps) {
             </ui.Badge>
           )}
         </div>
-        <div className="text-sm text-stone-500 dark:text-stone-400">
+        <div className="text-sm text-muted-foreground">
           Added {format(new Date(domain.date_created), 'MMM d, yyyy')}
         </div>
-      </td>
-      <td className="px-4 py-3">
+      </TableCell>
+      <TableCell className="px-4 py-3">
         <div className="flex items-center justify-end gap-2">
           {!domain.default && (
             <>
@@ -58,13 +59,11 @@ export function DomainRow({ domain, canDelete }: DomainRowProps) {
                 <input type="hidden" name="domainId" value={domain.id} />
                 <input type="hidden" name="intent" value="set-default" />
                 <ui.Button
-                  variant="action"
+                  variant="outline"
                   size="icon-sm"
                   type="submit"
                   disabled={isSettingDefault}
-                  className={cn(
-                    'text-sm text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-200',
-                  )}
+                  className="text-muted-foreground hover:text-foreground"
                 >
                   <Star className="w-4 h-4" />
                   <span className="sr-only">Set as Primary</span>
@@ -75,11 +74,11 @@ export function DomainRow({ domain, canDelete }: DomainRowProps) {
                   <input type="hidden" name="domainId" value={domain.id} />
                   <input type="hidden" name="intent" value="delete" />
                   <ui.Button
-                    variant="action"
+                    variant="outline"
                     size="icon-sm"
                     type="submit"
                     disabled={isDeleting}
-                    className="text-sm text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                    className="text-muted-foreground hover:text-destructive focus-visible:text-destructive"
                   >
                     <Trash2 className="w-4 h-4" />
                     <span className="sr-only">Delete</span>
@@ -89,7 +88,7 @@ export function DomainRow({ domain, canDelete }: DomainRowProps) {
             </>
           )}
         </div>
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   );
 }

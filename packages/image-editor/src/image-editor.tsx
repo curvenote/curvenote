@@ -3,6 +3,8 @@ import { Camera, Crosshair, ImageUp, Loader2, Trash2, ZoomIn, ZoomOut } from 'lu
 import { cn } from './cn.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip.js';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './dialog.js';
+import { RemoveImageDialog } from './remove-image-dialog.js';
+import { ImageSourceButtons, useSourceLoader } from './image-sources.js';
 import {
   toDataUrl,
   useImageEditorSettings,
@@ -32,7 +34,18 @@ export interface ImageNoun {
   noun: string;
   /** What happens when it's removed: "Your initials show in its place." */
   removed: string;
+  /** Heading above the other sources: "Or use the photo from your account". */
+  sources?: string;
 }
+
+export type ImageSource = {
+  id: string;
+  /** "Google", "GitHub". */
+  label: string;
+  icon?: ReactNode;
+  /** The picture to frame; throw to show the message in the dialog. */
+  load: (signal?: AbortSignal) => Promise<File>;
+};
 
 export interface ImageEditorProps {
   /** The current image, if any. */
@@ -56,10 +69,15 @@ export interface ImageEditorProps {
   /** Where the framed image goes; it gives back its address. Defaults to the provider's,
    *  else the image is kept as a data URL. */
   upload?: ImageUpload;
+  /** Other places the image can come from, offered in the dialog. */
+  sources?: ImageSource[];
+  /** Controls whether the dialog is open; without it the picture opens it itself. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   className?: string;
 }
 
-const PHOTO: ImageNoun = {
+export const PHOTO: ImageNoun = {
   title: 'Your photo',
   noun: 'photo',
   removed: 'Your initials show in its place.',
@@ -76,9 +94,22 @@ export function ImageEditor({
   width = 96,
   words = PHOTO,
   upload,
+  sources,
+  open,
+  onOpenChange,
   className,
 }: ImageEditorProps) {
-  const [open, setOpen] = useState(false);
+  const [innerOpen, setInnerOpen] = useState(false);
+  const shown = open ?? innerOpen;
+  const setOpen = (next: boolean) => {
+    if (open === undefined) {
+      setInnerOpen(next);
+    }
+    if (!next) {
+      setDropped(null);
+    }
+    onOpenChange?.(next);
+  };
   /** An image dropped on the picture, to open the dialog with. */
   const [dropped, setDropped] = useState<File | null>(null);
   /** The current image's own aspect, so the picture is as it was saved. */
@@ -128,11 +159,11 @@ export function ImageEditor({
             drop.over && 'opacity-100',
           )}
         >
-          <Camera className={circle ? 'size-1/3' : 'size-6'} />
+          <Camera className={cn(circle ? 'size-1/3' : 'size-6')} />
         </span>
       </button>
       <ImageCropDialog
-        open={open}
+        open={shown}
         current={original?.src ?? src ?? null}
         framing={original?.framing}
         file={dropped}
@@ -141,6 +172,7 @@ export function ImageEditor({
         output={output}
         words={words}
         upload={upload}
+        sources={sources}
         onClose={() => setOpen(false)}
         onSave={(url) => {
           onChange(url);
@@ -271,6 +303,7 @@ export function ImageCropDialog({
   output = 256,
   words = PHOTO,
   upload,
+  sources,
   onClose,
   onSave,
 }: {
@@ -289,6 +322,8 @@ export function ImageCropDialog({
   words?: ImageNoun;
   /** Where the framed image goes; defaults to the provider's, else a data URL. */
   upload?: ImageUpload;
+  /** Other places the image can come from, offered below the frame. */
+  sources?: ImageSource[];
   onClose: () => void;
   /** The saved image's address (uploaded, or a data URL), or `null` when removed. */
   onSave: (src: string | null) => void;
@@ -311,18 +346,25 @@ export function ImageCropDialog({
   /** Asking before the image is removed. */
   const [confirming, setConfirming] = useState(false);
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
-  /** The file chosen in this dialog, if one was: the original an upload can keep. */
-  const chosen = useRef<File | null>(null);
+  /** The file chosen in this dialog, if one was (the original an upload can keep), and the
+   *  `ImageSource.id` it came from, if it came from one. */
+  const chosen = useRef<{ file: File; source: string | null } | null>(null);
+  const { loadingSource, loadSource, stopLoading } = useSourceLoader({
+    take: (picture, source) => take(picture, source),
+    setError,
+    noun: words.noun,
+  });
   /** The framing to put back once `current` has loaded and the frame has its size. */
   const restore = useRef<ImageFraming | null>(null);
   /** The src `image` was loaded from: until the new one loads, it's the last one's. */
   const loadedFrom = useRef<string | null>(null);
 
-  const take = (f: File) => {
+  const take = (f: File, source: string | null = null) => {
+    stopLoading();
     const problem = problemWith(f);
     if (problem) return setError(problem);
     setError(null);
-    chosen.current = f;
+    chosen.current = { file: f, source };
     restore.current = null;
     setSrc(URL.createObjectURL(f));
   };
@@ -330,7 +372,10 @@ export function ImageCropDialog({
 
   // Each time it opens: the dropped file, else the current image.
   useEffect(() => {
-    if (!open) return;
+    stopLoading();
+    if (!open) {
+      return;
+    }
     setError(null);
     if (file) take(file);
     else {
@@ -444,7 +489,8 @@ export function ImageCropDialog({
             type: blob.type,
             kind: words.noun,
             framing: framed,
-            original: kept ? () => encodeOriginal(picked, kept.type) : undefined,
+            source: kept?.source ?? undefined,
+            original: kept ? () => encodeOriginal(picked, kept.file.type) : undefined,
           })
         : await toDataUrl(blob);
       onSave(url);
@@ -475,7 +521,7 @@ export function ImageCropDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-        <DialogContent className={circle ? 'max-w-sm' : 'max-w-2xl'}>
+        <DialogContent className={cn(circle ? 'max-w-sm' : 'max-w-2xl')}>
           <DialogHeader>
             <DialogTitle>{words.title}</DialogTitle>
           </DialogHeader>
@@ -670,6 +716,15 @@ export function ImageCropDialog({
                   ? `Drag to move it, scroll or use the slider to zoom. Drop another image on it to replace it.`
                   : 'JPG, PNG or WebP, up to 10 MB.')}
             </p>
+            {sources && sources.length > 0 && (
+              <ImageSourceButtons
+                heading={words.sources ?? `Or use another ${words.noun}`}
+                sources={sources}
+                loadingSource={loadingSource}
+                disabled={saving}
+                onPick={loadSource}
+              />
+            )}
             <input
               ref={input}
               type="file"
@@ -697,9 +752,9 @@ export function ImageCropDialog({
                     type="button"
                     aria-label={`Remove ${words.noun}`}
                     onClick={() => setConfirming(true)}
-                    className="inline-flex size-9 items-center justify-center border border-border text-muted-foreground hover:border-red-700 hover:bg-red-700 hover:text-white"
+                    className="group/remove inline-flex size-9 items-center justify-center border border-border text-muted-foreground hover:bg-muted"
                   >
-                    <Trash2 className="size-4" />
+                    <Trash2 className="size-4 transition-colors group-hover/remove:text-red-700 group-focus-visible/remove:text-red-700" />
                   </button>
                 </TooltipTrigger>
                 <TooltipContent>
@@ -718,7 +773,7 @@ export function ImageCropDialog({
             <button
               type="button"
               onClick={save}
-              disabled={!image || saving}
+              disabled={!image || saving || loadingSource !== null}
               className="inline-flex h-9 items-center gap-1.5 bg-foreground px-4 text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-50"
             >
               {saving && <Loader2 className="size-4 animate-spin" />}
@@ -727,36 +782,16 @@ export function ImageCropDialog({
           </div>
         </DialogContent>
       </Dialog>
-      <Dialog open={confirming} onOpenChange={setConfirming}>
-        <DialogContent className="max-w-xs">
-          <DialogHeader>
-            <DialogTitle>Remove the {words.noun}?</DialogTitle>
-          </DialogHeader>
-          <p className="px-4 py-3 text-sm text-muted-foreground">
-            {words.removed} You can add one again at any time.
-          </p>
-          <div className="flex justify-end gap-2 border-t border-border px-4 py-3">
-            <button
-              type="button"
-              autoFocus
-              onClick={() => setConfirming(false)}
-              className="h-9 border border-border px-3 text-sm hover:bg-muted"
-            >
-              Keep it
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setConfirming(false);
-                onSave(null);
-              }}
-              className="inline-flex h-9 items-center gap-1.5 bg-red-700 px-4 text-sm font-semibold text-white hover:bg-red-800"
-            >
-              <Trash2 className="size-4" /> Remove
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <RemoveImageDialog
+        open={confirming}
+        noun={words.noun}
+        removed={words.removed}
+        onCancel={() => setConfirming(false)}
+        onRemove={() => {
+          setConfirming(false);
+          onSave(null);
+        }}
+      />
     </>
   );
 }

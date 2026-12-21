@@ -27,7 +27,7 @@ function MessageRow({ message }: { message: MessageDTO }) {
           <div>
             <Link
               to={`/app/platform/messages/${message.id}`}
-              className="block flex-shrink-0 text-lg font-semibold text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
+              className="block flex-shrink-0 text-lg font-semibold text-link hover:underline"
             >
               {subject}
             </Link>
@@ -47,7 +47,7 @@ function MessageRow({ message }: { message: MessageDTO }) {
               {message.type === 'outbound_email' ? 'Sent' : 'Received'}: {formatDatetime(date)}
             </div>
           )}
-          <div className="text-sm text-gray-600 dark:text-gray-400">
+          <div className="text-sm text-muted-foreground">
             <div>
               {message.type === 'outbound_email' ? 'Created' : 'Received'}:{' '}
               {formatDatetime(message.date_created)}
@@ -61,7 +61,7 @@ function MessageRow({ message }: { message: MessageDTO }) {
           </div>
         </div>
         {body && (
-          <div className="text-sm text-gray-600 dark:text-gray-400">
+          <div className="text-sm text-muted-foreground">
             <div className="overflow-hidden mt-1 font-mono text-xs">{truncatePayload(body)}</div>
           </div>
         )}
@@ -91,11 +91,11 @@ export function MessageList({ messages }: { messages: MessageDTO[] }) {
   }
 
   return (
-    <div className="overflow-hidden bg-white rounded-sm border border-gray-200 dark:bg-gray-900 dark:border-gray-700">
+    <div className="overflow-hidden rounded-sm border bg-card">
       {messages.map((message) => (
         <div
           key={message.id}
-          className="flex flex-col gap-2 p-6 border-b border-gray-200 md:items-center md:flex-row md:gap-6 dark:border-gray-700 last:border-b-0"
+          className="flex flex-col gap-2 p-6 border-b md:items-center md:flex-row md:gap-6 last:border-b-0"
         >
           <MessageRow message={message} />
         </div>

@@ -3,6 +3,7 @@ import { data, redirect } from 'react-router';
 import { z } from 'zod';
 import { zfd } from 'zod-form-data';
 import {
+  ENTER_CODE,
   requestEmailSignIn,
   safeReturnTo,
   withContext,
@@ -23,7 +24,7 @@ const RequestSchema = zfd.formData({
 const CodeSchema = zfd.formData({
   intent: zfd.text(z.literal('code')),
   email: zfd.text(z.string()),
-  code: zfd.text(z.string()),
+  code: zfd.text(z.string().optional()),
   returnTo: zfd.text(z.string()).optional(),
 });
 
@@ -63,12 +64,16 @@ export async function action(args: ActionFunctionArgs) {
   return withValidFormData(
     CodeSchema,
     formData,
-    async ({ returnTo }) =>
-      finishEmailSignIn(
+    async ({ code, returnTo }) => {
+      if (!code?.trim()) {
+        return data({ error: { type: 'general', message: ENTER_CODE } }, { status: 400 });
+      }
+      return finishEmailSignIn(
         args.request,
         () => ctx.$auth.authenticate('email', args.request),
         safeReturnTo(returnTo),
-      ),
+      );
+    },
     errorFields,
   );
 }

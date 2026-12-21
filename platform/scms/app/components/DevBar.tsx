@@ -180,7 +180,7 @@ export function DevBar() {
 function DevLinkNote({ link, onClose }: { link: DevLink | null; onClose: () => void }) {
   return (
     <ui.Dialog open={!!link} onOpenChange={(open) => !open && onClose()}>
-      <ui.DialogContent className="max-w-sm">
+      <ui.DialogContent>
         <ui.DialogHeader>
           <ui.DialogTitle>{link?.label}</ui.DialogTitle>
           <ui.DialogDescription>{link?.note?.text}</ui.DialogDescription>

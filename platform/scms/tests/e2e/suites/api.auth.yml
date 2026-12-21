@@ -33,16 +33,26 @@ cases:
         method: POST
         status: 401
         response:
-          status: string
-          message: string
           exact:
             message: Invalid token type
+          status: number
+          message: string
+
+      - title: Login endpoint gives an active user's API token a session
+        url: /v1/login
+        method: POST
+        headers:
+          Authorization: Bearer ${API_TOKEN}
+        status: 200
+        response:
+          session: string
 
       - title: Unknown API route returns 404 error
         url: /v1/not/a/real/route
         status: 404
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Key page lists public keys
         url: /.well-known/jwks.json
@@ -123,10 +133,10 @@ cases:
         url: /v1/tokens/user
         status: 401
         response:
-          status: string
-          message: string
           exact:
             message: Invalid token type
+          status: number
+          message: string
 
   # My Routes Group
   - title: My Routes
@@ -168,7 +178,8 @@ cases:
         url: /v1/my/submissions/does-not-exist
         status: 404
         response:
-          error: string
+          status: number
+          message: string
 
   # Sites Routes Group
   - title: Sites Routes
@@ -237,7 +248,7 @@ cases:
         url: /v1/sites/science/doi/10.1234/5678
         status: 404
         response:
-          status: string
+          status: number
           message: string
 
   # Site Works Routes Group
@@ -254,13 +265,15 @@ cases:
         url: /v1/sites/science/works/does-not-exist
         status: 404
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site work thumbnail returns 404 for non-existent work
         url: /v1/sites/science/works/does-not-exist/thumbnail
         status: 404
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site work social returns 404 for non-existent work
         url: /v1/sites/science/works/does-not-exist/social
@@ -280,19 +293,22 @@ cases:
         url: /v1/sites/science/works/does-not-exist/versions
         status: 404
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site work version by ID returns 404 for non-existent version
         url: /v1/sites/science/works/does-not-exist/versions/does-not-exist
         status: 404
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site work version thumbnail returns 404 for non-existent version
         url: /v1/sites/science/works/does-not-exist/versions/does-not-exist/thumbnail
         status: 404
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site work version social returns 404 for non-existent version
         url: /v1/sites/science/works/does-not-exist/versions/does-not-exist/social
@@ -304,6 +320,10 @@ cases:
   # Private Site Routes Group (private-site reads ask for site:read, then a site token)
   - title: Private Site Routes - User has no site role
     cases:
+      - title: Private site by name is not found for a user with no role on it
+        url: /v1/sites/private
+        status: 404
+
       - title: Private site collections endpoint refuses a user with no role on it
         url: /v1/sites/private/collections
         status: 401
@@ -323,53 +343,59 @@ cases:
         url: /v1/sites/science/submissions
         status: 401
         response:
-          items: array
-          links: object
+          status: number
+          message: string
 
       - title: Site submission by ID returns 404 for non-existent submission
         url: /v1/sites/science/submissions/does-not-exist
         status: 404
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site submission versions returns 404 for non-existent submission
         url: /v1/sites/science/submissions/does-not-exist/versions
         status: 404
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site submission version by ID returns 404 for non-existent version
         url: /v1/sites/science/submissions/does-not-exist/versions/cdd87129-6ea8-4ed5-8c9f-14aa94a60a01
         status: 404
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site submission publish returns 404 for non-existent submission
         url: /v1/sites/science/submissions/does-not-exist/publish
         method: POST
         status: 404
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site submission unpublish returns 404 for non-existent submission
         url: /v1/sites/science/submissions/does-not-exist/unpublish
         method: POST
         status: 404
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site submission tags returns 404 for non-existent submission
         url: /v1/sites/science/submissions/does-not-exist/tags
         method: PUT
         status: 404
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site submission key requires site role
         url: /v1/sites/science/submissions/key/does-not-exist
         status: 403
         response:
-          status: 403
+          status: number
           message: string
 
   # Works Routes Group
@@ -417,25 +443,29 @@ cases:
         url: /v1/works
         status: 405
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Work by ID returns 404 for non-existent work
         url: /v1/works/does-not-exist
         status: 404
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Work thumbnail returns 404 for non-existent work
         url: /v1/works/does-not-exist/thumbnail
         status: 404
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Work versions endpoint returns 405 method not allowed
         url: /v1/works/does-not-exist/versions
         status: 405
         response:
-          error: string
+          status: number
+          message: string
 
       # A work attaches only a UUID key the caller could commit to
       - title: Work create refuses a cdn_key that is not a UUID (a bare prefix)
@@ -477,20 +507,20 @@ cases:
         method: POST
         status: 400
         response:
-          status: string
-          message: string
           exact:
             message: invalid request body
+          status: number
+          message: string
 
       - title: Upload stage endpoint returns 400 for invalid request
         url: /v1/uploads/stage
         method: POST
         status: 400
         response:
-          status: string
-          message: string
           exact:
             message: invalid request body
+          status: number
+          message: string
 
   # Signed-in-only API routes ask for a scope USER holds (work:list, work:create,
   # app:uploads:create, app:routers:create, job:create:cli-check)
@@ -524,7 +554,8 @@ cases:
         url: /v1/previews/does-not-exist
         status: 404
         response:
-          error: string
+          status: number
+          message: string
 
   # Job Routes Group
   - title: Job Routes
@@ -533,7 +564,8 @@ cases:
         url: /v1/jobs
         status: 405
         response:
-          error: string
+          status: number
+          message: string
 
       # Over HTTP a user creates only CLI_CHECK jobs; every other
       # type (CHECK is the default) is created in-process; a job id that exists is a 409

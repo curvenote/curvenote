@@ -6,6 +6,7 @@ import { JobStatus } from '@curvenote/scms-db';
 import {
   CLI_TRACKED_JOB_TYPES,
   enforceRateLimit,
+  isInactiveAccount,
   rateLimitSubject,
   readLimitedJsonBody,
   withContext,
@@ -97,7 +98,7 @@ export async function action(args: Route.ActionArgs) {
   const ctx = await withContext(args);
   if (ctx.authorized.handshake) throw error403('Job tokens cannot create jobs');
   if (!ctx.user) throw error401('Unauthorized - jobs must be created on behalf of a user');
-  if (ctx.user.disabled || ctx.user.pending) throw error401('Unauthorized');
+  if (isInactiveAccount(ctx.user)) throw error401('Unauthorized');
   // Counted by user once the caller is known; 429 in enforce (off by default)
   await enforceRateLimit(ctx.$config, args.request, 'createJob', rateLimitSubject(ctx));
   // Read only after the caller is known; capped by api.jobsApiLimits.payload

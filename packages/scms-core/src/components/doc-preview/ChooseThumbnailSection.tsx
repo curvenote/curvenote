@@ -12,6 +12,7 @@ import { LoadingSpinner } from '../LoadingSpinner.js';
 import { SectionWithHeading } from '../layout/SectionWithHeading.js';
 import { cn } from '../../utils/cn.js';
 import * as ui from '../ui/index.js';
+import { Empty } from '@curvenote/design/empty';
 import { collectAllFigures, subtleToggleItemClassName } from './DocumentPreviewer.js';
 import {
   buildThumbnailCandidateLocators,
@@ -26,7 +27,7 @@ import { useDelayedFlag } from './useDelayedFlag.js';
 const FIGURES_SKIP_HATCH_DELAY_MS = 15000;
 
 /** Fixed height for the empty gallery placeholder — busy overlay must not expand it. */
-const EMPTY_GALLERY_HEIGHT_CLASS = 'h-36';
+const EMPTY_GALLERY_HEIGHT_CLASS = cn('h-36');
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
@@ -58,8 +59,9 @@ export interface ChooseThumbnailSectionProps {
 type ThumbnailGalleryLayout = 'row' | 'grid';
 
 /** Match grid column widths at each breakpoint so aspect-square tiles stay the same height. */
-const rowTileWidthClassName =
-  'shrink-0 w-[calc((100%-1rem)/2)] sm:w-[calc((100%-2rem)/3)] md:w-[calc((100%-3rem)/4)] lg:w-[calc((100%-4rem)/5)]';
+const rowTileWidthClassName = cn(
+  'shrink-0 w-[calc((100%-1rem)/2)] sm:w-[calc((100%-2rem)/3)] md:w-[calc((100%-3rem)/4)] lg:w-[calc((100%-4rem)/5)]',
+);
 
 /** Visible tile columns in row layout at each breakpoint (matches rowTileWidthClassName). */
 function rowGalleryColumnCount(containerWidth: number): number {
@@ -187,14 +189,14 @@ function FiguresBusyOverlay({
       aria-live="polite"
     >
       <LoadingSpinner size={compact ? 24 : 32} />
-      <p className={cn('text-stone-500', compact ? 'text-xs' : 'text-sm')}>{message}</p>
+      <p className={cn('text-muted-foreground', compact ? 'text-xs' : 'text-sm')}>{message}</p>
       {showSkipHatch && onSkipFigures ? (
-        <p className="max-w-sm text-xs text-stone-500">
+        <p className="max-w-sm text-xs text-muted-foreground">
           This is taking longer than usual. You can{' '}
           <button
             type="button"
             onClick={onSkipFigures}
-            className="font-medium underline text-primary underline-offset-2 hover:no-underline"
+            className="font-medium underline text-link underline-offset-2 hover:no-underline"
           >
             skip generating thumbnails
           </button>{' '}
@@ -217,20 +219,13 @@ function StandaloneEmptyGallery({
   onSkipFigures?: () => void;
 }) {
   return (
-    <div
-      className={cn(
-        'relative bg-white rounded-md border border-dashed border-stone-300 dark:border-stone-600 dark:bg-stone-900',
-        EMPTY_GALLERY_HEIGHT_CLASS,
-      )}
-    >
+    <Empty className={cn('relative rounded-md border bg-card', EMPTY_GALLERY_HEIGHT_CLASS)}>
       {showBusy ? (
         <FiguresBusyOverlay message={busyMessage} onSkipFigures={onSkipFigures} />
       ) : (
-        <div className="flex justify-center items-center px-6 h-full text-center">
-          <p className="max-w-sm text-sm text-muted-foreground">{emptyMessage}</p>
-        </div>
+        <p className="max-w-sm text-sm text-muted-foreground">{emptyMessage}</p>
       )}
-    </div>
+    </Empty>
   );
 }
 
@@ -256,11 +251,11 @@ function FiguresLoadingPlaceholder({
       )}
     >
       <CurrentLabel visible={false} />
-      <div className="flex relative flex-col flex-1 gap-1 px-2 py-1 min-h-0 bg-white rounded-md border border-dashed border-stone-300 dark:border-stone-600 dark:bg-stone-900">
+      <div className="flex relative flex-col flex-1 gap-1 px-2 py-1 min-h-0 bg-card rounded-md border border-dashed">
         <p className="pr-6 text-xs invisible truncate min-h-[1rem]" aria-hidden>
           &nbsp;
         </p>
-        <div className="overflow-hidden relative flex-1 w-full min-h-0 rounded bg-stone-50 dark:bg-stone-800/50">
+        <div className="overflow-hidden relative flex-1 w-full min-h-0 rounded bg-muted">
           <FiguresBusyOverlay message={message} onSkipFigures={onSkipFigures} compact />
         </div>
       </div>
@@ -273,7 +268,7 @@ function CurrentLabel({ visible }: { visible: boolean }) {
     <p
       className={cn(
         'text-xs font-medium leading-none text-left min-h-[1rem]',
-        visible ? 'text-blue-600 dark:text-blue-400' : 'invisible',
+        visible ? 'text-link' : 'invisible',
       )}
       aria-hidden={!visible}
     >
@@ -311,18 +306,17 @@ const ThumbnailTile = forwardRef<HTMLDivElement, ThumbnailTileProps>(function (
         aria-pressed={isSelected}
         title={label}
         className={cn(
-          'group relative flex flex-col gap-1 rounded-md border px-2 py-1 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500 w-full',
-          isCurrent &&
-            'ring-2 ring-blue-500 ring-offset-2 ring-offset-background dark:ring-blue-400',
+          'group relative flex flex-col gap-1 rounded-md border px-2 py-1 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-success-line w-full',
+          isCurrent && 'ring-2 ring-primary ring-offset-2 ring-offset-background',
           isSelected
-            ? 'border-green-400 bg-green-50 hover:border-green-400 dark:border-green-600 dark:bg-green-800 dark:hover:border-green-600'
-            : 'border-stone-200 bg-white hover:border-stone-400 dark:border-stone-500 dark:bg-stone-900 dark:hover:border-stone-400',
+            ? 'border-success-line bg-success-tint'
+            : 'bg-card hover:border-muted-foreground/50',
         )}
       >
         <p className="pr-6 text-xs truncate text-muted-foreground/80" title={label}>
           {label}
         </p>
-        <div className="flex overflow-hidden justify-center items-center min-h-0 rounded aspect-square bg-stone-100 dark:bg-stone-800">
+        <div className="flex overflow-hidden justify-center items-center min-h-0 rounded aspect-square bg-muted">
           {imageSrc ? (
             <img src={imageSrc} alt={imageAlt} className="object-contain w-full h-full" />
           ) : (
@@ -330,12 +324,12 @@ const ThumbnailTile = forwardRef<HTMLDivElement, ThumbnailTileProps>(function (
           )}
         </div>
         {isSelected ? (
-          <span className="absolute top-1.5 right-1.5 flex justify-center items-center w-5 h-5 text-white bg-green-500 rounded-full border border-green-500 dark:bg-green-600 dark:border-green-600">
+          <span className="absolute top-1.5 right-1.5 flex justify-center items-center w-5 h-5 text-white bg-success-line rounded-full border border-success-line">
             <Check className="w-3.5 h-3.5" />
           </span>
         ) : (
           <span
-            className="absolute top-1.5 right-1.5 w-5 h-5 bg-white rounded-full border border-stone-300 shadow-sm dark:bg-stone-900 dark:border-stone-500"
+            className="absolute top-1.5 right-1.5 w-5 h-5 bg-card rounded-full border shadow-sm"
             aria-hidden
           />
         )}

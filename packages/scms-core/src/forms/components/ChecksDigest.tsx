@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { missingChecks, type ChecksRow } from '../checks.js';
 
@@ -27,15 +26,13 @@ function MissingLine({ missing, fixHref }: MissingLineProps) {
 
 type ChecksDigestProps = {
   rows: ChecksRow[];
-  integrity: ReactNode;
   fixHref: string;
 };
 
-export function ChecksDigest({ rows, integrity, fixHref }: ChecksDigestProps) {
+export function ChecksDigest({ rows, fixHref }: ChecksDigestProps) {
   return (
     <div className="flex flex-col gap-2 text-sm">
       <MissingLine missing={missingChecks(rows)} fixHref={fixHref} />
-      {integrity}
     </div>
   );
 }

@@ -10,13 +10,13 @@ import {
   joinPageTitle,
   scopes,
   ui,
+  userTokens,
 } from '@curvenote/scms-core';
 import { dbListUserTokens, dtoUserToken } from './db.server';
 import { actionCreateUserToken, actionDeleteUserTokens } from './actionHelpers.server';
-import { CreateTokenDialog } from './CreateTokenDialog';
-import { TokenTable } from './TokenTable';
-import { TokensHelp } from './TokensHelp';
-import { errorMessage, statusOf, type Token } from './tokens';
+
+const { CreateTokenDialog, TokenTable, TokensHelp, errorMessage, statusOf } = userTokens;
+type Token = userTokens.Token;
 
 export async function loader(args: Route.LoaderArgs) {
   const ctx = await withAppScopedContext(args, [scopes.app.settings.tokens.read], {

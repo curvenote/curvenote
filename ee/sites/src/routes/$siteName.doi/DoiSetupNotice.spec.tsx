@@ -64,8 +64,7 @@ describe('DoiSetupNotice', () => {
   });
 
   it('puts its button in the alert action slot, at the end of the line', () => {
-    const slot =
-      /<div class="not-prose"><a[^>]*>(Back to your article|Choose kinds)<\/a><\/div><\/div><\/div>$/;
+    const slot = /<div><a[^>]*>(Back to your article|Choose kinds)<\/a><\/div><\/div><\/div>$/;
     expect(render({ kind: 'set_up', backUrl })).toMatch(slot);
     expect(render({ kind: 'choose_kinds' })).toMatch(slot);
     expect(render({ kind: 'awaiting_role', backUrl })).toMatch(slot);

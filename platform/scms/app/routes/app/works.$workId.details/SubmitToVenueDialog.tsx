@@ -149,7 +149,10 @@ export function SubmitToVenueDialog({
                     </span>
                   </span>
                   {site.alreadySubmitted ? (
-                    <ui.Badge variant="secondary">Submitted</ui.Badge>
+                    <ui.Badge variant="secondary">
+                      <Send data-icon="inline-start" aria-hidden />
+                      Submitted
+                    </ui.Badge>
                   ) : null}
                   {submittingSiteName === site.name ? (
                     <Loader2 className="animate-spin" aria-label="Submitting" />

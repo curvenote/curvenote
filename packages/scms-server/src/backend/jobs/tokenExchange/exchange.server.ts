@@ -45,6 +45,7 @@ import {
   type PlatformIdentityConfig,
 } from '../../machine-tokens/platformIdentity.server.js';
 import { ACTIVE_JOB_STATUSES } from '../../machine-tokens/types.js';
+import { isInactiveAccount } from '../../inactiveAccount.server.js';
 import { readTokenRouteBody } from '../../limits/payload.server.js';
 import { enforceRateLimit, type RateLimitStore } from '../../limits/rateLimit.server.js';
 import { getPrismaClient } from '../../prisma.server.js';
@@ -59,6 +60,7 @@ export type TokenExchangeRow = {
   status: JobStatus;
   token_version: number;
   invoked_by_id: string | null;
+  invoked_by?: { disabled: boolean; pending: boolean; ready_for_approval: boolean } | null;
   token_details: unknown;
 };
 
@@ -87,6 +89,7 @@ async function dbTokenExchangeRow(jobId: string): Promise<TokenExchangeRow | nul
       status: true,
       token_version: true,
       invoked_by_id: true,
+      invoked_by: { select: { disabled: true, pending: true, ready_for_approval: true } },
       token_details: true,
     },
   }) as Promise<TokenExchangeRow | null>;
@@ -209,6 +212,13 @@ async function exchange(
   // The nonce published with this dispatch, compared by its hash in constant time
   if (!exchangeNonceMatches(stored.nonce_sha256, nonce)) {
     logRefused(jobId, 'nonce', nonce === undefined ? 'missing' : 'mismatch');
+    return error401();
+  }
+  // The minted token dies with the owner's account at verify (checkJobRow): refuse the exchange
+  // rather than hand the worker a credential that can never authenticate. Checked only after the
+  // nonce, so a worker without it cannot tell an inactive owner's job apart from any other.
+  if (row.invoked_by && isInactiveAccount(row.invoked_by)) {
+    logRefused(jobId, 'job', 'owner');
     return error401();
   }
   if (requested && widerThan(requested, stored.authorization_details).length > 0) {

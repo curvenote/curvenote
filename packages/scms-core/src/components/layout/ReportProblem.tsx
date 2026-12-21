@@ -34,7 +34,7 @@ export function ReportProblem() {
   return (
     <a
       href={shortMailtoUrl}
-      className="flex items-center gap-1 text-xs transition-colors hover:text-stone-800 dark:hover:text-stone-200"
+      className="flex items-center gap-1 text-xs transition-colors hover:text-foreground"
       tabIndex={0}
       aria-label="Report a problem via email"
       onClick={handleClick}

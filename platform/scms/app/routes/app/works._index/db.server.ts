@@ -29,6 +29,10 @@ export async function dbGetWorksAndSubmissionVersions(
   userId: string,
   config: AppConfig,
   query: MyWorksListingQuery,
+  options: {
+    /** Check kinds the user may not see (`checkServicesForUser`): their runs are left out. */
+    excludeCheckKinds?: string[];
+  } = {},
 ) {
   const { ids, total } = await dbListMyWorkIds(userId, query);
   const prisma = await getPrismaClient();
@@ -111,7 +115,9 @@ export async function dbGetWorksAndSubmissionVersions(
   const nonDraftVersionIds = mapped.flatMap((work) =>
     work.versions.filter((version) => !version.draft).map((version) => version.id),
   );
-  const runsByVersionId = await dbGetCheckServiceRunsByWorkVersionIds(nonDraftVersionIds);
+  const runsByVersionId = await dbGetCheckServiceRunsByWorkVersionIds(nonDraftVersionIds, {
+    excludeKinds: options.excludeCheckKinds,
+  });
   const workListCheckServices = getWorkListCheckServices(config);
 
   const items = mapped.map((work) => {

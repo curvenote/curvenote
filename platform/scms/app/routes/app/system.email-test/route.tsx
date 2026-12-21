@@ -6,15 +6,17 @@ import {
   PageFrame,
   SystemAdminBadge,
   ui,
-  primitives,
   getExtensionEmailTemplates,
   system,
+  cn,
 } from '@curvenote/scms-core';
 import { Send } from 'lucide-react';
 import type { ResendEventType } from '@curvenote/scms-core';
 import type { EmailTemplateInfo } from './registry.server';
 import { getEmailTemplateRegistry } from './registry.server';
 import { extensions } from '../../../extensions/client';
+import { Checkbox } from '@curvenote/design/checkbox';
+import { Textarea } from '@curvenote/design/textarea';
 
 /**
  * Email Test Page
@@ -91,8 +93,7 @@ export async function action(args: Route.ActionArgs) {
         eventType,
         templateProps,
         {
-          asBaseUrl: (path) => ctx.asBaseUrl(path),
-          branding: ctx.$config.app?.branding,
+          ...ctx.defaultEmailProps(),
           unsubscribeUrl: ignoreUnsubscribe ? undefined : ctx.asBaseUrl('/unsubscribe?token=...'),
         },
         getExtensionEmailTemplates(extensions),
@@ -262,7 +263,7 @@ export default function EmailTestPage({ loaderData }: Route.ComponentProps) {
 
         <div className="grid items-stretch grid-cols-1 gap-6 lg:grid-cols-2">
           {/* Form Section */}
-          <primitives.Card className="p-6">
+          <ui.Card className="p-6">
             <h2 className="mb-6 text-lg font-semibold">Template</h2>
             <fetcher.Form method="post" className="space-y-6">
               <input type="hidden" name="intent" value="send-templated" />
@@ -298,7 +299,7 @@ export default function EmailTestPage({ loaderData }: Route.ComponentProps) {
               {/* Email Delivery Settings - Separated Section */}
               <div className="pt-6 space-y-4 border-t">
                 <div>
-                  <primitives.TextField
+                  <ui.TextField
                     id="email"
                     name="email"
                     type="email"
@@ -311,7 +312,7 @@ export default function EmailTestPage({ loaderData }: Route.ComponentProps) {
                   />
                 </div>
                 <div>
-                  <primitives.TextField
+                  <ui.TextField
                     id="subject"
                     name="subject"
                     type="text"
@@ -334,9 +335,9 @@ export default function EmailTestPage({ loaderData }: Route.ComponentProps) {
                         <div>
                           <label htmlFor={field.name} className="block mb-2 text-sm font-medium">
                             {field.label}
-                            {!field.optional && <span className="ml-1 text-red-500">*</span>}
+                            {!field.optional && <span className="ml-1 text-destructive">*</span>}
                           </label>
-                          <ui.Textarea
+                          <Textarea
                             id={field.name}
                             name={field.name}
                             rows={4}
@@ -349,7 +350,7 @@ export default function EmailTestPage({ loaderData }: Route.ComponentProps) {
                         </div>
                       ) : field.type === 'boolean' ? (
                         <div className="flex items-center space-x-3">
-                          <ui.Checkbox
+                          <Checkbox
                             id={field.name}
                             name={field.name}
                             checked={(formData[field.name] as boolean) ?? false}
@@ -361,11 +362,11 @@ export default function EmailTestPage({ loaderData }: Route.ComponentProps) {
                             className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
                           >
                             {field.label}
-                            {!field.optional && <span className="ml-1 text-red-500">*</span>}
+                            {!field.optional && <span className="ml-1 text-destructive">*</span>}
                           </label>
                         </div>
                       ) : (
-                        <primitives.TextField
+                        <ui.TextField
                           id={field.name}
                           name={field.name}
                           type={field.type}
@@ -386,7 +387,7 @@ export default function EmailTestPage({ loaderData }: Route.ComponentProps) {
               <div className="pt-6 border-t">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-3">
-                    <ui.Checkbox
+                    <Checkbox
                       id="ignore-unsubscribe"
                       name="ignore-unsubscribe"
                       checked={ignoreUnsubscribe}
@@ -424,10 +425,10 @@ export default function EmailTestPage({ loaderData }: Route.ComponentProps) {
                 />
               ))}
             </fetcher.Form>
-          </primitives.Card>
+          </ui.Card>
 
           {/* Preview Section */}
-          <primitives.Card className="flex flex-col h-full p-6">
+          <ui.Card className="flex flex-col h-full p-6">
             <div className="flex items-center justify-between flex-shrink-0 mb-4">
               <h2 className="text-lg font-semibold">Preview</h2>
             </div>
@@ -436,13 +437,13 @@ export default function EmailTestPage({ loaderData }: Route.ComponentProps) {
             <div className="p-3 mb-4 space-y-2 rounded-lg bg-muted">
               <div className="flex items-center gap-2 text-sm">
                 <span className="font-medium text-muted-foreground">To:</span>
-                <span className={email ? 'text-foreground' : 'text-muted-foreground'}>
+                <span className={cn(email ? 'text-foreground' : 'text-muted-foreground')}>
                   {email || 'No email address'}
                 </span>
               </div>
               <div className="flex items-center gap-2 text-sm">
                 <span className="font-medium text-muted-foreground">Subject:</span>
-                <span className={subject ? 'text-foreground' : 'text-muted-foreground'}>
+                <span className={cn(subject ? 'text-foreground' : 'text-muted-foreground')}>
                   {subject || 'No subject'}
                 </span>
               </div>
@@ -456,7 +457,7 @@ export default function EmailTestPage({ loaderData }: Route.ComponentProps) {
                 style={{ minHeight: '500px' }}
               />
             </div>
-          </primitives.Card>
+          </ui.Card>
         </div>
       </div>
     </PageFrame>

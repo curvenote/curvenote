@@ -1,7 +1,7 @@
 import type { Route } from './+types/route';
 import { redirect } from 'react-router';
 import { sites, withSecureWorkContext } from '@curvenote/scms-server';
-import { draftSubmissionPath, error404, scopes } from '@curvenote/scms-core';
+import { draftSubmissionPath, error404, isSafeSlug, scopes } from '@curvenote/scms-core';
 
 async function findDraft(siteName: string, workVersionId: string) {
   const site = await sites.dbGetSite(siteName);
@@ -14,6 +14,8 @@ async function findDraft(siteName: string, workVersionId: string) {
 export async function loader(args: Route.LoaderArgs) {
   const ctx = await withSecureWorkContext(args, [scopes.work.id.read]);
   const { workId, siteName, workVersionId } = args.params;
+  // A malformed site name can't match a row and invalid bytes (e.g. %00) crash Postgres
+  if (!siteName || !isSafeSlug(siteName)) throw error404();
   if (!ctx.work.versions?.some(({ id }) => id === workVersionId)) {
     throw error404();
   }

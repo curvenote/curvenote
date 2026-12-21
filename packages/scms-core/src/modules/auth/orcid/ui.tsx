@@ -1,11 +1,13 @@
 import { useFetcher } from 'react-router';
 import logo from './orcid-logo-text.svg';
 import logoDark from './orcid-logo-text-dark.svg';
+import type { LoginButton } from '../types.js';
 import { useEffect } from 'react';
 import { ProfileContentLayout } from '../common.js';
 import type { ORCIDProfile } from './types.js';
 import { Shield } from 'lucide-react';
-import { StatefulButton } from '../../../components/ui/index.js';
+import { Button } from '../../../components/ui/index.js';
+import { Spinner } from '@curvenote/design/spinner';
 
 export function Badge({
   className,
@@ -67,11 +69,11 @@ export function ProfileCardContent({
               {profile.email}
               {profile.emailVerified && (
                 <span className="inline-block ml-[2px]" title="email is verified">
-                  <Shield className="w-3 h-3 fill-blue-200 stroke-blue-600 dark:fill-stone-600 dark:stroke-stone-200" />
+                  <Shield className="w-3 h-3 fill-info-tint stroke-info" />
                 </span>
               )}
             </p>
-            <p title="ORCID" className="inline-block pt-1 font-mono text-xs text-stone-400">
+            <p title="ORCID" className="inline-block pt-1 font-mono text-xs text-muted-foreground">
               {profile.id}
             </p>
           </div>
@@ -88,11 +90,14 @@ export function LoginUI({
   setSubmitting,
   className,
   returnTo,
+  button: DesignButton,
 }: {
   disabled?: boolean;
   setSubmitting: (flag: boolean) => void;
   className?: string;
   returnTo?: string;
+  /** A design's own button, drawn in place of the default one. */
+  button?: LoginButton;
 }) {
   const fetcher = useFetcher();
   const action =
@@ -104,26 +109,32 @@ export function LoginUI({
     } else setSubmitting(false);
   }, [fetcher.state]);
 
+  const busy = fetcher.state !== 'idle';
+  const isDisabled = busy || !!disabled;
+
   return (
     <fetcher.Form method="post" action={action} aria-disabled={disabled} className="w-full">
-      <StatefulButton
-        variant="outline"
-        type="submit"
-        aria-label="Sign in with ORCID"
-        disabled={disabled}
-        busy={fetcher.state !== 'idle'}
-        overlayBusy
-        className={className}
-      >
-        <img className="dark:hidden" src={logo} alt="ORCID Logo" width={68.52} height={18} />
-        <img
-          className="hidden dark:block"
-          src={logoDark}
-          alt="ORCID Logo"
-          width={76.133}
-          height={20}
-        />
-      </StatefulButton>
+      {DesignButton ? (
+        <DesignButton type="submit" busy={busy} disabled={isDisabled} />
+      ) : (
+        <Button
+          variant="outline"
+          type="submit"
+          aria-label="Sign in with ORCID"
+          disabled={isDisabled}
+          className={className}
+        >
+          {busy && <Spinner data-icon="inline-start" />}
+          <img className="dark:hidden" src={logo} alt="ORCID Logo" width={68.52} height={18} />
+          <img
+            className="hidden dark:block"
+            src={logoDark}
+            alt="ORCID Logo"
+            width={76.133}
+            height={20}
+          />
+        </Button>
+      )}
     </fetcher.Form>
   );
 }

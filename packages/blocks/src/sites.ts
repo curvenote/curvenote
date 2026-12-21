@@ -22,6 +22,8 @@ export interface UploadFileInfo {
 
 export interface SiteUploadRequest {
   files: UploadFileInfo[];
+  /** Reuse a deploy key the server minted on an earlier chunk; the server mints one when absent. */
+  cdnKey?: string;
 }
 
 /**

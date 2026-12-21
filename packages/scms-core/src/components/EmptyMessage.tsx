@@ -6,7 +6,7 @@
  */
 export function EmptyMessage({ message }: { message: string }) {
   return (
-    <div className="flex items-center justify-center text-xl min-h-[160px] font-semibold text-gray-500">
+    <div className="flex items-center justify-center text-xl min-h-[160px] font-semibold text-muted-foreground">
       {message}
     </div>
   );

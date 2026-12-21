@@ -9,7 +9,8 @@ const PROVIDER_DISPLAY_NAMES: Record<string, string> = {
   okta: 'Okta',
   firebase: 'Curvenote',
   'firebase-google': 'Firebase Google',
-  'firebase-email': 'Firebase Email',
+  // The Curvenote Editor's email-and-password sign-in. Users see this name, so it isn't "Firebase".
+  'firebase-email': 'Email and password',
 };
 
 export type AuthProviderForDisplay = { provider: string; displayName?: string };

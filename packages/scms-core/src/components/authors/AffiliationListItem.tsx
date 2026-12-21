@@ -3,6 +3,7 @@ import { Building2, Pencil, Trash2, ChevronUp } from 'lucide-react';
 import { RorIcon } from '@scienceicons/react/24/solid';
 import * as ui from '../ui/index.js';
 import type { Affiliation } from './types.js';
+import { Input } from '@curvenote/design/input';
 
 export type AffiliationListItemProps = {
   affiliation: Affiliation;
@@ -113,7 +114,7 @@ export function AffiliationListItem({
                 >
                   Name
                 </ui.FormLabel>
-                <ui.Input
+                <Input
                   id={`aff-${affiliation.id}-name`}
                   type="text"
                   autoComplete="off"
@@ -129,7 +130,7 @@ export function AffiliationListItem({
                 <label htmlFor={`aff-${affiliation.id}-department`} className="text-sm font-medium">
                   Department
                 </label>
-                <ui.Input
+                <Input
                   id={`aff-${affiliation.id}-department`}
                   type="text"
                   autoComplete="off"
@@ -145,7 +146,7 @@ export function AffiliationListItem({
                   <label htmlFor={`aff-${affiliation.id}-city`} className="text-sm font-medium">
                     City
                   </label>
-                  <ui.Input
+                  <Input
                     id={`aff-${affiliation.id}-city`}
                     type="text"
                     autoComplete="off"
@@ -161,7 +162,7 @@ export function AffiliationListItem({
                   <label htmlFor={`aff-${affiliation.id}-country`} className="text-sm font-medium">
                     Country
                   </label>
-                  <ui.Input
+                  <Input
                     id={`aff-${affiliation.id}-country`}
                     type="text"
                     autoComplete="off"

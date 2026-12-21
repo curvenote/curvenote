@@ -16,10 +16,11 @@ import { DIRECTIONS } from './directions';
 import { RemovePeerDialog } from './RemovePeerDialog';
 import { stopCopy } from './stopCopy';
 import { useResultToasts } from './useResultToasts';
+import { Spinner } from '@curvenote/design/spinner';
 
 const BADGES = {
-  ACTIVE: { label: 'Active', variant: 'success' },
-  INACTIVE: { label: 'Inactive', variant: 'neutral' },
+  ACTIVE: { label: 'Active', variant: 'green' },
+  INACTIVE: { label: 'Inactive', variant: 'secondary' },
 } as const;
 
 const NEXT_STEPS: Record<PeerStatus, string | null> = {
@@ -29,8 +30,8 @@ const NEXT_STEPS: Record<PeerStatus, string | null> = {
 
 const TONES = {
   muted: cn('text-muted-foreground'),
-  ok: cn('text-green-700 dark:text-green-400'),
-  fail: cn('text-red-700 dark:text-red-400'),
+  ok: cn('text-success'),
+  fail: cn('text-destructive'),
 };
 
 type Message = { tone: keyof typeof TONES; text: string; busy?: boolean };
@@ -120,15 +121,14 @@ export function PeerRow({ peer, host }: PeerRowProps) {
       )}
       <div className="flex order-3 gap-1 items-center ml-auto sm:order-2">
         {peer.status === 'INACTIVE' && (
-          <ui.StatefulButton
+          <ui.Button
             size="sm"
-            busy={changer.state !== 'idle'}
-            overlayBusy
-            disabled={busy}
+            disabled={changer.state !== 'idle' || busy}
             onClick={() => setStatus('ACTIVE')}
           >
+            {changer.state !== 'idle' && <Spinner data-icon="inline-start" />}
             Activate
-          </ui.StatefulButton>
+          </ui.Button>
         )}
         <ui.Menu>
           <ui.MenuTrigger asChild>

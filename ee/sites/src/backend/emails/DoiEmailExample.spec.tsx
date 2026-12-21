@@ -5,6 +5,7 @@ import { FailedDoiEmailExample, RegisteredDoiEmailExample } from './DoiEmailExam
 import type { FailedDoiEmailFields, RegisteredDoiEmailFields } from './DoiEmailExample.js';
 
 const asBaseUrl = (path: string) => `https://app.test${path}`;
+const emailAssets = 'https://cdn.curvenote.com/static/email';
 const unsubscribeUrl = 'https://app.test/unsubscribe?token=t';
 const submission = {
   submissionTitle: 'Draft note 12',
@@ -30,6 +31,7 @@ function failed(overrides: Partial<FailedDoiEmailFields> = {}) {
       {...failedFields}
       {...overrides}
       asBaseUrl={asBaseUrl}
+      emailAssets={emailAssets}
       unsubscribeUrl={unsubscribeUrl}
     />,
   );
@@ -41,6 +43,7 @@ function registered(overrides: Partial<RegisteredDoiEmailFields> = {}) {
       {...registeredFields}
       {...overrides}
       asBaseUrl={asBaseUrl}
+      emailAssets={emailAssets}
       unsubscribeUrl={unsubscribeUrl}
     />,
   );

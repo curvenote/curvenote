@@ -58,6 +58,8 @@ export type EmailContentProps = {
    * them itself (Resend's `{{{FIRST_NAME|there}}}`). Return `undefined` to use `values`.
    */
   placeholder?: (name: string, fallback: string | null) => string | undefined;
+  /** False for text that has no placeholders and must be drawn as written, such as a user's message. */
+  placeholders?: boolean;
   /** Overrides for {@link defaultStyles}. */
   styles?: Partial<EmailStyles>;
 };
@@ -276,12 +278,13 @@ export function EmailContent({
   fill,
   values,
   placeholder,
+  placeholders = true,
   styles,
 }: EmailContentProps) {
   const after = fill ?? ((text: string) => text);
   const ctx: Ctx = {
     resolveSrc: resolveSrc ?? ((src) => src),
-    fill: (text) => after(fillPlaceholders(text, values, placeholder)),
+    fill: (text) => after(placeholders ? fillPlaceholders(text, values, placeholder) : text),
     s: { ...defaultStyles, ...styles },
   };
   const simple = toEmailTree(tree);

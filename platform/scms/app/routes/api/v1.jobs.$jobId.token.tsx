@@ -1,6 +1,10 @@
 import type { Route } from './+types/v1.jobs.$jobId.token';
-import { registerExtensionJobs, renewJobTokenForRequest } from '@curvenote/scms-server';
-import { error405, httpError } from '@curvenote/scms-core';
+import {
+  isSafeRouteParam,
+  registerExtensionJobs,
+  renewJobTokenForRequest,
+} from '@curvenote/scms-server';
+import { error404, error405, httpError } from '@curvenote/scms-core';
 import { extensions } from '../../extensions/server';
 
 /**
@@ -15,5 +19,7 @@ export async function action(args: Route.ActionArgs) {
   if (args.request.method !== 'POST') throw error405();
   const { jobId } = args.params;
   if (!jobId) throw httpError(400, 'Missing jobId');
+  // This action runs no context helper, so withContext's route-param check does not cover it
+  if (!isSafeRouteParam(jobId)) throw error404();
   return renewJobTokenForRequest(args.request, jobId, registerExtensionJobs(extensions));
 }

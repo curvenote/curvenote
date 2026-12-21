@@ -11,6 +11,7 @@ import {
 } from './db.server';
 import type { GeneralError } from '@curvenote/scms-core';
 import { TrackEvent, KnownResendEvents } from '@curvenote/scms-core';
+import { addedByLabel, workRoleEmailSubject } from '@curvenote/scms-core/server';
 import type { WorkContext } from '@curvenote/scms-server';
 import { works } from '@curvenote/scms-server';
 
@@ -110,16 +111,19 @@ export async function actionGrantUserRole(ctx: WorkContext, formData: FormData) 
           : undefined;
         const workTitle = version?.title || 'Untitled Work';
 
+        const inviterName = ctx.user.display_name || ctx.user.username || undefined;
+        const inviterEmail = ctx.user.email ?? undefined;
         await ctx.sendEmail({
           eventType: KnownResendEvents.WORK_INVITATION,
           to: userWithRoles.email,
-          subject: `You've been invited to join ${workTitle}`,
+          subject: workRoleEmailSubject(workTitle, addedByLabel(inviterName, inviterEmail)),
           templateProps: {
-            workTitle: workTitle,
+            workTitle,
             workUrl: ctx.asBaseUrl(`/app/works/${ctx.work.id}`),
             role: role.toLowerCase(),
-            inviterName: ctx.user.display_name || ctx.user.username || undefined,
-            inviterEmail: ctx.user.email ?? undefined,
+            inviterName,
+            inviterEmail,
+            recipientName: userWithRoles.display_name || undefined,
           },
         });
       }

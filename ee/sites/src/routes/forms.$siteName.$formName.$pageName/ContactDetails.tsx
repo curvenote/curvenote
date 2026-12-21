@@ -3,6 +3,8 @@ import { useFetcher } from 'react-router';
 import { ui, orcid } from '@curvenote/scms-core';
 import { useSaveField } from './useSaveField.js';
 import { isValidEmail, isValidOrcid } from './validationUtils.js';
+import { Input } from '@curvenote/design/input';
+import { Spinner } from '@curvenote/design/spinner';
 
 type ContactDetailsUser = {
   name?: string;
@@ -117,7 +119,7 @@ export function ContactDetails({
             >
               Your Name
             </ui.FormLabel>
-            <ui.Input
+            <Input
               id="contact-name"
               type="text"
               value={name}
@@ -141,7 +143,7 @@ export function ContactDetails({
             >
               Email
             </ui.FormLabel>
-            <ui.Input
+            <Input
               id="contact-email"
               type="email"
               value={email}
@@ -165,7 +167,7 @@ export function ContactDetails({
             >
               ORCID ID
             </ui.FormLabel>
-            <ui.Input
+            <Input
               id="contact-orcid"
               type="text"
               value={orcidId}
@@ -186,18 +188,17 @@ export function ContactDetails({
             {isLoggedIn ? (
               <orcidFetcher.Form method="post" className="w-full">
                 <input type="hidden" name="intent" value="link-orcid" />
-                <ui.StatefulButton
+                <ui.Button
                   variant="outline"
                   type="submit"
                   disabled={orcidFetcher.state !== 'idle'}
-                  busy={orcidFetcher.state !== 'idle'}
-                  overlayBusy
                   className="h-10 bg-[#a6ce39] text-white border-[#a6ce39] hover:bg-[#a6ce39]/90 hover:text-white"
                 >
+                  {orcidFetcher.state !== 'idle' && <Spinner data-icon="inline-start" />}
                   <span className="flex gap-2 items-center">
                     Auto-fill with <orcid.Badge size={18} white />
                   </span>
-                </ui.StatefulButton>
+                </ui.Button>
               </orcidFetcher.Form>
             ) : (
               <orcidFetcher.Form
@@ -205,18 +206,17 @@ export function ContactDetails({
                 action={`/auth/orcid${currentUrl ? `?returnTo=${encodeURIComponent(currentUrl)}` : ''}`}
                 className="w-full"
               >
-                <ui.StatefulButton
+                <ui.Button
                   variant="outline"
                   type="submit"
                   disabled={orcidFetcher.state !== 'idle'}
-                  busy={orcidFetcher.state !== 'idle'}
-                  overlayBusy
                   className="h-10 bg-[#a6ce39] text-white border-[#a6ce39] hover:bg-[#a6ce39]/90 hover:text-white"
                 >
+                  {orcidFetcher.state !== 'idle' && <Spinner data-icon="inline-start" />}
                   <span className="flex gap-2 items-center">
                     Auto-fill with <orcid.Badge size={18} white />
                   </span>
-                </ui.StatefulButton>
+                </ui.Button>
               </orcidFetcher.Form>
             )}
           </div>

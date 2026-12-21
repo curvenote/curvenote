@@ -13,7 +13,7 @@ export function CurvenotePowered() {
     <SimpleTooltip title="Build Information">
       <div>
         <AppInfoPopover>
-          <div className="flex items-center gap-1.5 text-xs cursor-pointer transition-colors hover:text-stone-800 dark:hover:text-stone-200 pointer-events-auto">
+          <div className="flex items-center gap-1.5 text-xs cursor-pointer transition-colors hover:text-foreground pointer-events-auto">
             <CurvenoteLogo size={14} fill={logoColor} className="flex-shrink-0" />
             <span className="">Powered by Curvenote</span>
           </div>

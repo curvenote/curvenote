@@ -2,10 +2,10 @@ import type { ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BlockerFunction } from 'react-router';
 import { useBlocker } from 'react-router';
-import { ui } from '@curvenote/scms-core';
+import { cn, ui } from '@curvenote/scms-core';
 
 /** Tooltip styling for messages that explain why something cannot be saved. */
-export const ERROR_TOOLTIP_CLASS = 'max-w-xs text-left text-red-600';
+export const ERROR_TOOLTIP_CLASS = cn('max-w-xs text-left text-destructive');
 
 /** Minimal shape of the fetcher used to run the save, so any `useFetcher()` fits. */
 interface GuardFetcher {

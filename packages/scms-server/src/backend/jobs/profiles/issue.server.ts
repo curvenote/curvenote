@@ -27,6 +27,7 @@ import { createHandshakeToken } from '../../sign.handshake.server.js';
 import { checkDelegation } from './delegation.js';
 import { dbDelegationFacts } from './delegationFacts.server.js';
 import { knownBucketLookup } from '../../storage/backend.server.js';
+import { inactiveAccountState } from '../../inactiveAccount.server.js';
 import { jobTokenFormatFlag } from './formats.js';
 
 export type IssuedJobCredential = {
@@ -93,11 +94,13 @@ async function delegationRefusal(
     );
   }
   const invoker = job.invokedBy ? await getUserById(job.invokedBy) : null;
-  // A disabled or pending account delegates nothing, whatever roles it still holds
-  if (invoker && (invoker.disabled || invoker.pending)) {
+  // A disabled, pending or not-yet-approved account delegates nothing, whatever roles it
+  // still holds
+  const invokerState = invoker ? inactiveAccountState(invoker) : undefined;
+  if (invokerState) {
     return new JobCredentialRefused(
       'invoker_inactive',
-      `Job ${job.id}: the invoker's account is ${invoker.disabled ? 'disabled' : 'pending'}`,
+      `Job ${job.id}: the invoker's account is ${invokerState}`,
     );
   }
   const principal = invoker ? principalForUser(invoker) : anonymousPrincipal();

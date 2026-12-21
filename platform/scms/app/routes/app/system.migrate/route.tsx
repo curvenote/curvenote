@@ -9,6 +9,7 @@ import {
   joinPageTitle,
   system,
   ui,
+  cn,
 } from '@curvenote/scms-core';
 import { dbGetWorkDistribution } from './db.server';
 import {
@@ -18,6 +19,16 @@ import {
   type DistributionRow,
   type WorkDistributionParams,
 } from './workDistribution';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@curvenote/design/table';
+import { Input } from '@curvenote/design/input';
+import { Label } from '@curvenote/design/label';
 
 export const meta: Route.MetaFunction = ({ matches }) => {
   const branding = getBrandingFromMetaMatches(matches);
@@ -37,14 +48,14 @@ const number = new Intl.NumberFormat('en-US');
 function Cells({ row, statuses }: { row: DistributionRow; statuses: string[] }) {
   return (
     <>
-      <td className="px-3 py-2 text-right tabular-nums">{number.format(row.works)}</td>
-      <td className="px-3 py-2 text-right tabular-nums">{number.format(row.versions)}</td>
-      <td className="px-3 py-2 text-right tabular-nums">{number.format(row.submissions)}</td>
-      <td className="px-3 py-2 text-right tabular-nums">{number.format(row.worksSubmitted)}</td>
+      <TableCell className="text-right tabular-nums">{number.format(row.works)}</TableCell>
+      <TableCell className="text-right tabular-nums">{number.format(row.versions)}</TableCell>
+      <TableCell className="text-right tabular-nums">{number.format(row.submissions)}</TableCell>
+      <TableCell className="text-right tabular-nums">{number.format(row.worksSubmitted)}</TableCell>
       {statuses.map((status) => (
-        <td key={status} className="px-3 py-2 text-right tabular-nums">
+        <TableCell key={status} className="text-right tabular-nums">
           {number.format(row.byStatus[status] ?? 0)}
-        </td>
+        </TableCell>
       ))}
     </>
   );
@@ -60,39 +71,39 @@ function DistributionTable({
   const { rows, totals, statuses } = distribution;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b text-left">
-            <th className="px-3 py-2 font-medium">{groupLabel}</th>
-            <th className="px-3 py-2 font-medium text-right">Works created</th>
-            <th className="px-3 py-2 font-medium text-right">Versions</th>
-            <th className="px-3 py-2 font-medium text-right">Submissions</th>
-            <th className="px-3 py-2 font-medium text-right">Works submitted</th>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{groupLabel}</TableHead>
+            <TableHead className="text-right">Works created</TableHead>
+            <TableHead className="text-right">Versions</TableHead>
+            <TableHead className="text-right">Submissions</TableHead>
+            <TableHead className="text-right">Works submitted</TableHead>
             {statuses.map((status) => (
-              <th key={status} className="px-3 py-2 font-medium text-right">
+              <TableHead key={status} className="text-right">
                 {status}
-              </th>
+              </TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.map((row) => (
-            <tr key={row.key ?? 'none'} className="border-b">
-              <td className="px-3 py-2">
+            <TableRow key={row.key ?? 'none'}>
+              <TableCell>
                 <div>{row.label}</div>
                 {row.secondary && (
                   <div className="text-xs text-muted-foreground">{row.secondary}</div>
                 )}
-              </td>
+              </TableCell>
               <Cells row={row} statuses={statuses} />
-            </tr>
+            </TableRow>
           ))}
-          <tr className="font-medium">
-            <td className="px-3 py-2">{totals.label}</td>
+          <TableRow className="font-medium">
+            <TableCell>{totals.label}</TableCell>
             <Cells row={totals} statuses={statuses} />
-          </tr>
-        </tbody>
-      </table>
+          </TableRow>
+        </TableBody>
+      </Table>
     </div>
   );
 }
@@ -101,7 +112,7 @@ function WorkDistributionControls({ params }: { params: WorkDistributionParams }
   return (
     <Form method="get" className="flex flex-wrap items-end gap-4 mb-6">
       <div className="flex flex-col gap-1.5">
-        <ui.Label htmlFor="groupBy">Group by</ui.Label>
+        <Label htmlFor="groupBy">Group by</Label>
         <ui.Select name="groupBy" defaultValue={params.groupBy}>
           <ui.SelectTrigger id="groupBy" className="w-40">
             <ui.SelectValue />
@@ -116,12 +127,12 @@ function WorkDistributionControls({ params }: { params: WorkDistributionParams }
         </ui.Select>
       </div>
       <div className="flex flex-col gap-1.5">
-        <ui.Label htmlFor="from">From</ui.Label>
-        <ui.Input id="from" type="date" name="from" defaultValue={params.from ?? ''} />
+        <Label htmlFor="from">From</Label>
+        <Input id="from" type="date" name="from" defaultValue={params.from ?? ''} />
       </div>
       <div className="flex flex-col gap-1.5">
-        <ui.Label htmlFor="to">To</ui.Label>
-        <ui.Input id="to" type="date" name="to" defaultValue={params.to ?? ''} />
+        <Label htmlFor="to">To</Label>
+        <Input id="to" type="date" name="to" defaultValue={params.to ?? ''} />
       </div>
       <ui.Button type="submit">Apply</ui.Button>
     </Form>
@@ -150,7 +161,7 @@ export default function Migrate({ loaderData }: Route.ComponentProps) {
           key={`${params.groupBy}|${params.from}|${params.to}`}
           params={params}
         />
-        <div className={loading ? 'opacity-60' : undefined}>
+        <div className={cn(loading && 'opacity-60')}>
           <DistributionTable distribution={distribution} groupLabel={groupLabel} />
           <p className="mt-3 text-xs text-muted-foreground">
             {params.groupBy === 'site'

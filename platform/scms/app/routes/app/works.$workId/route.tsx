@@ -23,17 +23,16 @@ import {
   sites,
 } from '@curvenote/scms-server';
 import { seedArticleDraftMetadataFromSource } from './seedArticleDraftMetadata.server';
-import { replacesWorkMenu } from './replacesWorkMenu';
 import { Prisma } from '@curvenote/scms-db';
 import {
   MainWrapper,
   SecondaryNav,
+  WorkHeader,
   getBrandingFromMetaMatches,
   joinPageTitle,
   TrackEvent,
   getWorkflows,
   registerExtensionWorkflows,
-  getExtensionCheckServicesFromServerConfig,
   loadCheckMaintenanceByServiceIds,
   CheckMaintenanceProvider,
   scopes,
@@ -52,6 +51,7 @@ import {
   isSubmissionPagePath,
 } from '@curvenote/scms-core';
 import { buildMenu } from './menu';
+import { checkServicesForUser } from './checkServiceVisibility.server';
 import { getWorkVersionContentKinds } from './contentKinds';
 import { latestPublishedVersion } from './versionFiles';
 import {
@@ -65,7 +65,6 @@ import {
   dbGetSubmitToSites,
 } from './db.server';
 import { dbGetWorkUsers, dtoWorkUsers } from '../works.$workId.users/db.server';
-import { WorkHeader } from '@curvenote/app-shell';
 import { getUniqueSubmissions } from './utils.server';
 import {
   computeCanResumeDraftUpload,
@@ -76,7 +75,7 @@ import {
 import type { WorkVersionContentCardData, WorkVersionForDetailsClient } from './types';
 import { extensions } from '../../../extensions/client';
 import { extensions as serverExtensions } from '../../../extensions/server';
-import { WORK_ROUTE_CONTENT_CLASS } from './workRouteLayout';
+import { workContentClass } from './workRouteLayout';
 import { exportToPdfAction, retryWebConversionAction } from './actionHelpers.server';
 import {
   getSubmitToSiteLatestVersionPolicyError,
@@ -663,7 +662,14 @@ export const loader = async (args: LoaderFunctionArgs) => {
   const workOwnerName = await dbGetWorkOwnerName(ctx.work.id);
   const activities = await dbGetWorkActivities(ctx.work.id);
   const relations = await loadWorkRelationsForTimeline(ctx, ctx.work.id);
-  const checkServiceRunsByWorkVersionId = await dbGetCheckServiceRunsByWorkVersionIds(versionIds);
+  const { visible: checkServices, hiddenIds: hiddenCheckServiceIds } = checkServicesForUser(
+    ctx.$config,
+    ctx.user,
+    serverExtensions,
+  );
+  const checkServiceRunsByWorkVersionId = await dbGetCheckServiceRunsByWorkVersionIds(versionIds, {
+    excludeKinds: hiddenCheckServiceIds,
+  });
 
   const work = latestNonDraftWithMetadata
     ? works.formatWorkDTO(ctx, ctx.work, latestNonDraftWithMetadata)
@@ -671,7 +677,6 @@ export const loader = async (args: LoaderFunctionArgs) => {
   const usersDbo = await dbGetWorkUsers(ctx.work.id);
   const users = usersDbo ? dtoWorkUsers(usersDbo) : [];
 
-  const checkServices = getExtensionCheckServicesFromServerConfig(ctx.$config, serverExtensions);
   const maintenanceByServiceId = await loadCheckMaintenanceByServiceIds(
     ctx,
     serverExtensions,
@@ -695,6 +700,7 @@ export const loader = async (args: LoaderFunctionArgs) => {
 
   return {
     userScopes: ctx.scopes,
+    hiddenCheckServiceIds,
     canReadUsers: userHasWorkScope(ctx.user, scopes.work.id.users.read, ctx.work.id),
     canDispatchChecks: userHasWorkScope(ctx.user, scopes.work.id.checks.dispatch, ctx.work.id),
     hasArchiveFeature,
@@ -768,7 +774,7 @@ export default function WorkLayout({ loaderData }: Route.ComponentProps) {
 
   const isDrafting = versions.length > 0 && versions.every((v) => v.draft);
   const showSecondaryNav = !isDrafting && !isOnUploadRoute;
-  const pageDrawsItsOwnMenu = replacesWorkMenu(useMatches());
+  const contentClass = workContentClass(useMatches());
   const menu = buildMenu({
     baseUrl: `/app/works/${work.id}`,
     drafting: isDrafting,
@@ -777,14 +783,6 @@ export default function WorkLayout({ loaderData }: Route.ComponentProps) {
     userScopes,
     canReadUsers,
   });
-
-  if (pageDrawsItsOwnMenu) {
-    return (
-      <CheckMaintenanceProvider maintenanceByServiceId={maintenanceByServiceId}>
-        <Outlet />
-      </CheckMaintenanceProvider>
-    );
-  }
 
   return (
     <CheckMaintenanceProvider maintenanceByServiceId={maintenanceByServiceId}>
@@ -808,7 +806,7 @@ export default function WorkLayout({ loaderData }: Route.ComponentProps) {
           />
         )}
         <MainWrapper hasSecondaryNav={showSecondaryNav}>
-          <div className={WORK_ROUTE_CONTENT_CLASS}>
+          <div className={contentClass}>
             <Outlet />
           </div>
         </MainWrapper>

@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { Maximize2, Minimize2, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import { cn } from '../../utils/cn.js';
 import { Button } from './button.js';
+import { Theme, useTheme } from '../../providers/ThemeProvider.js';
 
 interface MermaidDiagramProps {
   children: string;
@@ -56,6 +57,8 @@ const processQueue = async () => {
 
 export function MermaidDiagram({ children, showFullscreenControl = true }: MermaidDiagramProps) {
   const isHydrated = useHydrated();
+  const [theme] = useTheme();
+  const mermaidTheme = theme === Theme.DARK ? 'dark' : 'default';
   const frameRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -157,7 +160,7 @@ export function MermaidDiagram({ children, showFullscreenControl = true }: Merma
 
         mermaid.initialize({
           startOnLoad: false,
-          theme: 'default',
+          theme: mermaidTheme,
           securityLevel: 'strict',
           fontFamily: 'inherit',
         });
@@ -176,7 +179,7 @@ export function MermaidDiagram({ children, showFullscreenControl = true }: Merma
 
     renderQueue.push(renderDiagram);
     processQueue();
-  }, [children, isHydrated]);
+  }, [children, isHydrated, mermaidTheme]);
 
   const toggleViewportExpanded = () => {
     setIsViewportExpanded((expanded) => !expanded);
@@ -214,20 +217,18 @@ export function MermaidDiagram({ children, showFullscreenControl = true }: Merma
 
   if (!isHydrated) {
     return (
-      <div className="flex items-center justify-center p-8 border-2 border-gray-300 border-dashed rounded bg-gray-50 dark:bg-gray-800 dark:border-gray-600">
-        <div className="text-sm text-gray-500 dark:text-gray-400">Loading diagram...</div>
+      <div className="flex items-center justify-center p-8 border-2 border-dashed rounded bg-muted">
+        <div className="text-sm text-muted-foreground">Loading diagram...</div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex items-center justify-center p-8 border-2 border-red-300 border-dashed rounded bg-red-50 dark:bg-red-900/20 dark:border-red-600">
+      <div className="flex items-center justify-center p-8 border-2 border-dashed rounded border-destructive/40 bg-destructive/10">
         <div className="text-center">
-          <div className="mb-2 text-sm text-red-500 dark:text-red-400">
-            Failed to render diagram
-          </div>
-          <div className="text-xs text-red-400 dark:text-red-500">{error}</div>
+          <div className="mb-2 text-sm text-destructive">Failed to render diagram</div>
+          <div className="text-xs text-destructive">{error}</div>
         </div>
       </div>
     );
@@ -239,14 +240,14 @@ export function MermaidDiagram({ children, showFullscreenControl = true }: Merma
     <div
       ref={frameRef}
       className={cn(
-        'relative overflow-hidden bg-white border border-gray-200 dark:bg-gray-800 dark:border-gray-700',
+        'relative overflow-hidden bg-card border',
         isViewportExpanded
           ? 'fixed inset-0 z-50 flex flex-col rounded-none border-0 p-4 shadow-none'
           : 'rounded',
       )}
     >
       <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
-        <div className="flex items-center overflow-hidden rounded-sm border border-stone-200 bg-white/90 shadow-xs dark:border-stone-700 dark:bg-gray-900/90">
+        <div className="flex items-center overflow-hidden rounded-sm border bg-background/90 shadow-xs">
           <Button
             type="button"
             variant="ghost"
@@ -259,7 +260,7 @@ export function MermaidDiagram({ children, showFullscreenControl = true }: Merma
           >
             <ZoomOut aria-hidden />
           </Button>
-          <span className="min-w-12 border-x border-stone-200 px-2 text-center text-xs font-medium tabular-nums text-muted-foreground dark:border-stone-700">
+          <span className="min-w-12 border-x px-2 text-center text-xs font-medium tabular-nums text-muted-foreground">
             {zoomLabel}
           </span>
           <Button
@@ -279,7 +280,7 @@ export function MermaidDiagram({ children, showFullscreenControl = true }: Merma
           type="button"
           variant="outline"
           size="icon-sm"
-          className="bg-white/90 dark:bg-gray-900/90"
+          className="bg-background/90"
           onClick={resetView}
           aria-label="Reset zoom and pan"
           title="Reset view"
@@ -291,7 +292,7 @@ export function MermaidDiagram({ children, showFullscreenControl = true }: Merma
             type="button"
             variant="outline"
             size="icon-sm"
-            className="bg-white/90 dark:bg-gray-900/90"
+            className="bg-background/90"
             onClick={toggleViewportExpanded}
             aria-label={isViewportExpanded ? 'Exit expanded view' : 'Expand to viewport'}
             title={isViewportExpanded ? 'Exit expanded view' : 'Expand to viewport'}
@@ -303,7 +304,7 @@ export function MermaidDiagram({ children, showFullscreenControl = true }: Merma
 
       {isLoading ? (
         <div className="flex items-center justify-center p-4">
-          <div className="text-sm text-gray-500 dark:text-gray-400">Rendering diagram...</div>
+          <div className="text-sm text-muted-foreground">Rendering diagram...</div>
         </div>
       ) : null}
 

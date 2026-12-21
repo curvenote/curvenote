@@ -1,7 +1,8 @@
 import { useState, type ComponentType, type ReactNode, type SVGProps } from 'react';
 import { useFetcher } from 'react-router';
 import { ChevronDown, Loader2 } from 'lucide-react';
-import { cn } from '@curvenote/scms-core';
+import { cn, ui } from '@curvenote/scms-core';
+import { TableCell, TableRow } from '@curvenote/design/table';
 import type { MystPackageResponse } from '../works.$workId/mystPackageOutline';
 import { shouldLoadMystPackage } from '../works.$workId/shouldLoadMystPackage';
 import { exportKind } from '../works.$workId/contentKinds';
@@ -47,8 +48,8 @@ function SubRow({
   children: ReactNode;
 }) {
   return (
-    <tr className="bg-muted/20">
-      <td colSpan={4} className={cn(td, 'py-2')}>
+    <TableRow className="bg-muted/20">
+      <TableCell colSpan={4} className={cn(td, 'py-2')}>
         <div
           className="flex gap-2 items-center text-muted-foreground"
           style={{ paddingLeft: `calc(2.75rem + ${level}rem)` }}
@@ -56,8 +57,8 @@ function SubRow({
           {Icon && <Icon className="size-4 shrink-0" />}
           <span>{children}</span>
         </div>
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -99,16 +100,17 @@ export function WebPackageRows({
 
   return (
     <>
-      <tr>
-        <td className={td}>
+      <TableRow>
+        <TableCell className={td}>
           <div className="flex gap-4 items-center">
             {icon}
             <div className="min-w-0">
-              <button
+              <ui.Button
                 type="button"
+                variant="link"
                 onClick={toggle}
                 aria-expanded={open}
-                className="inline-flex gap-1.5 items-center font-medium text-left cursor-pointer hover:underline"
+                className="h-auto p-0 text-foreground"
               >
                 Curvenote Web Package
                 <ChevronDown
@@ -118,17 +120,17 @@ export function WebPackageRows({
                     !open && '-rotate-90',
                   )}
                 />
-              </button>
+              </ui.Button>
               {underName}
             </div>
           </div>
-        </td>
-        <td className={cn(td, slotColumn)}>web</td>
-        <td className={cn(td, sizeColumn)}>
+        </TableCell>
+        <TableCell className={cn(td, slotColumn)}>web</TableCell>
+        <TableCell className={cn(td, sizeColumn)}>
           <span className="text-muted-foreground">—</span>
-        </td>
-        <td className={td} />
-      </tr>
+        </TableCell>
+        <TableCell className={td} />
+      </TableRow>
       {open && result === undefined && (
         <SubRow icon={Spinner} td={td}>
           Loading the package contents

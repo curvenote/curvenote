@@ -132,7 +132,7 @@ Use **`@curvenote/check-relay-plugin-echo`** as the minimal reference implementa
 
 ### 2. Register the plugin in the relay
 
-**Plugins under `extensions/plugins/`** with a package name matching **`@scope/check-relay-plugin-*`** (or unscoped `check-relay-plugin-*`) are picked up automatically: root **`postinstall`** runs **`generate:relay-plugins`**, which merges them into **`platform/relay/package.json`** (from **`package.template.json`**) and regenerates **`app/plugins/load-plugins.ts`** from **`app/plugins/load-plugins.tpl.ts`**.
+**Plugins under `extensions/plugins/`** with a package name matching **`@scope/check-relay-plugin-*`** (or unscoped `check-relay-plugin-*`) are picked up automatically: root **`postinstall`** runs **`generate:relay-plugins`**, which merges them into **`platform/relay/package.json`** (from **`package.template.json`**, as `optionalDependencies`, so a checkout without a plugin still installs) and regenerates **`app/plugins/load-plugins.ts`** from **`app/plugins/load-plugins.tpl.ts`**. `package.json` is generated and ignored by git; commit `bun.lock` after adding a plugin.
 
 For plugins that live **outside** `extensions/plugins/` (e.g. **`packages/check-relay-plugin-*`**):
 
@@ -144,7 +144,7 @@ For plugins that live **outside** `extensions/plugins/` (e.g. **`packages/check-
 
 2. Import it and pass it to **`loadPlugins`** in **`app/plugins/load-plugins.tpl.ts`** (template for the generated **`load-plugins.ts`**).
 
-3. Run **`bun install`** from the **monorepo root** so **`preinstall`** clears generated files and **`postinstall`** regenerates **`platform/relay/package.json`** and the loader.
+3. Run **`bun run install:workspace`** from the **monorepo root**: it regenerates **`platform/relay/package.json`** and the loader, then installs. Commit **`bun.lock`** with the template change; CI installs with `--frozen-lockfile`.
 
 ### 3. Configure instances
 

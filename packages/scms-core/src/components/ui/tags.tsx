@@ -8,7 +8,7 @@ import { X } from 'lucide-react';
 
 import { useControllableState } from '../../hooks/useControllableState.js';
 import { Button } from './button.js';
-import { Input } from './input.js';
+import { Input } from '@curvenote/design/input';
 import { cn } from '../../utils/cn.js';
 
 const TAG_ID_PREFIX = 'tag';
@@ -512,7 +512,7 @@ const tagsInputItemVariants = cva(
     variants: {
       variant: {
         default: 'text-primary-foreground bg-primary hover:bg-primary/90',
-        chip: 'bg-stone-200 text-foreground hover:bg-red-50 hover:text-red-600 [&_button]:text-stone-500 hover:[&_button]:text-red-600 dark:bg-stone-600 dark:text-stone-100 dark:hover:bg-red-950/30 dark:hover:text-red-400',
+        chip: 'bg-secondary text-foreground hover:bg-red-50 hover:text-red-600 [&_button]:text-muted-foreground hover:[&_button]:text-red-600 dark:hover:bg-red-950/30 dark:hover:text-red-400',
         outline:
           'border border-input bg-background text-accent-foreground hover:bg-accent hover:text-accent-foreground/80',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
@@ -695,9 +695,9 @@ const TagsInputItemDelete = React.forwardRef<
       variant="ghost"
       aria-label="delete tag"
       aria-disabled={isButtonNonInteractive}
-      size="icon"
+      size="icon-lg"
       className={cn(
-        'ml-1 h-4 w-4 min-w-4 shrink-0 opacity-70 hover:opacity-70 hover:bg-transparent [&_svg]:size-3',
+        'ml-1 h-4 w-4 min-w-4 shrink-0 rounded-full opacity-70 hover:opacity-70 hover:bg-transparent [&_svg]:size-3',
         className,
       )}
       onClick={handleRemove}

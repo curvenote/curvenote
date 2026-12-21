@@ -17,3 +17,20 @@ export type ClientSideSafeAuthOptions =
   | ORCIDClientSideSafeOptions
   | BlueskyClientSideSafeOptions
   | EmailClientSideSafeOptions;
+
+/**
+ * What a provider's sign-in button is given when a sign-in design draws its own (a LoginUI's
+ * `button` prop). The LoginUI keeps the form, the POST and any popup; the button only draws.
+ */
+export type LoginButtonProps = {
+  /** `submit` inside the provider's form, or `button` with `onClick` (Firebase's Google popup). */
+  type: 'submit' | 'button';
+  onClick?: () => void;
+  /** This provider is signing in. */
+  busy: boolean;
+  /** The button can't be pressed: this provider or another is signing in. */
+  disabled: boolean;
+};
+
+/** A design's own button for one provider. */
+export type LoginButton = React.ComponentType<LoginButtonProps>;

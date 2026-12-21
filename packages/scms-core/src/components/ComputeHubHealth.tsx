@@ -1,8 +1,13 @@
 import { useEffect } from 'react';
 import { useFetcher } from 'react-router';
+import { CircleCheck, CircleX } from 'lucide-react';
 import * as ui from './ui/index.js';
 import { formatDatetime } from '../utils/formatDate.js';
 import type { ComputeHealth, ComputeHubKindValue } from '../utils/computeHub.js';
+import { Spinner } from '@curvenote/design/spinner';
+
+const HEALTHY: ui.BadgeLook = { variant: 'green', icon: CircleCheck };
+const NOT_HEALTHY: ui.BadgeLook = { variant: 'red', icon: CircleX };
 
 type HealthResponse = { health?: ComputeHealth; error?: { message?: string } };
 
@@ -50,20 +55,20 @@ export function ComputeHubHealth({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-3 items-center">
-        <ui.StatefulButton
+        <ui.Button
           type="button"
           variant="outline"
           size="sm"
-          busy={busy}
           disabled={busy || !url}
           onClick={check}
         >
+          {busy && <Spinner data-icon="inline-start" />}
           {label}
-        </ui.StatefulButton>
+        </ui.Button>
         {current && !busy && (
-          <ui.Badge variant={current.ok ? 'success' : 'destructive'}>
+          <ui.StatusBadge look={current.ok ? HEALTHY : NOT_HEALTHY}>
             {current.ok ? 'Healthy' : 'Not healthy'}
-          </ui.Badge>
+          </ui.StatusBadge>
         )}
         {current?.latencyMs !== undefined && !busy && (
           <span className="text-sm text-muted-foreground">{current.latencyMs} ms</span>
@@ -77,9 +82,9 @@ export function ComputeHubHealth({
             <ul className="flex flex-wrap gap-2">
               {current.checks.map((c) => (
                 <li key={c.service}>
-                  <ui.Badge variant={c.ok ? 'outline-muted' : 'destructive'}>
+                  <ui.StatusBadge look={c.ok ? HEALTHY : NOT_HEALTHY}>
                     {c.service}: {c.ok ? 'ok' : 'failing'}
-                  </ui.Badge>
+                  </ui.StatusBadge>
                 </li>
               ))}
             </ul>

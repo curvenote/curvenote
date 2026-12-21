@@ -1,6 +1,8 @@
 import * as React from 'react';
+import { Clock, Link2 } from 'lucide-react';
 import { ui, useDeploymentConfig, formatAuthProviderDisplayName } from '@curvenote/scms-core';
 import type { UserDTO } from './db.server';
+import { Popover, PopoverContent, PopoverTrigger } from '@curvenote/design/popover';
 
 type LinkedAccount = UserDTO['linkedAccounts'][0];
 
@@ -14,7 +16,7 @@ function formatProfilePopover(account: LinkedAccount): React.ReactNode {
       <>
         <p>No profile information available</p>
         {account.date_linked && (
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-muted-foreground">
             Linked: {new Date(account.date_linked).toLocaleDateString()}
           </p>
         )}
@@ -70,7 +72,7 @@ function formatProfilePopover(account: LinkedAccount): React.ReactNode {
           href={`https://orcid.org/${profile.id}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-blue-600 dark:text-blue-400 hover:underline"
+          className="text-link hover:underline"
         >
           {profile.id}
         </a>
@@ -94,25 +96,25 @@ function formatProfilePopover(account: LinkedAccount): React.ReactNode {
 export function LinkedAccountBadge({ account }: LinkedAccountBadgeProps) {
   const config = useDeploymentConfig();
   const displayName = formatAuthProviderDisplayName(account.provider, config.authProviders);
-  const variant = 'outline';
+  const look: ui.BadgeLook = account.pending
+    ? { variant: 'yellow', icon: Clock }
+    : { variant: 'outline', icon: Link2 };
   const label = account.pending ? `${displayName} (pending)` : displayName;
   const popoverContent = formatProfilePopover(account);
 
   return (
-    <ui.Popover>
-      <ui.PopoverTrigger asChild>
+    <Popover>
+      <PopoverTrigger asChild>
         <button className="cursor-pointer hover:opacity-80">
-          <ui.Badge variant={variant}>{label}</ui.Badge>
+          <ui.StatusBadge look={look}>{label}</ui.StatusBadge>
         </button>
-      </ui.PopoverTrigger>
-      <ui.PopoverContent side="top" className="w-80">
+      </PopoverTrigger>
+      <PopoverContent side="top" className="w-80">
         <div className="space-y-2">
           <h4 className="text-sm font-semibold">{displayName} Account</h4>
-          <div className="space-y-1 text-sm text-muted-foreground dark:text-foreground-muted">
-            {popoverContent}
-          </div>
+          <div className="space-y-1 text-sm text-muted-foreground">{popoverContent}</div>
         </div>
-      </ui.PopoverContent>
-    </ui.Popover>
+      </PopoverContent>
+    </Popover>
   );
 }

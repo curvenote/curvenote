@@ -47,7 +47,8 @@ How the SCMS `/v1` HTTP API is put together, who calls it, and what else moves w
   `api.queueConsumerSecret` or an endpoint-scoped handshake. ETL clients call `POST /v1/etl/register-work`
   (one work, keyed by DOI) or `POST /v1/etl/register-works` (a set of works keyed by `Work.key`, with the
   [work relations](work-relations.md) between them) with a bearer user token who is an admin of the site
-  named in the body (`.../backend/etl/`).
+  named in the body (`.../backend/etl/`). `register-work`'s `cdn` must be one of the deployment's CDN
+  buckets or an external storage root listed in `api.etl.allowedCdns`; anything else is `400 Unknown cdn`.
   No SCMS-to-SCMS calls exist here.
 
 ## Which context guards a route
@@ -58,11 +59,14 @@ Contexts live in `packages/scms-server/src/backend/context*.server.ts`.
   session token, then the session cookie; also enforces the minimum CLI version. Used by `/v1`,
   `/v1/config`, `/v1/ping`, `/v1/routers/*`.
 - `withAPISecureContext(args)`: a valid CLI session token, or an unexpired handshake token with an
-  audience; 401 otherwise and for disabled or pending users. The most used guard on `/v1`.
+  audience; 401 otherwise and for disabled, pending or not-yet-approved users. The most used guard
+  on `/v1`.
   `withInsecureSiteContext(args)` loads the site from `:siteName` and checks nothing else.
 - `withSecureSiteContext(args)` (marked deprecated, still the most used site context): loads the site, then
   `access.read` for GET/HEAD/OPTIONS or `access.submit` otherwise. A public site reads anonymously; a
-  private site needs a site scope or a valid site token.
+  private site needs a site scope or a valid site token. With `{ privateNotFound: true }` a refused read
+  of a private site answers 404 rather than 401, so it doesn't confirm the site exists
+  (`GET /v1/sites/:siteName`).
 - `withAPISiteContext(args, scopes)`: a handshake token passes everything, a site token passes what the
   PUBLIC role allows, otherwise a CLI-authenticated user needs one of `scopes` on the site. Work and
   submission variants: `withAPIWorkContext`, `withAPISubmissionContext`, `withScopedSubmissionContext`.
@@ -82,7 +86,7 @@ Contexts live in `packages/scms-server/src/backend/context*.server.ts`.
 - A site-less route can be cached at the edge only if it answers everyone the same. `GET /v1/relations` and
   `GET /v1/relations/subjects` do this by showing only works published on public, non-external sites,
   whoever asks (see [work relations](work-relations.md)). `subjects` lists the subjects of a term read as
-  *subject term object*: with `hasReview`, the articles that have reviews.
+  _subject term object_: with `hasReview`, the articles that have reviews.
 
 ## Response types (DTOs), and tests
 

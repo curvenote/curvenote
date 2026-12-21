@@ -3,8 +3,10 @@ import { ArrowRight } from 'lucide-react';
 import { Form, Link, useActionData, useFetchers, useNavigation } from 'react-router';
 import {
   FormFrame,
+  FormSteps,
   hasOwnHeading,
   isLastStep,
+  missingChecks,
   PageFrame,
   stoppedQuestion,
   ui,
@@ -18,6 +20,8 @@ import { LeaveDraftDialog } from './LeaveDraftDialog';
 import { SubmitAddedFilesDialog } from './SubmitAddedFilesDialog';
 import { useSaveOnLeave } from './useSaveOnLeave';
 import { useUnsavedChangesWarning } from './useUnsavedChangesWarning';
+import { Spinner } from '@curvenote/design/spinner';
+import { useWorkVersion } from '../works.$workId/useWorkVersion';
 
 const WORK_FIELD_SAVE_INTENTS = ['update-title', 'update-author-metadata'];
 
@@ -44,6 +48,8 @@ export function DraftSubmission({ data, workTitle }: DraftSubmissionProps) {
       fetcher.state !== 'idle' &&
       WORK_FIELD_SAVE_INTENTS.includes(String(fetcher.formData?.get('intent'))),
   );
+  const { versionNumber, workVersionNumberById } = useWorkVersion(data.workVersionId);
+  const draftVersionNumber = versionNumber ?? Object.keys(workVersionNumberById).length + 1;
   const workBasePath = `/app/works/${data.workId}`;
   const stepHref = (index: number) => draftHref(data, index);
   const { steps } = data.template;
@@ -70,68 +76,92 @@ export function DraftSubmission({ data, workTitle }: DraftSubmissionProps) {
 
   return (
     <PageFrame wide breadcrumbs={breadcrumbs} className="pr-0 max-w-none">
-      <Form
-        id={FORM_ID}
-        ref={form}
-        method="post"
-        action={stepHref(data.stepIndex)}
-        className="mt-4"
-      >
-        <FormFrame
-          title={steps[data.stepIndex].title}
-          titleHidden={hasOwnHeading(data.template.steps[data.stepIndex])}
-          wide={WIDE_STEPS.has(steps[data.stepIndex].type)}
-          footer={
-            <>
-              {submitUnavailable && (
-                <p className="w-full text-sm text-muted-foreground">{submitUnavailable}</p>
-              )}
-              {actionData?.error && (
-                <p role="alert" className="w-full text-sm text-destructive">
-                  {actionData.error}
-                </p>
-              )}
-              <p className="mr-auto text-sm text-muted-foreground">
-                Nothing reaches {data.siteTitle} until you submit.
-              </p>
-              {data.stepIndex > 0 && (
-                <ui.Button variant="ghost" asChild>
-                  <Link to={stepHref(data.stepIndex - 1)}>Back</Link>
-                </ui.Button>
-              )}
-              <ui.Button
-                type="submit"
-                name="intent"
-                value="finish-later"
-                variant="outline"
-                disabled={busy}
-              >
-                Save and close
-              </ui.Button>
-              <ui.StatefulButton
-                type={asksBeforeSubmit ? 'button' : 'submit'}
-                onClick={asksBeforeSubmit ? () => setAsking(true) : undefined}
-                name="intent"
-                value={lastStep ? 'submit' : 'next'}
-                busy={busyIntent === (lastStep ? 'submit' : 'next')}
-                disabled={busy || !!submitUnavailable || savingWorkFields || stopped}
-              >
-                {lastStep
-                  ? `Submit to ${data.siteTitle}`
-                  : `Next: ${steps[data.stepIndex + 1].title}`}
-                <ArrowRight className="w-4 h-4" aria-hidden />
-              </ui.StatefulButton>
-            </>
-          }
-        >
-          <DraftStep
-            step={steps[data.stepIndex]}
-            data={data}
+      <div className="mt-4 @container">
+        <div className="flex flex-col gap-6 @3xl:flex-row @3xl:gap-12">
+          <FormSteps
+            steps={steps}
+            currentStep={data.stepIndex}
+            furthestStep={data.furthestStep}
             stepHref={stepHref}
-            onStopChange={setStopped}
+            missingCount={missingChecks(data.checksRows).length}
+            label="Submission"
+            status={`Version ${draftVersionNumber}`}
+            context={data.siteTitle}
           />
-        </FormFrame>
-      </Form>
+          <Form
+            id={FORM_ID}
+            ref={form}
+            method="post"
+            action={stepHref(data.stepIndex)}
+            className="min-w-0"
+          >
+            <FormFrame
+              title={steps[data.stepIndex].title}
+              titleHidden={hasOwnHeading(data.template.steps[data.stepIndex])}
+              wide={WIDE_STEPS.has(steps[data.stepIndex].type)}
+              footer={
+                <>
+                  {submitUnavailable && (
+                    <p className="w-full text-sm text-muted-foreground">{submitUnavailable}</p>
+                  )}
+                  {actionData?.error && (
+                    <p role="alert" className="w-full text-sm text-destructive">
+                      {actionData.error}
+                    </p>
+                  )}
+                  <p className="text-sm text-muted-foreground">
+                    Nothing reaches {data.siteTitle} until you submit.
+                  </p>
+                  <div className="ml-auto flex shrink-0 items-center gap-4">
+                    {data.stepIndex > 0 && (
+                      <ui.Button variant="ghost" asChild>
+                        <Link to={stepHref(data.stepIndex - 1)}>Back</Link>
+                      </ui.Button>
+                    )}
+                    <ui.Button
+                      type="submit"
+                      name="intent"
+                      value="finish-later"
+                      variant="outline"
+                      disabled={busy}
+                    >
+                      Save and close
+                    </ui.Button>
+                    <ui.Button
+                      type={asksBeforeSubmit ? 'button' : 'submit'}
+                      onClick={asksBeforeSubmit ? () => setAsking(true) : undefined}
+                      name="intent"
+                      value={lastStep ? 'submit' : 'next'}
+                      disabled={
+                        busyIntent === (lastStep ? 'submit' : 'next') ||
+                        busy ||
+                        !!submitUnavailable ||
+                        savingWorkFields ||
+                        stopped
+                      }
+                    >
+                      {busyIntent === (lastStep ? 'submit' : 'next') && (
+                        <Spinner data-icon="inline-start" />
+                      )}
+                      {lastStep
+                        ? `Submit to ${data.siteTitle}`
+                        : `Next: ${steps[data.stepIndex + 1].title}`}
+                      <ArrowRight className="w-4 h-4" aria-hidden />
+                    </ui.Button>
+                  </div>
+                </>
+              }
+            >
+              <DraftStep
+                step={steps[data.stepIndex]}
+                data={data}
+                stepHref={stepHref}
+                onStopChange={setStopped}
+              />
+            </FormFrame>
+          </Form>
+        </div>
+      </div>
       <SubmitAddedFilesDialog
         open={asking}
         onOpenChange={setAsking}

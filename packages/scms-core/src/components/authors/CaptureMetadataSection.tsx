@@ -29,7 +29,7 @@ export function CaptureMetadataSection({
       <p className="text-muted-foreground">
         Using a meaningful title will help you find this paper again later, please add one.
       </p>
-      <ui.Card className="px-6 pt-4 pb-6 space-y-4">
+      <ui.Card className="px-6 pt-4 pb-6 gap-4">
         <WorkTitleForm title={title} />
         <AuthorMetadataForm value={authorMetadata} onChange={onAuthorMetadataChange} />
       </ui.Card>

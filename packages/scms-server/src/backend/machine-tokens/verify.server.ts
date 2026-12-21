@@ -4,7 +4,7 @@
  * algorithm, the claims in code. Nothing here logs.
  *
  * Order for a job token: malformed, typ, alg, kid, signature, iss, aud, exp, iat, claims, then the
- * job row (job, job_type, status, ver). A cron token stops after claims; a queue stamp checks
+ * job row (job, job_type, status, ver, owner). A cron token stops after claims; a queue stamp checks
  * malformed, typ, alg, signature, iss, iat, claims, then the message it came with.
  */
 import { compactVerify } from 'jose';
@@ -16,6 +16,7 @@ import type {
   QueueStampClaims,
 } from '@curvenote/scms-core/server';
 import type { CronPrincipal, JobPrincipal } from '../authz/types.js';
+import { isInactiveAccount } from '../inactiveAccount.server.js';
 import {
   grantsFromDetails,
   isAuthorizationDetails,
@@ -195,7 +196,12 @@ export function jobPrincipal(claims: JobTokenClaims): JobPrincipal {
   };
 }
 
-/** Step 10: the job row is there, of the token's type, queued or running, at the token's version. */
+/**
+ * Step 10: the job row is there, of the token's type, queued or running, at the token's version,
+ * and its owner's account is active. A job token is a user-derived machine credential, so it dies
+ * with the account of the user who started the job — as the legacy handshake does — on verify and
+ * on renewal.
+ */
 export async function checkJobRow(
   claims: JobTokenClaims,
   jobs: JobTokenLookup,
@@ -205,6 +211,7 @@ export async function checkJobRow(
   if (row.job_type !== claims.act.job_type) return fail('job_type');
   if (!ACTIVE_JOB_STATUSES.includes(row.status)) return fail('status');
   if (row.token_version !== claims.ver) return fail('ver');
+  if (row.invoked_by && isInactiveAccount(row.invoked_by)) return fail('owner');
   return null;
 }
 

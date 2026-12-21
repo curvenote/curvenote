@@ -1,7 +1,7 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ListingSortMenu, listingSortValue } from './ListingSortMenu.js';
 
 const OPTIONS = [
@@ -11,9 +11,12 @@ const OPTIONS = [
 
 function renderAt(url: string) {
   return renderToStaticMarkup(
-    <MemoryRouter initialEntries={[url]}>
-      <ListingSortMenu options={OPTIONS} defaultValue="newest" />
-    </MemoryRouter>,
+    <RouterProvider
+      router={createMemoryRouter(
+        [{ path: '*', element: <ListingSortMenu options={OPTIONS} defaultValue="newest" /> }],
+        { initialEntries: [url] },
+      )}
+    />,
   );
 }
 

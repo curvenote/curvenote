@@ -79,7 +79,13 @@ export type BrandEmailProps = {
   /** Small print under the button: how long a link lasts, what to do if it wasn't you. */
   footnote?: ReactNode;
   /** Why they got it, and how to stop. */
-  footer?: { reason?: string; unsubscribe?: string; address?: string };
+  footer?: {
+    reason?: string;
+    // Labeled “Unsubscribe” when `preferences` is given, “Email preferences” otherwise.
+    unsubscribe?: string;
+    preferences?: string;
+    address?: string;
+  };
   /** The product, for the `product` header. */
   product?: string;
   /** Blocks after the message's words: see {@link Block}. */
@@ -953,19 +959,23 @@ export function BrandEmail({
       <Link
         className={cls}
         href={partner ? `https://${partner.domain}` : 'https://curvenote.com'}
-        style={{ color, textDecoration: 'underline' }}
+        style={footerLinkStyle(color)}
       >
         {partner ? partner.domain : 'curvenote.com'}
       </Link>
+      {footer?.preferences ? (
+        <>
+          {' · '}
+          <Link className={cls} href={footer.preferences} style={footerLinkStyle(color)}>
+            Email preferences
+          </Link>
+        </>
+      ) : null}
       {footer?.unsubscribe ? (
         <>
           {' · '}
-          <Link
-            className={cls}
-            href={footer.unsubscribe}
-            style={{ color, textDecoration: 'underline' }}
-          >
-            Email preferences
+          <Link className={cls} href={footer.unsubscribe} style={footerLinkStyle(color)}>
+            {footer.preferences ? 'Unsubscribe' : 'Email preferences'}
           </Link>
         </>
       ) : null}
@@ -1194,21 +1204,20 @@ export function BrandEmail({
           ) : null}
           <Section style={{ padding: `0 ${pad}px`, textAlign: look.align }}>
             {eyebrowEl}
-            <Heading
-              as="h1"
-              className="cn-heading"
-              style={{
-                margin: eyebrowEl ? '10px 0 16px' : '28px 0 16px',
-                fontFamily: headingFont,
-                fontSize: look.headingSize,
-                lineHeight: `${Math.round(look.headingSize * 1.2)}px`,
-                fontWeight: 700,
-                letterSpacing: '-0.015em',
-                color: c.heading,
-              }}
-            >
-              {heading}
-            </Heading>
+            {heading ? (
+              <Heading
+                as="h1"
+                className="cn-heading"
+                style={headingStyle({
+                  size: look.headingSize,
+                  font: headingFont,
+                  color: c.heading,
+                  afterEyebrow: !!eyebrowEl,
+                })}
+              >
+                {heading}
+              </Heading>
+            ) : null}
             <Section className="cn-content" style={{ fontFamily: bodyFont, textAlign: look.align }}>
               {children}
             </Section>
@@ -1235,4 +1244,36 @@ export function BrandEmail({
       </Body>
     </Html>
   );
+}
+
+const HEADING_MARGIN = '28px 0 16px';
+const HEADING_MARGIN_AFTER_EYEBROW = '10px 0 16px';
+const HEADING_LINE_HEIGHT = 1.2;
+const HEADING_WEIGHT = 700;
+const HEADING_LETTER_SPACING = '-0.015em';
+
+function headingStyle({
+  size,
+  font,
+  color,
+  afterEyebrow,
+}: {
+  size: number;
+  font: string;
+  color: string;
+  afterEyebrow: boolean;
+}): CSSProperties {
+  return {
+    margin: afterEyebrow ? HEADING_MARGIN_AFTER_EYEBROW : HEADING_MARGIN,
+    fontFamily: font,
+    fontSize: size,
+    lineHeight: `${Math.round(size * HEADING_LINE_HEIGHT)}px`,
+    fontWeight: HEADING_WEIGHT,
+    letterSpacing: HEADING_LETTER_SPACING,
+    color,
+  };
+}
+
+function footerLinkStyle(color: string): CSSProperties {
+  return { color, textDecoration: 'underline' };
 }

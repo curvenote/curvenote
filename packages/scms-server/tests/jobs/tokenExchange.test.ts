@@ -72,6 +72,7 @@ type Row = {
   status: JobStatus;
   token_version: number;
   invoked_by_id: string | null;
+  invoked_by?: { disabled: boolean; pending: boolean; ready_for_approval: boolean } | null;
   token_details: unknown;
 };
 
@@ -518,6 +519,35 @@ describe('handleTokenExchange: refusals', () => {
     expect((await good()).status).toBe(401);
   });
 
+  test.each([
+    ['disabled', { disabled: true, pending: false, ready_for_approval: false }],
+    ['pending', { disabled: false, pending: true, ready_for_approval: false }],
+    ['waiting for approval', { disabled: false, pending: false, ready_for_approval: true }],
+  ])('owner %s → 401 (the minted token could never verify)', async (_name, invoked_by) => {
+    rows.set(JOB_ID, converterRow({ invoked_by }));
+    expect((await good()).status).toBe(401);
+    expect(touch).not.toHaveBeenCalled();
+  });
+
+  test('an inactive owner behind a wrong nonce or bad body answers as any job does', async () => {
+    rows.set(
+      JOB_ID,
+      converterRow({ invoked_by: { disabled: true, pending: false, ready_for_approval: false } }),
+    );
+    // no owner-state oracle: without the nonce the response is the nonce refusal, and a body
+    // validation failure is the same 400 an active owner's job gets
+    expect((await good(JSON.stringify({ nonce: 'wrong' }))).status).toBe(401);
+    expect((await good('not json')).status).toBe(400);
+  });
+
+  test('an active owner exchanges as before', async () => {
+    rows.set(
+      JOB_ID,
+      converterRow({ invoked_by: { disabled: false, pending: false, ready_for_approval: false } }),
+    );
+    expect((await good()).status).toBe(200);
+  });
+
   test('a wider upload prefix requested → 403', async () => {
     const wider = [{ type: 'upload', cdn: CDN, key_prefix: 'other/', actions: ['stage'] }];
     const response = await good(JSON.stringify({ authorization_details: wider }));
@@ -595,6 +625,7 @@ describe('handleTokenExchange: the default job lookup', () => {
         status: true,
         token_version: true,
         invoked_by_id: true,
+        invoked_by: { select: { disabled: true, pending: true, ready_for_approval: true } },
         token_details: true,
       },
     });

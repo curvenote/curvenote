@@ -44,6 +44,7 @@ const SCREEN_SCOPES: Record<string, string> = {
   'admin.services': system.services.test,
   'admin.jobs': system.jobs.read,
   'admin.cron': system.cron.read,
+  'admin.database': system.database.read,
   'admin.peers': system.peers.read,
   'admin.compute-hubs': system.computeHubs.read,
   'admin.design': system.design.read,

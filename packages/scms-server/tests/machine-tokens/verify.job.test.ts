@@ -281,6 +281,24 @@ describe('verifyJobToken refusals', () => {
       jobs: rows({ id: JOB_ID, token_version: 2 }),
     });
   });
+  it.each([
+    ['disabled', { disabled: true }],
+    ['pending', { pending: true }],
+    ['waiting for approval', { ready_for_approval: true }],
+  ])('refuses a row whose owner is %s with owner', async (_state, invoked_by) => {
+    await expectFailure(jobToken(), 'owner', { jobs: rows({ id: JOB_ID, invoked_by }) });
+  });
+  it('accepts a row whose owner is active, and one with no owner', async () => {
+    const token = await jobToken();
+    for (const invoked_by of [
+      { disabled: false, pending: false, ready_for_approval: false },
+      null,
+      undefined,
+    ]) {
+      const result = await verify(token, { jobs: rows({ id: JOB_ID, invoked_by }) });
+      expect(result.ok).toBe(true);
+    }
+  });
 });
 
 describe('verifyJobToken acceptance', () => {

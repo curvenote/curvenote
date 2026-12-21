@@ -12,8 +12,22 @@ async function expectNotAuthorized(url: string) {
 }
 
 describe('sites.private', () => {
-  describe('anonymous access', () => {
-    test('get site by name', async () => expectSuccess('sites/private'));
+  // a refused read of the private site by name is 404, so it doesn't confirm the site
+  // exists, and the answer is never cached by the CDN.
+  describe('not found without access', () => {
+    test('get site by name', async () => {
+      const resp = await expectStatus(404, 'sites/private');
+      expect(resp.headers.get('cache-control') ?? '').not.toMatch(/public/);
+      // A token that doesn't verify is refused before the site is looked up, so it is 401 for
+      // any site name, real or not, and still doesn't confirm the private site exists.
+      const badToken = { headers: { Authorization: 'Bearer not-a-real-token' } };
+      await expectStatus(401, 'sites/private', badToken);
+      await expectStatus(401, 'sites/not-a-real-site', badToken);
+    });
+    test('get site by name with a token for another site', async () =>
+      expectStatus(404, 'sites/private', {
+        headers: { Authorization: `Bearer ${await getPrivateSiteToken('science')}` },
+      }));
   });
   describe('not authorized without token', () => {
     test('get site works', async () => expectNotAuthorized('sites/private/works'));
@@ -40,6 +54,7 @@ describe('sites.private', () => {
     });
     test('get site by name', async () => {
       const resp = await expectSuccess(`sites/private`, { headers });
+      expect(resp.headers.get('cache-control')).toMatch(/^private/);
       const site = (await resp.json()) as any;
 
       const { name, title } = privateSite.site;

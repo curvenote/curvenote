@@ -1,5 +1,17 @@
 # @curvenote/scms-doc-preview
 
+## 0.39.0
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Harden pdf.js document loading against legacy JavaScript evaluation and update pdf.js to 6.5.438.
+
+- Updated dependencies:
+  - @curvenote/scms-server@0.39.0
+  - @curvenote/scms-core@0.39.0
+  - @curvenote/scms-db@0.39.0
+  - @curvenote/common@0.14.1
+
 ## 0.38.0
 
 ### Patch Changes

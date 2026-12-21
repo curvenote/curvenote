@@ -21,10 +21,14 @@ test.describe('signed out', () => {
     await expect(page).toHaveURL(/\/login\b/);
   });
 
-  test('/login shows Google and, behind its link, email and password', async ({ page }) => {
+  test('/login shows Google and, behind its button, email and password', async ({ page }) => {
     await page.goto('/login');
-    await expect(page.getByRole('button', { name: /Sign in with Google/ })).toBeVisible();
-    const more = page.getByRole('button', { name: "Don't have a Google account?" });
+    await expect(
+      page.getByRole('button', { name: /Continue with Google|Sign in with Google/ }),
+    ).toBeVisible();
+    const more = page.getByRole('button', {
+      name: /Continue with email|Don't have a Google account|More sign in options|Sign in with email and password/,
+    });
     const password = page.locator('input[name=password]');
     await expect(async () => {
       await more.click();

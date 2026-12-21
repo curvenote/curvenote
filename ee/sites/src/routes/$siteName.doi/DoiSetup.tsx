@@ -6,6 +6,8 @@ import type { DoiActionData } from './doi.utils.js';
 import { normalizePrefix } from '../../backend/crossref/prefix.js';
 import { RegistrationMethodPicker } from './RegistrationMethodPicker.js';
 import { usePrefixFieldError } from './usePrefixFieldError.js';
+import { Input } from '@curvenote/design/input';
+import { Spinner } from '@curvenote/design/spinner';
 
 type DoiSetupProps = {
   customPrefixEnabled: boolean;
@@ -35,22 +37,23 @@ export function DoiSetup({ customPrefixEnabled, curvenotePrefix }: DoiSetupProps
       fetcher.submit({ intent: 'configure-curvenote' }, { method: 'POST' });
     };
     return (
-      <ui.Card className="px-6 py-4 space-y-4">
-        <ui.Badge variant="outline-muted">Not configured</ui.Badge>
+      <ui.Card className="px-6 py-4 gap-4">
+        <ui.Badge variant="outline">Not configured</ui.Badge>
         <h2>Set up DOI registration</h2>
         <RegistrationMethodPicker curvenotePrefix={curvenotePrefix} />
         <div className="flex justify-end">
-          <ui.StatefulButton type="button" onClick={onContinue} busy={busy} overlayBusy>
+          <ui.Button type="button" onClick={onContinue} disabled={busy}>
+            {busy && <Spinner data-icon="inline-start" />}
             Continue
-          </ui.StatefulButton>
+          </ui.Button>
         </div>
       </ui.Card>
     );
   }
 
   return (
-    <ui.Card className="px-6 py-4 space-y-4">
-      <ui.Badge variant="outline-muted">Not configured</ui.Badge>
+    <ui.Card className="px-6 py-4 gap-4">
+      <ui.Badge variant="outline">Not configured</ui.Badge>
       <h2>Connect your organization&apos;s Crossref account</h2>
       <p className="text-sm font-light">
         Uses your organization&apos;s own prefix. Requires a Crossref account.
@@ -61,7 +64,7 @@ export function DoiSetup({ customPrefixEnabled, curvenotePrefix }: DoiSetupProps
           <label htmlFor="doi-setup-prefix" className="block text-sm font-medium">
             DOI prefix
           </label>
-          <ui.Input
+          <Input
             ref={prefixError.inputRef}
             id="doi-setup-prefix"
             name="prefix"
@@ -97,7 +100,7 @@ export function DoiSetup({ customPrefixEnabled, curvenotePrefix }: DoiSetupProps
         <p className="text-sm font-light">
           No Crossref account yet?{' '}
           <a
-            className="text-primary hover:underline"
+            className="text-link hover:underline"
             href={CROSSREF_MEMBERSHIP_URL}
             target="_blank"
             rel="noopener noreferrer"
@@ -106,9 +109,10 @@ export function DoiSetup({ customPrefixEnabled, curvenotePrefix }: DoiSetupProps
           </a>
         </p>
         <div className="flex justify-end">
-          <ui.StatefulButton type="submit" busy={busy} overlayBusy>
+          <ui.Button type="submit" disabled={busy}>
+            {busy && <Spinner data-icon="inline-start" />}
             Continue
-          </ui.StatefulButton>
+          </ui.Button>
         </div>
       </fetcher.Form>
     </ui.Card>

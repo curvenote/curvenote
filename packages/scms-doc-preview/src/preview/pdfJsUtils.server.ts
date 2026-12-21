@@ -26,6 +26,13 @@ let pdfJsModulePromise: ReturnType<typeof importPdfJsModule> | null = null;
 
 export type NodeCanvasModule = typeof NapiCanvas;
 
+/**
+ * Legacy pdf.js 4.x hardening: CVE-2024-4367 reached JavaScript evaluation through a
+ * crafted font when this was on. pdf.js 5 removed that evaluator (and the option), so
+ * current versions ignore this; spread it into every document load for any older copy.
+ */
+export const PDFJS_SECURITY_OPTIONS = { isEvalSupported: false } as const;
+
 let nodeCanvasPromise: Promise<NodeCanvasModule> | null = null;
 
 /** Load @napi-rs/canvas through a literal `import()`, which Vercel's file tracing follows. */

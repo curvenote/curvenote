@@ -1,5 +1,9 @@
 import { Save, X } from 'lucide-react';
 import { ui } from '@curvenote/scms-core';
+import { Input } from '@curvenote/design/input';
+import { Label } from '@curvenote/design/label';
+import { Spinner } from '@curvenote/design/spinner';
+import { Textarea } from '@curvenote/design/textarea';
 
 interface RoleListEditFormProps {
   role: {
@@ -37,34 +41,24 @@ export function RoleListEditForm({
             <X className="w-4 h-4 mr-2" />
             Cancel
           </ui.Button>
-          <ui.StatefulButton
-            size="sm"
-            onClick={onSave}
-            overlayBusy
-            busy={isUpdating}
-            disabled={isUpdating}
-          >
+          <ui.Button size="sm" onClick={onSave} disabled={isUpdating}>
+            {isUpdating && <Spinner data-icon="inline-start" />}
             <Save className="w-4 h-4 mr-2" />
             Save
-          </ui.StatefulButton>
+          </ui.Button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div>
-          <ui.Label htmlFor={`edit-name-${role.id}`}>Name</ui.Label>
-          <ui.Input
-            id={`edit-name-${role.id}`}
-            value={role.name}
-            disabled
-            className="mt-1 bg-gray-100 dark:bg-gray-800"
-          />
+          <Label htmlFor={`edit-name-${role.id}`}>Name</Label>
+          <Input id={`edit-name-${role.id}`} value={role.name} disabled className="mt-1 bg-muted" />
           <p className="mt-1 text-sm text-muted-foreground">Name cannot be changed</p>
         </div>
 
         <div>
-          <ui.Label htmlFor={`edit-title-${role.id}`}>Title</ui.Label>
-          <ui.Input
+          <Label htmlFor={`edit-title-${role.id}`}>Title</Label>
+          <Input
             id={`edit-title-${role.id}`}
             value={editData.title}
             onChange={(e) => onDataChange({ ...editData, title: e.target.value })}
@@ -75,8 +69,8 @@ export function RoleListEditForm({
       </div>
 
       <div>
-        <ui.Label htmlFor={`edit-description-${role.id}`}>Description</ui.Label>
-        <ui.Textarea
+        <Label htmlFor={`edit-description-${role.id}`}>Description</Label>
+        <Textarea
           id={`edit-description-${role.id}`}
           value={editData.description}
           onChange={(e) => onDataChange({ ...editData, description: e.target.value })}
@@ -87,8 +81,8 @@ export function RoleListEditForm({
       </div>
 
       <div>
-        <ui.Label htmlFor={`edit-scopes-${role.id}`}>Scopes *</ui.Label>
-        <ui.Textarea
+        <Label htmlFor={`edit-scopes-${role.id}`}>Scopes *</Label>
+        <Textarea
           id={`edit-scopes-${role.id}`}
           value={editData.scopes}
           onChange={(e) => onDataChange({ ...editData, scopes: e.target.value })}

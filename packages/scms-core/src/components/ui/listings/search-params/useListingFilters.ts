@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router';
+import { useListingSearchParams } from './useListingSearchParams.js';
 import {
   clearListingFilters,
   hasActiveListingFilters,
@@ -7,8 +8,13 @@ import {
 
 type ListingFiltersState = { active: boolean; searchTerm: string; clear: () => void };
 
+/**
+ * What the loaded list was filtered by, for empty states and result counts shown with its rows;
+ * `clear` builds on the latest params, like the controls.
+ */
 export function useListingFilters(filters: ListingFilters): ListingFiltersState {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const [, setSearchParams] = useListingSearchParams();
   return {
     active: hasActiveListingFilters(searchParams, filters),
     searchTerm: searchParams.get('q') ?? '',

@@ -24,12 +24,8 @@ export function MiniCard({
     <div
       className={cn(
         'group flex items-center justify-between gap-4 rounded-lg border p-4',
-        'bg-stone-50 dark:bg-stone-800/50',
-        {
-          'shadow-[0px_1px_2px_0px_rgba(68,64,60,0.24),0px_1px_3px_0px_rgba(68,64,60,0.12)] border-stone-200 dark:border-stone-700':
-            lift,
-          'border-stone-200 dark:border-stone-700': !lift,
-        },
+        'bg-muted/50',
+        lift && 'shadow-[0px_1px_2px_0px_rgba(68,64,60,0.24),0px_1px_3px_0px_rgba(68,64,60,0.12)]',
         className,
       )}
     >
@@ -37,12 +33,10 @@ export function MiniCard({
         <>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
-              <div className="font-medium truncate dark:text-stone-100">{title}</div>
+              <div className="font-medium truncate">{title}</div>
               {indicator && <div>{indicator}</div>}
             </div>
-            {subtitle && (
-              <div className="text-sm truncate text-stone-600 dark:text-stone-400">{subtitle}</div>
-            )}
+            {subtitle && <div className="text-sm truncate text-muted-foreground">{subtitle}</div>}
           </div>
           {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
         </>

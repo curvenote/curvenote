@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { Await } from 'react-router';
 import { AlertCircle, Clock, Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
-import { ui } from '@curvenote/scms-core';
+import { cn, ui } from '@curvenote/scms-core';
 import type {
   DoiFailureReason,
   SummaryLink,
@@ -28,7 +28,7 @@ function RetryButton({ fetcher }: RetryButtonProps) {
     <fetcher.Form method="post">
       <input type="hidden" name="formAction" value={SUBMISSION_DETAIL_FORM_ACTIONS.registerDoi} />
       <ui.Button type="submit" variant="secondary" size="sm" disabled={submitting}>
-        <RefreshCw className={submitting ? 'animate-spin' : undefined} aria-hidden />
+        <RefreshCw className={cn(submitting && 'animate-spin')} aria-hidden />
         Retry
       </ui.Button>
     </fetcher.Form>
@@ -92,7 +92,7 @@ function InProgress({ registration }: InProgressProps) {
     return (
       <div className="space-y-1">
         <div className="flex flex-wrap gap-2 items-center">
-          <ui.Badge variant="primary" size="default" className="gap-1.5">
+          <ui.Badge variant="blue" className="gap-1.5">
             <Clock className="w-4 h-4" aria-hidden />
             Waiting for Crossref
           </ui.Badge>
@@ -107,7 +107,7 @@ function InProgress({ registration }: InProgressProps) {
   }
   return (
     <div className="space-y-1">
-      <ui.Badge variant="primary" size="default" className="gap-1.5">
+      <ui.Badge variant="blue" className="gap-1.5">
         <Loader2 className="w-4 h-4 animate-spin" aria-hidden />
         Registration in progress
       </ui.Badge>
@@ -136,7 +136,7 @@ function WarningBadge({ warning }: WarningProps) {
     return null;
   }
   return (
-    <ui.Badge variant="warning" size="default" className="gap-1.5">
+    <ui.Badge variant="orange" className="gap-1.5">
       <TriangleAlert className="w-4 h-4" aria-hidden />
       Registered with a warning
     </ui.Badge>
@@ -169,7 +169,7 @@ function Registered({ registration }: RegisteredProps) {
   );
 }
 
-const LINK_CLASS = 'font-medium text-primary underline underline-offset-2 hover:no-underline';
+const LINK_CLASS = cn('font-medium text-primary underline underline-offset-2 hover:no-underline');
 
 function SummaryAnchor({ text, href }: SummaryLink) {
   const external = href.startsWith('http');
@@ -214,7 +214,7 @@ function Unsuccessful({ registration, canRegister, fetcher, retry }: Unsuccessfu
   const { reason } = registration;
   return (
     <div className="space-y-2">
-      <ui.Badge variant="destructive" size="default" className="gap-1.5">
+      <ui.Badge variant="destructive" className="gap-1.5">
         <AlertCircle className="w-4 h-4" aria-hidden />
         {reason.heading}
       </ui.Badge>

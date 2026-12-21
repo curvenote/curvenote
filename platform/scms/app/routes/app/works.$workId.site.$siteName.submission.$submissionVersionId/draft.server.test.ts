@@ -456,6 +456,37 @@ describe('the step a draft resumes at', () => {
     expect(loaded?.stepIndex).toBe(0);
   });
 
+  it('keeps the furthest step the draft reached when it opens an earlier one', async () => {
+    getFormTemplate.mockReturnValue(newWorkTemplate);
+    dbGetFormDraft.mockResolvedValue({
+      ...formDraft(false),
+      metadata: {
+        form: {
+          template: 'test-form',
+          version: 1,
+          resumeStep: { index: 0, version: 1, furthest: 1 },
+        },
+      },
+    });
+    const loaded = await loadDraft(ctx, params, new URLSearchParams('step=1'));
+    expect(loaded?.stepIndex).toBe(0);
+    expect(loaded?.furthestStep).toBe(1);
+  });
+
+  it('counts the step saved before the furthest step was kept as the furthest', async () => {
+    getFormTemplate.mockReturnValue(newWorkTemplate);
+    dbGetFormDraft.mockResolvedValue({ ...formDraft(false), metadata: savedOnPreview });
+    const loaded = await loadDraft(ctx, params, new URLSearchParams('step=1'));
+    expect(loaded?.furthestStep).toBe(1);
+  });
+
+  it('counts the step on screen as reached for a draft that saved none', async () => {
+    getFormTemplate.mockReturnValue(newWorkTemplate);
+    dbGetFormDraft.mockResolvedValue(formDraft(false));
+    const loaded = await loadDraft(ctx, params, new URLSearchParams('step=2'));
+    expect(loaded?.furthestStep).toBe(1);
+  });
+
   it.each(['save', 'finish-later'])('saves the current step on %s', async (intent) => {
     await post('step=1', { intent });
     expect(saveResumeStep).toHaveBeenCalledWith(expect.anything(), 'sv_81c2', {

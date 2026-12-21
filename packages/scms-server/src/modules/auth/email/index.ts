@@ -5,7 +5,7 @@ export {
   requestEmailSignIn,
   verifyEmailCode,
 } from './sign-in.server.js';
-export { normalizeEmail } from './codes.server.js';
+export { ENTER_CODE, liveCode, normalizeEmail } from './codes.server.js';
 export {
   addEmailAddress,
   CONFIRMED_ELSEWHERE,

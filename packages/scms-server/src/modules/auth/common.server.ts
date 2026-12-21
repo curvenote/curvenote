@@ -593,6 +593,8 @@ export function getProviderDisplayName(provider: string | null | undefined): str
       return 'Okta';
     case 'firebase':
       return 'Google';
+    case 'firebase-email':
+      return 'Email and password';
     default: {
       const trimmed = String(provider).trim();
       if (!trimmed) return null;

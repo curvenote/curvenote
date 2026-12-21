@@ -12,7 +12,7 @@ import type { ClientExtensionCheckService as ExtensionCheckService } from '../mo
 import { useVersionTimeline } from '../hooks/useVersionTimeline.js';
 import { SubmissionVersionTimelineRow, WorkVersionTimelineRow } from './VersionTimelineRows.js';
 import { cn } from '../utils/cn.js';
-import { HoverCard, HoverCardArrow, HoverCardContent, HoverCardTrigger } from './ui/hover-card.js';
+import { HoverCard, HoverCardContent, HoverCardTrigger } from './ui/hover-card.js';
 
 export type { VersionTimelineEntry, WorkVersionTimelineEntry } from '../types/versionTimeline.js';
 
@@ -185,7 +185,6 @@ export function VersionTimelineHoverCard<T extends { id: string }>({
         {data ? (
           <VersionTimelineHiddenFooter hidden={data.hidden} seeAllHref={data.seeAllHref} />
         ) : null}
-        <HoverCardArrow className="fill-popover" />
       </HoverCardContent>
     </HoverCard>
   );

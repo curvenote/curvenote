@@ -6,7 +6,7 @@ export function ContactSalesLine() {
     <p className="flex-1 text-sm font-light min-w-64">
       Want DOIs under your organization&apos;s own prefix?{' '}
       <a
-        className="text-primary hover:underline"
+        className="text-link hover:underline"
         href={CONTACT_SALES_URL}
         target="_blank"
         rel="noopener noreferrer"
@@ -25,7 +25,7 @@ export function ChangePrefixSupportLine() {
       <CurvenoteSupportLink
         title="Change the DOI prefix or Crossref role"
         prompt="Which prefix or role should this Site use, and why?"
-        className="text-primary hover:underline"
+        className="text-link hover:underline"
       >
         contact Curvenote support
       </CurvenoteSupportLink>

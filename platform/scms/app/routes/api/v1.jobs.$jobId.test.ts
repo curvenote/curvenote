@@ -332,8 +332,16 @@ describe('who may read and update a job through /v1/jobs/:jobId', () => {
     return row;
   }
 
-  function user(id: string, opts: { disabled?: boolean; pending?: boolean } = {}) {
-    return makeUser({ id, disabled: opts.disabled, pending: opts.pending });
+  function user(
+    id: string,
+    opts: { disabled?: boolean; pending?: boolean; ready_for_approval?: boolean } = {},
+  ) {
+    return makeUser({
+      id,
+      disabled: opts.disabled,
+      pending: opts.pending,
+      ready_for_approval: opts.ready_for_approval,
+    });
   }
 
   /** A system admin. */
@@ -700,9 +708,10 @@ describe('who may read and update a job through /v1/jobs/:jobId', () => {
     const flagged = [
       ['disabled', user(OWNER, { disabled: true })],
       ['pending', user(OWNER, { pending: true })],
+      ['not yet approved', user(OWNER, { ready_for_approval: true })],
     ] as const;
 
-    describe('a disabled or pending user gets 401 before any lookup', () => {
+    describe('3: a disabled, pending or not-yet-approved user gets 401 before any lookup', () => {
       it.each(flagged)(
         'GET by a %s user: 401 for an existing id and a missing one, nothing looked up',
         async (_, u) => {

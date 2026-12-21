@@ -18,7 +18,12 @@ import { actionUpdateNotifications, actionUpdateProfile } from './actionHelpers.
 import { AccountFacts } from './AccountFacts';
 import { EmailAddresses } from './EmailAddresses';
 import { PersonalInformation } from './PersonalInformation';
-import { profilePhotoOriginal, profilePhotoUrl } from '../../../lib/profile-photo.server';
+import {
+  photoProviderOf,
+  profilePhotoOriginal,
+  profilePhotoUrl,
+} from '../../../lib/profile-photo.server';
+import { linkedPhotoAccounts } from '../../../lib/linked-photo.server';
 import { EMAIL_INTENTS, actionEmails } from './emails.server';
 
 export async function loader(args: Route.LoaderArgs) {
@@ -46,6 +51,10 @@ export async function loader(args: Route.LoaderArgs) {
     photo: (await profilePhotoUrl(ctx, user.id)) ?? null,
     photoOriginal: await profilePhotoOriginal(ctx, user.id),
     canEdit: userHasScope(user, scopes.app.settings.account.update),
+    linkedPhotos: userHasScope(user, scopes.app.settings.account.update)
+      ? linkedPhotoAccounts(user.linkedAccounts).map(({ id, provider }) => ({ id, provider }))
+      : [],
+    photoSource: photoProviderOf(user.data),
     // The address to prove before adding another, when this session hasn't lately.
     proveWith:
       ctx.$config.app?.emailVerification?.enabled &&
@@ -90,6 +99,8 @@ export default function MyAccount({ loaderData }: Route.ComponentProps) {
     photo,
     photoOriginal,
     canEdit,
+    linkedPhotos,
+    photoSource,
     canConfirm,
     canSeeLinkedAccounts,
     notifications,
@@ -108,6 +119,8 @@ export default function MyAccount({ loaderData }: Route.ComponentProps) {
         photo={photo}
         photoOriginal={photoOriginal}
         canEdit={canEdit}
+        linkedPhotos={linkedPhotos}
+        photoSource={photoSource}
       />
       <EmailAddresses
         emails={emails}

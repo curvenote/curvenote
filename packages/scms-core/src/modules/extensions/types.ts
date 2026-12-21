@@ -9,6 +9,9 @@ import type { FormTemplateRegistration } from '../../forms/schema.js';
 import type { ScopeTree } from '../../scopes.js';
 import type { Check } from '@curvenote/check-definitions';
 import type { PeerReceiverSite, PeerSenderSite } from './peerSites.js';
+import type { ClientDeploymentBranding } from '../../providers/DeploymentProvider.js';
+import type { ClientSideSafeAuthOptions } from '../auth/types.js';
+import type { ClientSigninConfig } from '../../backend/signup/types.js';
 
 export type TaskComponent = React.ComponentType<any>;
 export type IconComponent = React.ComponentType<{ className?: string }>;
@@ -318,6 +321,13 @@ export interface ExtensionCheckService {
    * When set, the platform uses this for `remoteStatusActionPath` on the checks page and work timeline.
    */
   checksActionPath?: string;
+  /**
+   * Scopes a user must all hold to be offered this check and to see its runs: on the upload page,
+   * the work's checks page, the work timeline and the My Works list. The platform filters on the
+   * server, so runs of a check a user can't see never reach their browser. Omit it for a check
+   * everyone who can read a work's checks sees.
+   */
+  scopes?: string[];
   // Client-side component to render on checks screen
   sectionHeaderComponent: React.ComponentType<{
     tag: React.ReactNode;
@@ -474,6 +484,45 @@ export type ExtensionAdminCardProps = {
   ExtensionIcon?: React.ComponentType<{ className?: string }>;
 };
 
+export type SignInError = { title: string; description?: string };
+
+/** What `/login` works out once and gives a sign-in design. */
+export type SignInState = {
+  enabled: boolean;
+  mode: NonNullable<ClientSigninConfig['mode']>;
+  /**
+   * Providers that allow sign-in, in config order. `ProviderLoginUI` draws each; `email` draws `email.LoginUI`,
+   * which ignores `button`. Firebase's password form is `firebase.FirebasePasswordLoginUI` when
+   * `hasPassword`.
+   */
+  providers: ClientSideSafeAuthOptions[];
+  /** Set only in preferred mode, and when that provider is in `providers`. */
+  preferred?: string;
+  hasEmailCode: boolean;
+  hasPassword: boolean;
+  /** The error from the last sign-in attempt. */
+  error?: SignInError;
+  submitting: boolean;
+  setSubmitting: (submitting: boolean) => void;
+};
+
+/** What the SCMS gives a sign-in design on `/login`. The design lays out its own buttons. */
+export type SignInDesignProps = {
+  /** The deployment's branding (`app.branding`), including its `signIn` settings. */
+  branding: ClientDeploymentBranding;
+  signIn: SignInState;
+};
+
+/** A sign-in design an extension supplies, picked by `app.branding.signIn.design`. */
+export type ExtensionSignInDesign = {
+  /** The id a deployment names in `app.branding.signIn.design`, e.g. `basic`. */
+  id: string;
+  /** A short name, for logs and admin screens. */
+  name: string;
+  /** Draws the whole `/login` page from the sign-in state. */
+  component: React.ComponentType<SignInDesignProps>;
+};
+
 export interface ClientExtension {
   id: string;
   name: string;
@@ -504,6 +553,12 @@ export interface ClientExtension {
    * their own UI components and various visual states.
    */
   getDesigns?: () => React.ComponentType;
+  /**
+   * Sign-in designs for `/login`. The base asks only enabled extensions, picks the one
+   * `app.branding.signIn.design` names (see `signInDesigns.ts`), and falls back to its own
+   * Core design when none matches. An empty list adds nothing.
+   */
+  getSignInDesigns?: () => ExtensionSignInDesign[];
 }
 
 /**

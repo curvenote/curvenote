@@ -59,6 +59,7 @@ type ImageUpload = (
     kind: string;
     framing: ImageFraming; // how it was framed: see Reframing later
     original?: () => Promise<Blob>; // the image as chosen, when a new one was
+    source?: string; // the ImageSource id it came from: see Other sources
   },
 ) => Promise<string>;
 ```
@@ -108,11 +109,86 @@ keep the one you have, with the new framing.
 />
 ```
 
+## Other sources
+
+Besides a file, the dialog can offer images from elsewhere, such as the photo of an account
+the person signed in with. Give `sources`, each a button under the frame:
+
+```ts
+type ImageSource = {
+  id: string;
+  label: string; // "Google", "GitHub"
+  icon?: ReactNode; // shown before the label, hidden from screen readers
+  load: (signal?: AbortSignal) => Promise<File>; // the image to frame; throw to show the message in the dialog
+};
+```
+
+`signal` aborts when the loading is no longer wanted (a file was chosen, the dialog closed,
+another source was picked): pass it to your `fetch` to stop the request. A late image is
+dropped either way. An image saved from a source gives its `id` as `info.source`, so you can
+say where the photo came from; a chosen or dropped file gives none.
+
+The heading above the buttons is `words.sources` ("Or use the photo from your account");
+without it, "Or use another photo" (with `words.noun`).
+
+| When | What happens | What the user sees |
+| --- | --- | --- |
+| A source loads | The others and Save wait | Its button spins; Save is disabled |
+| A file is chosen or dropped meanwhile | The load is aborted; the file wins | The file is framed; the spinner stops |
+| The load fails | The error is shown | Its message, or "The photo couldn’t be loaded" (with `words.noun`); buttons are enabled |
+| The dialog is closed mid-load | The load is aborted and its late image ignored | Reopened, no spinner and the current image |
+| Save is pressed | Only possible once no source is loading | Save is disabled until the image arrives |
+
+```tsx
+<ImageEditor
+  src={user.avatar}
+  sources={[{ id: 'google', label: 'Google', load: () => fetchGooglePhoto() }]}
+  onChange={setAvatar}
+  fallback={<Initials />}
+/>
+```
+
+## Opening it from elsewhere
+
+Pass `open` and `onOpenChange` to control the dialog, for an Edit button beside the
+picture. The picture still opens it on a click or a drop, through `onOpenChange(true)`.
+Without `open`, the picture opens it itself.
+
+```tsx
+const [editing, setEditing] = useState(false);
+
+<button onClick={() => setEditing(true)}>Edit</button>;
+<ImageEditor
+  open={editing}
+  onOpenChange={setEditing}
+  src={user.avatar}
+  onChange={setAvatar}
+  fallback={<Initials />}
+/>;
+```
+
+`RemoveImageDialog` is the dialog's own "Remove the photo?" confirmation, for a Remove
+button of your own: `open`, the `noun`, what is `removed` ("Your initials show in its
+place."), and `onRemove` / `onCancel`.
+
+```tsx
+<RemoveImageDialog
+  open={removing}
+  noun="photo"
+  removed="Your initials show in its place."
+  onCancel={() => setRemoving(false)}
+  onRemove={() => {
+    setRemoving(false);
+    setAvatar(null);
+  }}
+/>
+```
+
 ## The dialog alone
 
 `ImageCropDialog` is the dialog without the picture, for a trigger of your own: `open`,
 the `current` image and its `framing`, an optional dropped `file`, the same `shape`, `aspect`, `output`,
-`words` and `upload`, and `onSave` / `onClose`.
+`words`, `upload` and `sources`, and `onSave` / `onClose`.
 
 ## Styling
 

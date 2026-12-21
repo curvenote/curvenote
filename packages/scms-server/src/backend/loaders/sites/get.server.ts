@@ -1,4 +1,5 @@
 import { getPrismaClient } from '../../prisma.server.js';
+import { paramContainsNulByte } from '../../db-params.server.js';
 import type {
   CollectionSummaryDTO,
   Host,
@@ -51,6 +52,7 @@ export const siteComputeHubsInclude = {
 } as const;
 
 export async function dbGetSite(name: string) {
+  if (paramContainsNulByte(name)) return null;
   const prisma = await getPrismaClient();
   return prisma.site.findUnique({
     where: { name },

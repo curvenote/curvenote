@@ -231,6 +231,12 @@ cases:
         status: 302
         location: /
 
+      - title: Profile photo linked account picture (Blocked)
+        url: /app/settings/account-photo?account=missing
+        method: GET
+        status: 302
+        location: /
+
   # Platform Routes Group - These should be blocked for disabled users
   - title: Platform Routes (Blocked for Disabled Users)
     cases:
@@ -309,6 +315,11 @@ cases:
 
       - title: System Design Endpoint (Blocked)
         url: /app/system/design
+        status: 302
+        location: /
+
+      - title: System Database Endpoint (Blocked)
+        url: /app/system/database
         status: 302
         location: /
 

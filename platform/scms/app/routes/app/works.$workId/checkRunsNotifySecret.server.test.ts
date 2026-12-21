@@ -48,4 +48,17 @@ describe('dbGetCheckServiceRunsByWorkVersionIds', () => {
     expect(runs['wv-1'][0]).not.toHaveProperty('notify_secret_hash');
     expect(JSON.stringify(runs)).not.toContain('a'.repeat(64));
   });
+
+  it('leaves out the runs of check kinds the user may not see', async () => {
+    await dbGetCheckServiceRunsByWorkVersionIds(['wv-1'], { excludeKinds: ['example-gated'] });
+    expect(findMany.mock.calls[0][0].where).toEqual({
+      work_version_id: { in: ['wv-1'] },
+      kind: { notIn: ['example-gated'] },
+    });
+  });
+
+  it('filters no kinds when there are none to leave out', async () => {
+    await dbGetCheckServiceRunsByWorkVersionIds(['wv-1'], { excludeKinds: [] });
+    expect(findMany.mock.calls[0][0].where).toEqual({ work_version_id: { in: ['wv-1'] } });
+  });
 });

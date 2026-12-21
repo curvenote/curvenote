@@ -64,20 +64,20 @@ export function SiteSkeleton({
   const mutedColor = isDark ? '#94a3b8' : '#64748b';
 
   return (
-    <div className="site-preview w-full overflow-hidden border rounded-lg shadow-sm border-stone-300 dark:border-stone-600">
+    <div className="site-preview w-full overflow-hidden border rounded-lg shadow-sm">
       {/* Fonts, scoped to the preview so the admin's own chrome is untouched */}
       <style dangerouslySetInnerHTML={{ __html: `${PREVIEW_FONT_DEFAULTS}\n${fontCss}` }} />
       {needsDefaultBody && <link rel="stylesheet" href={PREVIEW_DEFAULT_GOOGLE} />}
       {googleHref && <link rel="stylesheet" href={googleHref} />}
       {/* Browser chrome */}
-      <div className="flex items-center gap-3 px-3 py-2 border-b bg-stone-100 border-stone-200 dark:bg-stone-800 dark:border-stone-700">
+      <div className="flex items-center gap-3 px-3 py-2 border-b bg-muted">
         <div className="flex gap-1.5 flex-shrink-0">
           <div className="w-3 h-3 rounded-full bg-red-400/80" />
           <div className="w-3 h-3 rounded-full bg-amber-400/80" />
           <div className="w-3 h-3 rounded-full bg-green-400/80" />
         </div>
         {/* Address bar, showing the favicon as the browser would */}
-        <div className="flex items-center flex-1 min-w-0 gap-2 px-3 py-1 bg-white rounded-full dark:bg-stone-900">
+        <div className="flex items-center flex-1 min-w-0 gap-2 px-3 py-1 rounded-full bg-background">
           <Hotspot
             target="favicon"
             label="Edit favicon"
@@ -87,10 +87,10 @@ export function SiteSkeleton({
             {faviconUrl ? (
               <img src={faviconUrl} alt="Favicon" className="object-contain w-4 h-4 rounded-sm" />
             ) : (
-              <GlobeIcon className="w-4 h-4 text-stone-400" />
+              <GlobeIcon className="w-4 h-4 text-muted-foreground" />
             )}
           </Hotspot>
-          <span className="text-xs truncate text-stone-500 dark:text-stone-400">{site.url}</span>
+          <span className="text-xs truncate text-muted-foreground">{site.url}</span>
         </div>
       </div>
 

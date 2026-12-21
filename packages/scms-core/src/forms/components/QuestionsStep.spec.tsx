@@ -55,7 +55,7 @@ describe('QuestionsStep', () => {
     expect(html).toMatch(
       /role="alert"(?:(?!<\/fieldset>).)*<strong>This submission can’t continue\.<\/strong> Test Site only takes/,
     );
-    expect(html).toContain('bg-red-50');
+    expect(html).toContain('cn-alert-variant-destructive');
   });
 
   it('shows every question with its options', () => {

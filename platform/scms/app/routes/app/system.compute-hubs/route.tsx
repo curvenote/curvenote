@@ -25,6 +25,15 @@ import {
   actionUpdateHub,
 } from './actionHelpers.server';
 import { ComputeHubForm, useHubFeedback, type HubResponse } from './ComputeHubForm';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@curvenote/design/empty';
+import { Spinner } from '@curvenote/design/spinner';
 
 /** A site a hub is attached to, and what on it uses the hub: `The site` or kinds' names. */
 type HubSite = { id: string; name: string; title: string; usedBy: string[] };
@@ -122,7 +131,7 @@ function RemoveDialog({
 }) {
   return (
     <ui.Dialog open={open} onOpenChange={onOpenChange}>
-      <ui.DialogContent className="max-w-md">
+      <ui.DialogContent>
         <ui.DialogHeader>
           <ui.DialogTitle>{title}</ui.DialogTitle>
           <ui.DialogDescription>{message}</ui.DialogDescription>
@@ -160,7 +169,7 @@ function HubDialog({
 }) {
   return (
     <ui.Dialog open={open} onOpenChange={onOpenChange}>
-      <ui.DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+      <ui.DialogContent className="sm:max-w-lg">
         <ui.DialogHeader>
           <ui.DialogTitle>{hub ? `Edit ${hub.title}` : 'Register a hub'}</ui.DialogTitle>
           <ui.DialogDescription>
@@ -253,20 +262,20 @@ function AddSite({ hub, options }: { hub: ComputeHubDTO; options: SiteOption[] }
           {options.map((site) => (
             <ui.SelectItem key={site.id} value={site.id}>
               {site.title}
-              {!site.computeEnabled && ' (compute not in its plan)'}
+              {!site.computeEnabled && ' (compute not added)'}
             </ui.SelectItem>
           ))}
         </ui.SelectContent>
       </ui.Select>
-      <ui.StatefulButton
+      <ui.Button
         type="button"
         size="sm"
-        busy={busy}
         disabled={busy || !siteId}
         onClick={() => adder.submit({ intent: 'add-site', id: hub.id, siteId }, { method: 'POST' })}
       >
+        {busy && <Spinner data-icon="inline-start" />}
         <Plus /> Add to site
-      </ui.StatefulButton>
+      </ui.Button>
     </div>
   );
 }
@@ -330,7 +339,7 @@ function HubCard({
         <ComputeHubHealth hubId={hub.id} kind={hub.kind} url={hub.url} auto label="Check again" />
       </div>
 
-      <div className="px-5 pt-3 pb-2 border-t border-stone-200 dark:border-stone-600">
+      <div className="px-5 pt-3 pb-2 border-t">
         <h3 className="text-xs font-medium tracking-wide uppercase text-muted-foreground">Sites</h3>
       </div>
       {sites.length === 0 ? (
@@ -338,13 +347,13 @@ function HubCard({
           Not on any site yet. Add it to a site, and that site’s admins can choose it.
         </p>
       ) : (
-        <ul className="divide-y divide-stone-200 dark:divide-stone-600">
+        <ul className="divide-y">
           {sites.map((site) => (
             <SiteRow key={site.id} hub={hub} site={site} />
           ))}
         </ul>
       )}
-      <div className="px-5 py-3 border-t border-stone-200 dark:border-stone-600 bg-muted/40">
+      <div className="px-5 py-3 border-t bg-muted/40">
         <AddSite hub={hub} options={allSites.filter((site) => !attached.has(site.id))} />
       </div>
 
@@ -361,20 +370,24 @@ function HubCard({
   );
 }
 
-function Empty({ onRegister }: { onRegister: () => void }) {
+function NoComputeHubs({ onRegister }: { onRegister: () => void }) {
   return (
-    <div className="flex flex-col items-center px-6 py-14 text-center border border-dashed border-border">
-      <div className="flex justify-center items-center mb-4 border size-11 border-border bg-muted/40">
-        <Cpu className="size-5 text-muted-foreground" />
-      </div>
-      <h2 className="text-base font-semibold">No hubs registered</h2>
-      <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-        Register a BinderHub or JupyterHub, then add it to the sites that may use it.
-      </p>
-      <ui.Button className="mt-5" onClick={onRegister}>
-        <Plus /> Register hub
-      </ui.Button>
-    </div>
+    <Empty className="px-6 py-14 border border-dashed">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <Cpu />
+        </EmptyMedia>
+        <EmptyTitle>No hubs registered</EmptyTitle>
+        <EmptyDescription>
+          Register a BinderHub or JupyterHub, then add it to the sites that may use it.
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <ui.Button onClick={onRegister}>
+          <Plus /> Register hub
+        </ui.Button>
+      </EmptyContent>
+    </Empty>
   );
 }
 
@@ -406,7 +419,7 @@ export default function ComputeHubs({ loaderData }: Route.ComponentProps) {
       containerClassName="space-y-8"
     >
       {hubs.length === 0 ? (
-        <Empty onRegister={() => setRegistering(true)} />
+        <NoComputeHubs onRegister={() => setRegistering(true)} />
       ) : (
         hubs.map(({ hub, sites }) => (
           <HubCard key={hub.id} hub={hub} sites={sites} allSites={allSites} />

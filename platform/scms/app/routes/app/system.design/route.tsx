@@ -10,13 +10,12 @@ import {
   type PageView,
   type Workflow,
   ui,
-  primitives,
   FrameHeader,
   resolveExtensionDesignLoaderData,
   ExtensionDesignTabLoaderDataProvider,
   system,
 } from '@curvenote/scms-core';
-import { Palette, ExternalLink } from 'lucide-react';
+import { ExternalLink, FileText, History, Link2, LockOpen, Palette } from 'lucide-react';
 import { useLoaderData } from 'react-router';
 import { extensions as clientExtensions } from '../../../extensions/client';
 import { extensions as serverExtensions } from '../../../extensions/server';
@@ -47,8 +46,8 @@ function ComponentSection({
 }) {
   return (
     <div className="mb-12" id={id}>
-      <h2 className="mb-2 text-xl font-semibold text-gray-900 dark:text-white">{title}</h2>
-      {note && <p className="mb-4 text-sm italic text-gray-600 dark:text-gray-400">{note}</p>}
+      <h2 className="mb-2 text-xl font-semibold text-foreground">{title}</h2>
+      {note && <p className="mb-4 text-sm italic text-muted-foreground">{note}</p>}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {children}
       </div>
@@ -68,20 +67,18 @@ function ComponentCard({
   sourceUrl?: string;
 }) {
   return (
-    <div className="relative flex flex-col items-center p-4 space-y-3 bg-white border border-gray-200 rounded-lg dark:border-gray-700 dark:bg-gray-900">
+    <div className="relative flex flex-col items-center p-4 space-y-3 bg-card border rounded-lg">
       <div className="flex items-center justify-center min-h-[40px]">{component}</div>
       <div className="space-y-1 text-center">
-        <div className="text-sm font-medium text-gray-900 dark:text-white">{title}</div>
-        <div className="font-mono text-xs text-gray-600 break-words dark:text-gray-400">
-          {metadata}
-        </div>
+        <div className="text-sm font-medium text-foreground">{title}</div>
+        <div className="font-mono text-xs text-muted-foreground break-words">{metadata}</div>
       </div>
       {sourceUrl && (
         <a
           href={sourceUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="absolute flex items-center gap-1 text-xs text-blue-600 transition-colors right-2 bottom-2 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:underline"
+          className="absolute flex items-center gap-1 text-xs text-link transition-colors right-2 bottom-2 hover:underline"
         >
           go to source
           <ExternalLink className="w-3 h-3" />
@@ -96,6 +93,7 @@ function TableOfContents() {
     { id: 'toast', title: 'Toast' },
     { id: 'simple-alerts', title: 'Simple Alerts' },
     { id: 'chips', title: 'Chips' },
+    { id: 'status-badges', title: 'Status Badges' },
     { id: 'badge', title: 'Badge' },
     { id: 'submission-badge-default', title: 'Submission Badge - Default' },
     { id: 'submission-badge-outline', title: 'Submission Badge - Outline' },
@@ -113,22 +111,18 @@ function TableOfContents() {
   };
 
   return (
-    <div className="p-4 mb-8 bg-white border border-gray-200 rounded-lg dark:border-gray-700 dark:bg-gray-900">
-      <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
-        Table of Contents
-      </h2>
+    <div className="p-4 mb-8 bg-card border rounded-lg">
+      <h2 className="mb-4 text-lg font-semibold text-foreground">Table of Contents</h2>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {sections.map((section, index) => (
           <div key={section.id} className="flex items-center">
             <button
               onClick={() => handleClick(section.id)}
-              className="text-blue-600 transition-colors dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:underline"
+              className="text-link transition-colors hover:underline"
             >
               {section.title}
             </button>
-            {index < sections.length - 1 && (
-              <span className="ml-2 text-gray-400 dark:text-gray-600">•</span>
-            )}
+            {index < sections.length - 1 && <span className="ml-2 text-muted-foreground">•</span>}
           </div>
         ))}
       </div>
@@ -309,7 +303,7 @@ function CoreDesigns() {
                 })
               }
               variant="outline"
-              className="text-green-700 border-green-200 hover:bg-green-50 dark:border-green-800 dark:text-green-400 dark:hover:bg-green-950"
+              className="text-success border-success-line hover:bg-success-tint"
             >
               Show Success Toast
             </ui.Button>
@@ -328,7 +322,7 @@ function CoreDesigns() {
                 })
               }
               variant="outline"
-              className="text-yellow-700 border-yellow-200 hover:bg-yellow-50 dark:border-yellow-800 dark:text-yellow-400 dark:hover:bg-yellow-950"
+              className="text-yellow border-yellow-line hover:bg-yellow-tint"
             >
               Show Warning Toast
             </ui.Button>
@@ -347,7 +341,7 @@ function CoreDesigns() {
                 })
               }
               variant="outline"
-              className="text-red-700 border-red-200 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950"
+              className="text-destructive border-destructive-line hover:bg-destructive-tint"
             >
               Show Error Toast
             </ui.Button>
@@ -360,7 +354,7 @@ function CoreDesigns() {
 
       {/* Simple Alerts Section */}
       <div className="mb-12" id="simple-alerts">
-        <h2 className="mb-2 text-xl font-semibold text-gray-900 dark:text-white">Simple Alerts</h2>
+        <h2 className="mb-2 text-xl font-semibold text-foreground">Simple Alerts</h2>
         <div className="grid max-w-2xl grid-cols-1 gap-4">
           <ComponentCard
             component={
@@ -429,174 +423,194 @@ function CoreDesigns() {
         </div>
       </div>
 
-      {/* Chips Section */}
-      <ComponentSection id="chips" title="Chips">
+      {/* Submission Badges Section */}
+      <ComponentSection id="chips" title="Submission Badges">
         <ComponentCard
-          component={
-            <primitives.Chip className="text-stone-800 dark:text-white dark:bg-stone-500 bg-stone-200">
-              Default Chip
-            </primitives.Chip>
-          }
-          title="Default"
-          metadata="text-stone-800 dark:text-white dark:bg-stone-500 bg-stone-200"
-          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/packages/scms-core/src/components/primitives/Chip.tsx"
-        />
-
-        <ComponentCard
-          component={
-            <primitives.Chip className="border border-green-700 bg-green-50 text-green-700 dark:border-green-600 dark:bg-green-950/30 dark:text-green-300">
-              Published
-            </primitives.Chip>
-          }
+          component={<ui.SubmissionStatusBadge status="PUBLISHED" label="Published" />}
           title="Published"
-          metadata="border border-green-700 bg-green-50 text-green-700 dark:border-green-600 dark:bg-green-950/30 dark:text-green-300"
-          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/ee/sites/src/components/Chips.tsx#L6-L19"
+          metadata='status="PUBLISHED"'
+          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/ee/sites/src/components/Chips.tsx"
         />
 
         <ComponentCard
-          component={
-            <primitives.Chip className="text-white bg-red-800 dark:bg-red-500">
-              Retracted
-            </primitives.Chip>
-          }
+          component={<ui.SubmissionStatusBadge status="RETRACTED" label="Retracted" />}
           title="Retracted"
-          metadata="text-white bg-red-800 dark:bg-red-500"
-          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/ee/sites/src/components/Chips.tsx#L21-L32"
+          metadata='status="RETRACTED"'
+          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/ee/sites/src/components/Chips.tsx"
         />
 
         <ComponentCard
           component={
-            <primitives.Chip className="text-white bg-sky-600 border-[1px] border-sky-600 dark:border-sky-600 dark:bg-sky-600">
-              my-article-slug
-            </primitives.Chip>
+            <ui.Badge variant="outline">
+              <Link2 data-icon="inline-start" aria-hidden />
+              Slug
+            </ui.Badge>
           }
           title="Slug"
-          metadata="text-white bg-sky-600 border-[1px] border-sky-600"
-          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/ee/sites/src/components/Chips.tsx#L34-L44"
+          metadata="variant='outline'"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/ee/sites/src/components/Chips.tsx"
         />
 
         <ComponentCard
           component={
-            <primitives.Chip className="text-sky-700 border-[1px] border-sky-700 dark:border-sky-300 dark:text-sky-300">
+            <ui.Badge variant="teal">
+              <FileText data-icon="inline-start" aria-hidden />
               Research Article
-            </primitives.Chip>
+            </ui.Badge>
           }
           title="Submission Kind"
-          metadata="text-sky-700 border-[1px] border-sky-700 dark:border-sky-300 dark:text-sky-300"
-          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/ee/sites/src/components/Chips.tsx#L66-L85"
+          metadata="variant='teal'"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/ee/sites/src/components/Chips.tsx"
         />
 
         <ComponentCard
           component={
-            <primitives.Chip className="text-sky-700 border-[1px] border-sky-700 dark:border-sky-300 dark:text-sky-300">
+            <ui.Badge variant="blue">
+              <LockOpen data-icon="inline-start" aria-hidden />
               Special Issue: AI Research
-            </primitives.Chip>
+            </ui.Badge>
           }
           title="Collection"
-          metadata="text-sky-700 border-[1px] border-sky-700 dark:border-sky-300 dark:text-sky-300"
-          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/ee/sites/src/components/Chips.tsx#L46-L64"
+          metadata="variant='blue'"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/ee/sites/src/components/Chips.tsx"
         />
 
         <ComponentCard
           component={
-            <primitives.Chip className="text-black bg-gray-200 dark:bg-gray-600 dark:text-white">
-              3 days ago
-            </primitives.Chip>
+            <ui.Badge variant="secondary">
+              <History data-icon="inline-start" aria-hidden />3 days old
+            </ui.Badge>
           }
           title="Age"
-          metadata="text-black bg-gray-200 dark:bg-gray-600 dark:text-white"
-          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/ee/sites/src/components/Chips.tsx#L87-L97"
+          metadata="variant='secondary'"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/ee/sites/src/components/Chips.tsx"
         />
 
         <ComponentCard
-          component={
-            <primitives.Chip className="text-gray-500 border-[1px] border-gray-200 dark:border-gray-500 dark:text-gray-500">
-              2 weeks ago
-            </primitives.Chip>
-          }
+          component={<ui.Badge variant="outline">2 weeks ago</ui.Badge>}
           title="Last Activity"
-          metadata="text-gray-500 border-[1px] border-gray-200 dark:border-gray-500"
-          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/platform/scms/app/routes/app/works._index/WorkListItem.tsx#L137-L142"
+          metadata="variant='outline'"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/platform/scms/app/routes/app/works._index/WorkListItem.tsx"
         />
       </ComponentSection>
 
-      {/* Badge Section */}
+      <ComponentSection id="status-badges" title="Status Badges">
+        {Object.keys(ui.SUBMISSION_STATUS_LOOKS).map((status) => (
+          <ComponentCard
+            key={status}
+            component={<ui.SubmissionStatusBadge status={status} />}
+            title={status}
+            metadata={`variant='${ui.SUBMISSION_STATUS_LOOKS[status].variant}'`}
+            sourceUrl="https://github.com/curvenote/curvenote/blob/main/packages/scms-core/src/components/ui/StatusBadge.tsx"
+          />
+        ))}
+      </ComponentSection>
+
+      {/* Badge Section: the design library's badge (packages/design) */}
       <ComponentSection id="badge" title="Badge">
         <ComponentCard
-          component={<ui.Badge>Default Badge</ui.Badge>}
+          component={<ui.Badge>Default</ui.Badge>}
           title="Default"
           metadata="variant='default'"
-          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/packages/scms-core/src/components/ui/badge.tsx"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/main/packages/design/registry/ui/badge.tsx"
         />
 
         <ComponentCard
-          component={<ui.Badge variant="primary">Primary Badge</ui.Badge>}
-          title="Primary"
-          metadata="variant='primary'"
-          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/packages/scms-core/src/components/ui/badge.tsx#L13"
-        />
-
-        <ComponentCard
-          component={<ui.Badge variant="secondary">Secondary Badge</ui.Badge>}
+          component={<ui.Badge variant="secondary">Secondary</ui.Badge>}
           title="Secondary"
           metadata="variant='secondary'"
-          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/packages/scms-core/src/components/ui/badge.tsx#L14-L15"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/main/packages/design/registry/ui/badge.tsx"
         />
 
         <ComponentCard
-          component={<ui.Badge variant="destructive">Destructive Badge</ui.Badge>}
+          component={<ui.Badge variant="destructive">Destructive</ui.Badge>}
           title="Destructive"
           metadata="variant='destructive'"
-          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/packages/scms-core/src/components/ui/badge.tsx#L16-L17"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/main/packages/design/registry/ui/badge.tsx"
         />
 
         <ComponentCard
-          component={<ui.Badge variant="outline">Outline Badge</ui.Badge>}
+          component={<ui.Badge variant="outline">Outline</ui.Badge>}
           title="Outline"
           metadata="variant='outline'"
-          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/packages/scms-core/src/components/ui/badge.tsx#L19-L20"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/main/packages/design/registry/ui/badge.tsx"
         />
 
         <ComponentCard
-          component={<ui.Badge variant="outline-muted">Outline Muted</ui.Badge>}
-          title="Outline Muted"
-          metadata="variant='outline-muted'"
-          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/packages/scms-core/src/components/ui/badge.tsx#L21-L22"
+          component={<ui.Badge variant="ghost">Ghost</ui.Badge>}
+          title="Ghost"
+          metadata="variant='ghost'"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/main/packages/design/registry/ui/badge.tsx"
         />
 
         <ComponentCard
-          component={<ui.Badge variant="neutral">Neutral Badge</ui.Badge>}
-          title="Neutral"
-          metadata="variant='neutral'"
-          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/packages/scms-core/src/components/ui/badge.tsx#L31-L32"
+          component={<ui.Badge variant="link">Link</ui.Badge>}
+          title="Link"
+          metadata="variant='link'"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/main/packages/design/registry/ui/badge.tsx"
         />
 
         <ComponentCard
-          component={<ui.Badge variant="warning">Warning Badge</ui.Badge>}
-          title="Warning"
-          metadata="variant='warning'"
-          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/packages/scms-core/src/components/ui/badge.tsx#L23-L24"
+          component={<ui.Badge variant="green">Green</ui.Badge>}
+          title="Green"
+          metadata="variant='green'"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/main/packages/design/registry/ui/badge.tsx"
         />
 
         <ComponentCard
-          component={<ui.Badge variant="success">Success Badge</ui.Badge>}
-          title="Success"
-          metadata="variant='success'"
-          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/packages/scms-core/src/components/ui/badge.tsx#L25-L26"
+          component={<ui.Badge variant="teal">Teal</ui.Badge>}
+          title="Teal"
+          metadata="variant='teal'"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/main/packages/design/registry/ui/badge.tsx"
         />
 
         <ComponentCard
-          component={<ui.Badge variant="mono-dark">Mono Dark</ui.Badge>}
-          title="Mono Dark"
-          metadata="variant='mono-dark'"
-          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/packages/scms-core/src/components/ui/badge.tsx#L27-L28"
+          component={<ui.Badge variant="blue">Blue</ui.Badge>}
+          title="Blue"
+          metadata="variant='blue'"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/main/packages/design/registry/ui/badge.tsx"
         />
 
         <ComponentCard
-          component={<ui.Badge variant="mono-light">Mono Light</ui.Badge>}
-          title="Mono Light"
-          metadata="variant='mono-light'"
-          sourceUrl="https://github.com/curvenote/curvenote/blob/dev/packages/scms-core/src/components/ui/badge.tsx#L29-L30"
+          component={<ui.Badge variant="purple">Purple</ui.Badge>}
+          title="Purple"
+          metadata="variant='purple'"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/main/packages/design/registry/ui/badge.tsx"
+        />
+
+        <ComponentCard
+          component={<ui.Badge variant="pink">Pink</ui.Badge>}
+          title="Pink"
+          metadata="variant='pink'"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/main/packages/design/registry/ui/badge.tsx"
+        />
+
+        <ComponentCard
+          component={<ui.Badge variant="red">Red</ui.Badge>}
+          title="Red"
+          metadata="variant='red'"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/main/packages/design/registry/ui/badge.tsx"
+        />
+
+        <ComponentCard
+          component={<ui.Badge variant="orange">Orange</ui.Badge>}
+          title="Orange"
+          metadata="variant='orange'"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/main/packages/design/registry/ui/badge.tsx"
+        />
+
+        <ComponentCard
+          component={<ui.Badge variant="yellow">Yellow</ui.Badge>}
+          title="Yellow"
+          metadata="variant='yellow'"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/main/packages/design/registry/ui/badge.tsx"
+        />
+
+        <ComponentCard
+          component={<ui.Badge variant="grey">Grey</ui.Badge>}
+          title="Grey"
+          metadata="variant='grey'"
+          sourceUrl="https://github.com/curvenote/curvenote/blob/main/packages/design/registry/ui/badge.tsx"
         />
       </ComponentSection>
 

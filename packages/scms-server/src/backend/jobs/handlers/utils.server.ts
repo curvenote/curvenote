@@ -5,6 +5,7 @@ import { getPrismaClient } from '../../prisma.server.js';
 import type { Context } from '../../context.server.js';
 import type { UserWithRolesDBO } from '../../db.types.js';
 import { userHasScopes } from '../../scopes.helpers.server.js';
+import { inactiveAccountState } from '../../inactiveAccount.server.js';
 
 export async function updateCdnOnWorkVersion(
   submission_version_id: string,
@@ -94,7 +95,8 @@ export async function assertSitePublishingScopesForUser(
 
 export async function validateSitePublishingScopes(ctx: Context, submission_version_id: string) {
   // inProcess: recheck: a queued run re-checks the invoking user's scopes now, not only
-  // at enqueue. No invoker, or a disabled or pending one, means no one to act for: the job fails.
+  // at enqueue. No invoker, or a disabled, pending or not-yet-approved one, means no one to act
+  // for: the job fails.
   if (ctx.$queueJob) {
     if (!ctx.user) {
       console.warn('[validateSitePublishingScopes] denied — queued job has no invoking user', {
@@ -103,9 +105,10 @@ export async function validateSitePublishingScopes(ctx: Context, submission_vers
       });
       throw error401('A publishing job needs an invoking user');
     }
-    // A disabled or pending account acts for no one, whatever site roles it still holds
-    if (ctx.user.disabled || ctx.user.pending) {
-      const state = ctx.user.disabled ? 'disabled' : 'pending';
+    // A disabled, pending or not-yet-approved account acts for no one, whatever site roles it
+    // still holds
+    const state = inactiveAccountState(ctx.user);
+    if (state) {
       console.warn('[validateSitePublishingScopes] denied — invoking user is inactive', {
         submission_version_id,
         job_id: ctx.$queueJob.jobId,

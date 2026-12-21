@@ -56,12 +56,12 @@ export function DoiAdvancedActionsCard({
     config.status === SITE_DOI_CONFIG_STATUS.ACTIVE;
 
   return (
-    <ui.Card className="px-6 py-4 space-y-4">
+    <ui.Card className="px-6 py-4 gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <h2>Advanced actions</h2>
         <SystemAdminBadge />
       </div>
-      <div className="space-y-4 divide-y divide-stone-200 dark:divide-stone-700 [&>*+*]:pt-4">
+      <div className="space-y-4 divide-y [&>*+*]:pt-4">
         {canUnlink && (
           <ActionRow
             title="Unlink the Crossref role"

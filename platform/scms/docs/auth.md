@@ -50,10 +50,27 @@ Auth modules are located in `app/modules/auth`. New auth providers can be added 
 - [ ] Implement the `Badge`, `ProfileCard` and `LoginUI` components following the pattern in other modules
   - `Badge` is an icon/logo with a name
   - `ProfileCard` is used in the `app.settings.linked-accounts/` route.
-  - `LoginUI` is used in `_auth.login.tsx`
+  - `LoginUI` is used by the sign-in designs (see "The sign-in page")
 - [ ] Extend `AuthComponentMap` and `ProviderBadge` in `app/modules/auth/auth.tsx`
-- [ ] Extend the default component in `_auth.login.tsx` to display your `LoginUI`
+- [ ] Export `signIn` from your module's `signIn.tsx` (its `LoginUI`, its `label` and its `Mark`, see `orcid/signIn.tsx`), and add it to `PROVIDER_UIS` (`scms-core/src/modules/auth/LoginProviderButtons.tsx`) where it should sit in the list. That list is behind `ProviderLoginUI`, `LoginProviderButtons`, `SIGN_IN_PROVIDERS`, `providerLabel` and `ProviderMark`, so every sign-in design picks the provider up from it
 - [ ] Implement the route handlers in `auth.tsx`, `auth.callback.tsx` and the `VerifyFunction` appropriately for your authentication method. See the `orcid` provider for an example of a plain OAuth2.0 pattern.
+
+## The sign-in page
+
+`/login` (`app/routes/_auth/route.login._index.tsx`) works out the sign-in state once and gives it to a design, which draws the page and lays out its own buttons.
+
+- **The state** (`useSignInState` in `app/routes/_auth/signIn/signInState.ts`, the `SignInState` type in scms-core) holds what the config decides: whether sign-in is `enabled`, the `mode`, the `providers` whose `allowLogin` is on (config order), the `preferred` provider in `preferred` mode, whether the email code and Firebase's password form are offered, the error from the last attempt (`?error=` with `provider`, `status` and `message`, also shown as a toast), and the `submitting` flag the buttons share. The state decides which providers are on and which one is preferred; a design decides only how to lay them out (their order and grouping).
+- **The design** draws the page around it, chosen by `app.branding.signIn.design`:
+  - `core`: the plain sign-in for Curvenote's open core, drawn in its own black and white (light and dark): the Curvenote logo, "Welcome to Curvenote", a "Continue with …" button for each provider whose `allowLogin` is on, Curvenote's terms and "Runs on Curvenote". It reads no logo, splash or theme, and has no prompt or sign-up link (sign-in with a provider that sets `provisionNewUser` creates the account). Its buttons (`signIn/CoreSignInForm.tsx`) follow scms-core's `SIGN_IN_PROVIDERS`: ORCID, GitHub, Google (the `google` provider, or `firebase`), email, Okta, Bluesky, with the preferred one first in `preferred` mode. "Continue with email" shows when the `email` provider is on or Firebase's password form is offered (`passwordLogin` not `false`), and opens those forms in its place. The last error shows above the buttons. The default without an extension that supplies designs.
+  - `classic`: the page from before designs, with the deployment's `logo`, `title` and `splash`, kept for a deployment that hasn't moved to a design yet. Its form (`signIn/ClassicSignInForm.tsx`) shows the providers from `app.signin`: in `preferred` mode the preferred one, with the others behind a link; otherwise every provider whose `allowLogin` is on. It also shows the password form, the sign-up link and the error above the buttons.
+  - Any id an enabled extension supplies through `getSignInDesigns` (see `scms-core/src/modules/extensions/README.md`). With such an extension on and no design named, the page shows its `basic` design, if it has one. A design can read the deployment's color, the photo's credit, separate logos and the rail's links (`app.branding.signIn.color`, `splashCredit`, `imageLogo`, `formLogo`, `formLogoDark`, `rail`).
+
+  A design that nobody supplies falls back the same way, and the server logs a warning.
+
+- **The buttons.** A design draws a provider with `ProviderLoginUI` (scms-core), giving it a `button`. Each provider's `LoginUI` (and Firebase's `FirebaseGoogleLoginUI`) takes a `button` (`LoginButton`), drawn in place of its default button while the LoginUI keeps the form, the POST and any popup. The email `LoginUI` and `FirebasePasswordLoginUI` take `fields` the same way. That is how Core draws its own buttons.
+- `app.branding.signIn.termsUrl` and `privacyUrl` set the links in the terms line. Core links Curvenote's own terms without them ("By continuing you agree to Curvenote’s Terms of Service and Privacy Policy"), and says "the" instead of "Curvenote’s" once either is set. Classic has no terms line. `signInLegalLinks` (scms-core) works out the links for every design, and a blank value counts as unset.
+
+The other auth pages (`/signup`, `/login/admin`, `/link-accounts` and the rest) keep the shared frame in `app/routes/_auth/AuthFrame.tsx`.
 
 ## Additional Integration Points
 

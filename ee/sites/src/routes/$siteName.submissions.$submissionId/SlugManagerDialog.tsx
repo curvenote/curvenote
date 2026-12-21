@@ -61,11 +61,7 @@ function SlugListRow({
           >
             {slug}
           </a>
-          {badge ? (
-            <ui.Badge variant="outline-muted" size="sm">
-              {badge}
-            </ui.Badge>
-          ) : null}
+          {badge ? <ui.Badge variant="outline">{badge}</ui.Badge> : null}
         </div>
         <p className="mt-0.5 text-xs text-muted-foreground">{updatedLabel}</p>
       </div>
@@ -126,7 +122,7 @@ export function SlugManagerDialog({
 
   return (
     <ui.Dialog open={open} onOpenChange={onOpenChange}>
-      <ui.DialogContent variant="wide">
+      <ui.DialogContent className="sm:max-w-lg">
         <ui.DialogHeader>
           <ui.DialogTitle>Manage slugs</ui.DialogTitle>
           <ui.DialogDescription>

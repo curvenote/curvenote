@@ -189,6 +189,7 @@ describe('system scopes', () => {
       services: { test: 'system:services:test' },
       jobs: { read: 'system:jobs:read', manage: 'system:jobs:manage' },
       cron: { read: 'system:cron:read', manage: 'system:cron:manage' },
+      database: { read: 'system:database:read' },
       design: { read: 'system:design:read' },
       analytics: { read: 'system:analytics:read', manage: 'system:analytics:manage' },
       cspReports: { read: 'system:csp-reports:read', manage: 'system:csp-reports:manage' },
@@ -202,8 +203,8 @@ describe('system scopes', () => {
     });
   });
 
-  it('system has 29 leaves', () => {
-    expect(flattenScopeTree(system)).toHaveLength(29);
+  it('system has 30 leaves', () => {
+    expect(flattenScopeTree(system)).toHaveLength(30);
   });
 
   it('every system leaf matches the scope format and starts with system:', () => {

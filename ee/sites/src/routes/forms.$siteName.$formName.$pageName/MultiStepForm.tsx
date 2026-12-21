@@ -72,7 +72,7 @@ export function MultiStepForm({
     >
       <div className="flex flex-col gap-2 p-4 shrink-0">
         <div className="text-sm font-semibold text-muted-foreground">{formName}</div>
-        <h2 className="text-xl font-bold line-clamp-2 wrap-break-words">{title}</h2>
+        <h2 className="text-xl font-bold line-clamp-2 wrap-break-word">{title}</h2>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
       <div className="overflow-auto flex-1 min-h-0 shrink">
@@ -83,20 +83,19 @@ export function MultiStepForm({
           const stepClassName = cn(
             'relative flex gap-4 items-center p-4 transition-colors',
             index === 0 ? 'border-t border-b border-border' : 'border-b border-border',
-            stepsDisabled ? 'cursor-default' : 'cursor-pointer hover:bg-[#3E7AA9]/10',
+            stepsDisabled ? 'cursor-default' : 'cursor-pointer hover:bg-primary/10',
             active
-              ? 'bg-[#3E7AA9]/20 before:absolute before:left-0 before:-top-px before:h-[calc(100%+2px)] before:w-1 before:bg-[#3E7AA9] before:content-[""]'
+              ? 'bg-primary/20 before:absolute before:left-0 before:-top-px before:h-[calc(100%+2px)] before:w-1 before:bg-primary before:content-[""]'
               : 'bg-transparent',
           );
           const content = (
             <>
               <div
                 className={cn('flex items-center justify-center w-8 h-8 rounded-full shrink-0', {
-                  'bg-[#3E7AA9] text-white': completed,
-                  'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400 border-2 border-dashed border-gray-400 dark:border-gray-500':
+                  'bg-primary text-primary-foreground': completed,
+                  'bg-muted text-muted-foreground border-2 border-dashed border-muted-foreground/60':
                     !completed && !active,
-                  'bg-gray-200 dark:bg-gray-700 text-[#3E7AA9] border-2 border-[#3E7AA9]':
-                    !completed && active,
+                  'bg-muted text-primary border-2 border-primary': !completed && active,
                 })}
               >
                 {completed ? (

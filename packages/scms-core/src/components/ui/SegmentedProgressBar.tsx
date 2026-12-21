@@ -15,16 +15,16 @@ export interface SegmentedProgressBarProps {
 
 const stateColors: Record<SegmentedProgressBarState, { filled: string; empty: string }> = {
   default: {
-    filled: 'bg-primary',
-    empty: 'bg-gray-200 dark:bg-gray-700',
+    filled: cn('bg-primary'),
+    empty: cn('bg-muted-foreground/25'),
   },
   error: {
-    filled: 'bg-red-500',
-    empty: 'bg-gray-200 dark:bg-gray-700',
+    filled: cn('bg-red-500'),
+    empty: cn('bg-muted-foreground/25'),
   },
   success: {
-    filled: 'bg-green-500',
-    empty: 'bg-gray-200 dark:bg-gray-700',
+    filled: cn('bg-green-500'),
+    empty: cn('bg-muted-foreground/25'),
   },
 };
 

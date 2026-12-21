@@ -5,6 +5,10 @@ import { ui, type ComputeHubDTO } from '@curvenote/scms-core';
 import type { ComputeSettings } from './compute.js';
 import { FLAG_KEYS, FLAGS, HUB_NONE, siteFormFrom, siteSettingsFrom } from './formState.js';
 import { HubSelect, type UnregisteredServer } from './HubSelect.js';
+import { Checkbox } from '@curvenote/design/checkbox';
+import { Label } from '@curvenote/design/label';
+import { Spinner } from '@curvenote/design/spinner';
+import { Switch } from '@curvenote/design/switch';
 
 export type SaveResponse = { info?: string; error?: string | { message?: string } };
 
@@ -59,10 +63,10 @@ export function SiteComputeForm({
         title="Site"
         action={
           <div className="flex gap-2 items-center">
-            <ui.Label htmlFor="site-compute-on" className="text-sm">
+            <Label htmlFor="site-compute-on" className="text-sm">
               Compute on
-            </ui.Label>
-            <ui.Switch
+            </Label>
+            <Switch
               id="site-compute-on"
               checked={form.on}
               onCheckedChange={(on) => setForm({ ...form, on })}
@@ -96,7 +100,7 @@ export function SiteComputeForm({
           </legend>
           {FLAG_KEYS.map((key) => (
             <div key={key} className="flex items-start space-x-2">
-              <ui.Checkbox
+              <Checkbox
                 id={`site-${key}`}
                 className="mt-0.5"
                 checked={form.flags[key]}
@@ -106,7 +110,7 @@ export function SiteComputeForm({
                 disabled={disabled}
               />
               <div>
-                <ui.Label htmlFor={`site-${key}`}>{FLAGS[key].label}</ui.Label>
+                <Label htmlFor={`site-${key}`}>{FLAGS[key].label}</Label>
                 <p className="text-xs text-muted-foreground">{FLAGS[key].hint}</p>
               </div>
             </div>
@@ -115,7 +119,7 @@ export function SiteComputeForm({
       </div>
 
       {canUpdate && (
-        <div className="flex gap-2 justify-end items-center px-5 py-3 border-t border-stone-200 dark:border-stone-600 bg-muted/40">
+        <div className="flex gap-2 justify-end items-center px-5 py-3 border-t bg-muted/40">
           {dirty && <span className="mr-auto text-xs text-muted-foreground">Unsaved changes</span>}
           <ui.Button
             type="button"
@@ -126,16 +130,10 @@ export function SiteComputeForm({
           >
             Discard
           </ui.Button>
-          <ui.StatefulButton
-            type="button"
-            size="sm"
-            busy={busy}
-            overlayBusy
-            disabled={!dirty || busy}
-            onClick={save}
-          >
+          <ui.Button type="button" size="sm" disabled={busy || !dirty} onClick={save}>
+            {busy && <Spinner data-icon="inline-start" />}
             Save changes
-          </ui.StatefulButton>
+          </ui.Button>
         </div>
       )}
     </ui.Section>

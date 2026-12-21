@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useFetcher } from 'react-router';
 import { ui } from '@curvenote/scms-core';
-import { X } from 'lucide-react';
+import { Shield, X } from 'lucide-react';
 import type { GeneralError } from '@curvenote/scms-core';
+import { Popover, PopoverContent, PopoverTrigger } from '@curvenote/design/popover';
 
 interface RoleBadgeProps {
   userRole: {
@@ -65,44 +66,43 @@ export function RoleBadge({ userRole, userId, onRemove }: RoleBadgeProps) {
 
   return (
     <>
-      <ui.Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-        <ui.PopoverTrigger asChild>
+      <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
+        <PopoverTrigger asChild>
           <div className="inline-flex items-center">
             <ui.Badge
               variant="outline"
-              className="pr-1 transition-colors cursor-pointer group hover:bg-red-50 hover:border-red-200 dark:hover:bg-red-950 dark:hover:border-red-800"
+              className="cursor-pointer group"
               onClick={() => setShowConfirmDialog(true)}
               onMouseEnter={() => setIsPopoverOpen(true)}
               onMouseLeave={() => setIsPopoverOpen(false)}
             >
-              <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                {userRole.role.title}
-              </span>
-              <X className="w-3 h-3 ml-1 text-gray-400 transition-colors group-hover:text-red-500" />
+              <Shield data-icon="inline-start" aria-hidden />
+              {userRole.role.title}
+              <X
+                data-icon="inline-end"
+                className="transition-colors text-muted-foreground group-hover:text-destructive"
+                aria-hidden
+              />
             </ui.Badge>
           </div>
-        </ui.PopoverTrigger>
-        <ui.PopoverContent
+        </PopoverTrigger>
+        <PopoverContent
           side="top"
-          className="max-w-xs bg-white border border-gray-200 dark:bg-gray-800 dark:border-gray-700"
+          className="max-w-xs"
           onMouseEnter={() => setIsPopoverOpen(true)}
           onMouseLeave={() => setIsPopoverOpen(false)}
         >
           <div className="space-y-2">
             <div>
-              <div className="font-semibold text-gray-900 dark:text-gray-100">
-                {userRole.role.title}
-              </div>
-              <div className="text-sm text-gray-600 dark:text-gray-400">
-                {userRole.role.description}
-              </div>
+              <div className="font-semibold">{userRole.role.title}</div>
+              <div className="text-sm text-muted-foreground">{userRole.role.description}</div>
             </div>
           </div>
-        </ui.PopoverContent>
-      </ui.Popover>
+        </PopoverContent>
+      </Popover>
 
       <ui.Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
-        <ui.DialogContent className="max-w-md">
+        <ui.DialogContent>
           <ui.DialogHeader>
             <ui.DialogTitle>Remove Role</ui.DialogTitle>
             <ui.DialogDescription>

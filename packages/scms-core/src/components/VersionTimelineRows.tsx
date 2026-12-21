@@ -12,28 +12,38 @@ import {
   isCheckWorkListSummaryVisible,
 } from '../modules/extensions/checks.js';
 import { formatDate, formatDatetime } from '../utils/formatDate.js';
-import { getStatusDotClasses, getStatusRingClasses } from '../utils/status.js';
+import { getStatusDotClasses } from '../utils/status.js';
 import { cn } from '../utils/cn.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js';
 import { VersionTagBadge } from './ui/VersionTagBadge.js';
+import { SubmissionStatusBadge, SubmissionVersionMark } from './ui/StatusBadge.js';
 import { SubmissionVersionSiteChip } from './SubmissionVersionSiteChip.js';
 
 export function VersionTimelineRowShell({
   dotStatus,
+  marker,
   children,
 }: {
   dotStatus: string;
+  /** Drawn in place of the status dot, such as a version mark. */
+  marker?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="flex relative gap-3 items-start">
-      <span
-        className={cn(
-          'relative z-10 mt-[3px] size-2.5 shrink-0 rounded-full border border-gray-300 ring-2 ring-popover dark:border-gray-600',
-          getStatusDotClasses(dotStatus),
-        )}
-        aria-hidden
-      />
+      {marker ? (
+        <span className="relative z-10 mt-[1px] flex size-2.5 shrink-0 items-center justify-center">
+          {marker}
+        </span>
+      ) : (
+        <span
+          className={cn(
+            'relative z-10 mt-[3px] size-2.5 shrink-0 rounded-full border border-border ring-2 ring-popover',
+            getStatusDotClasses(dotStatus),
+          )}
+          aria-hidden
+        />
+      )}
       <div className="min-w-0 space-y-1 pt-px">{children}</div>
     </div>
   );
@@ -70,33 +80,6 @@ function PublishedDate({ datePublished }: { datePublished?: string }) {
   );
 }
 
-function SubmissionVersionTimelineChip({
-  tag,
-  statusLabel,
-  statusTags,
-}: {
-  tag?: string;
-  statusLabel: string;
-  statusTags?: string[];
-}) {
-  return (
-    <span
-      className={cn(
-        'inline-flex h-4 shrink-0 items-center justify-center gap-0.5 rounded-md ring-2 px-1',
-        getStatusRingClasses(statusTags),
-      )}
-    >
-      {tag ? (
-        <>
-          <span className="text-[10px] font-mono leading-none text-foreground/90">{tag}</span>
-          <span className="w-px h-3 bg-border/80 shrink-0" aria-hidden />
-        </>
-      ) : null}
-      <span className="text-[10px] leading-none text-foreground/90">{statusLabel}</span>
-    </span>
-  );
-}
-
 function CreatedDate({ dateCreated }: { dateCreated: string }) {
   return (
     <Tooltip>
@@ -115,14 +98,22 @@ export function SubmissionVersionTimelineRow({ entry }: { entry: VersionTimeline
   const activityPrefix = entry.date_modified ? 'Updated' : 'Created';
 
   return (
-    <VersionTimelineRowShell dotStatus={entry.status}>
+    <VersionTimelineRowShell
+      dotStatus={entry.status}
+      marker={
+        <SubmissionVersionMark
+          status={entry.status}
+          tags={entry.statusTags}
+          className="size-3.5 bg-popover"
+        />
+      }
+    >
       <div className="flex flex-wrap gap-x-1.5 gap-y-1 items-center min-h-4">
         <PublishedDate datePublished={entry.date_published} />
-        <SubmissionVersionTimelineChip
-          tag={entry.tag}
-          statusLabel={entry.statusLabel}
-          statusTags={entry.statusTags}
-        />
+        {entry.tag ? <VersionTagBadge tag={entry.tag} titlePrefix="Version tag" compact /> : null}
+        <SubmissionStatusBadge status={entry.status} tags={entry.statusTags}>
+          {entry.statusLabel}
+        </SubmissionStatusBadge>
       </div>
       <p className="text-[11px] text-muted-foreground" title={formatDatetime(activityDate)}>
         {activityPrefix}: {formatDate(activityDate)}
@@ -219,10 +210,12 @@ export function WorkVersionTimelineRow({
                   )}
                 </TooltipTrigger>
                 <TooltipContent sideOffset={4}>
-                  <span className="font-medium">{service.name}</span>
-                  <span className="text-muted-foreground">
-                    {' '}
-                    · Check run · {formatDatetime(run.date_created)}
+                  <span>
+                    <span className="font-medium">{service.name}</span>
+                    <span className="opacity-70">
+                      {' '}
+                      · Check run · {formatDatetime(run.date_created)}
+                    </span>
                   </span>
                 </TooltipContent>
               </Tooltip>

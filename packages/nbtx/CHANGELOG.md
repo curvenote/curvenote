@@ -1,5 +1,11 @@
 # @curvenote/nbtx
 
+## 2.0.0
+
+### Major Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Update uuid to v14. The v4 API used by nbtx is unchanged, but uuid now ships as ESM-only and expects a global crypto implementation. The package requires Node.js 20.19 or later in the Node 20 line, or Node.js 22.12 or later, so its CommonJS entry point can load ESM dependencies.
+
 ## 1.0.2
 
 ### Patch Changes

@@ -26,11 +26,11 @@ export default function LinkAccounts() {
           <p>
             To link your <span className="font-semibold">{provider}</span> account, please login as
             normal and link your account on the{' '}
-            <span className="font-light text-stone-500 hover:underline">
+            <span className="font-light text-muted-foreground hover:underline">
               <Link to="/app/settings/linked-accounts">Linked Accounts</Link>
             </span>{' '}
             in page in{' '}
-            <span className="font-light text-stone-500 hover:underline">
+            <span className="font-light text-muted-foreground hover:underline">
               <Link to="/app/settings">Settings</Link>
             </span>
             .
@@ -41,11 +41,11 @@ export default function LinkAccounts() {
         <p>
           To link an account to your Curvenote account, please login normally and link your account
           on the{' '}
-          <span className="font-light text-stone-500 hover:underline">
+          <span className="font-light text-muted-foreground hover:underline">
             <Link to="/app/settings/linked-accounts">Linked Accounts</Link>
           </span>{' '}
           in{' '}
-          <span className="font-light text-stone-500 hover:underline">
+          <span className="font-light text-muted-foreground hover:underline">
             <Link to="/app/settings">Settings</Link>
           </span>
           .

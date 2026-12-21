@@ -3,7 +3,8 @@
 /**
  * Discovers check-relay plugin packages under extensions/plugins/, then:
  * - Writes app/plugins/load-plugins.ts from load-plugins.tpl.ts
- * - Writes platform/relay/package.json from package.template.json with those packages as "*" deps
+ * - Writes platform/relay/package.json from package.template.json with those packages
+ *   as "*" optionalDependencies
  *
  * Run via bun run generate:relay-plugins (root postinstall), matching the SCMS extension flow.
  */
@@ -117,7 +118,8 @@ function createUniqueAlias(baseAlias, usedAliases) {
 }
 
 /**
- * Merge scanned relay plugin packages into package.template.json dependencies (monorepo "*" versions).
+ * Merge scanned relay plugin packages into package.template.json optionalDependencies (monorepo "*"
+ * versions), so a checkout without a plugin still installs.
  */
 function generatePackageJson(discoveredPackageNames) {
   if (!existsSync(TEMPLATE_PACKAGE_JSON)) {
@@ -131,8 +133,9 @@ function generatePackageJson(discoveredPackageNames) {
     pluginDependencies[name] = '*';
   }
 
-  template.dependencies = {
-    ...template.dependencies,
+  // A plugin may be absent from a checkout. Keep them optional so the install still resolves.
+  template.optionalDependencies = {
+    ...template.optionalDependencies,
     ...pluginDependencies,
   };
 
@@ -143,6 +146,14 @@ function generatePackageJson(discoveredPackageNames) {
       sortedDependencies[key] = template.dependencies[key];
     });
   template.dependencies = sortedDependencies;
+
+  const sortedOptionalDependencies = {};
+  Object.keys(template.optionalDependencies)
+    .sort()
+    .forEach((key) => {
+      sortedOptionalDependencies[key] = template.optionalDependencies[key];
+    });
+  template.optionalDependencies = sortedOptionalDependencies;
 
   return `${JSON.stringify(template, null, 2)}\n`;
 }
@@ -175,7 +186,9 @@ function generateLoaderContents(templateContent, discoveredPackageNames) {
       templateContent.slice(insertionPoint);
   }
 
-  const allPluginVariables = [...basePluginVariables, ...generatedEntries.map((e) => e.alias)].join(', ');
+  const allPluginVariables = [...basePluginVariables, ...generatedEntries.map((e) => e.alias)].join(
+    ', ',
+  );
   return contentWithImports.replace(
     /loadPlugins\(\s*\[[\s\S]*?\]\s*\)/m,
     `loadPlugins([${allPluginVariables}])`,

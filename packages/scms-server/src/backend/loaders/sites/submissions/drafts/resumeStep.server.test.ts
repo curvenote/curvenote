@@ -39,8 +39,21 @@ describe('saveResumeStep', () => {
         version: 1,
         questions,
         files,
-        resumeStep: { index: 2, version: 1 },
+        resumeStep: { index: 2, version: 1, furthest: 2 },
       },
+    });
+  });
+
+  it('keeps the furthest step the draft reached when it saves an earlier one', async () => {
+    await saveResumeStep(ctx, 'sv_81c2', { index: 1, version: 1 });
+    const [, change] = mockSaveDraftMetadata.mock.calls[0];
+    const reachedStepFour = {
+      form: { template: 'test-form', version: 1, resumeStep: { index: 3, version: 1 } },
+    };
+    expect(change.metadata(reachedStepFour).form.resumeStep).toEqual({
+      index: 1,
+      version: 1,
+      furthest: 3,
     });
   });
 });

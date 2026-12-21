@@ -13,11 +13,17 @@
       "outputs": []
     },
     "lint": {
-      "outputs": []
+      "outputs": [],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/eslintrc.tailwind.cjs"]
     },
     "@curvenote/scms#lint": {
       "outputs": [],
-      "inputs": ["$TURBO_DEFAULT$", "app/extensions/client.ts", "app/extensions/server.ts"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/eslintrc.tailwind.cjs",
+        "app/extensions/client.ts",
+        "app/extensions/server.ts"
+      ]
     },
     "lint:format": {
       "outputs": []

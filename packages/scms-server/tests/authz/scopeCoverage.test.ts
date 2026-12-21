@@ -180,24 +180,27 @@ describe('who holds each core scope', () => {
     const granular = flattenScopeTree(scopes.system).filter(
       (scope) => scope !== scopes.system.admin,
     );
-    expect(granular).toHaveLength(28);
+    expect(granular).toHaveLength(29);
     for (const scope of [...granular, scopes.app.editor.feature]) {
       expect(Object.prototype.hasOwnProperty.call(ADMIN_ONLY_SCOPES, scope), scope).toBe(true);
       expect(DEFAULT_ROLE_SCOPES.has(scope), scope).toBe(false);
     }
   });
 
+  // Walks every source file in the repository: seconds on a busy CI runner, hence the timeout.
   test('every ADMIN_ONLY_SCOPES entry marked unused is checked nowhere', () => {
     const paths = leafPaths(scopes);
     const unused = Object.entries(ADMIN_ONLY_SCOPES)
       .filter(([, where]) => where === 'unused')
       .map(([scope]) => scope);
     expect(unused.length).toBeGreaterThan(0);
+    // Read each file once: the search below runs once per scope.
     const files = ['packages', 'platform', 'ee', 'extensions']
       .flatMap((dir) => sourceFiles(path.join(CURVENOTE_ROOT, dir)))
       // where the scopes are defined and listed, not checked
       .filter((file) => !/packages\/scms-core\/src\/scopes\.ts$/.test(file))
-      .filter((file) => !/packages\/scms-server\/src\/backend\/adminScopes\.ts$/.test(file));
+      .filter((file) => !/packages\/scms-server\/src\/backend\/adminScopes\.ts$/.test(file))
+      .map((file) => ({ file, text: withoutComments(readFileSync(file, 'utf8')) }));
     const found: string[] = [];
     for (const scope of unused) {
       const p = paths.get(scope);
@@ -205,8 +208,8 @@ describe('who holds each core scope', () => {
       // the constant's last two segments (e.g. `users.create`), or the string itself in quotes
       const tail = p!.slice(-2).join('\\.');
       const pattern = new RegExp(`\\b${tail}\\b|['"\`]${scope}['"\`]`);
-      for (const file of files) {
-        if (pattern.test(withoutComments(readFileSync(file, 'utf8')))) {
+      for (const { file, text } of files) {
+        if (pattern.test(text)) {
           found.push(`${scope}: ${path.relative(CURVENOTE_ROOT, file)}`);
         }
       }

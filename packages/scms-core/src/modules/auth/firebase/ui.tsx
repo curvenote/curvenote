@@ -13,13 +13,15 @@ import {
 } from 'firebase/auth';
 import { useEffect, useState } from 'react';
 import { useDeploymentConfig } from '../../../providers/DeploymentProvider.js';
-import { TextField } from '../../../components/primitives/index.js';
+import { TextField } from '../../../components/ui/text-field.js';
 import type { FirebaseError } from 'firebase-admin/app';
 import { ProfileContentLayout } from '../common.js';
 import type { FirebaseProfile } from './types.js';
+import type { LoginButton } from '../types.js';
 import { Mail, Shield } from 'lucide-react';
-import { Avatar, AvatarFallback, AvatarImage } from '../../../components/ui/avatar.js';
-import { StatefulButton } from '../../../components/ui/index.js';
+import { Avatar, AvatarFallback, AvatarImage } from '@curvenote/design/avatar';
+import { Button } from '../../../components/ui/index.js';
+import { Spinner } from '@curvenote/design/spinner';
 import { SimpleAlert } from '../../../components/ui/SimpleAlert.js';
 import { ClientOnly } from '../../../components/ClientOnly.js';
 
@@ -27,7 +29,7 @@ export function FirebaseEmailBadge({ size, showName }: { size?: number; showName
   return (
     <div className="flex items-center space-x-2">
       <Mail size={size ?? 20} />
-      {showName && <div>Firebase Email</div>}
+      {showName && <div>Email and password</div>}
     </div>
   );
 }
@@ -44,13 +46,13 @@ export function ProfileCardContent({
             <img src={logo} alt="Google" width={48} height={48} />
           </div>
           <div className="flex flex-col">
-            <h2>Firebase Email</h2>
+            <h2>Email and password</h2>
             <div title="Display Name">{profile.displayName}</div>
             <div title="email">
               {profile.email}
               {profile.emailVerified && <Shield />}
             </div>
-            <div title="UID" className="inline-block pt-1 font-mono text-xs text-stone-400">
+            <div title="UID" className="inline-block pt-1 font-mono text-xs text-muted-foreground">
               {profile.uid}
             </div>
           </div>
@@ -75,11 +77,14 @@ export function FirebaseGoogleLoginUI({
   setSubmitting: setSubmitting,
   className,
   returnTo,
+  button: DesignButton,
 }: {
   disabled: boolean;
   setSubmitting: (flag: boolean) => void;
   className?: string;
   returnTo?: string;
+  /** A design's own button, drawn in place of the default one. */
+  button?: LoginButton;
 }) {
   const fetcher = useFetcher();
   const [iAmSubmitting, setIAmSubmitting] = useState(false);
@@ -120,38 +125,69 @@ export function FirebaseGoogleLoginUI({
       fetcher.submit({ idToken }, { method: 'POST', action: firebaseAction });
     } catch (error: any) {
       console.error(error);
+      // The popup was closed or failed: let the other ways in be used again.
+      setSubmitting?.(false);
       setIAmSubmitting?.(false);
     }
   }
 
+  const busy = iAmSubmitting || fetcher.state !== 'idle';
+  const isDisabled = busy || !!disabled;
+  // Tell the page, so the other ways in wait while this one signs in.
+  useEffect(() => setSubmitting(busy), [busy, setSubmitting]);
+
   return (
     <div className="flex justify-center w-full">
-      <StatefulButton
-        variant="outline"
-        onClick={handleGoogleSignin}
-        disabled={disabled || iAmSubmitting}
-        busy={iAmSubmitting || fetcher.state !== 'idle'}
-        overlayBusy
-        className={className}
-      >
-        <div className="flex items-center justify-center space-x-1">
-          <img src={logo} alt="Sign in with Google" width={20} height={20} />
-          <div>Google</div>
-        </div>
-      </StatefulButton>
+      {DesignButton ? (
+        <DesignButton
+          type="button"
+          onClick={handleGoogleSignin}
+          busy={busy}
+          disabled={isDisabled}
+        />
+      ) : (
+        <Button
+          variant="outline"
+          onClick={handleGoogleSignin}
+          disabled={isDisabled}
+          className={className}
+        >
+          {busy && <Spinner data-icon="inline-start" />}
+          <div className="flex items-center justify-center space-x-1">
+            <img src={logo} alt="Sign in with Google" width={20} height={20} />
+            <div>Google</div>
+          </div>
+        </Button>
+      )}
     </div>
   );
 }
 
+/** What a design's own email and password fields are given (`FirebasePasswordLoginUI`'s `fields`). */
+export type PasswordFieldsProps = {
+  /** The fields and the button can't be used: signing in, or the page turned them off. */
+  disabled: boolean;
+  /** Signing in with this form. */
+  busy: boolean;
+  errors: { email?: string; password?: string; other?: string } | null;
+};
+
 export function FirebasePasswordLoginUI({
   disabled,
+  setSubmitting,
   label,
   notice,
+  fields: DesignFields,
 }: {
   disabled?: boolean;
   label?: string;
   notice?: React.ReactNode;
   setSubmitting: (flag: boolean) => void;
+  /**
+   * A design's own fields and submit button, drawn inside the form in place of the default ones.
+   * The inputs must be named `email` and `password`. `label` and `notice` are not drawn then.
+   */
+  fields?: React.ComponentType<PasswordFieldsProps>;
 }) {
   const fetcher = useFetcher();
   const [searchParams] = useSearchParams();
@@ -163,19 +199,16 @@ export function FirebasePasswordLoginUI({
     other?: string;
   } | null>(null);
 
-  async function handleUserPassSubmit(e: React.SyntheticEvent) {
+  async function handleUserPassSubmit(e: React.FormEvent<HTMLFormElement>) {
     setIAmSubmitting(true);
 
     e.preventDefault();
-    const target = e.target as typeof e.target & {
-      email: { value: string };
-      password: { value: string };
-    };
+    // Read the fields now, while the form is still there; the check below runs a tick later.
+    const data = new FormData(e.currentTarget);
+    const email = String(data.get('email') ?? '');
+    const password = String(data.get('password') ?? '');
 
     setTimeout(async () => {
-      const email = target.email.value;
-      const password = target.password.value;
-
       let error = null;
       if (!email || email.length === 0) {
         error = { email: 'please provide an email' };
@@ -219,6 +252,25 @@ export function FirebasePasswordLoginUI({
     }, 10);
   }
 
+  const busy = iAmSubmitting || fetcher.state !== 'idle';
+  const isDisabled = busy || !!disabled;
+  useEffect(() => setSubmitting(busy), [busy, setSubmitting]);
+
+  if (DesignFields) {
+    return (
+      <div className="flex justify-center w-full">
+        <fetcher.Form
+          method="post"
+          className="w-full space-y-2"
+          noValidate
+          onSubmit={handleUserPassSubmit}
+        >
+          <DesignFields disabled={isDisabled} busy={busy} errors={clientSideError} />
+        </fetcher.Form>
+      </div>
+    );
+  }
+
   return (
     <div className="flex justify-center w-full">
       <fetcher.Form
@@ -237,7 +289,7 @@ export function FirebasePasswordLoginUI({
           name="email"
           type="email"
           placeholder="name@domain.com"
-          disabled={disabled || fetcher.state !== 'idle' || iAmSubmitting}
+          disabled={isDisabled}
           error={clientSideError?.email} // ?? actionData?.errors?.email}
           aria-invalid={!!clientSideError?.email} //actionData?.errors?.email ? true : undefined}
           aria-describedby="email-error"
@@ -248,7 +300,7 @@ export function FirebasePasswordLoginUI({
           required
           name="password"
           type="password"
-          disabled={disabled || fetcher.state !== 'idle' || iAmSubmitting}
+          disabled={isDisabled}
           placeholder="password"
           error={clientSideError?.password} // ?? actionData?.errors?.password}
           aria-invalid={!!clientSideError?.password} //actionData?.errors?.password ? true : undefined}
@@ -256,22 +308,17 @@ export function FirebasePasswordLoginUI({
         />
         <input type="hidden" name="redirectTo" value={redirectTo} />
         <div className="py-4 space-y-4">
-          <StatefulButton
-            type="submit"
-            className="w-full"
-            disabled={disabled || fetcher.state !== 'idle'}
-            busy={fetcher.state !== 'idle' || iAmSubmitting}
-            overlayBusy
-          >
+          <Button type="submit" className="w-full" disabled={isDisabled}>
+            {busy && <Spinner data-icon="inline-start" />}
             {label ?? 'Sign In'}
-          </StatefulButton>
+          </Button>
           {clientSideError?.other && (
-            <span className="text-xs text-red-700 dark:text-red-700">{clientSideError.other}</span>
+            <span className="text-xs text-destructive">{clientSideError.other}</span>
           )}
           <div className="flex items-center justify-between">
             <a
               href="https://curvenote.com/sso/reset"
-              className="block text-sm tracking-wide underline text-stone-600 dark:text-stone-300"
+              className="block text-sm tracking-wide underline text-muted-foreground"
               target="_blank"
               rel="noreferrer noopener"
             >

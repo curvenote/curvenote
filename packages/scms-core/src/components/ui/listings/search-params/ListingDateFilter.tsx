@@ -1,25 +1,27 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useListingSearchParams } from './useListingSearchParams.js';
 import { Calendar as CalendarIcon, ChevronDown, X } from 'lucide-react';
+import { isSameDay } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
 import { cn } from '../../../../utils/cn.js';
 import { hyphenatedFromDate, hyphenatedToDate } from '../../../../utils/date.js';
 import { Button } from '../../button.js';
-import { Calendar } from '../../calendar.js';
-import { Popover, PopoverContent, PopoverTrigger } from '../../popover.js';
+import { Calendar } from '@curvenote/design/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@curvenote/design/popover';
 import type { CalendarBounds } from '../../calendar-bounds.js';
 import {
   LISTING_DATE_PRESETS,
   LISTING_DATE_PRESET_LABEL,
   computeDatePresetRange,
   matchPresetForRange,
-  setListingParam,
+  setListingDateParams,
+  type ListingDateParams,
   type ListingDatePresetId,
 } from './listingUrlParams.js';
 
 type ListingDateFilterMode = ListingDatePresetId | 'no_date';
 
-type ListingNoDateOption = {
+export type ListingNoDateOption = {
   label: string;
   triggerLabel: string;
   paramKey: string;
@@ -55,7 +57,7 @@ export function ListingDateFilter({
   noDateOption,
   className,
 }: ListingDateFilterProps) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useListingSearchParams();
   const from = searchParams.get('from') ?? undefined;
   const to = searchParams.get('to') ?? undefined;
   const noDate = noDateOption ? searchParams.get(noDateOption.paramKey) === '1' : false;
@@ -80,19 +82,11 @@ export function ListingDateFilter({
    * mutually exclusive — passing `next.noDate === true` always clears
    * `from` / `to`, and any non-empty range clears the no-date param.
    */
-  const applyDateMode = (next: { from?: string; to?: string; noDate?: boolean }) => {
-    const wantNoDate = next.noDate === true;
-    setSearchParams(
-      (prev) => {
-        let updated = setListingParam(prev, 'from', wantNoDate ? undefined : next.from);
-        updated = setListingParam(updated, 'to', wantNoDate ? undefined : next.to);
-        if (noDateOption) {
-          updated = setListingParam(updated, noDateOption.paramKey, wantNoDate ? '1' : undefined);
-        }
-        return updated;
-      },
-      { replace: false, preventScrollReset: true },
-    );
+  const applyDateMode = (next: ListingDateParams) => {
+    setSearchParams((prev) => setListingDateParams(prev, next, noDateOption?.paramKey), {
+      replace: false,
+      preventScrollReset: true,
+    });
   };
 
   const handleModeClick = (preset: ListingDateFilterMode) => {
@@ -135,9 +129,10 @@ export function ListingDateFilter({
       applyDateMode({});
       return;
     }
-    setDraftRange(range);
-    if (range.from && range.to) {
-      applyDraftRange(range);
+    const next = nextDraftRange(draftRange, range);
+    setDraftRange(next);
+    if (next.from && next.to) {
+      applyDraftRange(next);
       setOpen(false);
     }
   };
@@ -157,7 +152,7 @@ export function ListingDateFilter({
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <Button
-          variant="action"
+          variant="outline"
           size="sm"
           className={cn(
             'gap-1.5 whitespace-nowrap font-normal',
@@ -176,7 +171,7 @@ export function ListingDateFilter({
               role="button"
               tabIndex={0}
               aria-label={`Clear ${label.toLowerCase()} date filter`}
-              className="-mr-1 ml-0.5 inline-flex size-4 items-center justify-center rounded-sm hover:bg-stone-200 dark:hover:bg-stone-700"
+              className="-mr-1 ml-0.5 inline-flex size-4 items-center justify-center rounded-sm hover:bg-hover"
               onClick={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
@@ -222,14 +217,14 @@ export function ListingDateFilter({
           {showCalendar ? (
             <Calendar
               mode="range"
-              captionLayout="dropdown-buttons"
+              captionLayout="dropdown"
               {...calendarBounds}
               selected={draftRange}
               onSelect={handleCalendarSelect}
               numberOfMonths={2}
               month={visibleMonth}
               onMonthChange={setVisibleMonth}
-              initialFocus
+              autoFocus
             />
           ) : (
             <div className="flex items-center px-4 py-6 max-w-xs text-xs text-muted-foreground">
@@ -263,7 +258,7 @@ function ModeButton({ label, active, onClick }: ModeButtonProps) {
 
 /* ---------- formatting helpers ---------- */
 
-function formatRangeLabel(
+export function formatRangeLabel(
   mode: ListingDatePresetId,
   from: string | undefined,
   to: string | undefined,
@@ -285,4 +280,16 @@ function formatShortDate(iso: string): string {
     day: 'numeric',
     year: '2-digit',
   });
+}
+
+/**
+ * The range to keep after a click in the calendar. react-day-picker 9 makes the first click of an
+ * empty range a one-day range (from and to on the same day); keep only its start, so the next click
+ * picks the end. Clicking the start day again still gives a one-day range.
+ */
+export function nextDraftRange(previous: DateRange | undefined, range: DateRange): DateRange {
+  if (!previous?.from && range.from && range.to && isSameDay(range.from, range.to)) {
+    return { from: range.from, to: undefined };
+  }
+  return range;
 }

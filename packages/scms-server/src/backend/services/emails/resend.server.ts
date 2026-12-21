@@ -14,7 +14,7 @@ import { mailpitUrl, sendToMailpit } from './mailpit.server.js';
 export async function renderEmailTemplate(
   eventType: ResendEventType,
   props: any,
-  defaultProps?: DefaultEmailProps,
+  defaultProps: DefaultEmailProps,
   extensionTemplates?: ExtensionEmailTemplate[],
 ): Promise<string> {
   // react-email and the templates load on the first email, not at server startup.

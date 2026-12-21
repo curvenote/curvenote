@@ -200,14 +200,22 @@ export async function dbLoadSubmissionDetail(
   return { submission, collections };
 }
 
-/** Check service runs grouped by work_version_id for submission detail timeline display. */
+/**
+ * Check service runs grouped by work_version_id for submission detail timeline display. Runs of
+ * `excludeKinds` (check services the user may not see) are left out.
+ */
 export async function dbGetSubmissionCheckServiceRunsByWorkVersionIds(
   workVersionIds: string[],
+  options: { excludeKinds?: string[] } = {},
 ): Promise<Record<string, TimelineCheckServiceRunRow[]>> {
   if (workVersionIds.length === 0) return {};
+  const excludeKinds = options.excludeKinds ?? [];
   const prisma = await getPrismaClient();
   const rows = await prisma.checkServiceRun.findMany({
-    where: { work_version_id: { in: workVersionIds } },
+    where: {
+      work_version_id: { in: workVersionIds },
+      ...(excludeKinds.length > 0 ? { kind: { notIn: excludeKinds } } : {}),
+    },
     orderBy: { date_created: 'desc' },
     select: {
       id: true,

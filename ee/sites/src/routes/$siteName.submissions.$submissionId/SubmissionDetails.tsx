@@ -1,5 +1,5 @@
 import {
-  primitives,
+  ui,
   clientHasScope,
   useMyUser,
   formatDate,
@@ -7,7 +7,7 @@ import {
   cn,
   getStatusBannerTone,
 } from '@curvenote/scms-core';
-import { SquareCheckBig, ExternalLink } from 'lucide-react';
+import { ExternalLink, Globe } from 'lucide-react';
 import classNames from 'classnames';
 import type { ReactNode } from 'react';
 import { Slugs, getSlugSuggestion } from './Slugs.js';
@@ -55,26 +55,21 @@ function DetailRow({ label, children, labelClassName }: DetailRowProps) {
 function StatusBannerRow({ banner }: StatusBannerRowProps) {
   if (banner.kind === 'published') {
     return (
-      <div
-        className="flex flex-wrap gap-x-2 gap-y-1 items-center px-4 py-3 text-sm border-b bg-success/10 border-border text-foreground md:px-6"
-        title="view latest published"
-      >
-        <SquareCheckBig
-          className="inline-block w-4 h-4 stroke-[3px] stroke-success shrink-0 align-text-bottom"
-          aria-hidden
-        />
+      <div className="flex flex-wrap gap-x-2 gap-y-1 items-center px-4 py-3 text-sm border-b border-purple-line/40 bg-purple-tint text-foreground md:px-6">
+        <Globe className="size-4 shrink-0 text-primary" aria-hidden />
         <span className="wrap-break-word">
-          Version created {formatDate(banner.dateCreated, 'MMMM dd, y HH:ss')} is{' '}
-          <strong>Published</strong>
+          Version created {formatDate(banner.dateCreated, 'MMMM dd, y HH:mm')} is{' '}
+          <strong>published</strong>
         </span>
         <a
           href={banner.href}
-          className="inline-flex gap-1 items-center text-primary hover:underline"
+          className="inline-flex gap-1 items-center ms-auto text-link hover:underline"
           target="_blank"
           rel="noreferrer noopener"
         >
-          view latest
-          <ExternalLink className="inline-block w-4 h-4 shrink-0" aria-hidden />
+          View the published version
+          <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+          <span className="sr-only">(opens in a new tab)</span>
         </a>
       </div>
     );
@@ -88,15 +83,15 @@ function StatusBannerRow({ banner }: StatusBannerRowProps) {
         'flex flex-wrap gap-x-2 gap-y-1 items-center px-4 py-3 text-sm border-b border-border text-foreground md:px-6',
         tone === 'pending' ? 'bg-warning/10' : 'bg-muted/40',
       )}
-      title={`open preview for version ${formatDate(banner.dateCreated, 'MMMM dd, y HH:ss')}`}
+      title={`open preview for version ${formatDate(banner.dateCreated, 'MMMM dd, y HH:mm')}`}
     >
       <span className="wrap-break-word">
-        {formatDate(banner.dateCreated, 'MMMM dd, y HH:ss')} version is{' '}
+        {formatDate(banner.dateCreated, 'MMMM dd, y HH:mm')} version is{' '}
         <strong className="capitalize">{banner.statusLabel}</strong>
       </span>
       <a
         href={banner.href}
-        className="inline-flex gap-1 items-center text-primary hover:underline"
+        className="inline-flex gap-1 items-center text-link hover:underline"
         target="_blank"
         rel="noreferrer noopener"
       >
@@ -175,7 +170,7 @@ export function SubmissionDetails({ baseUrl }: SubmissionDetailsProps) {
         </span>
       </div>
 
-      <primitives.Card lift className="overflow-clip p-0 rounded-md">
+      <ui.Card className="overflow-clip p-0 rounded-md">
         {statusBanners.map((banner) => (
           <StatusBannerRow key={banner.kind} banner={banner} />
         ))}
@@ -251,7 +246,7 @@ export function SubmissionDetails({ baseUrl }: SubmissionDetailsProps) {
             empty={<span className="text-sm text-muted-foreground">{emptyDetailValue()}</span>}
           />
         </DetailRow>
-      </primitives.Card>
+      </ui.Card>
     </div>
   );
 }

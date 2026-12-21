@@ -9,9 +9,9 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
-  StatefulButton,
   TextField,
 } from '../../../components/ui/index.js';
+import { Spinner } from '@curvenote/design/spinner';
 import { useDeploymentConfig } from '../../../providers/DeploymentProvider.js';
 import type { EmailProfile } from './types.js';
 
@@ -63,15 +63,26 @@ const CURVENOTE_ICON = 'https://cdn.curvenote.com/static/site/curvenote/logo-ico
  * The top of a code dialog: the deployment's icon and name, then a title and a line under it,
  * centered, as the sign-in pages are.
  */
-export function BrandHeader({ title, intro }: { title: React.ReactNode; intro?: React.ReactNode }) {
+export function BrandHeader({
+  title,
+  intro,
+  brand,
+}: {
+  title: React.ReactNode;
+  intro?: React.ReactNode;
+  /** Drawn in place of the deployment's icon and name. */
+  brand?: React.ReactNode;
+}) {
   const { branding } = useDeploymentConfig();
   const icon = branding?.icon ?? branding?.logo ?? CURVENOTE_ICON;
   return (
     <div className="flex flex-col items-center pb-5 text-center border-b border-border">
-      <div className="flex gap-2.5 items-center">
-        <img src={icon} alt="" className="object-contain size-6" />
-        <span className="font-semibold tracking-tight">{branding?.title ?? 'Curvenote'}</span>
-      </div>
+      {brand ?? (
+        <div className="flex gap-2.5 items-center">
+          <img src={icon} alt="" className="object-contain size-6" />
+          <span className="font-semibold tracking-tight">{branding?.title ?? 'Curvenote'}</span>
+        </div>
+      )}
       <h2 className="mt-5 text-xl font-semibold tracking-tight">{title}</h2>
       {intro ? <div className="mt-1.5 text-sm text-muted-foreground">{intro}</div> : null}
     </div>
@@ -79,6 +90,23 @@ export function BrandHeader({ title, intro }: { title: React.ReactNode; intro?: 
 }
 
 type FormError = { message: string };
+
+/** What a design's own email field and button are given (`LoginUI`'s `fields`). */
+export type EmailFieldsProps = {
+  /** The field and the button can't be used: sending, or the page turned them off. */
+  disabled: boolean;
+  /** Sending the code. */
+  busy: boolean;
+  error?: string;
+};
+
+/** How a design dresses the code dialog (`LoginUI`'s `codeDialog`). */
+export type CodeDialogLook = {
+  /** Drawn at the top in place of the deployment's icon and name. */
+  brand?: React.ReactNode;
+  /** Classes for the dialog, e.g. colors, or theme variables such as `--primary`. */
+  className?: string;
+};
 type RequestResult = { sent?: boolean; email?: string; error?: FormError };
 type CodeResult = { error?: FormError };
 
@@ -91,11 +119,20 @@ export function LoginUI({
   setSubmitting,
   className,
   returnTo,
+  fields: DesignFields,
+  codeDialog,
 }: {
   disabled: boolean;
   setSubmitting: (flag: boolean) => void;
   className?: string;
   returnTo?: string;
+  /**
+   * A design's own email field and submit button, drawn inside the form in place of the default
+   * ones. The input must be named `email`. The code dialog is the same either way.
+   */
+  fields?: React.ComponentType<EmailFieldsProps>;
+  /** A design's look for the code dialog. */
+  codeDialog?: CodeDialogLook;
 }) {
   const request = useFetcher<RequestResult>();
   const verify = useFetcher<CodeResult>();
@@ -114,39 +151,49 @@ export function LoginUI({
       <request.Form method="post" action="/auth/email" className="w-full space-y-2">
         <input type="hidden" name="intent" value="request" />
         {returnTo && <input type="hidden" name="returnTo" value={returnTo} />}
-        <TextField
-          id="email-sign-in-address"
-          label="Email address"
-          name="email"
-          type="email"
-          autoComplete="email"
-          placeholder="name@domain.com"
-          required
-          disabled={disabled}
-          error={request.data?.error?.message}
-        />
-        <StatefulButton
-          type="submit"
-          className={cn('w-full', className)}
-          disabled={disabled || busy}
-          busy={request.state !== 'idle' && !sentTo}
-          overlayBusy
-        >
-          Email me a sign-in code
-        </StatefulButton>
+        {DesignFields ? (
+          <DesignFields
+            disabled={(request.state !== 'idle' && !sentTo) || disabled || busy}
+            busy={request.state !== 'idle' && !sentTo}
+            error={request.data?.error?.message}
+          />
+        ) : (
+          <>
+            <TextField
+              id="email-sign-in-address"
+              label="Email address"
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder="name@domain.com"
+              required
+              disabled={disabled}
+              error={request.data?.error?.message}
+            />
+            <Button
+              type="submit"
+              className={cn('w-full', className)}
+              disabled={(request.state !== 'idle' && !sentTo) || disabled || busy}
+            >
+              {request.state !== 'idle' && !sentTo && <Spinner data-icon="inline-start" />}
+              Email me a sign-in code
+            </Button>
+          </>
+        )}
       </request.Form>
       <Dialog open={!!sentTo} onOpenChange={(open) => !open && setSentTo(null)}>
         <DialogContent
-          className="sm:max-w-xl"
+          className={cn('sm:max-w-lg', codeDialog?.className)}
           onInteractOutside={(event) => event.preventDefault()}
         >
           <DialogTitle className="sr-only">Check your email</DialogTitle>
           <BrandHeader
+            brand={codeDialog?.brand}
             title="Check your email"
             intro={
               <>
                 If <span className="text-foreground">{sentTo}</span> can sign in, we’ve sent it a
-                six-digit code. It works for 15 minutes.
+                6-digit code. It works for 15 minutes.
               </>
             }
           />
@@ -162,15 +209,14 @@ export function LoginUI({
               error={verify.data?.error?.message}
               resetKey={verify.data}
             />
-            <StatefulButton
+            <Button
               type="submit"
               className="w-full"
-              disabled={disabled || busy}
-              busy={verify.state !== 'idle'}
-              overlayBusy
+              disabled={verify.state !== 'idle' || disabled || busy}
             >
+              {verify.state !== 'idle' && <Spinner data-icon="inline-start" />}
               Sign in
-            </StatefulButton>
+            </Button>
           </verify.Form>
           <div className="flex justify-between text-sm">
             <Button type="button" variant="link" className="px-0" onClick={() => setSentTo(null)}>

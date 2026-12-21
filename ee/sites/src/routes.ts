@@ -31,6 +31,13 @@ export async function registerRoutes(appConfig: AppConfig): Promise<RouteRegistr
               ),
               route('users', resolveRoutePath(import.meta.url, 'routes/$siteName.users/route.tsx')),
               route(
+                'users/service-account',
+                resolveRoutePath(
+                  import.meta.url,
+                  'routes/$siteName.users.service-account/route.tsx',
+                ),
+              ),
+              route(
                 'collections',
                 resolveRoutePath(import.meta.url, 'routes/$siteName.collections/route.tsx'),
               ),

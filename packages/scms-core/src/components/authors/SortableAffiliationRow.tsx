@@ -5,6 +5,7 @@ import { CSS } from '@dnd-kit/utilities';
 import * as ui from '../ui/index.js';
 import type { Affiliation } from './types.js';
 import { getAffiliationSubtitle } from './affiliationHelpers.js';
+import { Input } from '@curvenote/design/input';
 
 export type SortableAffiliationRowProps = {
   authorId: string;
@@ -186,7 +187,7 @@ export function SortableAffiliationRow({
                       >
                         Department
                       </label>
-                      <ui.Input
+                      <Input
                         id={`${id}-department`}
                         type="text"
                         autoComplete="off"
@@ -204,7 +205,7 @@ export function SortableAffiliationRow({
                       >
                         City
                       </label>
-                      <ui.Input
+                      <Input
                         id={`${id}-city`}
                         type="text"
                         autoComplete="off"
@@ -223,7 +224,7 @@ export function SortableAffiliationRow({
                       >
                         Country
                       </label>
-                      <ui.Input
+                      <Input
                         id={`${id}-country`}
                         type="text"
                         autoComplete="off"

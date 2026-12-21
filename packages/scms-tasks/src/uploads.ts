@@ -4,6 +4,7 @@
  */
 
 import type { FileUploadResponse, UploadFileInfo, UploadStagingDTO } from '@curvenote/common';
+import { chunkUploadCommitFiles, chunkUploadStageFiles } from '@curvenote/common';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,6 +14,8 @@ import { dockerAwareFetch } from './dockerFetch.js';
 /** Stage request body (same shape as SiteUploadRequest). */
 export type StageRequest = {
   files: UploadFileInfo[];
+  /** Reuse a deploy key the server minted on an earlier chunk; the server mints one when absent. */
+  cdnKey?: string;
 };
 
 /** Re-export for callers that need the response type. */
@@ -146,13 +149,17 @@ export async function commitUploads(
 ): Promise<void> {
   const url = `${baseUrl.replace(/\/$/, '')}/uploads/commit`;
   const headers = await getAuthHeaders(url);
-  const response = await fetchFn(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify(data),
-  });
-  if (!response.ok) {
-    throw new Error(`Failed to commit uploads: ${response.status} ${response.statusText}`);
+  // The commit route caps `files` per request; sequential commits of disjoint subsets land the
+  // same files under the key, so a larger deploy commits in chunks
+  for (const files of chunkUploadCommitFiles(data.files)) {
+    const response = await fetchFn(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ ...data, files }),
+    });
+    if (!response.ok) {
+      throw new Error(`Failed to commit uploads: ${response.status} ${response.statusText}`);
+    }
   }
 }
 
@@ -463,15 +470,26 @@ export async function uploadFolderToCdn(
     const { md5, size, contentType } = makeFileInfo(localPath);
     return { localPath, to, md5, size, contentType };
   });
-  const stageRequest: StageRequest = {
-    files: prepared.map(({ to, md5, size, contentType }) => ({
-      path: to,
-      content_type: contentType,
-      md5,
-      size,
-    })),
-  };
-  const staged = await stageUploadRequest(baseUrl, getAuthHeaders, stageRequest, fetchFn);
+  const stageFiles = prepared.map(({ to, md5, size, contentType }) => ({
+    path: to,
+    content_type: contentType,
+    md5,
+    size,
+  }));
+  // The stage route caps `files` per request: a larger folder stages in chunks, each
+  // reusing the key the first chunk minted so the deploy still commits under one key
+  const staged: UploadStagingDTO = { cdnKey: '', cached_items: [], upload_items: [] };
+  for (const files of chunkUploadStageFiles(stageFiles)) {
+    const chunk = await stageUploadRequest(
+      baseUrl,
+      getAuthHeaders,
+      { files, cdnKey: staged.cdnKey || undefined },
+      fetchFn,
+    );
+    staged.cdnKey = staged.cdnKey || chunk.cdnKey;
+    staged.cached_items.push(...chunk.cached_items);
+    staged.upload_items.push(...chunk.upload_items);
+  }
 
   // Key by path: duplicate content (same md5) at different paths must not collide.
   const byPath = new Map(prepared.map((f) => [f.to, f]));

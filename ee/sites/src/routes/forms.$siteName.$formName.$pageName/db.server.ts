@@ -1,9 +1,9 @@
 import { uuidv7 as uuid } from 'uuidv7';
 import { formatDate } from '@curvenote/common';
-import { getPrismaClient, safeObjectDataUpdate } from '@curvenote/scms-server';
+import { getPrismaClient } from '@curvenote/scms-server';
 import { ActivityType, WorkRole } from '@curvenote/scms-db';
 import type { SiteContext, MyUserDBO } from '@curvenote/scms-server';
-import { coerceToObject } from '@curvenote/scms-core';
+import { coerceToObject, delay, httpError } from '@curvenote/scms-core';
 import { FORM_METADATA_FIELDS_SCHEMA } from '../../schemas.js';
 import { DRAFT_OBJECT_TYPE_CONST } from './cookies.server.js';
 
@@ -42,6 +42,23 @@ export async function getDraftObject(objectId: string) {
   return row;
 }
 
+/** A draft with an owner is theirs alone; an anonymous ownerless draft is usable by the browser holding its cookie. */
+export function canUseDraftObject(
+  draft: { created_by_id?: string | null },
+  userId: string | null,
+): boolean {
+  return !draft.created_by_id || draft.created_by_id === userId;
+}
+
+/** Claim an ownerless draft for its submitting user in one write. */
+export async function claimDraftObject(objectId: string, userId: string): Promise<void> {
+  const prisma = await getPrismaClient();
+  await prisma.object.updateMany({
+    where: { id: objectId, type: DRAFT_OBJECT_TYPE_CONST, created_by_id: null },
+    data: { created_by_id: userId, occ: { increment: 1 }, date_modified: formatDate() },
+  });
+}
+
 /** Returns workId if the work exists and is owned by the given user (created_by_id). Otherwise null. */
 export async function getWorkIdIfOwnedByUser(
   workId: string,
@@ -56,33 +73,53 @@ export async function getWorkIdIfOwnedByUser(
   return work?.created_by_id === userId ? workId : null;
 }
 
-/** Update a single field on a draft Object using OCC (safe merge, no overwrite). If createdById is provided and the object has no created_by yet, sets created_by. */
+/** Update a single field on a draft Object using OCC (safe merge, no overwrite). The owner check is part of the update, and a signed-in caller claims an ownerless draft in the same write. */
 export async function updateDraftObjectField(
   objectId: string,
   fieldName: string,
   value: unknown,
   createdById?: string | null,
-): Promise<void> {
-  await safeObjectDataUpdate(objectId, (data) => {
-    const base = coerceToObject(data);
-    return {
-      ...base,
-      [fieldName]: value,
-      $schema: FORM_METADATA_FIELDS_SCHEMA,
-    };
-  });
+  maxRetries: number = 5,
+): Promise<boolean> {
+  const prisma = await getPrismaClient();
+  let retries = 0;
+  while (retries < maxRetries) {
+    const currentDraft = await prisma.object.findUnique({
+      where: { id: objectId, type: DRAFT_OBJECT_TYPE_CONST },
+      select: { data: true, occ: true, created_by_id: true },
+    });
+    if (!currentDraft || !canUseDraftObject(currentDraft, createdById ?? null)) return false;
 
-  if (createdById) {
-    const prisma = await getPrismaClient();
-    await (prisma.object as any).updateMany({
+    const base = coerceToObject(currentDraft.data);
+    const updated = await prisma.object.updateMany({
       where: {
         id: objectId,
         type: DRAFT_OBJECT_TYPE_CONST,
-        created_by_id: null,
+        occ: currentDraft.occ,
+        ...(createdById
+          ? { OR: [{ created_by_id: null }, { created_by_id: createdById }] }
+          : { created_by_id: null }),
       },
-      data: { created_by_id: createdById },
+      data: {
+        data: {
+          ...base,
+          [fieldName]: value,
+          $schema: FORM_METADATA_FIELDS_SCHEMA,
+        },
+        occ: { increment: 1 },
+        date_modified: formatDate(),
+        ...(createdById && { created_by_id: createdById }),
+      },
     });
+    if (updated.count === 1) return true;
+
+    retries++;
+    if (retries >= maxRetries) {
+      throw httpError(409, `OCC: Could not update draft after ${maxRetries} retries`);
+    }
+    await delay(100);
   }
+  return false;
 }
 
 export interface SubmitFormData {
@@ -327,7 +364,7 @@ export async function dbCreateWorkAndSubmission(
 
     if (draftObjectId) {
       await tx.object.deleteMany({
-        where: { id: draftObjectId, type: DRAFT_OBJECT_TYPE_CONST },
+        where: { id: draftObjectId, type: DRAFT_OBJECT_TYPE_CONST, created_by_id: submitter.id },
       });
     }
 

@@ -17,6 +17,9 @@ import {
   joinPageTitle,
   TrackEvent,
   scopes,
+  getExtensionCheckServicesFromClientConfig,
+  useClientExtensions,
+  withoutHiddenCheckServices,
 } from '@curvenote/scms-core';
 import {
   withAppSiteContext,
@@ -51,7 +54,7 @@ import {
   actionReactivateMagicLink,
   actionDeleteMagicLink,
 } from './magicLinks.server.js';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { SubmissionDetails } from './SubmissionDetails.js';
 import { MagicLinks } from './MagicLinks.js';
 import { SubmissionSummaryCard } from './SubmissionSummaryCard.js';
@@ -201,11 +204,23 @@ export default function SubmissionDetailRoute({
     poll,
     activeVersion,
     checkServiceRunsByWorkVersionId,
+    hiddenCheckServiceIds,
     unpublishLocked,
     liveDoi,
     canRegisterDoi,
     doiRow,
   } = loaderData;
+
+  // Each run shows its service's own row; without these every run falls back to a generic one
+  const clientExtensions = useClientExtensions();
+  const checkServices = useMemo(
+    () =>
+      withoutHiddenCheckServices(
+        getExtensionCheckServicesFromClientConfig(config, clientExtensions),
+        hiddenCheckServiceIds,
+      ),
+    [config, clientExtensions, hiddenCheckServiceIds],
+  );
 
   const { date_published } = submission;
   const { title, description, authors, doi } = activeVersion.site_work;
@@ -266,6 +281,7 @@ export default function SubmissionDetailRoute({
           submissionVersions={submissionVersions}
           activities={submission.activity}
           checkServiceRunsByWorkVersionId={checkServiceRunsByWorkVersionId}
+          checkServices={checkServices}
           canUpdateStatus={canUpdateStatus}
           unpublishLocked={unpublishLocked}
           liveDoi={liveDoi}

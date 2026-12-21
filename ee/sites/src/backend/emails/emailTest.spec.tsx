@@ -1,11 +1,12 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { prerender } from 'react-dom/static';
 import type { ExtensionEmailTemplate } from '@curvenote/scms-core';
 import { getEmailTemplates } from './emailTest.js';
 
 const asBaseUrl = (path: string) => `https://app.test${path}`;
+const emailAssets = 'https://cdn.curvenote.com/static/email';
 
 function valuesThePageStartsWith({ templateInfo }: ExtensionEmailTemplate) {
   const values: Record<string, string | boolean> = {};
@@ -25,12 +26,19 @@ async function draw(template: ExtensionEmailTemplate) {
   const element = createElement(template.component, {
     ...valuesThePageStartsWith(template),
     asBaseUrl,
+    emailAssets,
   });
   const { prelude } = await prerender(element);
   return new Response(prelude).text();
 }
 
 describe('getEmailTemplates', () => {
+  // The templates load DoiEmailExample lazily, and the first render waits for it: seconds on a
+  // busy CI runner. Load it here, where a slow import can't time out a test.
+  beforeAll(async () => {
+    await import('./DoiEmailExample.js');
+  }, 60_000);
+
   it('draws the unsuccessful registration from the values the page starts with', async () => {
     const [failed] = getEmailTemplates();
     const html = await draw(failed);

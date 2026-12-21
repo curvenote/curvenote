@@ -1,7 +1,7 @@
 import type { Route } from './+types/route';
+import type { WideWorkContentHandle } from '../works.$workId/workRouteLayout';
 import { getPrimaryDomain, getPrismaClient, withSecureWorkContext } from '@curvenote/scms-server';
 import {
-  MainWrapper,
   PageFrame,
   work as workScopes,
   getBrandingFromMetaMatches,
@@ -12,6 +12,8 @@ import {
   buildWorkVersionNumberByIdMap,
   scopes,
   useMenuCrumb,
+  isSafeSlug,
+  looksLikeUUID,
 } from '@curvenote/scms-core';
 import type { ReactNode } from 'react';
 import { redirect, useRouteLoaderData } from 'react-router';
@@ -23,8 +25,6 @@ import {
 } from './db.server';
 import { extensions } from '../../../extensions/client';
 import type { loader as workLayoutLoader } from '../works.$workId/route';
-import type { ReplacesWorkMenuHandle } from '../works.$workId/replacesWorkMenu';
-import { WORK_ROUTE_CONTENT_CLASS } from '../works.$workId/workRouteLayout';
 import { useClientCheckServices } from '../works.$workId/useClientCheckServices';
 import { useWorkVersion } from '../works.$workId/useWorkVersion';
 import { getStatusChanges, getStatusTrackerStops } from './statusTrackerStops';
@@ -44,7 +44,6 @@ import { SubmissionChecksSummary } from './SubmissionChecksSummary';
 import { SubmissionStatusCard } from './SubmissionStatusCard';
 import { SubmissionTimeline } from './SubmissionTimeline';
 import { draftAction, loadDraft } from './draft.server';
-import { DraftStepsMenu } from './DraftStepsMenu';
 import { DraftSubmission } from './DraftSubmission';
 import { workVersionLabel } from './workVersionLabel';
 
@@ -62,6 +61,11 @@ export const loader = async (args: Route.LoaderArgs) => {
     submissionVersionId: string;
     siteName: string;
   };
+
+  // Malformed params can't match a row and invalid bytes (e.g. %00) crash Postgres
+  if (!isSafeSlug(siteName) || !looksLikeUUID(submissionVersionId)) {
+    throw redirect(`/app/works/${workId}`);
+  }
 
   const draft = await loadDraft(
     ctx,
@@ -162,6 +166,10 @@ export const action = async (args: Route.ActionArgs) => {
     submissionVersionId: string;
     siteName: string;
   };
+  // Malformed params can't match a row and invalid bytes (e.g. %00) crash Postgres
+  if (!isSafeSlug(siteName) || !looksLikeUUID(submissionVersionId)) {
+    throw redirect(`/app/works/${workId}`);
+  }
   return draftAction(
     ctx,
     { workId, siteName, submissionVersionId },
@@ -184,32 +192,22 @@ export const meta: Route.MetaFunction = ({ matches, loaderData }) => {
   ];
 };
 
-function isDraftPage(loaderData: unknown): boolean {
-  return (
+export const handle: WideWorkContentHandle = {
+  wideWorkContent: (loaderData) =>
     typeof loaderData === 'object' &&
     loaderData !== null &&
     'mode' in loaderData &&
-    loaderData.mode === 'draft'
-  );
-}
-
-export const handle: ReplacesWorkMenuHandle = { replacesWorkMenu: isDraftPage };
+    loaderData.mode === 'draft',
+};
 
 export default function WorkSubmissionDetailRoute({ loaderData }: Route.ComponentProps) {
   if (loaderData.mode === 'draft') {
     return (
-      <>
-        <DraftStepsMenu data={loaderData} />
-        <MainWrapper hasSecondaryNav>
-          <div className={WORK_ROUTE_CONTENT_CLASS}>
-            <DraftSubmission
-              key={loaderData.stepIndex}
-              data={loaderData}
-              workTitle={loaderData.workTitle || 'Untitled Work'}
-            />
-          </div>
-        </MainWrapper>
-      </>
+      <DraftSubmission
+        key={loaderData.stepIndex}
+        data={loaderData}
+        workTitle={loaderData.workTitle || 'Untitled Work'}
+      />
     );
   }
   return <SubmissionDetail loaderData={loaderData} />;

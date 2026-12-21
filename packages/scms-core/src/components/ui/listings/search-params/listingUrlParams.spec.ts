@@ -8,6 +8,7 @@ import {
   matchPresetForRange,
   parseListingCsv,
   setListingCsvParam,
+  setListingDateParams,
   setListingParam,
 } from './listingUrlParams.js';
 
@@ -176,5 +177,30 @@ describe('listingUrlParams: date math', () => {
 
   it('matchPresetForRange falls back to "custom" when "to" is not today', () => {
     expect(matchPresetForRange('2024-01-01', '2024-01-15', fixedNow)).toBe('custom');
+  });
+});
+
+describe('setListingDateParams', () => {
+  it('writes a range, clears no-date and resets the page', () => {
+    const prev = new URLSearchParams('page=3&unpublishedOnly=1');
+    const next = setListingDateParams(
+      prev,
+      { from: '2026-01-01', to: '2026-01-31' },
+      'unpublishedOnly',
+    );
+    expect(next.toString()).toBe('from=2026-01-01&to=2026-01-31');
+  });
+
+  it('switching to no date clears the range', () => {
+    const prev = new URLSearchParams('from=2026-01-01&to=2026-01-31');
+    expect(setListingDateParams(prev, { noDate: true }, 'unpublishedOnly').toString()).toBe(
+      'unpublishedOnly=1',
+    );
+  });
+
+  it('an empty value clears the date filter', () => {
+    expect(setListingDateParams(new URLSearchParams('from=2026-01-01&q=x'), {}).toString()).toBe(
+      'q=x',
+    );
   });
 });

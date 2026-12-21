@@ -20,12 +20,16 @@ error, which it does when given `{ redirect: true }` or a `redirectTo` (`throwRe
 | `withAppWorkContext(args, scopes, opts)` (`context.work.server.ts`)             | work from `:workId`; any of `scopes` on it                                                                                                  | `WorkContext`                          | 404 (no work roles, or no such work), 403 (wrong scope)                                           | a work's app pages                                                                                                |
 | `withAppSubmissionContext(args, scopes, opts)` (`context.submission.server.ts`) | the submission belongs to `:siteName`'s site, then a scope on the work (public unrestricted sites only) or on the site                      | `SubmissionContext`                    | 404 throughout                                                                                    | a submission's app pages                                                                                          |
 | `withAPISubmissionContext(args, scopes, opts)`                                  | the same, plus a Curvenote token; with `{ allowHandshake: true }` a job handshake skips the scope check                                     | `SubmissionContext`                    | 401, 404                                                                                          | `/v1` submission routes                                                                                           |
-| `withAPISecureContext(args)`                                                    | a valid Curvenote token, or a handshake with an audience that has not expired; user not disabled or pending                                 | `SecureContext`                        | 401                                                                                               | `/v1` routes not scoped to a site or work. A session cookie alone is **not** enough                               |
+| `withAPISecureContext(args)`                                                    | a valid Curvenote token, or a handshake with an audience that has not expired; user not disabled, pending or awaiting approval              | `SecureContext`                        | 401                                                                                               | `/v1` routes not scoped to a site or work. A session cookie alone is **not** enough                               |
 
 `withSecureContext`, `withSecureSiteContext`, `withSecureWorkContext`, `withCurvenoteWorkContext`,
 `withScopedSubmissionContext` and `withCurvenoteSubmissionContext` are `@deprecated`: use the `App`/`API` helper for
-the same resource. `withInsecureSiteContext` loads a site without checking access at all. `withSecureContext` has no
-callers; it requires **all** of the scopes it is given.
+the same resource. Apart from `withInsecureSiteContext`, the site, work and submission resource contexts refuse an
+inactive account (disabled, pending or awaiting approval) with 401 before the resource lookup or resource-scope
+check. `withCurvenoteSubmissionReadSiteContext` does the same. On a public-site read, an anonymous caller can still
+read the public resource, but inactive credentials are refused rather than authorized. `withInsecureSiteContext`
+loads a site without checking access at all. `withSecureContext` has no callers; it
+requires **all** of the scopes it is given.
 
 ## Scopes
 

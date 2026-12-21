@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router';
-import { Badge } from './badge.js';
+import { StatusBadge, submissionStatusLook } from './StatusBadge.js';
 import type { Workflow } from '../../workflow/types.js';
 import { cn } from '../../utils/cn.js';
 
@@ -27,6 +27,7 @@ type SubmissionVersionBadgeProps = {
   workVersionId: string;
   showSite?: boolean;
   showLink?: boolean;
+  /** @deprecated Every badge takes its status's color; kept so callers still compile. */
   variant?: 'outline' | 'default';
   className?: string;
 };
@@ -38,7 +39,6 @@ export function SubmissionVersionBadge({
   workVersionId,
   showSite = false,
   showLink = false,
-  variant = 'default',
   className,
 }: SubmissionVersionBadgeProps) {
   // If showSite is true, showLink should also be true
@@ -49,46 +49,10 @@ export function SubmissionVersionBadge({
   const statusLabel = state?.label ?? sv.status;
   const site = sv.submission.site;
 
-  // Get badge variant for default styling (solid colors)
-  const getDefaultBadgeVariant = (): 'outline' | 'destructive' | 'success' | 'warning' => {
-    if (!state?.tags) return 'outline';
-
-    const hasEnd = state.tags.includes('end');
-    const hasError = state.tags.includes('error');
-    const hasWarning = state.tags.includes('warning');
-
-    if (hasError) return 'destructive';
-    if (hasWarning) return 'warning';
-    if (hasEnd && !hasError && !hasWarning) return 'success';
-
-    return 'outline';
-  };
-
-  // Additional classes for outline variant (transparent background colors)
-  const getOutlineStatusClasses = () => {
-    if (!state?.tags) return '';
-
-    const hasEnd = state.tags.includes('end');
-    const hasError = state.tags.includes('error');
-    const hasWarning = state.tags.includes('warning');
-
-    if (hasError) {
-      return 'bg-red-100 [a&]:hover:!bg-red-200 dark:bg-red-900/60 dark:[a&]:hover:!bg-red-900/80';
-    }
-    if (hasWarning) {
-      return 'bg-orange-100 [a&]:hover:!bg-orange-200 dark:bg-orange-900/60 dark:[a&]:hover:!bg-orange-900/80';
-    }
-    if (hasEnd && !hasError && !hasWarning) {
-      return 'bg-green-100 [a&]:hover:!bg-green-200 dark:bg-green-900/60 dark:[a&]:hover:!bg-green-900/80';
-    }
-
-    return '';
-  };
-
   const badgeContent = (
     <>
-      <span className="">{statusLabel}</span>
-      {showSite && <span className="">@</span>}
+      <span>{statusLabel}</span>
+      {showSite && <span>@</span>}
       {showSite &&
         site?.metadata &&
         typeof site.metadata === 'object' &&
@@ -103,14 +67,13 @@ export function SubmissionVersionBadge({
     </>
   );
 
+  const look = submissionStatusLook(sv.status, state?.tags);
+
   return (
-    <Badge
-      variant={variant === 'default' ? getDefaultBadgeVariant() : 'outline'}
+    <StatusBadge
+      look={look}
       key={`badge-${workVersionId}-${sv.id}`}
-      className={cn('transition-colors gap-[2px]', className, {
-        [getOutlineStatusClasses()]: variant === 'outline',
-        'cursor-pointer': shouldShowLink,
-      })}
+      className={cn('transition-colors', className, { 'cursor-pointer': shouldShowLink })}
       asChild={shouldShowLink}
     >
       {shouldShowLink ? (
@@ -123,8 +86,8 @@ export function SubmissionVersionBadge({
           {badgeContent}
         </Link>
       ) : (
-        <div>{badgeContent}</div>
+        badgeContent
       )}
-    </Badge>
+    </StatusBadge>
   );
 }

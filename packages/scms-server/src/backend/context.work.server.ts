@@ -1,4 +1,10 @@
-import { error401, error403, error404, httpError } from '@curvenote/scms-core/server';
+import {
+  error401,
+  error403,
+  error404,
+  httpError,
+  looksLikeUUID,
+} from '@curvenote/scms-core/server';
 import { throwRedirectOr403, throwRedirectOr404 } from '../utils.server.js';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 import { Context, withContext } from './context.server.js';
@@ -12,6 +18,7 @@ import {
 import { getUserScopesSet, userHasGlobalScope, userHasWorkScope } from './scopes.helpers.server.js';
 import type { MyUserDBO } from './db.types.js';
 import type { AllTrackEvent, EventOptions } from '@curvenote/scms-core';
+import { isInactiveAccount } from './inactiveAccount.server.js';
 
 export class WorkContext extends Context {
   work: WorkAndVersionsDBO;
@@ -86,11 +93,13 @@ export async function withSecureWorkContext<T extends LoaderFunctionArgs | Actio
 
   if (!ctx.user) throw error401();
 
-  // Check if user is disabled - treat as authentication failure
-  if (ctx.user.disabled) throw error401();
+  // A disabled, pending or not-yet-approved user - treat as authentication failure
+  if (isInactiveAccount(ctx.user)) throw error401();
 
   const { workId } = args.params;
   if (!workId) throw httpError(400, 'Missing work ID');
+  // A malformed ID can't match a row and invalid bytes (e.g. %00) crash Postgres
+  if (!looksLikeUUID(workId)) throw error404();
   const work = await dbGetWork(workId);
   // Work does not exist
   if (!work) throw error404();
@@ -146,10 +155,12 @@ export async function withAppWorkContext<T extends LoaderFunctionArgs | ActionFu
 
   const { workId } = args.params;
   if (!workId) throw httpError(400, 'Missing work ID');
+  // A malformed ID can't match a row and invalid bytes (e.g. %00) crash Postgres
+  if (!looksLikeUUID(workId)) throw throwRedirectOr404(opts);
   if (!ctx.user) throw error401();
 
-  // Check if user is disabled - treat as authentication failure
-  if (ctx.user.disabled) throw error401();
+  // A disabled, pending or not-yet-approved user - treat as authentication failure
+  if (isInactiveAccount(ctx.user)) throw error401();
   // User has no permission on the work, and none of the route's scopes on every work
   if (!userHasGlobalScope(ctx.user, scopes, 'work') && ctx.user.work_roles.length === 0) {
     throw throwRedirectOr404(opts);

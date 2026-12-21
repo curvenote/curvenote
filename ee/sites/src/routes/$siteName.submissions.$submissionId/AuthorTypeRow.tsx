@@ -66,7 +66,7 @@ function SettledType({ type, reason, onChange }: SettledTypeProps) {
   return (
     <span className="flex gap-2 items-center shrink-0">
       {DOI_AUTHOR_TYPE_LABELS[type]}
-      <ui.Badge variant="neutral">{reason}</ui.Badge>
+      <ui.Badge variant="secondary">{reason}</ui.Badge>
       {onChange && (
         <ui.Button type="button" variant="link" size="sm" className="p-0 h-auto" onClick={onChange}>
           Change
@@ -83,8 +83,9 @@ function confirmedOrPicked(next: string, shown: string): string {
   return next;
 }
 
-const TOGGLE_ITEM =
-  'flex-none px-3 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground';
+const TOGGLE_ITEM = cn(
+  'flex-none px-3 data-[state=on]:bg-primary data-[state=on]:hover:bg-primary! data-[state=on]:text-primary-foreground',
+);
 
 type TypeChoiceProps = {
   name: string;

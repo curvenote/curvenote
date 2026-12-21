@@ -23,6 +23,7 @@ import { toastError } from '../toast.js';
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../menu.js';
 import { capitalize } from '../../../utils/stringReplacements.js';
 import { cn } from '../../../utils/cn.js';
+import { DRAFT_ROW_COLUMNS, DRAFT_TITLE_CLASSES } from './draftRowClasses.js';
 
 /**
  * Props for the ResumeDraftWorkDialog component
@@ -163,10 +164,6 @@ interface DraftWorkItemProps<T extends DraftWork> {
   objectLabel: string;
 }
 
-const ROW_COLUMNS = cn(
-  'grid grid-cols-[minmax(0,1fr)_2.5rem] sm:grid-cols-[minmax(0,1fr)_8rem_2.5rem] gap-4 items-center px-4',
-);
-
 /**
  * Individual draft work item component
  */
@@ -186,14 +183,10 @@ function DraftWorkItem<T extends DraftWork>({
 
   return (
     <>
-      <div className={cn(ROW_COLUMNS, 'py-3')}>
+      <div className={cn(DRAFT_ROW_COLUMNS, 'py-3')}>
         <div className="flex flex-col gap-1.5 min-w-0">
           <div className="flex gap-2 justify-between items-start">
-            <Button
-              variant="link"
-              className="justify-start h-auto min-w-0 text-left whitespace-normal break-words"
-              onClick={() => onResume(draft)}
-            >
+            <Button variant="link" className={DRAFT_TITLE_CLASSES} onClick={() => onResume(draft)}>
               {title}
             </Button>
             {draft.versionNumber != null && draft.versionNumber > 0 ? (
@@ -210,10 +203,15 @@ function DraftWorkItem<T extends DraftWork>({
           )}
           <div className="text-xs sm:hidden text-muted-foreground">Changed {changedAgo}</div>
         </div>
-        <div className="hidden text-xs sm:block text-muted-foreground">{changedAgo}</div>
+        <div className="hidden pt-0.5 text-xs sm:block text-muted-foreground">{changedAgo}</div>
         <Menu>
           <MenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${title}`}>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="-mt-1"
+              aria-label={`Actions for ${title}`}
+            >
               <EllipsisVertical />
             </Button>
           </MenuTrigger>
@@ -290,7 +288,7 @@ function DraftWorkList<T extends DraftWork>({
 
   return (
     <div className="rounded-sm border divide-y">
-      <div className={cn(ROW_COLUMNS, 'py-2 text-xs text-muted-foreground bg-muted/50')}>
+      <div className={cn(DRAFT_ROW_COLUMNS, 'py-2 text-xs text-muted-foreground bg-muted/50')}>
         <span>{capitalize(objectLabel)}</span>
         <span className="hidden sm:block">Last changed</span>
         <span />
@@ -408,7 +406,7 @@ export function ResumeDraftWorkDialog<T extends DraftWork>({
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent variant="wide">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription asChild>
@@ -416,10 +414,10 @@ export function ResumeDraftWorkDialog<T extends DraftWork>({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="max-h-96 overflow-y-auto py-4 max-h-[50vh]">
+          <div className="max-h-[50vh] overflow-y-auto py-4">
             {fetcher.state === 'loading' || fetcher.state === 'submitting' ? (
               <div className="flex justify-center py-8">
-                <LoadingSpinner size={32} color="text-blue-600" thickness={4} />
+                <LoadingSpinner size={32} color="text-primary" thickness={4} />
               </div>
             ) : (
               <DraftWorkList

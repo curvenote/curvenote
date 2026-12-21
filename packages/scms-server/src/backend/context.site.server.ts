@@ -1,5 +1,5 @@
 import { error401, error403, error404, httpError } from '@curvenote/scms-core/server';
-import { throwRedirectOr403, throwRedirectOr404 } from '../utils.server.js';
+import { isSafeRouteParam, throwRedirectOr403, throwRedirectOr404 } from '../utils.server.js';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 import { getSitePublicKey } from './sign.private.server.js';
 import jwt from 'jsonwebtoken';
@@ -11,6 +11,7 @@ import { hasSiteScope } from './roles.server.js';
 import { getUserScopesSet, userHasGlobalScope, userHasSiteScope } from './scopes.helpers.server.js';
 import { formatDate } from '@curvenote/common';
 import type { MyUserDBO } from './db.types.js';
+import { isInactiveAccount } from './inactiveAccount.server.js';
 
 export class SiteContext extends Context {
   site: SiteDBO;
@@ -148,6 +149,7 @@ export async function withInsecureSiteContext<T extends LoaderFunctionArgs | Act
 
   const { siteName } = args.params;
   if (!siteName) throw httpError(400, 'Missing site name');
+  if (!isSafeRouteParam(siteName)) throw httpError(404, 'Site not found');
   const site = await dbGetSite(siteName);
   if (!site || !site.metadata) throw httpError(404, 'Site not found');
   const siteCtx = new SiteContext(ctx, site);
@@ -199,6 +201,7 @@ export async function withAppSiteContext<T extends LoaderFunctionArgs | ActionFu
 
   const { siteName } = args.params;
   if (!siteName) throw httpError(400, 'Missing site name');
+  if (!isSafeRouteParam(siteName)) throw throwRedirectOr404(opts);
   if (!ctx.user) throw error401();
 
   const site = await dbGetSite(siteName);
@@ -241,8 +244,12 @@ export async function withAPISiteContext<T extends LoaderFunctionArgs | ActionFu
 ): Promise<SiteContext> {
   const ctx = await withContext(args);
 
+  // A disabled, pending or not-yet-approved user - treat as authentication failure
+  if (ctx.user && isInactiveAccount(ctx.user)) throw error401();
+
   const { siteName } = args.params;
   if (!siteName) throw httpError(400, 'Missing site name');
+  if (!isSafeRouteParam(siteName)) throw error404('Site not found');
   const site = await dbGetSite(siteName);
   if (!site || !site.metadata) throw error404('Site not found');
   const siteCtx = new SiteContext(ctx, site);
@@ -262,9 +269,6 @@ export async function withAPISiteContext<T extends LoaderFunctionArgs | ActionFu
   }
   if (!ctx.user) throw error401();
   if (!ctx.authorized.curvenote) throw error401();
-
-  // Check if user is disabled - treat as authentication failure
-  if (ctx.user.disabled) throw error401();
 
   addPublicSiteRoles(ctx.user, site);
   // User has no permission on the site, and none of the route's scopes on every site

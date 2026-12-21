@@ -371,6 +371,23 @@ A phase that completes with an AI-writing verdict carries `ai_writing_report` in
 
 A service can serve its full result from `report/fetch`. Clients of a service that sends no webhooks poll `…/check/:externalId/status`.
 
+### Image-integrity report
+
+A phase that completes with an image scan result carries `image_integrity_report` in its payload. It holds counts only: which figures matched is in the provider's PDF report (`report/fetch`) and its web viewer (`report/viewer-url`).
+
+```json
+{
+  "alteration_count": 0,
+  "local_duplicate_count": 2,
+  "extern_duplicate_count": 0,
+  "ai_image_count": 0,
+  "highest_score": 0.81,
+  "min_score": 0.33,
+  "has_pdf_report": true,
+  "has_viewer_url": true
+}
+```
+
 ### Events
 
 | Event                        | Payload                                                          | Description                                                               |

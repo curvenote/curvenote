@@ -11,6 +11,9 @@ export default defineConfig({
   test: {
     plugins: [tsconfigPaths({})],
     environment: 'node',
+    // Integration specs share one journals_test database; global outbox/job claims
+    // (e.g. PeerMessage claimDueOut, PEER_DELIVER jobs) race across parallel workers.
+    fileParallelism: false,
     include: ['app/**/*.spec.ts', 'tests/integration/**/*.spec.ts', '!**/_build/**'],
     exclude: ['**/prisma/**', 'tests/e2e/**/*', '**/_build/**', '**/node_modules/**'],
     forceReruntriggers: ['app/**/*.{ts,tsx}'],

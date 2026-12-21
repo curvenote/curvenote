@@ -6,8 +6,8 @@ What tests a change must have is policy, and lives in [TESTING.md](../../../TEST
 
 ## Commands
 
-SCMS scripts live in `platform/scms/package.template.json`; `package.json` is generated on install, so edit
-the template. Run them from `platform/scms`, or the package through turbo with
+SCMS scripts live in `platform/scms/package.template.json`; `package.json` is generated from it on install, so edit the template and
+run `bun run install:workspace`. Run them from `platform/scms`, or the package through turbo with
 `bun run test:scms` (= `test` = `test:unit`). All of them load `.env.test`.
 
 | Command                                             | Config                          | Picks up                                                                                                                                      |

@@ -24,6 +24,7 @@ function drawNotification(notification: DoiNotification | null, defaults: Defaul
       {...notification.templateProps}
       asBaseUrl={defaults.asBaseUrl}
       branding={defaults.branding}
+      emailAssets={defaults.emailAssets}
       unsubscribeUrl={unsubscribeUrl}
     />
   );

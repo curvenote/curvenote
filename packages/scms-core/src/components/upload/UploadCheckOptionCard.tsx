@@ -3,7 +3,7 @@
 import { useCallback, useEffect } from 'react';
 import { useFetcher } from 'react-router';
 import { cn } from '../../utils/cn.js';
-import { Card } from '../primitives/Card.js';
+import { Card } from '../ui/card.js';
 import { toastError } from '../ui/toast.js';
 import { MaintenanceTooltip } from '../ui/checks/index.js';
 import type {
@@ -67,7 +67,6 @@ export function UploadCheckOptionCard({
   return (
     <MaintenanceTooltip enabled={Boolean(maintenanceMessage)} message={maintenanceMessage ?? ''}>
       <Card
-        lift
         className={cn(
           'h-full',
           uploadCheckCardClassName({ enabled, disabled, invalid, warning, busy: isBusy }),

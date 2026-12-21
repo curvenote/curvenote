@@ -1,10 +1,24 @@
 import { useFetcher } from 'react-router';
-import { primitives, ui } from '@curvenote/scms-core';
-import { useState } from 'react';
+import { ui } from '@curvenote/scms-core';
+import { useEffect, useState } from 'react';
 import type { SiteDTO } from '@curvenote/common';
+import { Checkbox } from '@curvenote/design/checkbox';
+import { Spinner } from '@curvenote/design/spinner';
 
 export function SubmissionSettingsForm({ site }: { site: SiteDTO & { restricted: boolean } }) {
-  const fetcher = useFetcher<{ error?: string; info?: string }>();
+  const fetcher = useFetcher<{ error?: string | { message?: string }; info?: string }>();
+  useEffect(() => {
+    if (fetcher.state === 'idle' && fetcher.data) {
+      const { error } = fetcher.data;
+      if (error) {
+        ui.toastError(
+          typeof error === 'string' ? error : (error.message ?? 'Something went wrong'),
+        );
+      } else if (fetcher.data.info) {
+        ui.toastSuccess(fetcher.data.info);
+      }
+    }
+  }, [fetcher.state, fetcher.data]);
   const [restricted, setRestricted] = useState(site.restricted);
   const dirty = restricted !== site.restricted;
 
@@ -13,7 +27,7 @@ export function SubmissionSettingsForm({ site }: { site: SiteDTO & { restricted:
   };
 
   return (
-    <primitives.Card lift className="px-6 space-y-4" validateUsing={fetcher}>
+    <ui.Card className="px-6 py-4 space-y-4">
       <h2>Submission Settings</h2>
       <p className="text-sm font-light">
         This setting controls who can make submissions to the venue. Private venues are always
@@ -33,7 +47,7 @@ export function SubmissionSettingsForm({ site }: { site: SiteDTO & { restricted:
               }
             >
               <div className="flex items-center space-x-2">
-                <ui.Checkbox
+                <Checkbox
                   id="settings.restricted"
                   name="restricted"
                   value="restricted"
@@ -60,17 +74,18 @@ export function SubmissionSettingsForm({ site }: { site: SiteDTO & { restricted:
           >
             Reset
           </ui.Button>
-          <ui.StatefulButton
+          <ui.Button
             variant="default"
-            disabled={site.private || !dirty || fetcher.state !== 'idle'}
-            overlayBusy
-            busy={fetcher.state === 'submitting'}
+            disabled={
+              fetcher.state === 'submitting' || site.private || !dirty || fetcher.state !== 'idle'
+            }
             type="submit"
           >
+            {fetcher.state === 'submitting' && <Spinner data-icon="inline-start" />}
             Save
-          </ui.StatefulButton>
+          </ui.Button>
         </div>
       </fetcher.Form>
-    </primitives.Card>
+    </ui.Card>
   );
 }

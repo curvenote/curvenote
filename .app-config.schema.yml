@@ -317,7 +317,6 @@ properties:
       - editorApiUrl
       - authCookieSecret
       - sessionSecret
-      - analyticsSecret
       - handshakeSigningSecret
       - queueConsumerSecret
       - previewSigningSecret
@@ -349,9 +348,6 @@ properties:
         type: string
         secret: true
       sessionSecret:
-        type: string
-        secret: true
-      analyticsSecret:
         type: string
         secret: true
       handshakeSigningSecret:
@@ -926,6 +922,18 @@ properties:
           - tmp
           - hashstore
           - staging
+      etl:
+        type: object
+        description: Optional. Settings for the ETL endpoints (`/v1/etl/*`).
+        properties:
+          allowedCdns:
+            type: array
+            items:
+              type: string
+            description: >-
+              Optional. External storage roots the ETL register-work endpoint may attach legacy keys
+              on (e.g. https://storage.example.com/articles), compared with or without
+              a trailing slash. Not SCMS's own buckets: those are `knownBucketInfoMap`.
       privateSiteClaimSubject:
         type: string
       submissionsServiceAccount:
@@ -1019,6 +1027,19 @@ properties:
             description: >-
               The main menu's look. light (the default) matches the menus beside it; dark is a
               dark blue column that draws `icon` (or `logo`) on it, so a white icon shows up
+          theme:
+            type: string
+            enum: [curvenote]
+            description: >-
+              The look of the whole app. Unset, the SCMS keeps its own; curvenote loads
+              Curvenote's theme, which this repository doesn't include
+          brand:
+            type: string
+            enum: [curvenote, example]
+            default: curvenote
+            description: >-
+              The brand this deployment wears: its emails are drawn in Curvenote's look, or a
+              partner's (example). Several deployments can wear the same brand
           splash:
             type: string
           poweredBy:
@@ -1028,6 +1049,69 @@ properties:
           supportEmail:
             type: string
             description: Support email address for user contact
+          signIn:
+            type: object
+            description: How the sign-in page (/login) looks
+            additionalProperties: false
+            properties:
+              design:
+                type: string
+                description: >-
+                  The sign-in design. core (the plain sign-in for Curvenote's open core: black and
+                  white, nothing to set) and classic (the logo, title and splash above) come with
+                  the SCMS; an extension can supply others. Unset, the SCMS shows
+                  basic when an enabled extension supplies it, and core otherwise. A design nobody
+                  supplies falls back the same way, with a warning in the server log
+              termsUrl:
+                type: string
+                description: >-
+                  The deployment's terms of service, linked under the sign-in form. Core links
+                  Curvenote's own without it
+              privacyUrl:
+                type: string
+                description: >-
+                  The deployment's privacy policy, linked under the sign-in form. Core links
+                  Curvenote's own without it
+              color:
+                type: string
+                pattern: '^#[0-9a-fA-F]{6}$'
+                description: >-
+                  The deployment's own color, as #rrggbb, for designs from an extension that show
+                  one. Core and classic ignore it
+              splashCredit:
+                type: string
+                description: >-
+                  Who made the splash image and what it shows, on the image, for designs from an
+                  extension that show one, e.g. "Cells · Acme Institute"
+              imageLogo:
+                type: string
+                description: >-
+                  The logo over the splash image, drawn as it is, so give a white one
+              formLogo:
+                type: string
+                description: >-
+                  The logo over the sign-in form, when it isn't logo
+              formLogoDark:
+                type: string
+                description: >-
+                  The logo over the sign-in form in dark mode. Unset, formLogo in white
+                  when formLogo is set, else logoDark, else logo in white
+              rail:
+                type: object
+                description: >-
+                  The links on a design's rail, beside the form (under it on narrow screens). A
+                  section left out gets Curvenote's own links; an empty list hides it
+                additionalProperties: false
+                properties:
+                  gettingStarted:
+                    type: array
+                    items: { $ref: '#/$defs/SignInRailLink' }
+                  whatsNew:
+                    type: array
+                    items: { $ref: '#/$defs/SignInRailLink' }
+                  support:
+                    type: array
+                    items: { $ref: '#/$defs/SignInRailLink' }
           welcome:
             type: object
             description: Welcome content to display on the dashboard
@@ -1254,8 +1338,9 @@ properties:
           mode:
             type: string
             enum: ['all', 'preferred']
-            default: 'preferred'
-            description: Show all providers or just preferred provider
+            description: >-
+              all shows every provider that allows sign-in; preferred shows the preferred provider,
+              with the others behind a link. Unset, the sign-in page shows all
           preferred:
             type: string
             description: Provider name to show as preferred (required when mode is 'preferred')
@@ -1452,6 +1537,17 @@ $defs:
         type: string
     required:
       - uri
+  SignInRailLink:
+    type: object
+    description: A link on the sign-in page's rail
+    additionalProperties: false
+    required: [title, url]
+    properties:
+      title:
+        type: string
+      url:
+        type: string
+        description: An https, http or mailto address
   CDNSigningInfo:
     type: object
     additionalProperties: false

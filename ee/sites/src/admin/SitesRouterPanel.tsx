@@ -12,6 +12,8 @@ import {
   type SitesRouterRow,
   type SitesRouterSaveResult,
 } from './sitesRouterAdmin.js';
+import { Input } from '@curvenote/design/input';
+import { Spinner } from '@curvenote/design/spinner';
 
 /** Toast a save or delete result, with the domain check as a warning; never blocks the save. */
 function toastResult(result: SitesRouterSaveResult) {
@@ -58,10 +60,10 @@ function RouteStatus({ row }: { row: SitesRouterRow }) {
             {row.check.site.title}
           </a>
           <span className="font-mono text-xs text-muted-foreground">{row.check.site.name}</span>
-          {row.check.isDefault && <ui.Badge variant="outline-muted">default domain</ui.Badge>}
+          {row.check.isDefault && <ui.Badge variant="outline">default domain</ui.Badge>}
         </div>
       ) : (
-        <ui.Badge variant="warning">Not configured</ui.Badge>
+        <ui.Badge variant="orange">Not configured</ui.Badge>
       )}
       {warning && (
         <p className="flex gap-1 items-center text-xs text-muted-foreground">
@@ -76,7 +78,7 @@ function RouteStatus({ row }: { row: SitesRouterRow }) {
 function RouteFields({ slug, domain }: { slug?: string; domain?: string }) {
   return (
     <>
-      <ui.Input
+      <Input
         name="slug"
         defaultValue={slug}
         placeholder="slug"
@@ -84,7 +86,7 @@ function RouteFields({ slug, domain }: { slug?: string; domain?: string }) {
         required
         className="h-8 font-mono"
       />
-      <ui.Input
+      <Input
         name="domain"
         defaultValue={domain}
         placeholder="lab.example.org"
@@ -121,9 +123,10 @@ function RouteRow({ row, onChanged }: { row: SitesRouterRow; onChanged: () => vo
             <div className="flex flex-1 gap-2 min-w-64">
               <RouteFields slug={row.slug} domain={row.domain} />
             </div>
-            <ui.StatefulButton type="submit" size="sm" busy={busy} overlayBusy>
+            <ui.Button type="submit" size="sm" disabled={busy}>
+              {busy && <Spinner data-icon="inline-start" />}
               Save
-            </ui.StatefulButton>
+            </ui.Button>
             <ui.Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
               Cancel
             </ui.Button>
@@ -219,9 +222,10 @@ function AddRouteForm({ onChanged }: { onChanged: () => void }) {
       <div className="flex flex-1 gap-2 min-w-64">
         <RouteFields />
       </div>
-      <ui.StatefulButton type="submit" size="sm" busy={fetcher.state !== 'idle'} overlayBusy>
+      <ui.Button type="submit" size="sm" disabled={fetcher.state !== 'idle'}>
+        {fetcher.state !== 'idle' && <Spinner data-icon="inline-start" />}
         Add route
-      </ui.StatefulButton>
+      </ui.Button>
     </fetcher.Form>
   );
 }

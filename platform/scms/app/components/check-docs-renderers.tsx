@@ -37,7 +37,7 @@ const Link: NodeRenderer = ({ node }) => (
 );
 
 const Admonition: NodeRenderer = ({ node }) => (
-  <aside className="pl-4 my-4 border-l-4 border-blue-500">
+  <aside className="pl-4 my-4 border-l-4 border-primary">
     <MyST ast={node.children} />
   </aside>
 );

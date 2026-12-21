@@ -9,12 +9,15 @@ import type {
 } from 'officeparser';
 import { AlignLeft, CodeXml, Image as ImageIcon, type LucideIcon } from 'lucide-react';
 import * as ui from '../ui/index.js';
+import { Empty } from '@curvenote/design/empty';
+import { cn } from '../../utils/cn.js';
 import type { DocumentPreviewItem, PreviewFigure } from '../../utils/documentPreviewTypes.js';
 import {
   effectivePreviewViewMode,
   previewViewModes,
   type PreviewViewMode,
 } from './previewViewMode.js';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@curvenote/design/tabs';
 
 /** First-page AST from server (type, metadata, content; no base64 attachments) */
 type PreviewAst = DocumentPreviewItem['ast'];
@@ -210,21 +213,22 @@ interface OfficeAstRendererProps {
   figureUrlByName: FigureUrlByName;
 }
 
-const PREVIEW_CONTENT_CLASS = 'docx-preview-content text-stone-900';
+const PREVIEW_CONTENT_CLASS = cn('docx-preview-content text-neutral-900');
 
 /**
  * White "paper" surface that bounds tab content (and the empty/busy/error states)
  * so it reads as lifted off the page. Forced white in dark mode to match the
  * document-preview aesthetic (dark text on paper).
  */
-export const PREVIEW_SURFACE_CLASS =
-  'rounded-lg border border-stone-200 bg-white p-4 text-stone-900 shadow-sm dark:border-stone-700 dark:bg-white';
+export const PREVIEW_SURFACE_CLASS = cn(
+  'rounded-lg border bg-white p-4 text-neutral-900 shadow-sm',
+);
 
 /**
  * Tab content surface: capped at double the empty-state height (280px → 560px)
  * with vertical scrolling when the preview overflows.
  */
-const PREVIEW_CONTENT_SURFACE_CLASS = `${PREVIEW_SURFACE_CLASS} max-h-[560px] overflow-y-auto`;
+const PREVIEW_CONTENT_SURFACE_CLASS = cn(PREVIEW_SURFACE_CLASS, 'max-h-[560px] overflow-y-auto');
 
 function OfficeAstRenderer({ ast, figureUrlByName }: OfficeAstRendererProps): React.ReactElement {
   const content = (ast.content ?? []) as OfficeContentNode[];
@@ -258,8 +262,9 @@ function OfficeAstRenderer({ ast, figureUrlByName }: OfficeAstRendererProps): Re
 }
 
 /** Muted icon toggle items, shared by the preview view toggle and the thumbnail gallery. */
-export const subtleToggleItemClassName =
-  'px-1 bg-transparent text-muted-foreground/35 hover:bg-transparent hover:text-muted-foreground/50 data-[state=on]:bg-transparent data-[state=on]:text-foreground/70';
+export const subtleToggleItemClassName = cn(
+  'px-1 bg-transparent text-muted-foreground/35 hover:bg-transparent! hover:text-muted-foreground/50 data-[state=on]:bg-transparent data-[state=on]:text-foreground/70',
+);
 
 const PREVIEW_VIEW_MODE_OPTIONS: Record<PreviewViewMode, { label: string; Icon: LucideIcon }> = {
   image: { label: 'Page image', Icon: ImageIcon },
@@ -312,21 +317,21 @@ function SingleFileView({ item, mode }: { item: DocumentPreviewItem; mode: Previ
   return (
     <div className="relative w-full">
       {mode === 'ast' ? (
-        <pre className="text-xs overflow-auto max-h-[400px] bg-stone-50 dark:bg-stone-900 p-3 rounded border border-stone-200 dark:border-stone-700">
+        <pre className="text-xs overflow-auto max-h-[400px] bg-muted p-3 rounded border">
           {JSON.stringify(item.ast, null, 2)}
         </pre>
       ) : item.previewUnavailable ? (
-        <div className="flex min-h-36 items-center justify-center rounded-md border border-dashed border-stone-300 px-6 py-8 text-center text-sm text-muted-foreground">
+        <Empty className="min-h-36 rounded-md border px-6 py-8 text-sm text-muted-foreground">
           Preview unavailable for this file (it may be too large). You can still pick a thumbnail
           from other files or upload one manually.
-        </div>
+        </Empty>
       ) : mode === 'image' && item.pageImage?.signedUrl ? (
         <img
           src={item.pageImage.signedUrl}
           width={item.pageImage.width}
           height={item.pageImage.height}
           alt={`First page of ${item.data.name ?? item.path}`}
-          className="block mx-auto w-full h-auto rounded-sm border border-stone-200"
+          className="block mx-auto w-full h-auto rounded-sm border"
         />
       ) : (
         <div className="overflow-hidden relative" style={{ whiteSpace: 'pre-wrap' }}>
@@ -399,7 +404,7 @@ export const DocumentPreviewer = ({
   const activeItem = previews[Number(fileTab)];
 
   return (
-    <ui.Tabs value={fileTab} onValueChange={setFileTab} className="w-full">
+    <Tabs value={fileTab} onValueChange={setFileTab} className="w-full">
       <div className="relative">
         <div className="absolute right-0 top-1/2 z-10 -translate-y-1/2">
           <PreviewViewToggle
@@ -408,25 +413,25 @@ export const DocumentPreviewer = ({
             onChange={setViewMode}
           />
         </div>
-        <ui.TabsList className="justify-start p-0 pr-24 w-full h-auto bg-transparent rounded-none border-0 border-b-2 shadow-none">
+        <TabsList variant="line" className="justify-start pr-24 w-full border-b">
           {previews.map((item, index) => {
             const fileName = item.data.name ?? item.path;
             const tabTitle = shortenPreviewTabTitle(fileName);
             return (
-              <ui.TabsTrigger
+              <TabsTrigger
                 key={item.path}
                 value={String(index)}
                 title={tabTitle !== fileName ? fileName : undefined}
-                className="rounded-none border-b-2 border-stone-300 dark:border-stone-600 text-stone-500 dark:text-stone-400 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:bg-transparent data-[state=inactive]:bg-transparent shadow-none"
+                className="flex-none"
               >
                 {tabTitle}
-              </ui.TabsTrigger>
+              </TabsTrigger>
             );
           })}
-        </ui.TabsList>
+        </TabsList>
       </div>
       {previews.map((item, index) => (
-        <ui.TabsContent
+        <TabsContent
           key={item.path}
           value={String(index)}
           className="mt-4 rounded-none border-0 bg-transparent p-0"
@@ -434,8 +439,8 @@ export const DocumentPreviewer = ({
           <div className={PREVIEW_CONTENT_SURFACE_CLASS}>
             <SingleFileView item={item} mode={effectivePreviewViewMode(viewMode, item)} />
           </div>
-        </ui.TabsContent>
+        </TabsContent>
       ))}
-    </ui.Tabs>
+    </Tabs>
   );
 };

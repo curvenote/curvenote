@@ -52,16 +52,11 @@ export function Tooltip({
     <HoverPopover
       side="top"
       card={
-        <div
-          className={classNames(
-            'p-1 text-xs text-white bg-blue-900 dark:bg-white dark:text-black',
-            className,
-          )}
-        >
+        <div className={classNames('p-1 text-xs text-background bg-foreground', className)}>
           {title}
         </div>
       }
-      arrowClass="fill-blue-900 dark:fill-white"
+      arrowClass="fill-foreground"
     >
       {children}
     </HoverPopover>

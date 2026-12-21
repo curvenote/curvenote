@@ -32,7 +32,7 @@ const EmailSchema = zfd.formData({
   email: zfd.text(
     z.string().trim().toLowerCase().email('Enter an email address, like name@example.org.'),
   ),
-  code: zfd.text(z.string()).optional(),
+  code: zfd.text(z.string().optional()),
 });
 
 /**

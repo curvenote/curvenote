@@ -4,6 +4,9 @@ import { useState } from 'react';
 import { explainRedirect } from '../../themeConfig/explain.js';
 import type { ThemeRedirectsConfig } from '../../themeConfig/types.js';
 import { GROUP_LABELS } from '../../themeConfig/validate.js';
+import { Checkbox } from '@curvenote/design/checkbox';
+import { Input } from '@curvenote/design/input';
+import { Label } from '@curvenote/design/label';
 
 /**
  * Type a path, see what the redirects *as currently edited* would do with it — run through the
@@ -30,7 +33,7 @@ export function RedirectTester({
       url = undefined;
     }
     if (!url) {
-      result = <span className="text-sm text-red-600">That is not a path we can test.</span>;
+      result = <span className="text-sm text-destructive">That is not a path we can test.</span>;
     } else {
       const explanation = explainRedirect(url, config, { notFound });
       if (explanation.kind === 'none') {
@@ -61,12 +64,12 @@ export function RedirectTester({
 
   return (
     <div className="p-3 space-y-2 border rounded-md bg-muted/30">
-      <ui.Label htmlFor="redirect-tester" className="text-sm font-semibold">
+      <Label htmlFor="redirect-tester" className="text-sm font-semibold">
         Test a path
-      </ui.Label>
+      </Label>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">https://{hostname}</span>
-        <ui.Input
+        <Input
           id="redirect-tester"
           value={path}
           onChange={(e) => setPath(e.target.value)}
@@ -74,7 +77,7 @@ export function RedirectTester({
           className="flex-1 min-w-[12rem] font-mono text-sm"
         />
         <label className="flex items-center gap-2 text-xs">
-          <ui.Checkbox checked={notFound} onCheckedChange={(c) => setNotFound(c === true)} />
+          <Checkbox checked={notFound} onCheckedChange={(c) => setNotFound(c === true)} />
           Treat as a missing page
         </label>
       </div>

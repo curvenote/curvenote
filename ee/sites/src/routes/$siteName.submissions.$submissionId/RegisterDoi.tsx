@@ -30,9 +30,7 @@ function NotRegistered({ action, reason }: NotRegisteredProps) {
   return (
     <div className="flex gap-4 justify-between items-center w-full min-w-0">
       <div className="flex flex-col gap-1 items-start min-w-0">
-        <ui.Badge variant="neutral" size="default">
-          Not registered
-        </ui.Badge>
+        <ui.Badge variant="secondary">Not registered</ui.Badge>
         {reason && <Note>{reason}</Note>}
       </div>
       {action}

@@ -78,7 +78,7 @@ export function Hotspot({
       aria-label={label}
       title={label}
       className={cn(
-        'rounded-xs cursor-pointer text-left outline-sky-500 outline-offset-2 transition-[outline-color]',
+        'rounded-xs cursor-pointer text-left outline-ring outline-offset-2 transition-[outline-color]',
         'hover:outline-2 focus-visible:outline-2',
         className,
       )}

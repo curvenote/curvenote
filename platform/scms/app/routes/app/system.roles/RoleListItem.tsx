@@ -1,5 +1,7 @@
 import { Edit2, Trash2 } from 'lucide-react';
 import { ui } from '@curvenote/scms-core';
+import { Badge } from '@curvenote/design/badge';
+import { Spinner } from '@curvenote/design/spinner';
 
 interface RoleListItemProps {
   role: {
@@ -46,7 +48,7 @@ export function RoleListItem({
       <div className="flex-1">
         <div className="flex items-center gap-3 mb-2">
           <h3 className="text-lg font-semibold">{role.title}</h3>
-          <span className="px-2 py-1 font-mono text-sm bg-gray-100 rounded text-muted-foreground dark:bg-gray-800">
+          <span className="px-2 py-1 font-mono text-sm bg-muted rounded text-muted-foreground">
             {role.name}
           </span>
         </div>
@@ -62,12 +64,9 @@ export function RoleListItem({
             <p className="mb-1 text-sm font-medium text-muted-foreground">Scopes:</p>
             <div className="flex flex-wrap gap-1">
               {role.scopes.map((scope, index) => (
-                <span
-                  key={index}
-                  className="px-2 py-1 text-xs text-blue-800 bg-blue-100 rounded dark:bg-primary/20 dark:text-blue-200"
-                >
+                <Badge key={index} variant="blue" className="font-mono">
                   {scope}
-                </span>
+                </Badge>
               ))}
             </div>
           </div>
@@ -80,17 +79,16 @@ export function RoleListItem({
           Edit
         </ui.Button>
 
-        <ui.StatefulButton
+        <ui.Button
           variant="outline"
           size="sm"
           onClick={onDelete}
-          overlayBusy
-          busy={isDeleting}
-          disabled={isUpdating || isDeleting}
+          disabled={isDeleting || isUpdating}
         >
+          {isDeleting && <Spinner data-icon="inline-start" />}
           <Trash2 className="w-4 h-4 mr-2" />
           Delete
-        </ui.StatefulButton>
+        </ui.Button>
       </div>
     </div>
   );

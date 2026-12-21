@@ -1,4 +1,5 @@
 import { getPrismaClient } from './prisma.server.js';
+import { paramContainsNulByte } from './db-params.server.js';
 import { formatDate } from '@curvenote/common';
 import type {
   JobDBO,
@@ -32,11 +33,13 @@ export async function listAllSites(): Promise<SiteDBO[]> {
 }
 
 export async function checkSiteExists(name: string): Promise<boolean> {
+  if (paramContainsNulByte(name)) return false;
   const prisma = await getPrismaClient();
   return (await prisma.site.count({ where: { name } })) > 0;
 }
 
 export async function checkWorkExists(id: string): Promise<boolean> {
+  if (paramContainsNulByte(id)) return false;
   const prisma = await getPrismaClient();
   return (await prisma.work.count({ where: { id } })) > 0;
 }
@@ -148,6 +151,7 @@ export function flattenWorkAndVersions(work: WorkDBO, sortedVersions: WorkVersio
  * @returns
  */
 export async function findWorkById(id: string, opts?: { forceCanonical?: boolean }) {
+  if (paramContainsNulByte(id)) return null;
   const prisma = await getPrismaClient();
   const work = await prisma.work.findFirst({
     where: { id },
@@ -171,6 +175,7 @@ export async function findWorkById(id: string, opts?: { forceCanonical?: boolean
 }
 
 export async function findWorkByVersion(versionId: string) {
+  if (paramContainsNulByte(versionId)) return null;
   const prisma = await getPrismaClient();
   const version = await prisma.workVersion.findUnique({
     where: {
@@ -187,6 +192,7 @@ export async function findWorkByVersion(versionId: string) {
 }
 
 export async function findDefaultSubmissionForWorkVersion(versionId: string) {
+  if (paramContainsNulByte(versionId)) return null;
   const prisma = await getPrismaClient();
   return await prisma.submission.findFirst({
     where: {
@@ -395,6 +401,7 @@ export async function updateSubmissionKind(
 }
 
 export async function findJobById(id: string): Promise<JobDBO | null> {
+  if (paramContainsNulByte(id)) return null;
   const prisma = await getPrismaClient();
   return prisma.job.findUnique({
     where: { id },

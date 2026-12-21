@@ -12,6 +12,7 @@ import {
   checksRows,
   error403,
   findFilesStep,
+  furthestStepIndex,
   isLastStep,
   missingFunderError,
   parseStepIndex,
@@ -95,6 +96,9 @@ export async function loadDraft(ctx: Context, params: DraftParams, search: URLSe
   const workFiles = await sites.submissions.drafts.dbGetDraftWorkFiles(draft.work_version_id);
   const workChecks = await loadChecks(template, site, draft);
   const newWorkUpload = await loadDraftUpload(ctx, draft, template);
+  const stepIndex =
+    parseStepIndex(template, search) ?? resumeStepIndex(template, draft.metadata) ?? 0;
+  const furthestStep = Math.max(furthestStepIndex(template, draft.metadata) ?? 0, stepIndex);
   return {
     mode: 'draft' as const,
     ...params,
@@ -105,7 +109,8 @@ export async function loadDraft(ctx: Context, params: DraftParams, search: URLSe
       metadata: site.metadata,
     },
     template,
-    stepIndex: parseStepIndex(template, search) ?? resumeStepIndex(template, draft.metadata) ?? 0,
+    stepIndex,
+    furthestStep,
     workVersionId: draft.work_version_id,
     collections,
     siteKinds,

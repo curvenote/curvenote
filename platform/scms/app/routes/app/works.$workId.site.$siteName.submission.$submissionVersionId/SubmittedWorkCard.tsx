@@ -31,7 +31,7 @@ export function SubmittedWorkCard({
   const EmptyIcon = isMyst ? Package : FileText;
   const showMystPackage = workContainsMyst(workVersion);
   return (
-    <ui.Card className="rounded-lg divide-y">
+    <ui.Card className="gap-0 py-0 rounded-lg divide-y">
       <div className="flex gap-4 justify-between items-start p-5">
         <div className="space-y-1">
           <p className="text-xs font-medium tracking-wider uppercase text-muted-foreground">

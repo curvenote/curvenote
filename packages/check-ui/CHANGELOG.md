@@ -1,5 +1,16 @@
 # @curvenote/check-ui
 
+## 2.2.5
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The SCMS's last screens that named Tailwind's grays and blues (the build page, status bar, page ground, video player, check reports…) draw from the theme's tokens, and Curvenote's theme no longer remaps Tailwind's gray, stone, slate and blue. Unclassed borders take the theme's `--border`.
+
+- Updated dependencies:
+  - @curvenote/common@0.14.1
+  - @curvenote/check-definitions@0.20.2
+  - @curvenote/check-implementations@0.20.2
+
 ## 2.2.4
 
 ### Patch Changes

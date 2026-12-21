@@ -85,11 +85,19 @@ function toLinkedJobClient(job: {
 /** Check service runs grouped by work_version_id (for work details timeline). */
 export async function dbGetCheckServiceRunsByWorkVersionIds(
   workVersionIds: string[],
+  options: {
+    /** Check kinds the user may not see (`checkServicesForUser`): their runs are left out. */
+    excludeKinds?: string[];
+  } = {},
 ): Promise<Record<string, CheckServiceRunRow[]>> {
   if (workVersionIds.length === 0) return {};
   const prisma = await getPrismaClient();
+  const excludeKinds = options.excludeKinds ?? [];
   const rows = await prisma.checkServiceRun.findMany({
-    where: { work_version_id: { in: workVersionIds } },
+    where: {
+      work_version_id: { in: workVersionIds },
+      ...(excludeKinds.length > 0 ? { kind: { notIn: excludeKinds } } : {}),
+    },
     orderBy: { date_created: 'desc' },
     select: {
       id: true,

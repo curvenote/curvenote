@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { RequestHelpDialog } from '../RequestHelpDialog.js';
 import { menuIconComponent } from './MenuIcon.js';
-import { NavRow, NavRowTip } from './NavRow.js';
+import { SidebarMenuButton, SidebarMenuItem } from '@curvenote/design/sidebar';
 import { useMyUser } from '../../providers/MyUserProvider.js';
 import type { NavigationHelpItem } from '../../providers/DeploymentProvider.js';
 import type { ClientExtension } from '../../modules/extensions/types.js';
@@ -23,16 +23,16 @@ export function NavHelpItem({
   const orcid = orcidAccount?.idAtProvider || 'unknown';
 
   const { icon, properties } = helpItem;
+  const Icon = menuIconComponent(icon, extensions);
 
   return (
     <>
-      <NavRowTip label={properties.label}>
-        <NavRow
-          icon={menuIconComponent(icon, extensions)}
-          label={properties.label}
-          onClick={() => setOpen(true)}
-        />
-      </NavRowTip>
+      <SidebarMenuItem>
+        <SidebarMenuButton tooltip={properties.label} onClick={() => setOpen(true)}>
+          <Icon className="size-4 shrink-0 object-contain" />
+          <span>{properties.label}</span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
       <RequestHelpDialog
         orcid={orcid}
         open={open}

@@ -49,8 +49,16 @@ function row() {
         doi_content_type: 'PREPRINT',
       },
       site: {
+        name: 'volcano-lab',
+        title: 'Volcano Lab',
         domains: [{ default: true, hostname: 'www.elementalmicroscopy.org' }],
-        doiConfig: { status: 'ACTIVE', prefix: '10.62329', role: null },
+        doiConfig: {
+          status: 'ACTIVE',
+          prefix: '10.62329',
+          role: null,
+          mode: 'CURVENOTE_PREFIX',
+          prefix_owner: null,
+        },
         doiContainer: {
           type: 'JOURNAL',
           title: 'Elemental Microscopy',
@@ -117,7 +125,14 @@ describe('loadDepositSource', () => {
     expect(source.abstractMdast?.type).toBe('root');
     expect((source.abstractMdast as any).children[0].data.part).toBe('abstract');
     expect(source.citations).toEqual({ a: '10.1/x' });
-    expect(source.doiConfig).toEqual({ status: 'ACTIVE', prefix: '10.62329', role: null });
+    expect(source.siteTitle).toBe('Volcano Lab');
+    expect(source.doiConfig).toEqual({
+      status: 'ACTIVE',
+      prefix: '10.62329',
+      role: null,
+      mode: 'CURVENOTE_PREFIX',
+      prefix_owner: null,
+    });
     expect(source.kind).toEqual({ title: 'Research Article', doiContentType: 'PREPRINT' });
     expect(cdn.getConfig).toHaveBeenCalledWith({
       cdn: 'https://prv.curvenote.example/',
@@ -252,5 +267,15 @@ describe('loadDepositSource', () => {
     const source = await loadDepositSource(ctx, 'sv-1');
     expect(source.journal).toBeNull();
     expect(source.siteUrl).toBeUndefined();
+  });
+
+  it('loads an empty title when the Site has none', async () => {
+    const base = row();
+    server.prisma.submissionVersion.findUnique.mockResolvedValue({
+      ...base,
+      submission: { ...base.submission, site: { ...base.submission.site, title: '' } },
+    });
+    const source = await loadDepositSource(ctx, 'sv-1');
+    expect(source.siteTitle).toBe('');
   });
 });

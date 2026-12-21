@@ -1,7 +1,8 @@
 import { useFetcher } from 'react-router';
-import { primitives, ui, useExpandableForm } from '@curvenote/scms-core';
+import { ui, useExpandableForm } from '@curvenote/scms-core';
 import { PlusCircle } from 'lucide-react';
 import { useRef, useState, useEffect } from 'react';
+import { Spinner } from '@curvenote/design/spinner';
 
 export function CreateKindForm() {
   const fetcher = useFetcher();
@@ -58,11 +59,10 @@ export function CreateKindForm() {
   }
 
   return (
-    <primitives.Card
+    <ui.Card
       className={`mb-6 p-6 duration-200 ${
         !isExiting ? 'animate-in slide-in-from-top-2' : 'animate-out slide-out-to-top-2'
       }`}
-      lift
     >
       <fetcher.Form ref={formRef} className="flex flex-col gap-4" method="post" onSubmit={onSubmit}>
         <input type="hidden" name="intent" value="create-kind" />
@@ -100,7 +100,7 @@ export function CreateKindForm() {
           defaultValue={optimisticDescription as string}
           disabled={fetcher.state === 'submitting'}
         />
-        <div className="flex items-center justify-between gap-2 text-sm text-stone-500">
+        <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
           <span>Create first to edit checks for this kind.</span>
           <div>
             <ui.Button
@@ -112,16 +112,17 @@ export function CreateKindForm() {
             >
               Cancel
             </ui.Button>
-            <ui.StatefulButton
+            <ui.Button
               type="submit"
               className="px-6 ml-2"
-              busy={fetcher.state === 'submitting'}
+              disabled={fetcher.state === 'submitting'}
             >
+              {fetcher.state === 'submitting' && <Spinner data-icon="inline-start" />}
               Create Kind
-            </ui.StatefulButton>
+            </ui.Button>
           </div>
         </div>
       </fetcher.Form>
-    </primitives.Card>
+    </ui.Card>
   );
 }

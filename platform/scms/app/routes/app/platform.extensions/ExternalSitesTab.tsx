@@ -1,4 +1,4 @@
-import { ui, primitives } from '@curvenote/scms-core';
+import { ui } from '@curvenote/scms-core';
 import type { Route } from './+types/route';
 
 type Site = Route.ComponentProps['loaderData']['sites'][number];
@@ -15,7 +15,7 @@ export function ExternalSitesTab({ sites }: { sites: Site[] }) {
   return (
     <div className="space-y-4">
       {sites.map((site) => (
-        <primitives.Card key={site.id} lift>
+        <ui.Card className="p-4" key={site.id}>
           <div className="p-6">
             <div className="flex justify-between items-start mb-4">
               <div>
@@ -81,7 +81,7 @@ export function ExternalSitesTab({ sites }: { sites: Site[] }) {
               </pre>
             </details>
           </div>
-        </primitives.Card>
+        </ui.Card>
       ))}
     </div>
   );

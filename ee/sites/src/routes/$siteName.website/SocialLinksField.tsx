@@ -33,6 +33,7 @@ import {
 } from '@scienceicons/react/24/solid';
 import { useEffect, useState } from 'react';
 import { uuidv7 } from 'uuidv7';
+import { Input } from '@curvenote/design/input';
 
 const SOCIAL_ICONS: Record<string, typeof WebsiteIcon> = {
   bluesky: BlueskyIcon,
@@ -271,13 +272,13 @@ function SocialLinkRow({
               role="img"
               aria-label={showEmpty ? 'Missing link' : 'Unrecognized link'}
             >
-              <SocialIcon kind="website" className="w-4 h-4 text-red-500" />
+              <SocialIcon kind="website" className="w-4 h-4 text-destructive" />
             </span>
           </ui.SimpleTooltip>
         ) : (
           <SocialIcon kind={kind ?? 'website'} className="w-4 h-4 shrink-0 text-muted-foreground" />
         )}
-        <ui.Input
+        <Input
           value={row.url}
           autoFocus={autoFocus}
           onBlur={() => setTouched(true)}
@@ -295,7 +296,7 @@ function SocialLinkRow({
             disabled={disabled}
             onClick={onRemove}
             aria-label="Remove link"
-            className="shrink-0 text-muted-foreground hover:text-red-600"
+            className="shrink-0 text-muted-foreground hover:text-destructive"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </ui.Button>

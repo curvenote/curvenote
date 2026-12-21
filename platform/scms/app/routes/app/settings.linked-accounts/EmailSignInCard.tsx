@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react';
 import { useFetcher } from 'react-router';
 import { email as emailAuth, ui } from '@curvenote/scms-core';
 import { useSignInAgain } from '../../../components/SignInAgain';
+import { CodeEntry, useSecondsUntil } from '../../../components/CodeEntry';
+import { Spinner } from '@curvenote/design/spinner';
 
 type Result = {
   sent?: boolean;
   ok?: boolean;
   email?: string;
+  resendAt?: string;
   error?: { message: string };
   signInAgain?: boolean;
 };
@@ -19,13 +22,20 @@ export function EmailSignInCard({ defaultEmail }: { defaultEmail?: string | null
   const send = useFetcher<Result>();
   const signInAgainNow = useSignInAgain();
   const confirm = useFetcher<Result>();
+  const resend = useFetcher<Result>();
   const [address, setAddress] = useState(defaultEmail ?? '');
   const [sentTo, setSentTo] = useState<string | null>(null);
+  // The countdown and any refusal come straight from the latest answers: no state to sync.
+  const resent = resend.state === 'idle' && resend.data?.email === sentTo ? resend.data : undefined;
+  const resendAt = latest(send.data?.resendAt, resent?.resendAt);
+  const resendError = resend.state === 'idle' ? resend.data?.error?.message : undefined;
+  const wait = useSecondsUntil(sentTo ? resendAt : null);
 
   useEffect(() => {
     if (send.state !== 'idle' || !send.data) return;
-    if (send.data.sent && send.data.email) setSentTo(send.data.email);
-    else if (send.data.error) {
+    if (send.data.sent && send.data.email) {
+      setSentTo(send.data.email);
+    } else if (send.data.error) {
       ui.toastError(send.data.error.message, {
         action: send.data.signInAgain
           ? { label: 'Sign in again', onClick: signInAgainNow }
@@ -62,20 +72,15 @@ export function EmailSignInCard({ defaultEmail }: { defaultEmail?: string | null
           value={address}
           onChange={(e) => setAddress(e.target.value)}
         />
-        <ui.StatefulButton
-          type="submit"
-          size="sm"
-          variant="outline"
-          busy={send.state !== 'idle'}
-          busyMessage="Sending code"
-        >
-          Send a code
-        </ui.StatefulButton>
+        <ui.Button type="submit" size="sm" variant="outline" disabled={send.state !== 'idle'}>
+          {send.state !== 'idle' && <Spinner data-icon="inline-start" />}
+          {send.state !== 'idle' ? 'Sending code' : 'Send a code'}
+        </ui.Button>
       </send.Form>
       <ui.Dialog open={!!sentTo} onOpenChange={(open) => !open && setSentTo(null)}>
         {/* Clicking outside (the dev bar's Mailpit link, say) keeps the code. */}
         <ui.DialogContent
-          className="sm:max-w-xl"
+          className="sm:max-w-lg"
           onInteractOutside={(event) => event.preventDefault()}
         >
           <confirm.Form method="post" noValidate className="grid gap-4">
@@ -87,36 +92,37 @@ export function EmailSignInCard({ defaultEmail }: { defaultEmail?: string | null
             </ui.DialogHeader>
             <input type="hidden" name="intent" value="email-confirm" />
             <input type="hidden" name="email" value={sentTo ?? ''} />
-            <div className="space-y-3">
-              <ui.CodeField
-                label="Confirmation code"
-                name="code"
-                autoFocus
-                error={confirm.data?.error?.message}
-                resetKey={confirm.data}
-              />
-              {confirm.data?.error ? null : (
-                <p className="text-xs text-muted-foreground">
-                  The code works for 15 minutes. It may take a minute to arrive.
-                </p>
-              )}
-            </div>
-            <ui.DialogFooter className="items-center">
-              <ui.Button type="button" size="sm" variant="outline" onClick={() => setSentTo(null)}>
-                Use another address
-              </ui.Button>
-              <ui.StatefulButton
-                type="submit"
-                size="sm"
-                busy={confirm.state !== 'idle'}
-                busyMessage="Turning on"
-              >
-                Turn on email sign-in
-              </ui.StatefulButton>
-            </ui.DialogFooter>
+            <CodeEntry
+              error={confirm.data?.error?.message ?? resendError}
+              busy={confirm.state !== 'idle'}
+              resetKey={confirm.data}
+              wait={wait}
+              resending={resend.state !== 'idle'}
+              onResend={() =>
+                resend.submit({ intent: 'email-send', email: sentTo ?? '' }, { method: 'post' })
+              }
+              secondary={
+                <ui.Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSentTo(null)}
+                >
+                  Use another address
+                </ui.Button>
+              }
+              submitLabel="Turn on email sign-in"
+              busyLabel="Turning on"
+            />
           </confirm.Form>
         </ui.DialogContent>
       </ui.Dialog>
     </li>
   );
+}
+
+/** The later of two ISO times, or null when neither is set. */
+function latest(a?: string, b?: string) {
+  if (!a || !b) return a ?? b ?? null;
+  return a > b ? a : b;
 }

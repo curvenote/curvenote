@@ -1,7 +1,7 @@
 import { useFetcher } from 'react-router';
 import { UserIcon } from '@heroicons/react/24/outline';
-import { X } from 'lucide-react';
-import { Badge } from './ui/index.js';
+import { Shield, X } from 'lucide-react';
+import { Badge } from '@curvenote/design/badge';
 import { SimpleDialog } from './ui/dialogs/index.js';
 import { cn } from '../utils/cn.js';
 import { useEffect, useState } from 'react';
@@ -107,7 +107,7 @@ export function UserCard({ roles, email, name, userId }: UserProps) {
                   <input type="hidden" name="role" value={role} />
                   <Badge
                     variant="outline"
-                    className="pr-1 transition-colors cursor-pointer group hover:bg-red-50 hover:border-red-200 dark:hover:bg-red-950 dark:hover:border-red-800"
+                    className="cursor-pointer group"
                     onClick={(e) => {
                       e.preventDefault();
                       const form = e.currentTarget.closest('form');
@@ -117,17 +117,19 @@ export function UserCard({ roles, email, name, userId }: UserProps) {
                       }
                     }}
                   >
-                    <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                      {getRoleDisplayName(role)}
-                    </span>
-                    <X className="ml-1 w-3 h-3 text-gray-400 transition-colors group-hover:text-red-500" />
+                    <Shield data-icon="inline-start" aria-hidden />
+                    {getRoleDisplayName(role)}
+                    <X
+                      data-icon="inline-end"
+                      className="transition-colors text-muted-foreground group-hover:text-destructive"
+                      aria-hidden
+                    />
                   </Badge>
                 </fetcher.Form>
               ) : (
                 <Badge variant="outline">
-                  <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                    {getRoleDisplayName(role)}
-                  </span>
+                  <Shield data-icon="inline-start" aria-hidden />
+                  {getRoleDisplayName(role)}
                 </Badge>
               )}
             </div>

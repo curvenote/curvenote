@@ -154,6 +154,17 @@ describe('authorizeEtlSite', () => {
         add(makeUser({ pending: true, site_roles: [{ site: etlSite, role: SiteRole.ADMIN }] })),
       ),
     ).toBe(401);
+    // an API token here skips /v1/login, so this check is the only one it meets
+    expect(
+      await statusOf(
+        add(
+          makeUser({
+            ready_for_approval: true,
+            site_roles: [{ site: etlSite, role: SiteRole.ADMIN }],
+          }),
+        ),
+      ),
+    ).toBe(401);
     const admin = add(users.siteAdmin(etlSite));
     const thrown = (await caught(() => authorizeEtlSite(request(admin.id), 'missing'))) as Response;
     expect(thrown.status).toBe(404);

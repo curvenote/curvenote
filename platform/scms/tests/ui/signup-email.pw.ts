@@ -20,15 +20,19 @@ const codeField = (page: Page) => codeDialog(page).getByLabel('Sign-in code');
 /** Asks for a sign-in code on /login, and returns the code once the email is in Mailpit. */
 async function askForCode(page: Page, address: string) {
   const field = page.locator('#email-sign-in-address');
-  // The email form sits behind the link button, which does nothing until React hydrates.
+  // The email form sits behind a button ("Continue with email" on Core), which does nothing until React hydrates.
   await expect(async () => {
     await page.goto('/login');
-    await page.getByRole('button', { name: "Don't have a Google account?" }).click();
+    await page
+      .getByRole('button', {
+        name: /Continue with email|Don't have a Google account|More sign in options|Sign in with email and password/,
+      })
+      .click();
     await expect(field).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 90_000 });
   const before = await emailsTo(address);
   await field.fill(address);
-  await page.getByRole('button', { name: 'Email me a sign-in code' }).click();
+  await page.getByRole('button', { name: /^(Send code|Email me a sign-in code)$/ }).click();
   await expect(codeDialog(page)).toBeVisible();
   await expect(codeDialog(page).getByText(address)).toBeVisible();
   return codeSentTo(address, before);

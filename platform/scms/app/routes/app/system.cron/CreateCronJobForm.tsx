@@ -5,12 +5,14 @@ import {
   cn,
   cronEndpointScope,
   CronEndpointScopes,
-  primitives,
   ui,
   useExpandableForm,
 } from '@curvenote/scms-core';
 import { CRON_HTTP_METHODS, type CronHttpMethod } from './constants';
 import { previewCronSchedule } from './previewCronSchedule';
+import { Input } from '@curvenote/design/input';
+import { Label } from '@curvenote/design/label';
+import { Spinner } from '@curvenote/design/spinner';
 
 type CreateActionData = {
   success?: boolean;
@@ -78,7 +80,7 @@ export function CreateCronJobForm() {
       )}
 
       {isExpanded && (
-        <primitives.Card className="p-6 bg-white dark:bg-white">
+        <ui.Card className="p-6">
           <fetcher.Form
             ref={formRef}
             onSubmit={onSubmit}
@@ -96,8 +98,8 @@ export function CreateCronJobForm() {
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
-                <ui.Label htmlFor="cron-name">Name *</ui.Label>
-                <ui.Input
+                <Label htmlFor="cron-name">Name *</Label>
+                <Input
                   id="cron-name"
                   name="name"
                   placeholder="My New Cron"
@@ -112,8 +114,8 @@ export function CreateCronJobForm() {
               </div>
 
               <div>
-                <ui.Label htmlFor="cron-description">Description</ui.Label>
-                <ui.Input
+                <Label htmlFor="cron-description">Description</Label>
+                <Input
                   id="cron-description"
                   name="description"
                   placeholder="Runs the nightly sweep for stale jobs"
@@ -128,8 +130,8 @@ export function CreateCronJobForm() {
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
-                <ui.Label htmlFor="cron-schedule">Schedule *</ui.Label>
-                <ui.Input
+                <Label htmlFor="cron-schedule">Schedule *</Label>
+                <Input
                   id="cron-schedule"
                   name="schedule"
                   value={schedule}
@@ -140,9 +142,7 @@ export function CreateCronJobForm() {
                   className="mt-1 font-mono"
                 />
                 {schedulePreview?.valid === false ? (
-                  <p className="mt-1 text-sm text-red-600 dark:text-red-400">
-                    {schedulePreview.error}
-                  </p>
+                  <p className="mt-1 text-sm text-destructive">{schedulePreview.error}</p>
                 ) : schedulePreview?.valid === true ? (
                   <p className="mt-1 text-sm text-muted-foreground">
                     {schedulePreview.description}
@@ -155,7 +155,7 @@ export function CreateCronJobForm() {
               </div>
 
               <div>
-                <ui.Label htmlFor="cron-http-method">HTTP method</ui.Label>
+                <Label htmlFor="cron-http-method">HTTP method</Label>
                 <input type="hidden" name="http_method" value={httpMethod} />
                 <ui.Select
                   value={httpMethod}
@@ -178,8 +178,8 @@ export function CreateCronJobForm() {
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
-                <ui.Label htmlFor="cron-target-path">Target path *</ui.Label>
-                <ui.Input
+                <Label htmlFor="cron-target-path">Target path *</Label>
+                <Input
                   id="cron-target-path"
                   name="target_path"
                   value={targetPath}
@@ -193,8 +193,8 @@ export function CreateCronJobForm() {
               </div>
 
               <div>
-                <ui.Label htmlFor="cron-target-scope">Scope *</ui.Label>
-                <ui.Input
+                <Label htmlFor="cron-target-scope">Scope *</Label>
+                <Input
                   id="cron-target-scope"
                   name="target_scope"
                   value={targetScope}
@@ -214,18 +214,14 @@ export function CreateCronJobForm() {
               <ui.Button type="button" variant="ghost" onClick={handleCancel}>
                 Cancel
               </ui.Button>
-              <ui.StatefulButton
-                type="submit"
-                overlayBusy
-                busy={isSubmitting}
-                disabled={isSubmitting}
-              >
+              <ui.Button type="submit" disabled={isSubmitting}>
+                {isSubmitting && <Spinner data-icon="inline-start" />}
                 <Plus className="mr-2 w-4 h-4" />
                 Create Cron Job
-              </ui.StatefulButton>
+              </ui.Button>
             </div>
           </fetcher.Form>
-        </primitives.Card>
+        </ui.Card>
       )}
     </div>
   );

@@ -32,8 +32,7 @@ export function TagChips({ tags, hideIcon = false, limit, titlePrefix, className
       ))}
       {overflow > 0 && (
         <Badge
-          variant="outline-muted"
-          size="xs"
+          variant="outline"
           className="font-normal px-1.5 py-0"
           title={`${overflow} more tag${overflow === 1 ? '' : 's'}: ${tags.slice(limit).join(', ')}`}
         >

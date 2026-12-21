@@ -2,7 +2,6 @@ import type { LoaderFunctionArgs, ActionFunctionArgs, MetaFunction } from 'react
 import { redirect, data, useFetcher } from 'react-router';
 import {
   PageFrame,
-  primitives,
   ui,
   httpError,
   getBrandingFromMetaMatches,
@@ -10,6 +9,7 @@ import {
   SectionWithHeading,
   scopes,
 } from '@curvenote/scms-core';
+import { Badge } from '@curvenote/design/badge';
 import { FileText, Trash2, Shapes, Library, ExternalLink } from 'lucide-react';
 import type { SubmissionKindDBO } from '@curvenote/scms-server';
 import { withAppSiteContext } from '@curvenote/scms-server';
@@ -241,10 +241,10 @@ export default function FormDetails({ loaderData }: { loaderData: LoaderData }) 
       subtitle={`Edit details for the ${title ?? form.name} submission form`}
       breadcrumbs={breadcrumbs}
     >
-      <primitives.Card className="relative flex flex-col gap-4 p-8 mb-8" lift>
+      <ui.Card className="relative flex flex-col gap-4 p-8 mb-8">
         <div className="flex gap-4">
           <div className="flex items-center gap-3 mb-2 grow">
-            <FileText className="w-8 h-8 text-stone-500 stroke-[1.5px]" aria-label="Form" />
+            <FileText className="w-8 h-8 text-muted-foreground stroke-[1.5px]" aria-label="Form" />
             <ui.InlineEditable
               intent="update-form-title"
               defaultValue={title}
@@ -262,9 +262,9 @@ export default function FormDetails({ loaderData }: { loaderData: LoaderData }) 
               error={nameError || undefined}
               onChange={handleNameChange}
               renderDisplay={(value) => (
-                <span className="px-3 py-1 font-mono text-xs border rounded-full border-stone-400 dark:border-stone-200">
+                <Badge variant="outline" className="max-w-full font-mono" title={value}>
                   {value}
-                </span>
+                </Badge>
               )}
               className="px-3 py-1 font-mono text-xs"
             />
@@ -279,14 +279,14 @@ export default function FormDetails({ loaderData }: { loaderData: LoaderData }) 
             placeholder="Form description"
           />
         </div>
-      </primitives.Card>
+      </ui.Card>
 
       <SectionWithHeading
         heading={<span className="font-normal">Which kind does this form use?</span>}
         className="mb-8"
         icon={<Shapes className="w-6 h-6 stroke-[1.5px]" />}
       >
-        <primitives.Card className="p-0" lift>
+        <ui.Card className="p-0">
           <div className="px-6 py-4">
             <fetcher.Form method="post" className="w-full" ref={kindFormRef}>
               <input type="hidden" name="intent" value="update-form-kind" />
@@ -304,7 +304,7 @@ export default function FormDetails({ loaderData }: { loaderData: LoaderData }) 
               </ui.Select>
             </fetcher.Form>
           </div>
-        </primitives.Card>
+        </ui.Card>
       </SectionWithHeading>
 
       <SectionWithHeading
@@ -313,14 +313,14 @@ export default function FormDetails({ loaderData }: { loaderData: LoaderData }) 
         icon={<Library className="w-6 h-6 stroke-[1.5px]" />}
       >
         {collectionError && (
-          <div className="p-3 mb-4 text-sm text-red-600 border border-red-200 rounded bg-red-50">
+          <div className="p-3 mb-4 text-sm rounded border text-destructive border-destructive-line bg-destructive-tint">
             {collectionError}
           </div>
         )}
         <div className="rounded bg-muted">
           {allCollections && allCollections.length > 0 ? (
-            <primitives.Card className="p-0" lift>
-              <div className="flex flex-col divide-y divide-stone-300 dark:divide-stone-700">
+            <ui.Card className="p-0">
+              <div className="flex flex-col divide-y">
                 {allCollections.map((collection) => {
                   const included = selectedCollectionIds.has(collection.id);
                   const compatible = isCollectionCompatible(collection);
@@ -342,7 +342,7 @@ export default function FormDetails({ loaderData }: { loaderData: LoaderData }) 
                   );
                 })}
               </div>
-            </primitives.Card>
+            </ui.Card>
           ) : (
             <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
               <Library className="w-8 h-8 mb-2 text-muted-foreground" />
@@ -358,7 +358,7 @@ export default function FormDetails({ loaderData }: { loaderData: LoaderData }) 
             href={`/forms/${siteName}/${form.name}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1 text-sm text-blue-600 hover:underline"
+            className="flex gap-1 items-center text-sm text-link hover:underline"
           >
             View Form
             <ExternalLink className="inline-block w-3 h-3 align-middle" />
@@ -367,13 +367,10 @@ export default function FormDetails({ loaderData }: { loaderData: LoaderData }) 
         <div>
           <ui.Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <ui.DialogTrigger asChild>
-              <button
-                type="button"
-                className="flex items-center gap-2 p-0 m-0 text-sm font-medium text-red-600 bg-transparent border-none cursor-pointer hover:underline hover:text-red-700"
-              >
-                <Trash2 className="w-4 h-4" />
+              <ui.Button type="button" variant="link" className="group p-0 h-auto text-foreground">
+                <Trash2 className="w-4 h-4 group-hover:text-destructive group-focus-visible:text-destructive" />
                 Delete Form
-              </button>
+              </ui.Button>
             </ui.DialogTrigger>
             <ui.DialogContent>
               <ui.DialogHeader>

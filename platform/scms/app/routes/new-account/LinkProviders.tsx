@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react';
 import type { LinkProvidersStepData, UserData } from '@curvenote/scms-core';
 import type { AlternativePrompt } from '@/types/app-config';
 import { CheckCircle } from 'lucide-react';
+import { Spinner } from '@curvenote/design/spinner';
 
 export function LinkAccountDuringSignupButton({
   provider,
@@ -55,16 +56,15 @@ export function LinkAccountDuringSignupButton({
     >
       <input type="hidden" name="intent" value="update-link-providers" />
       <input type="hidden" name="linkingProvider" value={provider} />
-      <ui.StatefulButton
+      <ui.Button
         variant="outline"
         type="submit"
         disabled={fetcher.state !== 'idle' || submitting || disabled}
-        busy={fetcher.state !== 'idle' || submitting}
-        overlayBusy
         className="w-full"
       >
+        {(fetcher.state !== 'idle' || submitting) && <Spinner data-icon="inline-start" />}
         <div className="flex gap-2 justify-center items-center w-full">{badge} Link Account</div>
-      </ui.StatefulButton>
+      </ui.Button>
     </fetcher.Form>
   );
 }
@@ -164,7 +164,7 @@ export function LinkProvidersStep({
                       disabled={submitting || skipped}
                       submitting={submitting}
                       setSubmitting={setSubmitting}
-                      className={cn('w-full', { 'pointer-not-allowed': skipped })}
+                      className={cn('w-full', { 'cursor-not-allowed': skipped })}
                     />
                   )}
                   {provider === 'google' && linkedProviderNames.includes('google') && (
@@ -179,12 +179,12 @@ export function LinkProvidersStep({
                       disabled={submitting || skipped}
                       submitting={submitting}
                       setSubmitting={setSubmitting}
-                      className={cn('w-full', { 'pointer-not-allowed': skipped })}
+                      className={cn('w-full', { 'cursor-not-allowed': skipped })}
                     />
                   )}
                   {provider === 'okta' && linkedProviderNames.includes('okta') && (
                     <div className="flex gap-2 items-center w-full">
-                      <CheckCircle className="w-5 h-5 stroke-green-700 fill-green-50" />
+                      <CheckCircle className="w-5 h-5 stroke-success fill-success-tint" />
                       <okta.Badge showName /> OKTA
                       <div className="pb-[2px] opacity-50">successfully linked</div>
                     </div>
@@ -196,12 +196,12 @@ export function LinkProvidersStep({
                       disabled={submitting || skipped}
                       submitting={submitting}
                       setSubmitting={setSubmitting}
-                      className={cn('w-full', { 'pointer-not-allowed': skipped })}
+                      className={cn('w-full', { 'cursor-not-allowed': skipped })}
                     />
                   )}
                   {provider === 'orcid' && linkedProviderNames.includes('orcid') && (
                     <div className="flex gap-2 items-center w-full">
-                      <CheckCircle className="w-5 h-5 stroke-green-700 fill-green-50" />
+                      <CheckCircle className="w-5 h-5 stroke-success fill-success-tint" />
                       <orcid.Badge />
                       <div className="pb-[2px] opacity-50">successfully linked</div>
                     </div>
@@ -213,12 +213,12 @@ export function LinkProvidersStep({
                       disabled={submitting || skipped}
                       submitting={submitting}
                       setSubmitting={setSubmitting}
-                      className={cn('w-full', { 'pointer-not-allowed': skipped })}
+                      className={cn('w-full', { 'cursor-not-allowed': skipped })}
                     />
                   )}
                   {provider === 'github' && linkedProviderNames.includes('github') && (
                     <div className="flex gap-2 items-center w-full">
-                      <CheckCircle className="w-5 h-5 stroke-green-700 fill-green-50" />
+                      <CheckCircle className="w-5 h-5 stroke-success fill-success-tint" />
                       <github.Badge />
                       <div className="pb-[2px] opacity-50">successfully linked</div>
                     </div>
@@ -230,12 +230,12 @@ export function LinkProvidersStep({
                       disabled={submitting || skipped}
                       submitting={submitting}
                       setSubmitting={setSubmitting}
-                      className={cn('w-full', { 'pointer-not-allowed': skipped })}
+                      className={cn('w-full', { 'cursor-not-allowed': skipped })}
                     />
                   )}
                   {provider === 'bluesky' && linkedProviderNames.includes('bluesky') && (
                     <div className="flex gap-2 items-center w-full">
-                      <CheckCircle className="w-5 h-5 stroke-green-700 fill-green-50" />
+                      <CheckCircle className="w-5 h-5 stroke-success fill-success-tint" />
                       <bluesky.Badge />
                       <div className="pb-[2px] opacity-50">successfully linked</div>
                     </div>
@@ -247,7 +247,7 @@ export function LinkProvidersStep({
                       disabled={submitting || skipped}
                       submitting={submitting}
                       setSubmitting={setSubmitting}
-                      className={cn('w-full', { 'pointer-not-allowed': skipped })}
+                      className={cn('w-full', { 'cursor-not-allowed': skipped })}
                     />
                   )}
                 </div>

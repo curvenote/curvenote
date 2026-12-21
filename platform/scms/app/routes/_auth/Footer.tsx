@@ -6,7 +6,7 @@ export function Footer() {
   return (
     <footer className="h-[32px] bg-curvenote-blue">
       <Container className="flex items-center justify-center h-full">
-        <p className="text-sm text-stone-200">©{year} Curvenote inc. All rights reserved.</p>
+        <p className="text-sm text-white/80">©{year} Curvenote inc. All rights reserved.</p>
       </Container>
     </footer>
   );

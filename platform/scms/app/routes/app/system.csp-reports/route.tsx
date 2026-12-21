@@ -19,6 +19,14 @@ import {
   dbGetCspViolationReports,
   type CspViolationReportDTO,
 } from './db.server';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@curvenote/design/table';
 
 const FormSchema = zfd.formData({
   intent: z.enum(['delete-one', 'clear-all']),
@@ -85,13 +93,13 @@ function directiveBadgeVariant(
 
 function ReportRow({ report }: { report: CspViolationReportDTO }) {
   return (
-    <tr className="border-b last:border-b-0">
-      <td className="py-2 pr-3 align-top whitespace-nowrap">
+    <TableRow>
+      <TableCell className="align-top whitespace-nowrap">
         <ui.Badge variant={directiveBadgeVariant(report.effective_directive)}>
           {report.effective_directive ?? 'unknown'}
         </ui.Badge>
-      </td>
-      <td className="py-2 pr-3 align-top">
+      </TableCell>
+      <TableCell className="align-top whitespace-normal">
         <span className="font-mono text-xs break-all">{report.blocked_origin ?? '—'}</span>
         {report.blocked_uri && report.blocked_uri !== report.blocked_origin && (
           <div
@@ -101,18 +109,18 @@ function ReportRow({ report }: { report: CspViolationReportDTO }) {
             {report.blocked_uri}
           </div>
         )}
-      </td>
-      <td className="py-2 pr-3 align-top">
+      </TableCell>
+      <TableCell className="align-top whitespace-normal">
         <span className="font-mono text-xs break-all">{report.document_path ?? '—'}</span>
-      </td>
-      <td className="py-2 pr-3 tabular-nums text-right align-top">{report.count}</td>
-      <td className="py-2 pr-3 align-top whitespace-nowrap text-xs text-muted-foreground">
+      </TableCell>
+      <TableCell className="tabular-nums text-right align-top">{report.count}</TableCell>
+      <TableCell className="align-top whitespace-nowrap text-xs text-muted-foreground">
         {formatDate(report.date_first_seen)}
-      </td>
-      <td className="py-2 pr-3 align-top whitespace-nowrap text-xs text-muted-foreground">
+      </TableCell>
+      <TableCell className="align-top whitespace-nowrap text-xs text-muted-foreground">
         {formatDate(report.date_last_seen)}
-      </td>
-      <td className="py-2 align-top whitespace-nowrap">
+      </TableCell>
+      <TableCell className="align-top whitespace-nowrap">
         <Form method="post" className="inline">
           <input type="hidden" name="intent" value="delete-one" />
           <input type="hidden" name="id" value={report.id} />
@@ -120,8 +128,8 @@ function ReportRow({ report }: { report: CspViolationReportDTO }) {
             <Trash2 className="w-4 h-4" />
           </ui.Button>
         </Form>
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -189,24 +197,24 @@ export default function CspReportsAdmin({ loaderData }: Route.ComponentProps) {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
-                    <th className="py-2 pr-3 font-medium">Directive</th>
-                    <th className="py-2 pr-3 font-medium">Blocked origin</th>
-                    <th className="py-2 pr-3 font-medium">Document path</th>
-                    <th className="py-2 pr-3 font-medium text-right">Count</th>
-                    <th className="py-2 pr-3 font-medium">First seen</th>
-                    <th className="py-2 pr-3 font-medium">Last seen</th>
-                    <th className="py-2 font-medium" />
-                  </tr>
-                </thead>
-                <tbody>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Directive</TableHead>
+                    <TableHead>Blocked origin</TableHead>
+                    <TableHead>Document path</TableHead>
+                    <TableHead className="text-right">Count</TableHead>
+                    <TableHead>First seen</TableHead>
+                    <TableHead>Last seen</TableHead>
+                    <TableHead />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {reports.map((report) => (
                     <ReportRow key={report.id} report={report} />
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )}
         </ui.Card>

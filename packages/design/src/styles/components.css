@@ -1,0 +1,109 @@
+/*
+ * The components' styles, without a theme's tokens, reading `primary`, `border` and the rest
+ * from whatever tokens the app defines. `theme.css` adds a neutral set of tokens and
+ * page-wide rules on top.
+ *
+ * How each component looks is in its own classes (src/generated/ui, built from Nova's style
+ * and the library's by `bun run styles`), so an app's stylesheet holds the looks of only the
+ * components its `@source` reaches. What's here is shared by all of them: base.css (the animations
+ * and variants they're written with), the `cn` variant, and the few rules a component's classes
+ * can't say.
+ */
+@import './base.css';
+
+/*
+ * The components' looks (Nova's style and the library's) are written into them as `cn:` classes
+ * (`cn:h-8`, by `bun run styles`). They sit in a layer under the utilities, as the styles sat in
+ * the base layer when they were loaded whole, so a class written in a component, or passed to
+ * it, wins over its look for the same property. Here and not in base.css: an app that takes only
+ * base.css gets none of the looks.
+ */
+@custom-variant cn {
+  @layer cn {
+    @slot;
+  }
+}
+
+/*
+ * A theme can restyle a component by its marker class (`.cn-badge { @apply rounded-xs }`) in the
+ * `cn-theme` layer: above the components' own classes, below every other utility. So a theme's
+ * rule wins over the library's look, and a class passed to a component still wins over both.
+ */
+@layer utilities.cn, utilities.cn-theme;
+
+/*
+ * Contrast fixes where a component's own classes fall short. Outside any layer, so they win over
+ * the classes written in the component (which a base-layer style can't).
+ */
+/* Faded to 70%, muted words drop under 4.5:1: kept at full muted. */
+.cn-trace-description {
+  color: var(--muted-foreground);
+}
+/* An unselected tab is ink at 60% in light, 4.1:1 on off-white: the muted words instead (5.1:1),
+   as in dark. */
+.cn-tabs-trigger:not([data-active], [data-state='active'], :hover, :disabled) {
+  color: var(--muted-foreground);
+}
+
+/* Toasts are sonner's own (its stylesheet, injected after this one), which sets a system font
+   and 4px buttons: the system's type and 2px instead. */
+[data-sonner-toaster][data-sonner-theme] {
+  font-family: var(--font-sans);
+}
+[data-sonner-toaster][data-sonner-theme]
+  [data-sonner-toast]
+  :is([data-button], [data-cancel], [data-close-button]) {
+  border-radius: var(--radius);
+}
+/* Sonner colors a toast's description a fixed dark gray, 1.2:1 on a dark toast: the muted
+   words instead, 6:1 on a toast in both modes. */
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast] [data-description] {
+  color: var(--muted-foreground);
+}
+
+/* A toast by type has the alerts' straight 3px line down its leading edge, in its own color
+   (`--toast-line`, set in registry/styles/style-library.css): the background at that edge, under
+   a clear border. */
+[data-sonner-toaster][data-sonner-theme]
+  .cn-toast[data-sonner-toast][data-styled='true']:is(
+    [data-type='success'],
+    [data-type='info'],
+    [data-type='warning'],
+    [data-type='error']
+  ) {
+  border-inline-start-color: transparent;
+  background-image: linear-gradient(var(--toast-line), var(--toast-line));
+  background-origin: border-box;
+  background-size: 3px 100%;
+  background-repeat: no-repeat;
+}
+[dir='rtl'] .cn-toast[data-sonner-toast] {
+  background-position: right;
+}
+/* A toast shown in place (`ToastSpecimen`): its toaster sits in the page, not at its edge. */
+[data-sonner-toaster].cn-toaster-specimen {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+}
+
+/*
+ * Disabled is still: no dip when it's pressed, no squish, no pop, no nudge. (A disabled switch
+ * or toggle can still be pressed, and Nova's movements answer to the press.) A disabled button's
+ * spinner keeps going: it's saying the button is busy.
+ */
+:is(:disabled, [data-disabled], [aria-disabled='true']):active {
+  translate: none;
+}
+:is(.cn-switch, .cn-checkbox, .cn-radio-group-item, .cn-toggle):is(
+    :disabled,
+    [data-disabled],
+    [aria-disabled='true']
+  )
+  * {
+  scale: none;
+  animation: none;
+}
+.cn-button:is(:disabled, [aria-disabled='true']) > [data-icon='inline-end'] {
+  translate: none;
+}

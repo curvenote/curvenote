@@ -60,6 +60,6 @@ cases:
         url: /v1/works/does-not-exist
         status: 404
 
-      - title: Config endpoint stays signed-in (returns public URLs only)
+      - title: Config endpoint stays signed-in, as before
         url: /v1/config
         status: 200

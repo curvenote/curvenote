@@ -5,6 +5,7 @@ import { sessionStorageFactory } from '../../session.server.js';
 import { authenticatorFactory } from '../../modules/auth/auth.server.js';
 import { Context, getUserById } from '../context.server.js';
 import { decodeTokenPayload } from '../jwt.context.server.js';
+import { isInactiveAccount } from '../inactiveAccount.server.js';
 import { validateSessionJWT } from '../loaders/tokens/session.server.js';
 import { validateUserJWT } from '../loaders/tokens/user.server.js';
 import { getPrismaClient } from '../prisma.server.js';
@@ -68,7 +69,7 @@ export async function authorizeEtlSite(
     }),
   ]);
 
-  if (!user || user.disabled || user.pending) throw error401();
+  if (!user || isInactiveAccount(user)) throw error401();
   if (!site) throw httpError(404, 'Site not found');
   if (site.external) throw httpError(405, 'External sites do not accept submissions');
 

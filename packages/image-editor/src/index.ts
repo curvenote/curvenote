@@ -6,9 +6,12 @@
 export {
   ImageEditor,
   ImageCropDialog,
+  PHOTO,
   type ImageEditorProps,
+  type ImageSource,
   type ImageNoun,
 } from './image-editor.js';
+export { RemoveImageDialog } from './remove-image-dialog.js';
 export {
   ImageEditorProvider,
   useImageEditorSettings,

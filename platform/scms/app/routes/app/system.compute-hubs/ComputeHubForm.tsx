@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useFetcher } from 'react-router';
 import {
+  cn,
   COMPUTE_HUB_KIND_LABEL,
   ComputeHubHealth,
   ui,
   type ComputeHubDTO,
   type ComputeHubKindValue,
 } from '@curvenote/scms-core';
+import { Input } from '@curvenote/design/input';
+import { Spinner } from '@curvenote/design/spinner';
 
 export type HubResponse = { success?: true; message?: string; error?: { message?: string } };
 
@@ -50,13 +53,13 @@ function Field({
   return (
     <ui.Field label={label} hint={hint}>
       {(id, describedBy) => (
-        <ui.Input
+        <Input
           id={id}
           name={name}
           aria-describedby={describedBy}
           defaultValue={defaultValue ?? ''}
           placeholder={placeholder}
-          className={mono ? 'font-mono' : undefined}
+          className={cn(mono && 'font-mono')}
           required={required}
           disabled={disabled}
           onChange={(e) => onChange?.(e.target.value)}
@@ -176,9 +179,10 @@ export function ComputeHubForm({
         <ui.Button type="button" variant="outline" disabled={busy} onClick={onDone}>
           Cancel
         </ui.Button>
-        <ui.StatefulButton type="submit" busy={busy} overlayBusy disabled={busy}>
+        <ui.Button type="submit" disabled={busy}>
+          {busy && <Spinner data-icon="inline-start" />}
           {hub ? 'Save changes' : 'Register hub'}
-        </ui.StatefulButton>
+        </ui.Button>
       </ui.DialogFooter>
     </fetcher.Form>
   );

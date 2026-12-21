@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { StatefulButton } from './StatefulButton.js';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from './menu.js';
 import { Button } from './button.js';
+import { Spinner } from '@curvenote/design/spinner';
 import { cn } from '../../utils/cn.js';
 
 export interface SplitButtonOption {
@@ -74,34 +74,32 @@ export function SplitButton({
 
   if (!hasDropdown) {
     return (
-      <StatefulButton
+      <Button
         variant="default"
         size={size}
-        busy={busy}
-        disabled={disabled}
-        overlayBusy
+        disabled={busy || disabled}
         onClick={() => onPrimaryAction(primaryValue)}
         className={cn('w-full', className)}
       >
+        {busy && <Spinner data-icon="inline-start" />}
         {primaryLabel}
-      </StatefulButton>
+      </Button>
     );
   }
 
   return (
-    <div className={cn('flex w-full rounded-md shadow-sm', className)} role="group">
+    <div className={cn('flex w-full rounded-lg shadow-sm', className)} role="group">
       {/* Primary action – left part of split */}
-      <StatefulButton
+      <Button
         variant="default"
         size={size}
-        busy={busy}
-        disabled={disabled}
-        overlayBusy
+        disabled={busy || disabled}
         onClick={() => onPrimaryAction(primaryValue)}
-        className="flex-1 min-w-0 rounded-r-none border-r border-white/30"
+        className="flex-1 min-w-0 rounded-r-none border-r-white/30"
       >
+        {busy && <Spinner data-icon="inline-start" />}
         {primaryLabel}
-      </StatefulButton>
+      </Button>
 
       {/* Dropdown trigger – right part with chevron */}
       <Menu open={open} onOpenChange={setOpen}>
@@ -112,7 +110,7 @@ export function SplitButton({
             size={size}
             disabled={disabled || busy}
             className={cn(
-              'px-2 rounded-l-none border-l-0 border-white/30 transition-colors',
+              'px-2 rounded-l-none border-l-0 transition-colors',
               open && 'bg-primary/60',
             )}
             aria-label="More actions"

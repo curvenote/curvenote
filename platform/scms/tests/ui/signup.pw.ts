@@ -25,12 +25,16 @@ async function signInAsNew(page: Page) {
   const password = page.locator('input[name=password]');
   await expect(async () => {
     await page.goto('/login');
-    await page.getByRole('button', { name: "Don't have a Google account?" }).click();
+    await page
+      .getByRole('button', {
+        name: /Continue with email|Don't have a Google account|More sign in options|Sign in with email and password/,
+      })
+      .click();
     await expect(password).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 60_000 });
   await passwordFormEmail(page).fill(address);
   await password.fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await page.getByRole('button', { name: /^Sign in$/i }).click();
   await page.waitForURL(/\/new-account\b/, { timeout: 30_000 });
   return address;
 }
@@ -94,9 +98,13 @@ test('a new account completes sign-up', async ({ page }) => {
   // Six digits submit the code: there's no need to press Confirm.
   await expect(confirmed(page)).toContainText('Email confirmed');
   await expect(confirmed(page)).toContainText(`${address} is confirmed.`);
-  // After a moment the dialog closes and the step is done.
+  // It stays until Continue, then the dialog closes and the step is done.
+  await page
+    .getByRole('dialog', { name: 'Email confirmed' })
+    .getByRole('button', { name: 'Continue' })
+    .click();
   await expect(page.getByText('4 of 5 steps completed')).toBeVisible();
-  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // The agreement links, and Complete Signup needs consent.
   await expect(page.getByRole('link', { name: 'Terms of Service' })).toBeVisible();
@@ -177,6 +185,11 @@ test.describe('Confirm your email', () => {
 
     await field.fill(code);
     await expect(confirmed(page)).toContainText('Email confirmed');
+    await expect(page.getByText('3 of 5 steps completed')).toBeVisible();
+    await page
+      .getByRole('dialog', { name: 'Email confirmed' })
+      .getByRole('button', { name: 'Continue' })
+      .click();
     await expect(page.getByText('4 of 5 steps completed')).toBeVisible();
   });
 

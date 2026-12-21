@@ -9,9 +9,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../dialog.js';
+import {
+  Sheet,
+  SheetActions,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '../sheet.js';
 import { Button, type ButtonProps } from '../button.js';
 import { cn } from '../../../utils/cn.js';
-import type { DialogContentProps } from '@radix-ui/react-dialog';
 
 export interface DialogButton {
   label: string;
@@ -21,7 +29,7 @@ export interface DialogButton {
 }
 
 export interface SimpleDialogProps extends Omit<
-  DialogContentProps,
+  React.ComponentProps<typeof DialogContent>,
   'children' | 'title' | 'description' | 'onOpenAutoFocus'
 > {
   open: boolean;
@@ -32,12 +40,18 @@ export interface SimpleDialogProps extends Omit<
   footer?: React.ReactNode;
   footerButtons?: DialogButton[];
   showCloseButton?: boolean;
+  /**
+   * `dialog` (the default) opens over the page. `sheet` opens as a panel beside the page, 672px
+   * wide, for a tall task that would scroll a lot in a dialog.
+   */
+  layout?: 'dialog' | 'sheet';
+  /** `wide` is the library's widest dialog, 512px instead of 384px. */
   variant?: 'default' | 'wide';
   onOpenAutoFocus?: (event: Event) => void;
 }
 
 /**
- * SimpleDialog: A thin wrapper around Radix Dialog with convenience props
+ * SimpleDialog: the design library's dialog (or sheet) with convenience props
  *
  * Provides a flexible dialog component that maintains consistent styling while
  * allowing customization of header, body, and footer content.
@@ -75,11 +89,13 @@ export function SimpleDialog({
   footer,
   footerButtons,
   showCloseButton = true,
-  variant = 'default',
+  layout: layoutProp,
+  variant,
   className,
   onOpenAutoFocus,
   ...props
 }: SimpleDialogProps) {
+  const layout = layoutProp ?? 'dialog';
   const hasFooter = footer || (footerButtons && footerButtons.length > 0);
   const hasHeader = title || description;
   const bodyRef = React.useRef<HTMLDivElement>(null);
@@ -137,6 +153,42 @@ export function SimpleDialog({
     [onOpenAutoFocus],
   );
 
+  const footerContent =
+    footer ||
+    (footerButtons &&
+      footerButtons.map((button, index) => (
+        <Button
+          key={index}
+          variant={button.variant}
+          onClick={button.onClick}
+          disabled={button.disabled}
+        >
+          {button.label}
+        </Button>
+      )));
+
+  if (layout === 'sheet') {
+    return (
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent
+          showCloseButton={showCloseButton}
+          className={cn('sm:max-w-2xl', className)}
+          onOpenAutoFocus={handleOpenAutoFocus}
+          {...props}
+        >
+          <SheetHeader className={cn(!hasHeader && 'sr-only')}>
+            <SheetTitle ref={titleRef} tabIndex={-1}>
+              {title}
+            </SheetTitle>
+            {description && <SheetDescription>{description}</SheetDescription>}
+          </SheetHeader>
+          <SheetBody ref={bodyRef}>{children}</SheetBody>
+          {hasFooter && <SheetActions ref={footerRef}>{footerContent}</SheetActions>}
+        </SheetContent>
+      </Sheet>
+    );
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -156,30 +208,8 @@ export function SimpleDialog({
             {description && <DialogDescription>{description}</DialogDescription>}
           </DialogHeader>
         )}
-        {children && (
-          <div
-            ref={bodyRef}
-            className={cn(hasFooter && 'pb-4', !hasHeader && !hasFooter && 'py-0')}
-          >
-            {children}
-          </div>
-        )}
-        {hasFooter && (
-          <DialogFooter ref={footerRef}>
-            {footer ||
-              (footerButtons &&
-                footerButtons.map((button, index) => (
-                  <Button
-                    key={index}
-                    variant={button.variant}
-                    onClick={button.onClick}
-                    disabled={button.disabled}
-                  >
-                    {button.label}
-                  </Button>
-                )))}
-          </DialogFooter>
-        )}
+        {children && <div ref={bodyRef}>{children}</div>}
+        {hasFooter && <DialogFooter ref={footerRef}>{footerContent}</DialogFooter>}
       </DialogContent>
     </Dialog>
   );

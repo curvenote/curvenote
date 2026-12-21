@@ -24,20 +24,23 @@ cases:
         url: /v1/config
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Login endpoint requires authentication
         url: /v1/login
         method: POST
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Unknown API route returns 404 error
         url: /v1/not/a/real/route
         status: 404
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Peer ping without a token is unauthorized
         url: /v1/peer/submission-receiver/ping
@@ -104,13 +107,15 @@ cases:
         url: /v1/tokens/session
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: User token endpoint requires authentication
         url: /v1/tokens/user
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
   # The public verification keys, for verifiers outside the SCMS. The test config sets
   # api.machineTokens.publishJwks; with the default (off) the route answers 404
@@ -134,37 +139,43 @@ cases:
         url: /v1/my/user
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: My sites endpoint requires authentication
         url: /v1/my/sites
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: My works endpoint requires authentication
         url: /v1/my/works
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: My work by ID endpoint requires authentication
         url: /v1/my/works/9235b6bf-ccea-4a3d-9bd0-ef27730eb20a
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: My submissions endpoint requires authentication
         url: /v1/my/submissions
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: My submission by ID endpoint requires authentication
         url: /v1/my/submissions/does-not-exist
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
   # Sites Routes Group
   - title: Sites Routes
@@ -191,14 +202,16 @@ cases:
         url: /v1/sites/science/access
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site sign endpoint requires authentication
         url: /v1/sites/science/sign
         method: POST
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site sign endpoint answers no GET
         url: /v1/sites/science/sign
@@ -238,7 +251,7 @@ cases:
         url: /v1/sites/science/doi/10.1234/5678
         status: 404
         response:
-          status: string
+          status: number
           message: string
 
   # Relations Routes Group
@@ -333,6 +346,10 @@ cases:
   # Private Site Routes Group (private-site reads ask for site:read, then a site token)
   - title: Private Site Routes
     cases:
+      - title: Private site by name is not found for an anonymous caller
+        url: /v1/sites/private
+        status: 404
+
       - title: Private site collections endpoint refuses an anonymous caller
         url: /v1/sites/private/collections
         status: 401
@@ -352,52 +369,60 @@ cases:
         url: /v1/sites/science/submissions
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site submission by ID endpoint requires authentication
         url: /v1/sites/science/submissions/does-not-exist
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site submission versions endpoint requires authentication
         url: /v1/sites/science/submissions/does-not-exist/versions
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site submission version by ID endpoint requires authentication
         url: /v1/sites/science/submissions/does-not-exist/versions/cdd87129-6ea8-4ed5-8c9f-14aa94a60a01
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site submission publish endpoint requires authentication
         url: /v1/sites/science/submissions/does-not-exist/publish
         method: POST
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site submission unpublish endpoint requires authentication
         url: /v1/sites/science/submissions/does-not-exist/unpublish
         method: POST
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site submission tags endpoint requires authentication
         url: /v1/sites/science/submissions/does-not-exist/tags
         method: PUT
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site submission key endpoint requires authentication
         url: /v1/sites/science/submissions/key/does-not-exist
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
   # Works Routes Group
   - title: Works Routes
@@ -406,31 +431,36 @@ cases:
         url: /v1/works
         status: 405
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Work by ID endpoint requires authentication
         url: /v1/works/does-not-exist
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Work thumbnail endpoint requires authentication
         url: /v1/works/does-not-exist/thumbnail
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Work versions endpoint returns 405 for GET method
         url: /v1/works/does-not-exist/versions
         status: 405
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Work key endpoint requires authentication
         url: /v1/works/key/does-not-exist
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
   # Upload Routes Group
   - title: Upload Routes
@@ -440,14 +470,16 @@ cases:
         method: POST
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Upload stage endpoint requires authentication
         url: /v1/uploads/stage
         method: POST
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Upload commit endpoint's GET requires authentication
         url: /v1/uploads/commit
@@ -464,7 +496,8 @@ cases:
         url: /v1/previews/does-not-exist
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
   # Job Routes Group
   - title: Job Routes
@@ -473,7 +506,8 @@ cases:
         url: /v1/jobs
         status: 405
         response:
-          error: string
+          status: number
+          message: string
 
       # Jobs are created only on behalf of a signed-in user
       - title: Job create requires authentication

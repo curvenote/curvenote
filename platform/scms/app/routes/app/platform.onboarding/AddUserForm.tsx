@@ -1,6 +1,7 @@
 import { useFetcher } from 'react-router';
 import { useState, useEffect } from 'react';
-import { ui, primitives } from '@curvenote/scms-core';
+import { ui } from '@curvenote/scms-core';
+import { Spinner } from '@curvenote/design/spinner';
 
 export function AddUserForm() {
   const fetcher = useFetcher<{
@@ -61,10 +62,10 @@ export function AddUserForm() {
   }, [fetcher.data, fetcher.state]);
 
   return (
-    <primitives.Card className="p-6 mb-6">
+    <ui.Card className="p-6 mb-6">
       <div className="mb-4">
         <h3 className="text-lg font-semibold">Add New User with ORCID Account</h3>
-        <p className="mt-1 text-sm text-gray-600">
+        <p className="mt-1 text-sm text-muted-foreground">
           Create a new user account with an associated ORCID linked account.
         </p>
       </div>
@@ -114,7 +115,7 @@ export function AddUserForm() {
             placeholder="0000-0000-0000-0000"
             pattern="\d{4}-\d{4}-\d{4}-\d{3}[\dX]"
           />
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="mt-1 text-xs text-muted-foreground">
             A linked ORCID account will be created for this user
           </p>
         </div>
@@ -136,11 +137,12 @@ export function AddUserForm() {
             Clear
           </ui.Button>
 
-          <ui.StatefulButton type="submit" variant="default" busy={isSubmitting} overlayBusy>
+          <ui.Button type="submit" variant="default" disabled={isSubmitting}>
+            {isSubmitting && <Spinner data-icon="inline-start" />}
             Create User
-          </ui.StatefulButton>
+          </ui.Button>
         </div>
       </fetcher.Form>
-    </primitives.Card>
+    </ui.Card>
   );
 }

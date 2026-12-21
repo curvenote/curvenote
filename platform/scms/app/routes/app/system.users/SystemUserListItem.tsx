@@ -1,6 +1,6 @@
 import { ui, formatDatetime } from '@curvenote/scms-core';
 import { Copy } from 'lucide-react';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useId } from 'react';
 import { useFetcher } from 'react-router';
 import type { SystemRole } from '@curvenote/scms-db';
 import type { SystemUserDTO } from './db.server';
@@ -24,11 +24,11 @@ function CopyableUserID({ userId }: { userId: string }) {
   };
 
   return (
-    <div className="text-xs text-gray-500 dark:text-gray-500">
+    <div className="text-xs text-muted-foreground">
       <span>ID: </span>
       <button
         onClick={copyToClipboard}
-        className="inline-flex gap-1 items-center font-mono text-xs transition-colors cursor-pointer hover:text-gray-700 dark:hover:text-gray-300"
+        className="inline-flex gap-1 items-center font-mono text-xs transition-colors cursor-pointer hover:text-foreground"
         title={copied ? 'Copied!' : 'Copy user ID'}
       >
         <span>{userId}</span>
@@ -55,7 +55,7 @@ function CopyableEmail({ email }: { email: string }) {
   return (
     <button
       onClick={copyToClipboard}
-      className="inline-flex gap-1 items-center text-sm text-gray-600 truncate transition-colors cursor-pointer dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
+      className="inline-flex gap-1 items-center text-sm text-muted-foreground truncate transition-colors cursor-pointer hover:text-foreground"
       title={copied ? 'Copied!' : 'Copy email'}
     >
       <span className="truncate">{email}</span>
@@ -79,6 +79,8 @@ export function SystemUserListItem({ user, currentUserId }: SystemUserCardProps)
   const fetcher = useFetcher<ActionResponse>();
   const [selectedRole, setSelectedRole] = useState<SystemRole>(user.system_role);
   const [pendingRole, setPendingRole] = useState<SystemRole | null>(null);
+  const descriptionId = useId();
+  const warningId = useId();
 
   const isCurrentUser = user.id === currentUserId;
   const isLoading = fetcher.state !== 'idle';
@@ -164,15 +166,13 @@ export function SystemUserListItem({ user, currentUserId }: SystemUserCardProps)
       <div data-name="card-column-1" className="flex-grow min-w-0">
         <div className="space-y-2">
           {/* Display name - large and prominent */}
-          <h3 className="text-lg font-medium text-gray-900 truncate dark:text-gray-100">
+          <h3 className="text-lg font-medium text-foreground truncate">
             {getDisplayName()}
-            {isCurrentUser && <span className="ml-2 text-sm text-blue-600">(You)</span>}
+            {isCurrentUser && <span className="ml-2 text-sm text-primary">(You)</span>}
           </h3>
 
           {/* Username with @ prefix */}
-          {user.username && (
-            <p className="text-sm text-gray-600 dark:text-gray-400">@{user.username}</p>
-          )}
+          {user.username && <p className="text-sm text-muted-foreground">@{user.username}</p>}
 
           {/* Email */}
           {user.email && <CopyableEmail email={user.email} />}
@@ -180,7 +180,7 @@ export function SystemUserListItem({ user, currentUserId }: SystemUserCardProps)
           {/* User ID with copy functionality */}
           <CopyableUserID userId={user.id} />
 
-          <div className="text-xs text-gray-500 dark:text-gray-500">
+          <div className="text-xs text-muted-foreground">
             Created: {formatDatetime(user.date_created, 'MMM dd, yyyy')} • Modified:{' '}
             {formatDatetime(user.date_modified, 'MMM dd, yyyy')}
           </div>
@@ -191,15 +191,15 @@ export function SystemUserListItem({ user, currentUserId }: SystemUserCardProps)
       <div data-name="card-column-2" className="flex-shrink-0 w-72">
         <div className="space-y-4">
           {/* System role form */}
-          <div className="p-3 bg-gray-50 rounded-md border dark:bg-gray-800">
-            <h4 className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-              System Role
-            </h4>
+          <div className="p-3 bg-muted rounded-md border">
+            <h4 className="mb-2 text-sm font-medium text-foreground">System Role</h4>
 
             {isCurrentUser ? (
-              <div className="text-sm text-gray-600 dark:text-gray-400">
+              <div className="text-sm text-muted-foreground">
                 <ui.Badge variant="outline">{getRoleDisplayName(user.system_role)}</ui.Badge>
-                <p className="mt-1 text-xs text-gray-500">You cannot change your own role</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  You cannot change your own role
+                </p>
               </div>
             ) : (
               <div className="flex gap-2">
@@ -231,21 +231,23 @@ export function SystemUserListItem({ user, currentUserId }: SystemUserCardProps)
           if (!open) handleCancelRoleChange();
         }}
       >
-        <ui.DialogContent>
+        <ui.DialogContent aria-describedby={`${descriptionId} ${warningId}`}>
           <ui.DialogHeader>
             <ui.DialogTitle>Confirm role change</ui.DialogTitle>
-            <ui.DialogDescription>
+            <ui.DialogDescription id={descriptionId}>
               Are you sure you want to change the system role of "{getDisplayName()}" to{' '}
               <span className="font-medium">
                 {pendingRole ? getRoleDisplayName(pendingRole) : ''}
               </span>
               ?
-              <span className="block mt-2 font-medium text-amber-600">
-                Warning: The {pendingRole ? getRoleDisplayName(pendingRole) : ''} role grants
-                elevated privileges. Please proceed with caution.
-              </span>
             </ui.DialogDescription>
           </ui.DialogHeader>
+          <div id={warningId}>
+            <ui.SimpleAlert
+              type="warning"
+              message={`The ${pendingRole ? getRoleDisplayName(pendingRole) : ''} role grants elevated privileges. Please proceed with caution.`}
+            />
+          </div>
           <ui.DialogFooter>
             <ui.Button variant="outline" onClick={handleCancelRoleChange}>
               Cancel

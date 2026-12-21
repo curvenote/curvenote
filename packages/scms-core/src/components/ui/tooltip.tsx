@@ -1,81 +1,39 @@
 import * as React from 'react';
-import * as TooltipPrimitive from '@radix-ui/react-tooltip';
-
-import { cn } from '../../utils/cn.js';
+import {
+  Tooltip as LibraryTooltip,
+  TooltipContent,
+  TooltipProvider as LibraryTooltipProvider,
+  TooltipTrigger,
+} from '@curvenote/design/tooltip';
 import { InfoIcon } from 'lucide-react';
 
-/** Default hover delay before Radix tooltips open (ms). */
+import { cn } from '../../utils/cn.js';
+
+/** Default hover delay before tooltips open (ms). The library's default is 0. */
 export const DEFAULT_TOOLTIP_DELAY_MS = 800;
 
 function TooltipProvider({
   delayDuration = DEFAULT_TOOLTIP_DELAY_MS,
   ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
-  return (
-    <TooltipPrimitive.Provider
-      data-slot="tooltip-provider"
-      delayDuration={delayDuration}
-      {...props}
-    />
-  );
+}: React.ComponentProps<typeof LibraryTooltipProvider>) {
+  return <LibraryTooltipProvider delayDuration={delayDuration} {...props} />;
 }
 
+/** The library's tooltip, in a provider of its own so it works anywhere with the SCMS's delay. */
 function Tooltip({
   delayDuration = DEFAULT_TOOLTIP_DELAY_MS,
   ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Root>) {
+}: React.ComponentProps<typeof LibraryTooltip>) {
   return (
     <TooltipProvider delayDuration={delayDuration}>
-      <TooltipPrimitive.Root data-slot="tooltip" {...props} />
+      <LibraryTooltip {...props} />
     </TooltipProvider>
   );
 }
 
-function TooltipTrigger({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
-}
+type TooltipSide = React.ComponentProps<typeof TooltipContent>['side'];
 
-function TooltipArrow({
-  className,
-  ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Arrow>) {
-  return (
-    <TooltipPrimitive.Arrow
-      data-slot="tooltip-arrow"
-      {...props}
-      className={cn(
-        // SVG polygon uses fill, not background-color (bg-* has no visible effect here).
-        'z-50 fill-popover',
-        className,
-      )}
-    />
-  );
-}
-
-function TooltipContent({
-  className,
-  sideOffset = 0,
-  children,
-  ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Content>) {
-  return (
-    <TooltipPrimitive.Portal>
-      <TooltipPrimitive.Content
-        data-slot="tooltip-content"
-        sideOffset={sideOffset}
-        {...props}
-        className={cn(
-          'bg-popover text-popover-foreground border border-border shadow-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 w-fit origin-(--radix-tooltip-content-transform-origin) rounded-md px-3 py-1.5 text-xs text-balance',
-          className,
-        )}
-      >
-        {children}
-        <TooltipArrow />
-      </TooltipPrimitive.Content>
-    </TooltipPrimitive.Portal>
-  );
-}
-
+/** A tooltip with one line of text, around the element it explains. */
 function SimpleTooltip({
   title,
   side,
@@ -86,7 +44,7 @@ function SimpleTooltip({
   className,
 }: {
   title: string;
-  side?: React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>['side'];
+  side?: TooltipSide;
   sideOffset?: number;
   delayDuration?: number;
   children: React.ReactNode;
@@ -94,14 +52,12 @@ function SimpleTooltip({
   className?: string;
 }) {
   return (
-    <TooltipProvider>
-      <Tooltip delayDuration={delayDuration}>
-        <TooltipTrigger asChild={asChild}>{children}</TooltipTrigger>
-        <TooltipContent side={side} sideOffset={sideOffset} className={className}>
-          {title}
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <Tooltip delayDuration={delayDuration}>
+      <TooltipTrigger asChild={asChild}>{children}</TooltipTrigger>
+      <TooltipContent side={side} sideOffset={sideOffset} className={className}>
+        {title}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -113,7 +69,7 @@ function SimpleTooltipWithIcon({
   className,
 }: {
   title: string;
-  side?: React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>['side'];
+  side?: TooltipSide;
   sideOffset?: number;
   delayDuration?: number;
   /** Classes for the icon, e.g. to size it against the text it sits beside. */
@@ -133,7 +89,6 @@ export {
   TooltipTrigger,
   TooltipContent,
   TooltipProvider,
-  TooltipArrow,
   SimpleTooltip,
   SimpleTooltipWithIcon,
 };

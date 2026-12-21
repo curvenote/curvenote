@@ -10,16 +10,17 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, test, expect, beforeAll, afterAll } from 'vitest';
 import { ActivityType, JobStatus, getLowLevelPrismaClient } from '@curvenote/scms-db';
+import { uuidv7 } from 'uuidv7';
 import { KnownJobTypes } from '@curvenote/scms-core';
 import { createHandshakeToken, createScopedHandshakeToken } from '@curvenote/scms-server';
 import {
   cleanupTestUser,
   createTestUser,
   deleteJob,
-  findSubmissionVersion,
   loadTestConfig,
   seedJob,
   testSigning,
+  users,
 } from './helpers';
 
 const BASE = 'http://localhost:3032';
@@ -161,16 +162,21 @@ describe('status callback takes the user from the job row', () => {
   let ownerId: string;
   let otherId: string;
   let version: { id: string; submission_id: string };
-  let original: { status: string; job_id: string | null; transition: unknown };
+  let fixtureIds: {
+    work: string;
+    workVersion: string;
+    submission: string;
+    submissionVersion: string;
+  };
   let since: string;
   /**
    * CHECK (a core in-process type) is refused here, and so are states that make
    * the version public. The job is a PMC deposit, the one type that calls this route, and the
-   * status a non-public state of the science site's SIMPLE workflow.
+   * status a non-public state of the science site's SIMPLE workflow. The submission is this test's
+   * own: mutating a seeded published version hides it from the public-read specs running in parallel.
    */
   const JOB_TYPE = 'PMC_DEPOSIT_FTP';
-  const PUBLIC_STATES = ['PUBLISHED', 'UNPUBLISHED', 'RETRACTED'];
-  let status: string;
+  const status = 'INCOMPLETE';
   let hasPlaceholderStorage: boolean;
 
   beforeAll(async () => {
@@ -181,18 +187,66 @@ describe('status callback takes the user from the job row', () => {
     hasPlaceholderStorage = !api.storage?.provider && api.storageSASecretKeyfile?.trim() === '{}';
     ownerId = (await createTestUser()).id;
     otherId = (await createTestUser()).id;
-    // Prefer a version already in a non-public state, so the PUT changes no published asset
-    version =
-      (await prisma.submissionVersion.findFirst({
-        where: { submission: { site: { name: 'science' } }, status: { notIn: PUBLIC_STATES } },
-        select: { id: true, submission_id: true },
-      })) ?? (await findSubmissionVersion('science'));
-    const row = await prisma.submissionVersion.findUniqueOrThrow({
-      where: { id: version.id },
-      select: { status: true, job_id: true, transition: true },
+
+    const science = await prisma.site.findUniqueOrThrow({
+      where: { name: 'science' },
+      select: { id: true },
     });
-    original = row;
-    status = PUBLIC_STATES.includes(row.status) ? 'PENDING' : row.status;
+    const collection = await prisma.collection.findFirstOrThrow({
+      where: { site_id: science.id, name: 'articles' },
+      select: { id: true },
+    });
+    const kind = await prisma.submissionKind.findFirstOrThrow({
+      where: { site_id: science.id, name: 'Original' },
+      select: { id: true },
+    });
+    fixtureIds = {
+      work: uuidv7(),
+      workVersion: uuidv7(),
+      submission: uuidv7(),
+      submissionVersion: uuidv7(),
+    };
+    const stamp = {
+      date_created: new Date().toISOString(),
+      date_modified: new Date().toISOString(),
+    };
+    await prisma.work.create({
+      data: { id: fixtureIds.work, ...stamp, created_by_id: users.support.id },
+    });
+    await prisma.workVersion.create({
+      data: {
+        id: fixtureIds.workVersion,
+        ...stamp,
+        title: 'E2E: an isolated status-callback submission',
+        authors: [],
+        cdn: 'https://prv.curvenote.example/',
+        cdn_key: uuidv7(),
+        work_id: fixtureIds.work,
+      },
+    });
+    await prisma.submission.create({
+      data: {
+        id: fixtureIds.submission,
+        ...stamp,
+        submitted_by_id: users.support.id,
+        site_id: science.id,
+        kind_id: kind.id,
+        collection_id: collection.id,
+        work_id: fixtureIds.work,
+      },
+    });
+    await prisma.submissionVersion.create({
+      data: {
+        id: fixtureIds.submissionVersion,
+        ...stamp,
+        status: 'DRAFT',
+        work_version_id: fixtureIds.workVersion,
+        submitted_by_id: users.support.id,
+        submission_id: fixtureIds.submission,
+      },
+    });
+    version = { id: fixtureIds.submissionVersion, submission_id: fixtureIds.submission };
+
     await seedJob(JOB_STATUS, {
       job_type: JOB_TYPE,
       status: JobStatus.RUNNING,
@@ -210,14 +264,10 @@ describe('status callback takes the user from the job row', () => {
     await prisma.activity.deleteMany({
       where: { submission_version_id: version.id, date_created: { gte: since } },
     });
-    await prisma.submissionVersion.update({
-      where: { id: version.id },
-      data: {
-        status: original.status,
-        job_id: original.job_id,
-        transition: (original.transition ?? undefined) as never,
-      },
-    });
+    await prisma.submissionVersion.deleteMany({ where: { id: fixtureIds.submissionVersion } });
+    await prisma.submission.deleteMany({ where: { id: fixtureIds.submission } });
+    await prisma.workVersion.deleteMany({ where: { id: fixtureIds.workVersion } });
+    await prisma.work.deleteMany({ where: { id: fixtureIds.work } });
     await deleteJob(JOB_STATUS);
     await cleanupTestUser(ownerId);
     await cleanupTestUser(otherId);

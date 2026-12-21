@@ -26,9 +26,9 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(functi
         required={required}
         onChange={onChange}
         className={cn(
-          'w-5 h-5 rounded bg-theme-blue shadow-xs',
+          'w-5 h-5 rounded shadow-xs',
           'hover:cursor-pointer border-slate-400',
-          'focus:ring-theme-blue-600 focus:border-theme-blue-600 focus:ring-theme-blue-900/50 focus:ring-offset-0',
+          'focus:ring-theme-blue-900/50 focus:ring-offset-0',
           { 'text-gray-400! cursor-not-allowed!': disabled },
           className,
         )}

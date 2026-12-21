@@ -114,7 +114,7 @@ export function LoadingBar({ fetcher }: { fetcher?: FetcherWithComponents<any> }
     <>
       <div className="absolute top-0 right-0 left-0 z-50">
         <div
-          className={classNames('min-w-[10px] bg-blue-500 origin-left', {
+          className={classNames('min-w-[10px] bg-primary origin-left', {
             'animate-load': !isPulseState && showLoading,
             'h-[3px]': !isPulseState && showLoading,
             'h-[5px]': isPulseState && showLoading,

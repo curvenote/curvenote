@@ -37,7 +37,8 @@ export function WorkActionsMenu({
       <ui.MenuTrigger asChild>
         <ui.Button
           variant="ghost"
-          size="icon"
+          size="icon-lg"
+          className="rounded-full"
           aria-label="More actions"
           disabled={fetcher.state !== 'idle'}
         >

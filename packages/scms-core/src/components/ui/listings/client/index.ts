@@ -31,3 +31,5 @@ export { ClientFilterBarWithAdvanced } from './client-filter-bar-with-advanced.j
 export type { ClientFilterBarWithAdvancedProps } from './client-filter-bar-with-advanced.js';
 
 export * from './url-state-utils.js';
+export { ClientFilterPanel } from './client-filter-panel.js';
+export type { ClientFilterPanelProps } from './client-filter-panel.js';

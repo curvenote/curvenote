@@ -1,5 +1,5 @@
 module.exports = {
   root: true,
-  extends: ['curvenote'],
+  extends: ['curvenote', '../../eslintrc.tailwind.cjs'],
   ignorePatterns: ['**/*.d.ts'],
 };

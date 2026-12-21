@@ -8,6 +8,7 @@ import { submitCompletedFile } from './utils.js';
 import type { GeneralError } from '../../backend/types.js';
 import { InlineEditable } from '../ui/InlineEditable.js';
 import { SimpleTooltip } from '../ui/tooltip.js';
+import { Button } from '@curvenote/design/button';
 
 // Extend FileUpload to allow for downloadUrl from metadata (TODO: update upstream type if needed)
 type FileUpload = BaseFileUpload & { downloadUrl?: string };
@@ -39,9 +40,9 @@ function FileIcon({ upload, iconType, label }: FileIconProps) {
         className="flex flex-row max-w-full gap-1 cursor-pointer group w-fit"
         title={`Download ${upload.name}`}
       >
-        <CloudDownload className="w-6 h-6 text-stone-500 dark:text-stone-400 group-hover:text-stone-700 dark:group-hover:text-stone-300" />
+        <CloudDownload className="w-6 h-6 text-muted-foreground group-hover:text-foreground" />
         {label && (
-          <span className="self-center block max-w-full text-sm font-medium underline truncate cursor-pointer text-stone-700 dark:text-stone-300 group-hover:text-stone-900 dark:group-hover:text-stone-100">
+          <span className="self-center block max-w-full text-sm font-medium underline truncate cursor-pointer text-foreground">
             {label}
           </span>
         )}
@@ -51,16 +52,16 @@ function FileIcon({ upload, iconType, label }: FileIconProps) {
 
   // Render appropriate icon based on type using a dictionary
   const iconMap: Record<string, JSX.Element> = {
-    image: <Image className="w-6 h-6 text-stone-500 dark:text-stone-400" />,
-    video: <Video className="w-6 h-6 text-stone-500 dark:text-stone-400" />,
-    table: <Table className="w-6 h-6 text-stone-500 dark:text-stone-400" />,
-    file: <FileText className="w-6 h-6 text-stone-500 dark:text-stone-400" />,
+    image: <Image className="w-6 h-6 text-muted-foreground" />,
+    video: <Video className="w-6 h-6 text-muted-foreground" />,
+    table: <Table className="w-6 h-6 text-muted-foreground" />,
+    file: <FileText className="w-6 h-6 text-muted-foreground" />,
   };
   return (
     <div className="flex flex-row gap-1">
       {iconMap[iconType] ?? iconMap['file']}
       {label && (
-        <span className="self-center block max-w-full text-sm font-medium underline truncate text-stone-700 dark:text-stone-300">
+        <span className="self-center block max-w-full text-sm font-medium underline truncate text-foreground">
           {label}
         </span>
       )}
@@ -95,9 +96,9 @@ function StatusMessage({ status, error, isPending, className }: StatusMessagePro
   return (
     <div
       className={cn('text-xs cursor-default', className, {
-        'text-stone-500': status === 'uploading' || status === 'uploaded' || isPending,
-        'text-green-500': status === 'completed',
-        'text-red-500': status === 'error',
+        'text-muted-foreground': status === 'uploading' || status === 'uploaded' || isPending,
+        'text-success': status === 'completed',
+        'text-destructive': status === 'error',
       })}
       title={error?.message}
     >
@@ -116,12 +117,12 @@ interface ProgressBarProps {
 function ProgressBar({ status, progress, isPending, className }: ProgressBarProps) {
   return (
     <div className={className}>
-      <div className="w-full bg-stone-200 rounded-full h-1.5">
+      <div className="w-full bg-border rounded-full h-1.5">
         <div
           className={cn('h-1.5 rounded-full transition-all duration-300', {
-            'bg-blue-500': status === 'uploading' || status === 'uploaded' || isPending,
-            'bg-green-500': status === 'completed',
-            'bg-red-500': status === 'error',
+            'bg-primary': status === 'uploading' || status === 'uploaded' || isPending,
+            'bg-success-line': status === 'completed',
+            'bg-destructive': status === 'error',
             'w-full': progress === 100 || status === 'error',
           })}
           style={{ width: status === 'error' ? '100%' : `${progress}%` }}
@@ -186,14 +187,16 @@ function RemoveButton({
   return (
     <div className="absolute -top-2 -right-2">
       <SimpleTooltip title="Delete file" side="right" sideOffset={10}>
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="icon-xs"
           onClick={removeFile}
-          className="p-1.5 bg-stone-100 border border-stone-400 dark:bg-stone-600 dark:border-stone-600 rounded-full hover:bg-stone-50 dark:hover:bg-stone-500 shadow-sm z-20 cursor-pointer"
+          className="z-20 rounded-full shadow-sm"
           aria-label="Remove file"
         >
-          <Trash2 className="w-3.5 h-3.5 text-red-500" />
-        </button>
+          <Trash2 className="size-3.5 group-hover/button:text-destructive group-focus-visible/button:text-destructive" />
+        </Button>
       </SimpleTooltip>
     </div>
   );
@@ -369,16 +372,16 @@ export function WorkFileCard({
     <div
       ref={cardRef}
       className={cn(
-        'relative z-10 flex flex-col items-left gap-4 p-4 rounded-lg shadow-sm border w-full pointer-none transition-all duration-600 ease-in-ease-out',
+        'relative z-10 flex flex-col gap-4 p-4 rounded-lg shadow-sm border w-full transition-all duration-600 ease-in-out',
         {
           'pb-3': showLabel,
           'opacity-50': removeFetcher.state !== 'idle',
           // Add error styling:
-          'border-red-500 bg-red-50 dark:bg-red-950': upload.status === 'error',
+          'border-destructive bg-destructive/10': upload.status === 'error',
           // Default styling when no error:
-          'bg-stone-50 dark:bg-stone-700 dark:border-stone-600': upload.status !== 'error',
+          'bg-card': upload.status !== 'error',
           // Add custom pulse animation for highlighting:
-          'animate-pulse border-blue-500 bg-blue-50 dark:bg-primary/15': isHighlighted,
+          'animate-pulse border-primary bg-primary/10 dark:bg-primary/15': isHighlighted,
         },
       )}
     >
@@ -388,9 +391,9 @@ export function WorkFileCard({
         {showLabel && (
           <div className="flex items-center gap-1">
             {readonly ? (
-              <span className="flex items-center min-w-0 font-mono text-xs text-stone-500">
+              <span className="flex items-center min-w-0 font-mono text-xs text-muted-foreground">
                 <span className="flex-shrink-0 mr-1">Label:</span>"
-                <span className="overflow-hidden flex-1 text-blue-700 whitespace-nowrap max-w-[280px] sm:max-w-[200px] lg:max-w-[280px] text-ellipsis">
+                <span className="overflow-hidden flex-1 text-link whitespace-nowrap max-w-[280px] sm:max-w-[200px] lg:max-w-[280px] text-ellipsis">
                   {upload.label || ''}
                 </span>
                 "
@@ -410,12 +413,12 @@ export function WorkFileCard({
                 renderDisplay={(value) => (
                   <div className="relative flex items-center min-w-0 overflow-hidden font-mono text-xs">
                     <span className="flex-shrink-0 mr-1">Label:</span>
-                    <span className="overflow-hidden text-blue-700 whitespace-nowrap max-w-[280px] sm:max-w-[200px] lg:max-w-[280px] text-ellipsis">
+                    <span className="overflow-hidden text-link whitespace-nowrap max-w-[280px] sm:max-w-[200px] lg:max-w-[280px] text-ellipsis">
                       {value}
                     </span>
                     <SimpleTooltip title="Edit label" side="right">
                       <Pencil
-                        className="w-3.5 h-3.5 text-blue-400 cursor-pointer ml-1 flex-shrink-0"
+                        className="w-3.5 h-3.5 text-link cursor-pointer ml-1 flex-shrink-0"
                         onClick={() => inlineEditableRef.current?.startEdit?.()}
                       />
                     </SimpleTooltip>

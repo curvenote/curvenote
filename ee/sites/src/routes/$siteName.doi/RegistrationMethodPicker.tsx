@@ -1,6 +1,7 @@
 import { Lock } from 'lucide-react';
 import { ui } from '@curvenote/scms-core';
 import { CONTACT_SALES_URL, EXAMPLE_OWN_PREFIX, exampleDoi } from './doi.utils.js';
+import { RadioGroup, RadioGroupItem } from '@curvenote/design/radio-group';
 
 /**
  * Shown only to sites without the own-prefix flag: Curvenote-managed is the one choice, and the
@@ -12,16 +13,16 @@ type RegistrationMethodPickerProps = {
 
 export function RegistrationMethodPicker({ curvenotePrefix }: RegistrationMethodPickerProps) {
   return (
-    <ui.RadioGroup value="curvenote" className="grid gap-3">
+    <RadioGroup value="curvenote" className="grid gap-3">
       <label
         htmlFor="doi-method-curvenote"
         className="flex items-start gap-3 p-4 border rounded-sm cursor-pointer border-primary bg-primary/5"
       >
-        <ui.RadioGroupItem value="curvenote" id="doi-method-curvenote" className="mt-1" />
+        <RadioGroupItem value="curvenote" id="doi-method-curvenote" className="mt-1" />
         <span className="space-y-1">
           <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
             Use Curvenote-managed registration
-            <ui.Badge variant="neutral">Included</ui.Badge>
+            <ui.Badge variant="secondary">Included</ui.Badge>
           </span>
           <span className="block text-sm font-light">
             Uses Curvenote&apos;s prefix. No Crossref account needed.
@@ -33,12 +34,12 @@ export function RegistrationMethodPicker({ curvenotePrefix }: RegistrationMethod
         </span>
       </label>
       {/* Not a radio: a locked option cannot be chosen, so it is not part of the group. */}
-      <div className="flex items-start gap-3 p-4 border border-dashed rounded-sm border-stone-300 bg-stone-50 dark:border-stone-600 dark:bg-stone-800">
+      <div className="flex items-start gap-3 p-4 border border-dashed rounded-sm bg-muted">
         <Lock className="w-4 h-4 mt-1 text-muted-foreground" aria-hidden />
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
             Use your own DOI prefix
-            <ui.Badge variant="primary">Enterprise</ui.Badge>
+            <ui.Badge variant="blue">Enterprise</ui.Badge>
           </div>
           <p className="text-sm font-light">Requires a Crossref account.</p>
           <p className="text-xs text-muted-foreground">
@@ -53,6 +54,6 @@ export function RegistrationMethodPicker({ curvenotePrefix }: RegistrationMethod
           </ui.Button>
         </div>
       </div>
-    </ui.RadioGroup>
+    </RadioGroup>
   );
 }

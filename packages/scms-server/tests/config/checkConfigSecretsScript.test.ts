@@ -28,7 +28,6 @@ const SECRETS = {
   cron: 'cr-8b3e6a1d4f7c2e5b9a0d3f6c1e8b4a7d',
   authCookie: 'ac-2f5c8e1b4a7d0f3c6e9b2a5d8f1c4e7b',
   session: 'ss-6a9d2c5f8b1e4a7d0c3f6b9e2a5d8c1f',
-  analytics: 'an-0d3f6c9b2e5a8d1c4f7b0e3a6d9c2f5b',
   relay: 'rl-3c6f9b2e5a8d1c4f7b0e3a6d9c2f5b8e',
   cdnPrv: 'cHJ2LWNkbi1rZXktMDAwMQ==',
   cdnTmp: 'dG1wLWNkbi1rZXktMDAwMg==',
@@ -43,7 +42,6 @@ api:
   databaseUrl: 'postgresql://user:pass@localhost:5432/db'
   authCookieSecret: '${s.authCookie}'
   sessionSecret: '${s.session}'
-  analyticsSecret: '${s.analytics}'
   handshakeSigningSecret: '${s.handshake}'
   queueConsumerSecret: '${s.queue}'
   cron:
@@ -232,7 +230,6 @@ describe('the deploy path checks the generated APP_CONFIG.json', () => {
         url: 'https://scms.test/v1',
         authCookieSecret: s.authCookie,
         sessionSecret: s.session,
-        analyticsSecret: s.analytics,
         handshakeSigningSecret: s.handshake,
         queueConsumerSecret: s.queue,
         cron: { secret: s.cron },

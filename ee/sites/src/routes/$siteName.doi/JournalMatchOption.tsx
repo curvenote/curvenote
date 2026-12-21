@@ -1,6 +1,7 @@
-import { cn, ui } from '@curvenote/scms-core';
+import { cn } from '@curvenote/scms-core';
 import type { JournalMatchDTO } from '../../backend/doi/types.js';
 import { issnSummary, journalKey } from './journal.utils.js';
+import { RadioGroupItem } from '@curvenote/design/radio-group';
 
 type JournalMatchOptionProps = {
   match: JournalMatchDTO;
@@ -32,7 +33,7 @@ export function JournalMatchOption({ match, picked }: JournalMatchOptionProps) {
         unavailable ? 'opacity-60' : 'cursor-pointer',
       )}
     >
-      <ui.RadioGroupItem value={key} id={id} disabled={!!unavailable} className="mt-1" />
+      <RadioGroupItem value={key} id={id} disabled={!!unavailable} className="mt-1" />
       <span className="space-y-1">
         <span className="block text-sm font-medium">{match.title}</span>
         <span className="block text-sm font-light">

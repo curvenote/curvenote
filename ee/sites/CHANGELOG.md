@@ -1,5 +1,72 @@
 # @curvenote/scms-sites-ext
 
+## 0.39.0
+
+### Minor Changes
+
+- Thanks [@jarnett93](https://github.com/jarnett93)! - A site's Users & Access page has the new design: people in a table with search, a role filter, roles changed in place, people added several at a time, and changes undone from a notice. Member shows as Site Editor, and a site keeps at least one Admin. The service account has its own tab, built like API tokens: tokens expire by default, and each `site.serviceAccount.*` scope is enforced by its own action. The token table and dialogs are shared from `@curvenote/scms-core` (`userTokens`).
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Public form drafts are read only from the draft cookie and owned drafts can be saved or submitted only by their owner.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - SCMS screens use the `ui` cards, badges, text fields and hover card instead of the deprecated `primitives` ones. Save results on Site settings, kinds, forms, collections and file uploads show as toasts instead of a banner inside the card.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The SCMS's buttons are the design library's Button. `ui.Button` and `ui.buttonVariants` come from `@curvenote/design/button`. A busy button is a disabled `ui.Button` with `<Spinner data-icon="inline-start" />` (from `@curvenote/design/spinner`) inside. The `action` variant becomes `outline`, the round 40px `icon` size becomes `icon-lg` with `rounded-full`, and the `tiny` size becomes `xs`. `ui.StatefulButton`, the `action` variant and the `tiny` size still work but are deprecated: they will be removed in a later release.
+
+  System > Design has a Library tab that shows the design library's Button in every variant, size and state.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - SCMS dialogs are the design library's: 384px wide by default, the footer on a gray band, and a long one scrolls inside so it fits the window. Tall dialogs that scrolled a lot become sheets: `ui.SimpleDialog` takes `layout="sheet"`. Wide ones stay dialogs: `variant="wide"` is the library's widest dialog, 512px. Register DOI opens beside the page, from the new `ui.Sheet` (`SheetBody` scrolls, `SheetActions` is a dialog-style footer). Short wide ones (resume drafts, manage slugs) stay centered dialogs, 512px wide. `@curvenote/design` exports `./dialog` and `./sheet`.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The SCMS's badges, inputs, selects, checkboxes, radios, switches, textareas, labels and date picker come from `@curvenote/design`, which exports each of them on its own path (`@curvenote/design/badge`). Badges take the library's names (`warning` is `orange`, `success` is `green`, `neutral` is `secondary`, `primary` is `blue`, `outline-muted` is `outline`, `mono-light` is `ghost`, `mono-dark` is `default`) and its one size. The old names, `ui.BadgeSize` and the badge `size` prop still work but are deprecated: they will be removed in a later release. `ui.TextField` keeps its name and is built from the library's Field parts. The calendar moves to react-day-picker 9: `ui.pastDateCalendarBounds` returns `startMonth` and `endMonth`, and the caption layout is `dropdown`.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The SCMS's menus, tooltips, popovers, hover cards, toasts, alerts, cards, tabs, accordion, pagination, avatars and toggles come from `@curvenote/design`. Screens keep their `ui.*` names. Tooltips and hover cards keep their 800 ms delay, toasts stay in the bottom-right corner, and `SimpleAlert` and the toast helpers keep their API, built from the library's `Alert` and typed toasts. `TooltipArrow`, `HoverCardArrow` and the accordion trigger's `showChevron` and `chevronSize` are gone, and `PopoverArrow` draws nothing: the library's tooltip draws its own arrow, and its popovers and hover cards have none. `CardTitle` is still a level-3 heading, and `ToggleGroup` items stay joined (`spacing` 0).
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - `safeCheckServiceRunDataUpdate` can write a run's status columns in the same update as its data. A check service can name `scopes`: the upload page, the work's checks page and timeline, My Works and a site's submission page offer it and show its runs only to users who hold them, even when its extension's checks are switched off, and the checks route and upload confirm won't dispatch it for anyone else.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - 🐛 The submissions sort button and the inbox's filter links, column filters, group chips and layout toggle read the URL a listing is loading, like the shared listing controls, so a click while a change loads builds on it.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - SCMS listings take their search bar, filters and pagination from the design library: one Filter button at the end of the search opens every filter, the search is the library's input group, and pagination reads "Showing 1 to 20 of 54". scms-core adds `ListingFilter` and `ListingSortableHead` for the areas' tables, and imports the library directly instead of through new `ui` re-exports.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - SCMS site settings take their colors, tables and controls from the design library, and the user search dropdown uses the library's menu items.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Updates Vite to releases patched against the dev-server remote code execution vulnerability CVE-2026-140097.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The SCMS's last screens that named Tailwind's grays and blues (the build page, status bar, page ground, video player, check reports…) draw from the theme's tokens, and Curvenote's theme no longer remaps Tailwind's gray, stone, slate and blue. Unclassed borders take the theme's `--border`.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Core imports Accordion, Avatar, Calendar, Checkbox, Empty, Input, Label, Popover, RadioGroup, Spinner, Switch, Tabs, Textarea and Toggle from `@curvenote/design/<name>` instead of scms-core's `ui`. scms-core's `ui` no longer exports Avatar, Calendar, Empty, RadioGroup, Spinner or Toggle: import them from `@curvenote/design`.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Updates React Router and its companion packages to 7.18.7 across the workspace, fixing the open redirect, CSRF bypass, XSS, and prototype pollution vulnerabilities.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The Compute page's upsell now uses the design-system empty state and new add-on copy, with Contact sales opening a prefilled request. Compute Hubs' empty registry uses the same empty state.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Branded emails load their images from the deployment's own public CDN (`api.knownBucketInfoMap.cdn.cdn`) instead of `cdn.curvenote.com`.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Upgrades fast-xml-parser to ^5.12.1, fixing two quadratic-time denial-of-service advisories: unterminated stop-node scanning (GHSA-474x-hrwr-fgx4) and the validator attribute scanner (GHSA-7cfw-w2rf-f3jc). Adds exploit regression tests for both inputs.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - DOI deposits set the Crossref batch registrant to the prefix owner instead of `Crossref`, preprint deposits name the Site as the posting server in `<institution>`, and the Register DOI panel shows the Site as a preprint's posting server.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Badges use the design library's badge with one color and one icon per status (`ui.StatusBadge`, `ui.SubmissionStatusBadge`). `getStatusButtonClasses` is removed.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - 📨 The SCMS admin test email and the generic notification email are drawn in the new brand frame (`BrandEmail`), through `ScmsBrandEmail`, which every SCMS email will share. A deployment whose `app.branding.brand` names a partner gets that partner's look; every other deployment gets Curvenote's. The DOI emails are drawn through `ScmsBrandEmail` too, so they follow it and gain the email preferences link in their footer; `ScmsBrandEmail` takes a `tree` for a message with links, bold text or a quote. The partners' definitions move to `@curvenote/email` (`partners`). `BrandEmail` leaves out its heading when it is empty, for a message that brings its own, and its footer can link to email preferences and to unsubscribe separately.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Submissions and the Inbox use the design library's tokens and components: the Inbox's view (grouped or sorted) moves into its Filter, its table and badges come from the library, and the sorted view's sections fold away. All Submissions shows the DOI as a link and each submission's version count, which opens its history. Submission Detail marks each version with its status color, shows activity by default behind a switch, and shows the published version in brand purple.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - A site's submission page shows check runs only to people with rights on the work (its authors, a system admin), never to someone who only administers the site. Those who see them get each check's own row, rather than a generic "completed" one.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Fixes Tailwind classes that did nothing (such as `text-md`, `pointer-not-allowed` and `py1`) now that lint checks every class in the SCMS and its packages.
+
+- Updated dependencies:
+  - @curvenote/scms-server@0.39.0
+  - @curvenote/image-editor@0.3.0
+  - @curvenote/scms-core@0.39.0
+  - @curvenote/design@0.2.0
+  - @curvenote/scms-db@0.39.0
+  - @curvenote/common@0.14.1
+  - @curvenote/email@0.2.1
+  - @curvenote/check-definitions@0.20.2
+  - @curvenote/cdn@0.14.1
+
 ## 0.38.0
 
 ### Minor Changes

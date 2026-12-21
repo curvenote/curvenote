@@ -19,6 +19,8 @@ import {
 } from '@curvenote/scms-server';
 import { dbGetForm } from '../$siteName.forms.$formName/db.server.js';
 import {
+  canUseDraftObject,
+  claimDraftObject,
   createDraftObject,
   getDraftObject,
   getWorkIdIfOwnedByUser,
@@ -205,12 +207,21 @@ export async function loader(args: LoaderFunctionArgs): Promise<LoaderData> {
     slug: form.name,
   };
 
-  const draftObjectId = getDraftObjectIdFromCookie(args.request);
+  if (!pageName && formUI.pages[0]?.slug) {
+    const url = new URL(args.request.url);
+    throw redirect(`/forms/${siteName}/${formName}/${formUI.pages[0].slug}${url.search}`);
+  }
+
+  const draftCookieObjectId = getDraftObjectIdFromCookie(args.request);
+  let draftObjectId: string | null = null;
   let draftData: Record<string, unknown> | null = null;
-  if (draftObjectId) {
-    const draft = await getDraftObject(draftObjectId);
-    if (draft?.data && typeof draft.data === 'object' && !Array.isArray(draft.data)) {
-      draftData = draft.data as Record<string, unknown>;
+  if (draftCookieObjectId) {
+    const draft = await getDraftObject(draftCookieObjectId);
+    if (draft && canUseDraftObject(draft, ctx.user?.id ?? null)) {
+      draftObjectId = draftCookieObjectId;
+      if (draft.data && typeof draft.data === 'object' && !Array.isArray(draft.data)) {
+        draftData = draft.data as Record<string, unknown>;
+      }
     }
   }
 
@@ -329,8 +340,7 @@ export async function action(args: ActionFunctionArgs) {
     const keys = Object.keys(payload);
     if (keys.length === 0) throw httpError(400, 'Empty payload');
 
-    let objectId =
-      (formData.get('objectId') as string | null) || getDraftObjectIdFromCookie(args.request);
+    let objectId = getDraftObjectIdFromCookie(args.request);
 
     if (!objectId) {
       objectId = await createDraftObject(payload, ctx.user?.id ?? null);
@@ -341,7 +351,7 @@ export async function action(args: ActionFunctionArgs) {
     }
 
     const existingDraft = await getDraftObject(objectId);
-    if (!existingDraft) {
+    if (!existingDraft || !canUseDraftObject(existingDraft, ctx.user?.id ?? null)) {
       objectId = await createDraftObject(payload, ctx.user?.id ?? null);
       return data(
         { objectId },
@@ -350,7 +360,13 @@ export async function action(args: ActionFunctionArgs) {
     }
 
     for (const fieldName of keys) {
-      await updateDraftObjectField(objectId, fieldName, payload[fieldName], ctx.user?.id ?? null);
+      const updated = await updateDraftObjectField(
+        objectId,
+        fieldName,
+        payload[fieldName],
+        ctx.user?.id ?? null,
+      );
+      if (!updated) return data({ error: { message: 'Draft not found.' } }, { status: 404 });
     }
     return data({ objectId });
   }
@@ -360,16 +376,22 @@ export async function action(args: ActionFunctionArgs) {
     if (!ctx.user) {
       return data({ error: { message: 'Please sign in before submitting.' } }, { status: 400 });
     }
-    const objectId =
-      (formData.get('objectId') as string | null) || getDraftObjectIdFromCookie(args.request);
+    const objectId = getDraftObjectIdFromCookie(args.request);
     if (!objectId) {
       return data(
         { error: { message: 'No draft found. Please complete the form and try again.' } },
         { status: 400 },
       );
     }
+    await claimDraftObject(objectId, ctx.user.id);
     const draft = await getDraftObject(objectId);
-    if (!draft?.data || typeof draft.data !== 'object' || Array.isArray(draft.data)) {
+    if (!draft || !canUseDraftObject(draft, ctx.user.id)) {
+      return data(
+        { error: { message: 'No draft found. Please complete the form and try again.' } },
+        { status: 400 },
+      );
+    }
+    if (!draft.data || typeof draft.data !== 'object' || Array.isArray(draft.data)) {
       return data({ error: { message: 'Invalid draft. Please try again.' } }, { status: 400 });
     }
     // Merge with fallbacks so we submit exactly what the review page displays (UI = fallback + draft)

@@ -1,10 +1,14 @@
 import type { Route } from './+types/route.signup';
 import { redirect, Link } from 'react-router';
 import { useState } from 'react';
-import { ui, useDeploymentConfig, SignupProviderButtons } from '@curvenote/scms-core';
+import {
+  ui,
+  useDeploymentConfig,
+  SignupProviderButtons,
+  ProviderLoginUI,
+} from '@curvenote/scms-core';
 import { withContext } from '@curvenote/scms-server';
 import type { ClientSigninSignupConfig, ClientSideSafeAuthOptions } from '@curvenote/scms-core';
-import { getProviderUI } from './utils';
 
 export async function loader(args: Route.LoaderArgs) {
   const ctx = await withContext(args);
@@ -43,10 +47,7 @@ function PreferredSignupUI({
         <h2>Configuration Error: Preferred provider not found</h2>
         <p>
           Please contact{' '}
-          <a
-            href="mailto:support@curvenote.com"
-            className="text-blue-600 underline hover:text-blue-800"
-          >
+          <a href="mailto:support@curvenote.com" className="text-link underline">
             support@curvenote.com
           </a>
         </p>
@@ -54,21 +55,26 @@ function PreferredSignupUI({
     );
   }
 
-  const PreferredProviderUI = getProviderUI({
-    provider: preferredProvider,
-    submitting,
-    setSubmitting,
-  });
+  const PreferredProviderUI = (
+    <ProviderLoginUI
+      provider={preferredProvider}
+      disabled={submitting}
+      setSubmitting={setSubmitting}
+      className="w-full"
+    />
+  );
 
   const MoreProvidersUI = providersThatAllowSignup
     .filter((p) => p.provider !== preferredProvider)
-    .map((p) =>
-      getProviderUI({
-        provider: p.provider,
-        submitting,
-        setSubmitting,
-      }),
-    );
+    .map((p) => (
+      <ProviderLoginUI
+        key={p.provider}
+        provider={p.provider}
+        disabled={submitting}
+        setSubmitting={setSubmitting}
+        className="w-full"
+      />
+    ));
 
   return (
     <div className="my-2 space-y-8">
@@ -78,11 +84,7 @@ function PreferredSignupUI({
       </div>
       <div className="space-y-2">
         <div className="text-sm">
-          <ui.Button
-            variant="link"
-            onClick={() => setShowMoreProviders(true)}
-            className="text-msmlg:text-md"
-          >
+          <ui.Button variant="link" onClick={() => setShowMoreProviders(true)}>
             {config?.signup?.alternativePrompt}
           </ui.Button>
         </div>

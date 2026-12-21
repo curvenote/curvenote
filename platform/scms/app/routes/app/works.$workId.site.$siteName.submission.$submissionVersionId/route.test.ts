@@ -61,20 +61,24 @@ const submission = {
   doi: null,
 };
 const visible = {
-  id: 'sv_81c2',
+  id: '81c21111-1111-4111-8111-111111111111',
   status: 'PENDING',
   date_created: '2026-10-07T20:12:00.000Z',
   work_version_id: 'wv_v3',
-  work_version: { work_id: 'w_4f2a', doi: null, work: { doi: null } },
+  work_version: { work_id: '4f2a1111-1111-4111-8111-111111111111', doi: null, work: { doi: null } },
   submission,
 };
 
 function callLoader(submissionVersionId: string) {
   return loader({
     request: new Request(
-      `http://localhost/app/works/w_4f2a/site/neuro-letters/submission/${submissionVersionId}`,
+      `http://localhost/app/works/4f2a1111-1111-4111-8111-111111111111/site/neuro-letters/submission/${submissionVersionId}`,
     ),
-    params: { workId: 'w_4f2a', siteName: 'neuro-letters', submissionVersionId },
+    params: {
+      workId: '4f2a1111-1111-4111-8111-111111111111',
+      siteName: 'neuro-letters',
+      submissionVersionId,
+    },
   } as never);
 }
 
@@ -92,22 +96,31 @@ describe('submission page loader', () => {
   });
 
   it('redirects a request for a draft version to the latest version the author can see', async () => {
-    getSubmissionVersion.mockResolvedValue({ ...visible, id: 'sv_draft', status: 'DRAFT' });
+    getSubmissionVersion.mockResolvedValue({
+      ...visible,
+      id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      status: 'DRAFT',
+    });
 
-    const response = await callLoader('sv_draft').catch((thrown: unknown) => thrown);
+    const response = await callLoader('dddddddd-dddd-4ddd-8ddd-dddddddddddd').catch(
+      (thrown: unknown) => thrown,
+    );
 
     expect(response).toBeInstanceOf(Response);
     expect((response as Response).headers.get('Location')).toBe(
-      '/app/works/w_4f2a/site/neuro-letters/submission/sv_81c2',
+      '/app/works/4f2a1111-1111-4111-8111-111111111111/site/neuro-letters/submission/81c21111-1111-4111-8111-111111111111',
     );
   });
 
   it('describes the version being viewed and loads the activity of its submission', async () => {
     getSubmissionVersion.mockResolvedValue(visible);
 
-    const data = await callLoader('sv_81c2');
+    const data = await callLoader('81c21111-1111-4111-8111-111111111111');
 
-    expect(data).toMatchObject({ mode: 'submission', viewingVersion: { id: 'sv_81c2' } });
+    expect(data).toMatchObject({
+      mode: 'submission',
+      viewingVersion: { id: '81c21111-1111-4111-8111-111111111111' },
+    });
     expect(getSubmissionActivities).toHaveBeenCalledWith('sub_1');
   });
 
@@ -115,7 +128,7 @@ describe('submission page loader', () => {
     getSubmissionVersion.mockResolvedValue(visible);
     findManyDomains.mockResolvedValue([{ hostname: 'explore.curve.space', default: false }]);
 
-    const data = await callLoader('sv_81c2');
+    const data = await callLoader('81c21111-1111-4111-8111-111111111111');
 
     expect(data.defaultDomain).toBe('explore.curve.space');
   });
@@ -129,17 +142,21 @@ describe('submission page action', () => {
 
     await action({
       request: new Request(
-        'http://localhost/app/works/w_4f2a/site/neuro-letters/submission/sv_81c2?step=2',
+        'http://localhost/app/works/4f2a1111-1111-4111-8111-111111111111/site/neuro-letters/submission/81c21111-1111-4111-8111-111111111111?step=2',
         { method: 'POST', body },
       ),
-      params: { workId: 'w_4f2a', siteName: 'neuro-letters', submissionVersionId: 'sv_81c2' },
+      params: {
+        workId: '4f2a1111-1111-4111-8111-111111111111',
+        siteName: 'neuro-letters',
+        submissionVersionId: '81c21111-1111-4111-8111-111111111111',
+      },
     } as never);
 
     const [, params, search, form] = vi.mocked(draftAction).mock.calls[0];
     expect(params).toEqual({
-      workId: 'w_4f2a',
+      workId: '4f2a1111-1111-4111-8111-111111111111',
       siteName: 'neuro-letters',
-      submissionVersionId: 'sv_81c2',
+      submissionVersionId: '81c21111-1111-4111-8111-111111111111',
     });
     expect(search.get('step')).toBe('2');
     expect(form.get('intent')).toBe('next');
@@ -147,12 +164,9 @@ describe('submission page action', () => {
 });
 
 describe('submission page handle', () => {
-  it('draws its own menu in place of the work menu for a draft', () => {
-    expect(handle.replacesWorkMenu({ mode: 'draft' })).toBe(true);
-  });
-
-  it('leaves the work menu for a submitted submission', () => {
-    expect(handle.replacesWorkMenu({ mode: 'submission' })).toBe(false);
-    expect(handle.replacesWorkMenu(undefined)).toBe(false);
+  it('asks for the wide work content for a draft only', () => {
+    expect(handle.wideWorkContent({ mode: 'draft' })).toBe(true);
+    expect(handle.wideWorkContent({ mode: 'submission' })).toBe(false);
+    expect(handle.wideWorkContent(undefined)).toBe(false);
   });
 });

@@ -12,7 +12,6 @@ const { withContext, completeAgreementStep, completeDataCollectionStep, setNextS
 
 vi.mock('@curvenote/scms-server', () => ({ withContext }));
 vi.mock('@curvenote/scms-core', () => ({
-  primitives: {},
   ui: {},
   useDeploymentConfig: vi.fn(),
   formatAuthProviderDisplayName: vi.fn(),

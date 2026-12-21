@@ -3,6 +3,7 @@ import type { ComponentType, ReactNode, SVGProps } from 'react';
 import { useRouteLoaderData, useSearchParams } from 'react-router';
 import { Download } from 'lucide-react';
 import {
+  cn,
   PageFrame,
   VersionMenu,
   buildWorkVersionNumberByIdMap,
@@ -13,6 +14,14 @@ import {
   joinPageTitle,
   ui,
 } from '@curvenote/scms-core';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@curvenote/design/table';
 import type { loader as workLayoutLoader } from '../works.$workId/route';
 import { useWorkCrumbs } from '../works.$workId/useWorkCrumbs';
 import {
@@ -30,16 +39,17 @@ export const meta: Route.MetaFunction = ({ matches }) => {
   return [{ title: joinPageTitle('Work Files', branding.title) }];
 };
 
-const th =
-  'px-5 py-2.5 text-left text-xs font-medium tracking-wide text-muted-foreground uppercase';
-const td = 'px-5 py-3 align-middle';
+const th = cn(
+  'h-auto px-5 py-2.5 text-xs font-medium tracking-wide text-muted-foreground uppercase',
+);
+const td = cn('px-5 py-3 whitespace-normal');
 /**
  * The Slot and Size columns show only when the card is wide enough for them (container queries,
  * so they follow the card, whose width depends on the side menus). Otherwise they go on a line
  * under the file's name.
  */
-const slotColumn = 'hidden @xl:table-cell';
-const sizeColumn = 'hidden @md:table-cell';
+const slotColumn = cn('hidden @xl:table-cell');
+const sizeColumn = cn('hidden @md:table-cell');
 
 /** The slot and size under a file's name, each while its own column is hidden. */
 function UnderName({ slot, size }: { slot?: string; size?: string }) {
@@ -147,7 +157,7 @@ export default function WorkFiles() {
       <ui.Section>
         {/* Its own heading row rather than ui.SectionHead, so the description wraps under the
             version menu when the card is narrow. */}
-        <div className="flex flex-wrap gap-x-4 gap-y-1 justify-between items-center px-5 py-4 border-b border-stone-200 dark:border-stone-600">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 justify-between items-center px-5 py-4 border-b">
           <h2 className="flex text-base font-semibold">
             {!version ? (
               'Files'
@@ -168,24 +178,24 @@ export default function WorkFiles() {
           <p className="m-0 text-sm text-muted-foreground">{about}</p>
         </div>
         <div className="overflow-x-auto @container">
-          <table className="w-full text-sm">
-            <thead className="border-b border-border bg-muted/40">
-              <tr>
-                <th className={th}>File</th>
-                <th className={`${th} ${slotColumn} w-36`}>Slot</th>
-                <th className={`${th} ${sizeColumn} w-24`}>Size</th>
-                <th className={`${th} w-12`}>
+          <Table>
+            <TableHeader className="bg-muted/40">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className={th}>File</TableHead>
+                <TableHead className={`${th} ${slotColumn} w-36`}>Slot</TableHead>
+                <TableHead className={`${th} ${sizeColumn} w-24`}>Size</TableHead>
+                <TableHead className={`${th} w-12`}>
                   <span className="sr-only">Download</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-stone-200 dark:divide-stone-600">
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {version && !hasMyst && rows.length === 0 && (
-                <tr>
-                  <td colSpan={4} className={`${td} text-muted-foreground`}>
+                <TableRow>
+                  <TableCell colSpan={4} className={`${td} text-muted-foreground`}>
                     This version has no Curvenote web package and no uploaded files.
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )}
               {version && hasMyst && (
                 <WebPackageRows
@@ -201,8 +211,8 @@ export default function WorkFiles() {
               {rows.map((row) => {
                 const { icon } = CONTENT_KIND_DISPLAY[fileKind(row) ?? 'other'];
                 return (
-                  <tr key={row.key}>
-                    <td className={td}>
+                  <TableRow key={row.key}>
+                    <TableCell className={td}>
                       <div className="flex gap-4 items-center">
                         <FileTile icon={icon} />
                         <div className="min-w-0">
@@ -216,12 +226,14 @@ export default function WorkFiles() {
                           />
                         </div>
                       </div>
-                    </td>
-                    <td className={`${td} ${slotColumn}`}>{row.slot ?? <Muted>—</Muted>}</td>
-                    <td className={`${td} ${sizeColumn} whitespace-nowrap tabular-nums`}>
+                    </TableCell>
+                    <TableCell className={`${td} ${slotColumn}`}>
+                      {row.slot ?? <Muted>—</Muted>}
+                    </TableCell>
+                    <TableCell className={`${td} ${sizeColumn} whitespace-nowrap tabular-nums`}>
                       {row.size != null ? formatBytes(row.size) : <Muted>—</Muted>}
-                    </td>
-                    <td className={td}>
+                    </TableCell>
+                    <TableCell className={td}>
                       {row.signedUrl && (
                         <a
                           href={row.signedUrl}
@@ -233,12 +245,12 @@ export default function WorkFiles() {
                           <Download className="w-4 h-4" />
                         </a>
                       )}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       </ui.Section>
     </PageFrame>

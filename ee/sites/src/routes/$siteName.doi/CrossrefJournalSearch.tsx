@@ -12,6 +12,8 @@ import { JournalMatchPicker } from './JournalMatchPicker.js';
 import { JournalSearchStatus } from './JournalSearchStatus.js';
 import { journalKey, searchStatus, withSavedJournal } from './journal.utils.js';
 import type { JournalPrefill, SearchStatus } from './journal.utils.js';
+import { Input } from '@curvenote/design/input';
+import { RadioGroupItem } from '@curvenote/design/radio-group';
 
 type CrossrefJournalSearchProps = {
   journal: SiteJournalDTO | null;
@@ -93,7 +95,7 @@ export function CrossrefJournalSearch({
             className="absolute w-4 h-4 -translate-y-1/2 pointer-events-none left-3 top-1/2 text-muted-foreground"
             aria-hidden
           />
-          <ui.Input
+          <Input
             id="doi-journal-search"
             className="pl-9 pr-9"
             value={query}
@@ -125,7 +127,7 @@ export function CrossrefJournalSearch({
               <span className="flex-1 border-t" />
             </div>
             <label htmlFor="doi-journal-new" className="flex items-start gap-3 p-3 cursor-pointer">
-              <ui.RadioGroupItem value={NEW} id="doi-journal-new" className="mt-1" />
+              <RadioGroupItem value={NEW} id="doi-journal-new" className="mt-1" />
               <span className="space-y-1">
                 <span className="block text-sm font-medium">
                   My journal isn&apos;t on Crossref yet

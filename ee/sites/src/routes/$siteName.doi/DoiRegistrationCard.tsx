@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useFetcher } from 'react-router';
 import { SITE_DOI_CONFIG_MODE, SITE_DOI_CONFIG_STATUS, ui } from '@curvenote/scms-core';
+import { prefixOwner } from '../../backend/doi/owner.js';
 import type { SiteDoiConfigDTO } from '../../backend/doi/types.js';
 import { DoiPrefixForm } from './DoiPrefixForm.js';
 import { RegistrationRow } from './RegistrationRow.js';
@@ -10,7 +11,6 @@ import {
   CROSSREF_MEMBERSHIP_URL,
   exampleDoi,
   methodLabel,
-  prefixOwner,
   registrationFooterAction,
   statusPresentation,
 } from './doi.utils.js';
@@ -68,7 +68,7 @@ export function DoiRegistrationCard({
   const showContactSales = !isCustom && !customPrefixEnabled;
 
   return (
-    <ui.Card className="px-6 py-4 space-y-4">
+    <ui.Card className="px-6 py-4 gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <h2>Registration</h2>
         <ui.Badge variant={status.variant}>{status.label}</ui.Badge>
@@ -156,7 +156,7 @@ export function DoiRegistrationCard({
       )}
 
       {(showContactSales || footerAction) && (
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-stone-200 dark:border-stone-700">
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t">
           {showContactSales && <ContactSalesLine />}
           {footerAction === 'support' && <ChangePrefixSupportLine />}
           {footerAction === 'reset' && (

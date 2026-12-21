@@ -1,10 +1,20 @@
 import { useFetcher } from 'react-router';
-import { primitives, ui } from '@curvenote/scms-core';
-import { useState } from 'react';
+import { ui } from '@curvenote/scms-core';
+import { useEffect, useState } from 'react';
 import { Download, ShieldCheck } from 'lucide-react';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@curvenote/design/table';
 import type { FontFace, FontLicense, FontSlot, ThemeFontsConfig } from '../../themeConfig/types.js';
 import { FONT_SLOTS, fontSlotSource } from '../../themeConfig/fonts.js';
 import { SLOT_LABELS } from '../../themeConfig/validate.js';
+import { Checkbox } from '@curvenote/design/checkbox';
+import { Spinner } from '@curvenote/design/spinner';
 
 /**
  * Platform-admin check of a site's font paperwork. Site admins upload the files on Website &
@@ -25,33 +35,33 @@ function RequestedFonts({ fonts }: { fonts: ThemeFontsConfig | undefined }) {
     return <p className="text-sm text-muted-foreground">No custom fonts configured.</p>;
   }
   return (
-    <table className="w-full text-sm">
-      <thead>
-        <tr className="text-xs text-left text-muted-foreground">
-          <th className="py-1 pr-4 font-medium">Slot</th>
-          <th className="py-1 pr-4 font-medium">Family</th>
-          <th className="py-1 pr-4 font-medium">Source</th>
-          <th className="py-1 font-medium">Variants</th>
-        </tr>
-      </thead>
-      <tbody className="align-top divide-y divide-stone-200 dark:divide-stone-700">
+    <Table>
+      <TableHeader>
+        <TableRow className="text-xs hover:bg-transparent">
+          <TableHead className="pr-4 pl-0 h-8 text-muted-foreground">Slot</TableHead>
+          <TableHead className="pr-4 pl-0 h-8 text-muted-foreground">Family</TableHead>
+          <TableHead className="pr-4 pl-0 h-8 text-muted-foreground">Source</TableHead>
+          <TableHead className="pl-0 h-8 text-muted-foreground">Variants</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody className="align-top">
         {rows.map(({ name, slot }) => {
           const source = fontSlotSource(slot);
           return (
-            <tr key={name}>
-              <td className="py-2 pr-4 whitespace-nowrap">{SLOT_LABELS[name]}</td>
-              <td className="py-2 pr-4">
+            <TableRow key={name} className="hover:bg-transparent">
+              <TableCell className="py-2 pr-4 pl-0 align-top">{SLOT_LABELS[name]}</TableCell>
+              <TableCell className="py-2 pr-4 pl-0 align-top whitespace-normal">
                 {slot.family}
                 {slot.fallback && (
                   <span className="block text-xs text-muted-foreground">
                     fallback: {slot.fallback}
                   </span>
                 )}
-              </td>
-              <td className="py-2 pr-4 whitespace-nowrap">
+              </TableCell>
+              <TableCell className="py-2 pr-4 pl-0 align-top">
                 {source === 'custom' ? 'Uploaded' : source === 'google' ? 'Google Fonts' : 'Stack'}
-              </td>
-              <td className="py-2">
+              </TableCell>
+              <TableCell className="py-2 pl-0 align-top whitespace-normal">
                 {source === 'custom' && (
                   <ul className="space-y-1">
                     {(slot.faces ?? []).map((face) => (
@@ -83,12 +93,12 @@ function RequestedFonts({ fonts }: { fonts: ThemeFontsConfig | undefined }) {
                   </span>
                 )}
                 {source === 'stack' && <span className="text-xs text-muted-foreground">—</span>}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           );
         })}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   );
 }
 
@@ -99,14 +109,26 @@ export function FontLicenseForm({
   license: FontLicense | undefined;
   fonts: ThemeFontsConfig | undefined;
 }) {
-  const fetcher = useFetcher<{ error?: string; info?: string }>();
+  const fetcher = useFetcher<{ error?: string | { message?: string }; info?: string }>();
+  useEffect(() => {
+    if (fetcher.state === 'idle' && fetcher.data) {
+      const { error } = fetcher.data;
+      if (error) {
+        ui.toastError(
+          typeof error === 'string' ? error : (error.message ?? 'Something went wrong'),
+        );
+      } else if (fetcher.data.info) {
+        ui.toastSuccess(fetcher.data.info);
+      }
+    }
+  }, [fetcher.state, fetcher.data]);
   const savedVerified = !!license?.verified;
   const [verified, setVerified] = useState(savedVerified);
   const dirty = verified !== savedVerified;
   const files = license?.files ?? [];
 
   return (
-    <primitives.Card lift className="px-6 space-y-4" validateUsing={fetcher}>
+    <ui.Card className="px-6 py-4 space-y-4">
       <h2>Fonts &amp; License</h2>
       <p className="text-sm font-light">
         What the site asks the theme to load, and the files it uploaded to show it may serve the
@@ -150,7 +172,7 @@ export function FontLicenseForm({
         <input type="hidden" name="formAction" value="font-license" />
         <input type="hidden" name="verified" value={verified ? 'true' : 'false'} />
         <div className="flex items-center space-x-2">
-          <ui.Checkbox
+          <Checkbox
             id="settings.fontLicenseVerified"
             checked={verified}
             disabled={files.length === 0}
@@ -173,17 +195,16 @@ export function FontLicenseForm({
           >
             Reset
           </ui.Button>
-          <ui.StatefulButton
+          <ui.Button
             variant="default"
-            disabled={!dirty || fetcher.state !== 'idle'}
-            overlayBusy
-            busy={fetcher.state === 'submitting'}
+            disabled={fetcher.state === 'submitting' || !dirty || fetcher.state !== 'idle'}
             type="submit"
           >
+            {fetcher.state === 'submitting' && <Spinner data-icon="inline-start" />}
             Save
-          </ui.StatefulButton>
+          </ui.Button>
         </div>
       </fetcher.Form>
-    </primitives.Card>
+    </ui.Card>
   );
 }

@@ -1,7 +1,7 @@
 {
   "name": "@curvenote/common",
   "description": "Common types for curvenote journals",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "type": "module",
   "exports": {
     ".": {
@@ -31,7 +31,7 @@
     "build": "bun run clean && bun run build:esm"
   },
   "dependencies": {
-    "@curvenote/blocks": "^1.6.3",
+    "@curvenote/blocks": "^1.6.4",
     "doi-utils": "^2.0.5",
     "myst-common": "^1.10.0",
     "myst-config": "^1.10.0"

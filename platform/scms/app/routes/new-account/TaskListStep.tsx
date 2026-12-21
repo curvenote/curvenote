@@ -3,23 +3,21 @@ import { useState } from 'react';
 import { cn } from '@curvenote/scms-core';
 
 function NotCompleted() {
-  return (
-    <div className="w-7 h-7 bg-transparent rounded-full border-2 border-dashed border-stone-200" />
-  );
+  return <div className="w-7 h-7 bg-transparent rounded-full border-2 border-dashed" />;
 }
 
 function Completed() {
   return (
-    <div className="flex justify-center items-center w-7 h-7 bg-green-50 rounded-full border border-green-500">
-      <Check className="w-4 h-4 stroke-3 stroke-green-700" />
+    <div className="flex justify-center items-center w-7 h-7 bg-success-tint rounded-full border border-success-line">
+      <Check className="w-4 h-4 stroke-3 stroke-success" />
     </div>
   );
 }
 
 function Skipped() {
   return (
-    <div className="flex justify-center items-center w-7 h-7 bg-orange-50 rounded-full">
-      <Minus className="w-5 h-5 stroke-orange-500" />
+    <div className="flex justify-center items-center w-7 h-7 bg-yellow-tint rounded-full">
+      <Minus className="w-5 h-5 stroke-yellow" />
     </div>
   );
 }

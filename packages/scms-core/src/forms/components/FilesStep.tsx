@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react';
-import * as ui from '../../components/ui/index.js';
 import { labelErrors, type FilesRow } from '../files.js';
 import { slotTaker, type DropTarget } from '../filesDrop.js';
 import { LEAVE_OUT_SLOT, type FilesStepConfig } from '../schema.js';
@@ -9,6 +8,8 @@ import { FilesTiles } from './FilesTiles.js';
 import { RemoveUpload } from './RemoveUpload.js';
 import { SlotUpload } from './SlotUpload.js';
 import { useFilesDrop } from './useFilesDrop.js';
+import { Checkbox } from '@curvenote/design/checkbox';
+import { Label } from '@curvenote/design/label';
 
 function slotOptions(step: FilesStepConfig): SlotOption[] {
   return [
@@ -145,15 +146,15 @@ export function FilesStep({
         />
       )}
       <div className="flex gap-3 items-start p-4 rounded-md border bg-background">
-        <ui.Checkbox
+        <Checkbox
           id="files-certified"
           checked={checked}
           onCheckedChange={(value) => setChecked(value === true)}
         />
         {checked && <input type="hidden" name="certified" value="on" />}
-        <ui.Label htmlFor="files-certified" className="text-sm font-normal">
+        <Label htmlFor="files-certified" className="text-sm font-normal">
           {step.certification}
-        </ui.Label>
+        </Label>
       </div>
     </div>
   );

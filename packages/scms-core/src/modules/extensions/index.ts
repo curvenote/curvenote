@@ -14,6 +14,7 @@ export * from './icons.js';
 export * from './navigation.js';
 export * from './peerSites.js';
 export * from './sanitize-admin-config.js';
+export * from './signInDesigns.js';
 export * from './submitToSite.js';
 export * from './tasks.js';
 export * from './types.js';

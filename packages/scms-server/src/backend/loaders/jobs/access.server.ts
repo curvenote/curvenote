@@ -18,6 +18,7 @@ import { jobOwnerGrants } from '../../authz/principal.server.js';
 import { isAuthzShadowOn, shadowCheckAny } from '../../authz/shadow.server.js';
 import type { JobPrincipal, Need } from '../../authz/types.js';
 import { assertHandshakeBoundToJob } from '../../handshake-guard.server.js';
+import { isInactiveAccount } from '../../inactiveAccount.server.js';
 import { CLI_TRACKED_JOB_TYPES } from '../../jobs/enqueue/enqueueAndDispatchJob.server.js';
 
 /**
@@ -87,13 +88,14 @@ function jobTokenMay(ctx: Context, scope: string, job: JobAccessRow): boolean | 
 }
 
 /**
- * A signed-in user who is neither disabled nor pending. None for a context that carries a job
- * principal (task C): its user rules never run for a job token, which its grants decide.
+ * A signed-in user who is not disabled, pending or waiting for approval. None for a context that
+ * carries a job principal: its user rules never run for a job token, which its grants
+ * decide.
  */
 function activeUser(ctx: Context) {
   if (carriesJobPrincipal(ctx)) return undefined;
   const user = ctx.user;
-  if (!user || user.disabled || user.pending) return undefined;
+  if (!user || isInactiveAccount(user)) return undefined;
   return user;
 }
 

@@ -181,9 +181,7 @@ export default function PlatformUsers({ loaderData }: Route.ComponentProps) {
 
   return (
     <PageFrame title="Users">
-      <div className="mb-4 font-light text-left text-gray-600 dark:text-gray-400">
-        Total Users: {total}
-      </div>
+      <div className="mb-4 font-light text-left text-muted-foreground">Total Users: {total}</div>
 
       <PlatformUserList users={items} availableRoles={availableRoles} />
     </PageFrame>

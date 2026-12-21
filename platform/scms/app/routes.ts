@@ -123,6 +123,7 @@ export default [
       route('services', 'routes/app/system.services/route.tsx'),
       route('jobs', 'routes/app/system.jobs/route.tsx'),
       route('cron', 'routes/app/system.cron/route.tsx'),
+      route('database', 'routes/app/system.database/route.tsx'),
       route('peers', 'routes/app/system.peers/route.tsx'),
       route('design', 'routes/app/system.design/route.tsx'),
       route('users', 'routes/app/system.users/route.tsx'),

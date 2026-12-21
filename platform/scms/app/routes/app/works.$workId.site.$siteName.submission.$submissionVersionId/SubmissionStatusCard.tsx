@@ -22,7 +22,7 @@ export function SubmissionStatusCard({
   footer?: ReactNode;
 }) {
   return (
-    <ui.Card className="rounded-lg divide-y shadow-md">
+    <ui.Card className="gap-0 py-0 rounded-lg divide-y shadow-md">
       <div className="p-4 sm:p-6">
         <SubmissionSiteHeader
           status={

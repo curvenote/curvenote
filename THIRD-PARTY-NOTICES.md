@@ -3,6 +3,14 @@
 Some files in this repository are copied or adapted from other open source projects. Their licenses
 are below.
 
+## shadcn/ui
+
+From [shadcn-ui/ui](https://github.com/shadcn-ui/ui), at the commit pinned in
+`packages/design/scripts/ref.mjs`: most of `packages/design/registry`, the generated copies in
+`packages/design/src/generated`, and `packages/design/src/styles/shadcn.css`, with the hooks and the
+highlighter in `packages/design/src`. MIT licensed: the license is in
+`packages/design/LICENSE-shadcn`.
+
 ## myst-theme
 
 From [jupyter-book/myst-theme](https://github.com/jupyter-book/myst-theme):

@@ -27,6 +27,8 @@ export const system = {
   jobs: { read: 'system:jobs:read', manage: 'system:jobs:manage' },
   /** System → Cron; `manage` creates, runs and configures cron jobs. */
   cron: { read: 'system:cron:read', manage: 'system:cron:manage' },
+  /** System → Database: the TLS state of this server's own database connection. Read-only. */
+  database: { read: 'system:database:read' },
   /** System → Design. */
   design: { read: 'system:design:read' },
   /** System → Analytics Dashboards; `manage` edits them. */

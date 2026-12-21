@@ -7,6 +7,8 @@ import { dbGetSite, dbGetUserSiteRoles } from '../get.server.js';
 import { getPrismaClient } from '../../../prisma.server.js';
 import { dbGetUserWorkRoles } from '../../works/get.server.js';
 import { userHasSiteScope, userHasWorkScope } from '../../../scopes.helpers.server.js';
+import { isInactiveAccount } from '../../../inactiveAccount.server.js';
+import { isSafeRouteParam } from '../../../../utils.server.js';
 
 const submissionReadRefSelect = {
   id: true,
@@ -85,10 +87,12 @@ export async function withCurvenoteSubmissionReadSiteContext<
 
   if (!ctx.user) throw error401();
   if (!ctx.authorized.curvenote) throw error401();
+  if (isInactiveAccount(ctx.user)) throw error401();
 
   const { siteName, submissionId } = args.params;
   if (!siteName) throw httpError(400, 'Missing site name');
   if (!submissionId) throw httpError(400, 'Missing submission ID');
+  if (!isSafeRouteParam(siteName) || !isSafeRouteParam(submissionId)) throw error404();
 
   const site = await dbGetSite(siteName);
   if (!site?.metadata) throw error404();

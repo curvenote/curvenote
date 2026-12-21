@@ -11,6 +11,10 @@ headers:
 cases:
   - title: Private Site Routes - Site Submitter
     cases:
+      - title: Private site by name is not found for a site submitter
+        url: /v1/sites/private
+        status: 404
+
       - title: Private site collections endpoint refuses a site submitter
         url: /v1/sites/private/collections
         status: 401

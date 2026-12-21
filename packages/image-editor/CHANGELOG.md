@@ -1,5 +1,15 @@
 # @curvenote/image-editor
 
+## 0.3.0
+
+### Minor Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - My Account can use the picture of a linked Google, GitHub or Bluesky account as the profile photo. The image editor offers photos from other sources and can be opened from outside. A source's `load` receives an abort signal, `words.sources` words the heading above them, and `PHOTO` (the default photo words) is exported.
+
+### Patch Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Lints the editor's Tailwind classes; two class ternaries now go through `cn()`.
+
 ## 0.2.1
 
 ### Patch Changes

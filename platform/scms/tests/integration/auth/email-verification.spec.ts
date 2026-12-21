@@ -4,6 +4,7 @@ import { uuidv7 } from 'uuidv7';
 import {
   confirmEmailVerificationCode,
   dbCreateUserWithPrimaryLinkedAccount,
+  ENTER_CODE,
   getPrismaClient,
   sendEmailVerificationCode,
   SIGN_IN_AGAIN,
@@ -104,6 +105,23 @@ describe('Email verification', () => {
 
     expect(result.ok).toBe(false);
     expect(await emailAccount(id)).toMatchObject({ pending: true });
+  });
+
+  test('an empty code asks for the code, and the right one still works after it', async () => {
+    const { email, id } = await googleUser();
+    const { ctx, code } = await context(id);
+
+    await sendEmailVerificationCode(ctx, email);
+    expect(await confirmEmailVerificationCode((await context(id)).ctx, email, '')).toEqual({
+      ok: false,
+      message: ENTER_CODE,
+    });
+    const prisma = await getPrismaClient();
+    const row = await prisma.emailSignIn.findUnique({ where: { email } });
+    expect(row?.attempts).toBe(0);
+    expect(
+      (await confirmEmailVerificationCode((await context(id)).ctx, email, await code())).ok,
+    ).toBe(true);
   });
 
   test('an address verified on another account is refused', async () => {

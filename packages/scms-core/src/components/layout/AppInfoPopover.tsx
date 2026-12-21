@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Copy, Check, Mail, SquareArrowOutUpRight } from 'lucide-react';
 import { useLocation } from 'react-router';
-import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover.js';
+import { Popover, PopoverContent, PopoverTrigger } from '@curvenote/design/popover';
 import { Button, buttonVariants } from '../ui/button.js';
 import { useDeploymentConfig } from '../../providers/DeploymentProvider.js';
 import { useSystemInfo } from './systemInfo.js';

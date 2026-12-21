@@ -61,7 +61,7 @@ describe('SiteSettingsForm feedback', () => {
     container.remove();
   });
 
-  it('shows a validation error once, inside the card', () => {
+  it('shows a validation error once, as a toast', () => {
     fetcher.data = {
       error: { message: 'Title is required', details: { issues: [] } },
     };
@@ -78,8 +78,9 @@ describe('SiteSettingsForm feedback', () => {
       ),
     );
 
-    expect(container.textContent).toContain('Title is required');
-    expect(toasts.toastError).not.toHaveBeenCalled();
+    expect(toasts.toastError).toHaveBeenCalledTimes(1);
+    expect(toasts.toastError).toHaveBeenCalledWith('Title is required');
+    expect(container.textContent).not.toContain('Title is required');
   });
 
   it.each([

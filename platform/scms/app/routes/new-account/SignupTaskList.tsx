@@ -68,7 +68,7 @@ export function SignupTaskList({
     .filter((step) => step !== null);
 
   return (
-    <div data-name="signup-tasks" className="divide-y divide-stone-300">
+    <div data-name="signup-tasks" className="divide-y">
       <PrimaryProviderStep title={`Signed in with ${primaryProvider ?? 'primary provider'}`} />
       {steps}
     </div>

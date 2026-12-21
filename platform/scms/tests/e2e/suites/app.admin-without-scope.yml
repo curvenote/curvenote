@@ -273,6 +273,22 @@ cases:
         enforced:
           status: 403
 
+  - title: Without system:database:read
+    admin_scopes_without: [system:database:read]
+    cases:
+      - title: GET Database without system:database:read
+        url: /app/system/database
+        status: 200
+        enforced:
+          status: 302
+          location: /app
+      - title: POST Database the screen has no action, without system:database:read
+        url: /app/system/database
+        method: POST
+        form:
+          intent: not-an-intent
+        status: 405
+
   - title: Without system:design:read
     admin_scopes_without: [system:design:read]
     cases:

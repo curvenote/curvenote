@@ -38,7 +38,8 @@ vi.mock('./docPreview.server', () => ({
   persistThumbnailListingForVersion: vi.fn(async () => undefined),
   materializeSelectedThumbnail,
 }));
-vi.mock('../../../extensions/server', () => ({ extensions: [] }));
+const serverExtensions = vi.hoisted((): unknown[] => []);
+vi.mock('../../../extensions/server', () => ({ extensions: serverExtensions }));
 
 import { confirmWorkVersion } from './confirmWorkVersion.server';
 
@@ -56,6 +57,7 @@ const seeded = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  serverExtensions.length = 0;
   workVersionFindUnique.mockResolvedValue({ id: 'wv_9e04', metadata: seeded });
   workVersionUpdate.mockResolvedValue({ id: 'wv_9e04', cdn: 'cdn://prv', metadata: seeded });
 });
@@ -81,5 +83,39 @@ describe('confirmWorkVersion with no input', () => {
     const [workVersionId, update] = safeWorkVersionJsonUpdate.mock.calls[0];
     expect(workVersionId).toBe('wv_9e04');
     expect(update(seeded).checks).toEqual({ enabled: [] });
+  });
+});
+
+describe('confirmWorkVersion with a check the user may not be offered', () => {
+  it('does not dispatch it, and drops it from the enabled checks', async () => {
+    const gated = {
+      id: 'example-gated',
+      name: 'Gated',
+      description: 'Gated',
+      scopes: ['ext:example:read'],
+      sectionHeaderComponent: () => null,
+      sectionActivityComponent: () => null,
+      handleAction: vi.fn(async () => ({ success: true })),
+    };
+    serverExtensions.push({
+      id: 'example-ext',
+      name: 'Example',
+      description: 'Example',
+      registerNavigation: () => [],
+      getChecks: () => [gated],
+    });
+    const metadata = { ...seeded, checks: { enabled: ['example-gated'] } };
+    workVersionFindUnique.mockResolvedValue({ id: 'wv_9e04', metadata });
+    const withChecks = {
+      ...(ctx as object),
+      $config: { app: { extensions: { 'example-ext': { checks: true } } } },
+    } as never;
+
+    const confirmed = await confirmWorkVersion(withChecks, ids, {});
+
+    expect(confirmed).toEqual({ ok: true, dispatchedChecks: [] });
+    expect(gated.handleAction).not.toHaveBeenCalled();
+    const [, update] = safeWorkVersionJsonUpdate.mock.calls[0];
+    expect(update(metadata).checks).toEqual({ enabled: [] });
   });
 });

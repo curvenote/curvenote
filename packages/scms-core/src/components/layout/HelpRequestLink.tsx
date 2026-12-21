@@ -32,7 +32,7 @@ export function HelpRequestLink({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex items-center gap-1 text-xs transition-colors hover:text-stone-800 dark:hover:text-stone-200"
+        className="flex items-center gap-1 text-xs transition-colors hover:text-foreground"
         tabIndex={0}
         aria-label={`${label} via help request form`}
       >

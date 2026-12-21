@@ -64,6 +64,9 @@ vi.mock('../../src/backend/prisma.server.js', () => ({
     user: {
       findUnique: vi.fn(async ({ where }: { where: Row }) => db.users.get(where.id) ?? null),
     },
+    job: {
+      findUnique: vi.fn(async () => null),
+    },
     workVersion: {
       findMany: vi.fn(async ({ where }: { where: Row }) =>
         db.workVersions.filter((r) => r.cdn_key === where.cdn_key),
@@ -287,6 +290,17 @@ describe('/sign signs only a prefix under a key the caller may read on this site
 
   test('a key whose versions are on another CDN host is not signed on this one', async () => {
     expect(await sign(await asUser('editor'), `${PRV}${PUB_KEY}/`)).toBe(403);
+  });
+
+  test.each([
+    ['disabled', { disabled: true }],
+    ['pending', { pending: true }],
+    ['waiting for approval', { ready_for_approval: true }],
+  ])('a %s user who is site staff is refused 401', async (_, flags) => {
+    // The site context lets the editor in; the account changes before /sign checks it
+    const ctx = await asUser('editor');
+    Object.assign(ctx.user!, flags);
+    expect(await sign(ctx, `${PRV}${OWN_KEY}/`)).toBe(401);
   });
 
   test('a job handshake never signs', async () => {

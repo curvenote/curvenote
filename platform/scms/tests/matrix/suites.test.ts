@@ -241,6 +241,17 @@ describe('resolveHeaders', () => {
     });
   });
 
+  test('replaces ${API_TOKEN} with the API token, apart from the session token', () => {
+    expect(
+      resolveHeaders(
+        { Authorization: 'Bearer ${API_TOKEN}', 'X-User': '${TOKEN}' },
+        'session-token',
+        new Map(),
+        'api-token',
+      ),
+    ).toEqual({ Authorization: 'Bearer api-token', 'X-User': 'session-token' });
+  });
+
   test('a user placeholder with no user token becomes empty, as before', () => {
     expect(resolveHeaders({ Authorization: 'Bearer ${TOKEN}' }, undefined, new Map())).toEqual({
       Authorization: 'Bearer ',

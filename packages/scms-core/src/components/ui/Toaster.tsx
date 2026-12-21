@@ -1,27 +1,20 @@
-import { Toaster as Sonner } from 'sonner';
+import * as React from 'react';
+import { Toaster as LibraryToaster } from '@curvenote/design/sonner';
 import { useTheme } from '../../providers/ThemeProvider.js';
 
-type ToasterProps = React.ComponentProps<typeof Sonner>;
-
-const Toaster = ({ ...props }: ToasterProps) => {
+/**
+ * The library's toaster, following the SCMS's light or dark theme, in the bottom-right corner
+ * (set here so a change to the library's default doesn't move SCMS toasts).
+ */
+function Toaster(props: React.ComponentProps<typeof LibraryToaster>) {
   const [theme] = useTheme();
-
   return (
-    <Sonner
+    <LibraryToaster
       theme={theme === 'dark' ? 'dark' : 'light'}
-      className="toaster group"
-      toastOptions={{
-        classNames: {
-          toast:
-            'group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg',
-          description: 'group-[.toast]:text-muted-foreground',
-          actionButton: 'group-[.toast]:bg-primary group-[.toast]:text-primary-foreground',
-          cancelButton: 'group-[.toast]:bg-muted group-[.toast]:text-muted-foreground',
-        },
-      }}
+      position="bottom-right"
       {...props}
     />
   );
-};
+}
 
 export { Toaster };

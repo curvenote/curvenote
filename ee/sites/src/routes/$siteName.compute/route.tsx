@@ -30,6 +30,7 @@ import {
   siteComputeSettings,
 } from './compute.js';
 import { ComputeUpsell } from './ComputeUpsell.js';
+import { upsellUser } from './upsellUser.js';
 import { HUB_INHERIT, HUB_KEEP, HUB_NONE } from './formState.js';
 import { HubsTable, type SiteHub, type UnregisteredUse } from './HubsTable.js';
 import type { UnregisteredServer } from './HubSelect.js';
@@ -58,8 +59,14 @@ interface ComputeData {
   canUpdate: boolean;
 }
 
-/** A site whose plan has no compute only gets the upsell. */
-type LoaderData = ComputeData | { site: SiteDTO; computeEnabled: false };
+/** A site that compute hasn't been added to only gets the upsell. */
+type LoaderData =
+  | ComputeData
+  | {
+      site: SiteDTO;
+      computeEnabled: false;
+      user: { name: string; role: string };
+    };
 
 /** The server in these settings, when the theme config holds one that no hub put there. */
 function unregisteredServer(settings: ComputeSettings): UnregisteredServer | undefined {
@@ -74,7 +81,13 @@ export async function loader(args: LoaderFunctionArgs): Promise<LoaderData> {
     redirectTo: '/app',
     redirect: true,
   });
-  if (!siteHasCompute(ctx.site)) return { site: ctx.siteDTO, computeEnabled: false };
+  if (!siteHasCompute(ctx.site)) {
+    return {
+      site: ctx.siteDTO,
+      computeEnabled: false,
+      user: upsellUser(ctx.user, ctx.site.id),
+    };
+  }
 
   const [hubs, links] = await Promise.all([
     compute.dbListSiteComputeHubAccess(ctx.site.id),
@@ -167,7 +180,7 @@ export default function Compute({ loaderData }: { loaderData: LoaderData }) {
   if (!loaderData.computeEnabled) {
     return (
       <PageFrame breadcrumbs={breadcrumbs} title="Compute" subtitle={subtitle}>
-        <ComputeUpsell site={loaderData.site} />
+        <ComputeUpsell site={loaderData.site} user={loaderData.user} />
       </PageFrame>
     );
   }

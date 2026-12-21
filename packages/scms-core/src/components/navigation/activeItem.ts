@@ -7,8 +7,17 @@ export function activeItemPath(
   items: { to: string; end?: boolean }[],
   pathname: string,
 ): string | undefined {
-  const here = pathname.replace(/\/+$/, '');
   return items
-    .filter(({ to, end }) => here === to || (!end && here.startsWith(`${to}/`)))
+    .filter(({ to, end }) => isUnder(to, pathname, end))
     .sort((a, b) => b.to.length - a.to.length)[0]?.to;
+}
+
+/** Is the address at the path or, unless `end`, under it? Trailing slashes don't matter. */
+export function isUnder(to: string, pathname: string, end?: boolean): boolean {
+  const here = pathname.replace(/\/+$/, '');
+  const path = to.replace(/\/+$/, '');
+  if (end) {
+    return here === path;
+  }
+  return here === path || here.startsWith(`${path}/`);
 }

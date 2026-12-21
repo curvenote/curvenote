@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useFetcher } from 'react-router';
-import { primitives, ui, useEditor } from '@curvenote/scms-core';
+import { ui, useEditor } from '@curvenote/scms-core';
 import type { SiteDTO } from '@curvenote/common';
 import type { Prisma } from '@curvenote/scms-db';
 import { dump, load } from 'js-yaml';
@@ -43,7 +43,19 @@ export function SiteMetadataForm({
   site: SiteDTO;
   metadata: Prisma.JsonObject;
 }) {
-  const fetcher = useFetcher<{ error?: string; info?: string }>();
+  const fetcher = useFetcher<{ error?: string | { message?: string }; info?: string }>();
+  useEffect(() => {
+    if (fetcher.state === 'idle' && fetcher.data) {
+      const { error } = fetcher.data;
+      if (error) {
+        ui.toastError(
+          typeof error === 'string' ? error : (error.message ?? 'Something went wrong'),
+        );
+      } else if (fetcher.data.info) {
+        ui.toastSuccess(fetcher.data.info);
+      }
+    }
+  }, [fetcher.state, fetcher.data]);
   const initialYaml = useMemo(() => dumpMetadata(metadata), [metadata]);
   const [saved, setSaved] = useState(initialYaml);
   const [draft, setDraft] = useState(initialYaml);
@@ -109,7 +121,7 @@ export function SiteMetadataForm({
   );
 
   return (
-    <primitives.Card lift className="px-6 py-4 space-y-4" validateUsing={fetcher}>
+    <ui.Card className="px-6 py-4 space-y-4">
       <h2>Site Metadata Configuration</h2>
       <p className="text-sm font-light">
         Advanced configuration options for your site. This is a YAML editor that allows you to
@@ -139,7 +151,7 @@ export function SiteMetadataForm({
             className="min-h-[200px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
           />
           {error && (
-            <div className="absolute right-0 bottom-0 left-0 p-2 text-sm text-red-600 bg-red-50">
+            <div className="absolute right-0 bottom-0 left-0 p-2 text-sm text-destructive bg-destructive-tint">
               {error}
             </div>
           )}
@@ -147,6 +159,6 @@ export function SiteMetadataForm({
 
         {controls}
       </fetcher.Form>
-    </primitives.Card>
+    </ui.Card>
   );
 }

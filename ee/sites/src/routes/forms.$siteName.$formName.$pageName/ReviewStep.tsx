@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router';
-import { useDeploymentConfig } from '@curvenote/scms-core';
+import { ui, useDeploymentConfig } from '@curvenote/scms-core';
 import type { Author, FieldSchema, FormDefinition, FormSubmission } from './types.js';
 import { getMissingRequiredForPage, getFieldErrors } from './validationUtils.js';
 import { FormArea } from './FormArea.js';
 import { SubmitButton } from './SubmitButton.js';
 import { useSaveField } from './useSaveField.js';
+import { Checkbox } from '@curvenote/design/checkbox';
 
 type FormCollectionOption = { id: string; name: string; title: string };
 type AgreementURL = { label: string; url: string };
@@ -132,28 +133,28 @@ export function ReviewStep({
             >
               Choose collection:
             </label>
-            <select
-              id="review-collection"
-              value={selectedCollectionId}
-              onChange={(e) => handleCollectionChange(e.target.value)}
-              className="flex-1 px-3 py-2 min-w-0 text-sm rounded-md border border-input bg-background"
-            >
-              {formCollections.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title || c.name}
-                </option>
-              ))}
-            </select>
+            <ui.Select value={selectedCollectionId} onValueChange={handleCollectionChange}>
+              <ui.SelectTrigger id="review-collection" className="flex-1 min-w-0">
+                <ui.SelectValue />
+              </ui.SelectTrigger>
+              <ui.SelectContent>
+                {formCollections.map((c) => (
+                  <ui.SelectItem key={c.id} value={c.id}>
+                    {c.title || c.name}
+                  </ui.SelectItem>
+                ))}
+              </ui.SelectContent>
+            </ui.Select>
           </section>
         )}
 
         {/* Missing data: always visible when there are errors */}
         {missingRequired.length > 0 && (
-          <section className="p-4 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20">
-            <h4 className="mb-2 text-sm font-semibold text-amber-800 dark:text-amber-200">
+          <section className="p-4 rounded-lg border border-warning-line bg-warning-tint">
+            <h4 className="mb-2 text-sm font-semibold text-foreground">
               Missing required information
             </h4>
-            <ul className="space-y-1 text-sm list-disc list-inside text-amber-800 dark:text-amber-200">
+            <ul className="space-y-1 text-sm list-disc list-inside text-foreground">
               {missingRequired.map((f) => (
                 <li key={f.name}>
                   <Link
@@ -176,11 +177,9 @@ export function ReviewStep({
 
         {/* Field validation errors (e.g. keywords over max) */}
         {fieldErrors.length > 0 && (
-          <section className="p-4 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20">
-            <h4 className="mb-2 text-sm font-semibold text-amber-800 dark:text-amber-200">
-              Validation errors
-            </h4>
-            <ul className="space-y-1 text-sm list-disc list-inside text-amber-800 dark:text-amber-200">
+          <section className="p-4 rounded-lg border border-warning-line bg-warning-tint">
+            <h4 className="mb-2 text-sm font-semibold text-foreground">Validation errors</h4>
+            <ul className="space-y-1 text-sm list-disc list-inside text-foreground">
               {fieldErrors.map(({ schema, message, authorIndex, affiliationIndex }) => {
                 const pageSlug =
                   form.pages.find((p) =>
@@ -211,12 +210,11 @@ export function ReviewStep({
         {showTermsCheckbox && (
           <section className="p-4 rounded-lg border border-border bg-background">
             <div className="flex gap-3 items-start">
-              <input
-                type="checkbox"
+              <Checkbox
                 id="terms-checkbox"
                 checked={agreedToTerms}
-                onChange={(e) => setAgreedToTerms(e.target.checked)}
-                className="mt-1 rounded border-input"
+                onCheckedChange={(checked) => setAgreedToTerms(checked === true)}
+                className="mt-0.5"
               />
               <label htmlFor="terms-checkbox" className="text-sm cursor-pointer">
                 I accept the{' '}
@@ -228,7 +226,7 @@ export function ReviewStep({
                       href={url.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-blue-600 underline hover:text-blue-800 dark:text-blue-400"
+                      className="underline text-link"
                     >
                       {url.label}
                     </a>

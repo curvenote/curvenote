@@ -3,7 +3,7 @@ import { useFetcher, useLocation } from 'react-router';
 import { SimpleDialog } from './ui/dialogs/index.js';
 import { Button } from './ui/button.js';
 import { LimitedTextarea } from './ui/limited-textarea.js';
-import { Label } from './ui/label.js';
+import { Label } from '@curvenote/design/label';
 import { CircleCheck } from 'lucide-react';
 import { toastError } from './ui/toast.js';
 import type { GeneralError } from '../backend/types.js';

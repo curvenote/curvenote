@@ -3,6 +3,7 @@ import { redirect, Form, Link, useNavigation } from 'react-router';
 import { ui } from '@curvenote/scms-core';
 import type { ClientDeploymentConfig } from '@curvenote/scms-core';
 import { sessionStorageFactory, createLogoutHeaders } from '@curvenote/scms-server';
+import { Spinner } from '@curvenote/design/spinner';
 
 export const meta: MetaFunction = ({ matches }) => {
   const { data } = matches.find(({ id }) => id === 'root') as {
@@ -34,11 +35,12 @@ export default function LogoutRoute() {
           <h1>Are you sure you want to log out?</h1>
         </div>
         <Form method="POST">
-          <ui.StatefulButton size="lg" type="submit" busy={isSubmitting} overlayBusy>
+          <ui.Button size="lg" type="submit" disabled={isSubmitting}>
+            {isSubmitting && <Spinner data-icon="inline-start" />}
             Log Out
-          </ui.StatefulButton>
+          </ui.Button>
         </Form>
-        <Link to="/" className="block ml-2 underline text-stone-800 dark:text-stone-100">
+        <Link to="/" className="block ml-2 underline text-foreground">
           No, keep me logged in!
         </Link>
       </div>

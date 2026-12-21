@@ -282,9 +282,40 @@ describe('withResumeStep', () => {
     const saved = withResumeStep(metadata, onPolicies);
     expect(saved).toEqual({
       checks: ['ok'],
-      form: { template: 'deposit-form', version: 1, files, resumeStep: onPolicies },
+      form: {
+        template: 'deposit-form',
+        version: 1,
+        files,
+        resumeStep: { ...onPolicies, furthest: 2 },
+      },
     });
-    expect(readResumeStep(saved)).toEqual(onPolicies);
+    expect(readResumeStep(saved)).toEqual({ ...onPolicies, furthest: 2 });
+  });
+
+  it('keeps the furthest step when the author goes back', () => {
+    const deep = withResumeStep(metadata, { index: 3, version: 1 });
+    const back = withResumeStep(deep, { index: 1, version: 1 });
+    expect(readResumeStep(back)).toEqual({ index: 1, version: 1, furthest: 3 });
+  });
+
+  it('moves the furthest step forward when the author goes past it', () => {
+    const deep = withResumeStep(metadata, { index: 1, version: 1 });
+    expect(readResumeStep(withResumeStep(deep, { index: 3, version: 1 }))?.furthest).toBe(3);
+  });
+
+  it('counts the saved step as the furthest for a draft saved before it was kept', () => {
+    const old = { form: { ...metadata.form, resumeStep: { index: 3, version: 1 } } };
+    const back = withResumeStep(old, { index: 1, version: 1 });
+    expect(readResumeStep(back)).toEqual({ index: 1, version: 1, furthest: 3 });
+  });
+
+  it('starts the furthest step over when the form changed version', () => {
+    const deep = withResumeStep(metadata, { index: 3, version: 1 });
+    expect(readResumeStep(withResumeStep(deep, { index: 1, version: 2 }))).toEqual({
+      index: 1,
+      version: 2,
+      furthest: 1,
+    });
   });
 
   it('reads no step from a draft that never saved one', () => {

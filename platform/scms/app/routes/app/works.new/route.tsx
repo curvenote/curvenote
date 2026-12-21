@@ -126,9 +126,9 @@ export default function NewWorkPage({ loaderData }: Route.ComponentProps) {
 
   const LoadingMessage = (
     <div className="flex flex-col gap-6 justify-center items-center text-center">
-      <LoadingSpinner size={40} color="text-blue-600" thickness={4} />
-      <p className="text-lg font-medium text-foreground text-muted-foreground">Preparing</p>
-      <p className="text-sm text-muted-foreground text-mono">
+      <LoadingSpinner size={40} color="text-primary" thickness={4} />
+      <p className="text-lg font-medium text-muted-foreground">Preparing</p>
+      <p className="text-sm text-muted-foreground">
         You should be taken to the upload form in a moment.
       </p>
     </div>

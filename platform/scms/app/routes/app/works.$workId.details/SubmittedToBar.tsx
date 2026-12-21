@@ -1,32 +1,12 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { primitives, cn, truncate, SiteMark, siteLogosFromMetadata } from '@curvenote/scms-core';
+import { ui, cn, truncate, SiteMark, siteLogosFromMetadata } from '@curvenote/scms-core';
 import type { Workflow } from '@curvenote/scms-core';
 import type { SubmissionWithVersionsAndSite } from '../works.$workId/types';
 
-type StatusLabelAndDot = { label: string; dotClass: string };
-
-function getStatusLabelAndDot(
-  workflows: Record<string, Workflow>,
-  workflowName: string,
-  status: string,
-): StatusLabelAndDot {
-  const workflow = workflows[workflowName];
-  const state = workflow?.states?.[status];
-  const label = state?.label ?? status;
-  const tags = state?.tags ?? [];
-  const hasEnd = tags.includes('end');
-  const hasError = tags.includes('error');
-  const hasWarning = tags.includes('warning');
-  let dotClass = 'bg-muted-foreground/50';
-  if (hasError) {
-    dotClass = 'bg-destructive';
-  } else if (hasWarning) {
-    dotClass = 'bg-orange-500';
-  } else if (hasEnd && !hasError && !hasWarning) {
-    dotClass = 'bg-green-500';
-  }
-  return { label, dotClass };
+function workflowState(workflows: Record<string, Workflow>, workflowName: string, status: string) {
+  const state = workflows[workflowName]?.states?.[status];
+  return { label: state?.label ?? status, tags: state?.tags ?? [] };
 }
 
 type SubmittedToBarProps = {
@@ -43,10 +23,9 @@ export function SubmittedToBar({
   children,
 }: SubmittedToBarProps) {
   return (
-    <primitives.Card
-      lift
+    <ui.Card
       className={cn(
-        'p-0 flex flex-wrap rounded-lg border border-border overflow-hidden w-full max-w-full bg-muted/30',
+        'p-0 gap-0 ring-0 flex flex-row flex-wrap rounded-lg border border-border overflow-hidden w-full max-w-full bg-muted/30',
         '[&>*]:border-r [&>*]:border-border [&>*:last-child]:border-r-0',
       )}
       role="group"
@@ -60,11 +39,7 @@ export function SubmittedToBar({
           return null;
         }
         const linkTarget = `${basePath}/site/${sub.site.name}/submission/${latest.id}`;
-        const { label, dotClass } = getStatusLabelAndDot(
-          workflows,
-          sub.collection.workflow,
-          latest.status,
-        );
+        const { label, tags } = workflowState(workflows, sub.collection.workflow, latest.status);
         const siteTitle = sub.site.title ?? sub.site.name;
         return (
           <Link
@@ -85,12 +60,16 @@ export function SubmittedToBar({
             <span className="font-medium shrink-0" title={siteTitle}>
               {truncate(siteTitle, 14)}
             </span>
-            <span className={cn('w-2 h-2 rounded-full shrink-0', dotClass)} aria-hidden />
-            <span className="text-muted-foreground shrink-0">{label}</span>
+            <ui.SubmissionStatusBadge
+              status={latest.status}
+              tags={tags}
+              label={label}
+              className="shrink-0"
+            />
           </Link>
         );
       })}
       {children}
-    </primitives.Card>
+    </ui.Card>
   );
 }

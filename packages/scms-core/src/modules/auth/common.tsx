@@ -11,7 +11,7 @@ export function ProfileContentLayout({
 }: React.PropsWithChildren<{ content?: React.ReactNode }>) {
   return (
     <div className="flex flex-col w-full">
-      <div className="flex space-x-2 items-top">{content}</div>
+      <div className="flex space-x-2 items-start">{content}</div>
       <div>{children}</div>
     </div>
   );

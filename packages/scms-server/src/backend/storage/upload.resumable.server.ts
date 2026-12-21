@@ -9,6 +9,9 @@ export async function stageFilesForUpload(
   backend: StorageBackend,
   files: UploadFileInfo[],
   userId: string,
+  // a client staging a capped files array over several requests passes the key the first
+  // request minted back on the next ones, so the whole deploy commits under one key
+  cdnKey?: string,
 ): Promise<UploadStagingDTO> {
   const limit = pLimit(backend.concurrency);
 
@@ -41,7 +44,7 @@ export async function stageFilesForUpload(
   const upload = (targets as FileUploadResponse[]).filter((t) => !!t.signed_url);
 
   return {
-    cdnKey: uuid(),
+    cdnKey: cdnKey ?? uuid(),
     cached_items: cached,
     upload_items: upload,
   };

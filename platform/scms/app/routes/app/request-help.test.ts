@@ -20,9 +20,12 @@ vi.mock('@curvenote/scms-server', async (importOriginal) => {
 const { makeUser, users } = await import('@curvenote/scms-server/testing');
 const { action } = await import('./request-help');
 
-function requestHelp(message?: string) {
+function requestHelp(message?: string, fields: Record<string, string> = {}) {
   const body = new FormData();
   if (message !== undefined) body.set('message', message);
+  Object.entries(fields).forEach(([key, value]) => {
+    body.set(key, value);
+  });
   return {
     params: {},
     request: new Request('http://localhost/app/request-help', { method: 'POST', body }),
@@ -72,5 +75,22 @@ describe('POST /app/request-help asks for app:help:request', () => {
   it('an empty message is still a 400 for a caller holding the scope', async () => {
     as(users.user());
     expect(await statusOf(action(requestHelp()))).toBe(400);
+  });
+
+  it('a compute upsell request is addressed as adding Compute to the site', async () => {
+    as(users.user());
+    expect(
+      await statusOf(
+        action(
+          requestHelp('I’d like to learn more about adding Compute.', {
+            intent: 'compute-upsell',
+            siteTitle: 'My Journal',
+          }),
+        ),
+      ),
+    ).toBe(200);
+    expect(sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ subject: 'Adding Compute to My Journal' }),
+    );
   });
 });

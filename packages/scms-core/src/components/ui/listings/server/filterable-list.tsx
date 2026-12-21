@@ -55,27 +55,27 @@ export function FilterableList<T>({
     <ListErrorBoundary>
       <div className={className}>
         {error && (
-          <div className="p-4 mb-6 bg-red-50 rounded-lg border border-red-200 dark:bg-red-900/20">
-            <div className="text-red-700 dark:text-red-400">
+          <div className="p-4 mb-6 rounded-lg border border-destructive/30 bg-destructive/10">
+            <div className="text-destructive">
               <h3 className="mb-2 font-semibold">Error</h3>
               <p>{error}</p>
             </div>
           </div>
         )}
 
-        {/* Search Component */}
-        {searchComponent}
+        {(searchComponent || filterBar) && (
+          <div className="flex gap-2 justify-end items-start mb-4">
+            {searchComponent}
+            {filterBar}
+          </div>
+        )}
 
-        {/* List Container */}
-        <div className="overflow-hidden bg-white rounded-sm border border-gray-200 dark:bg-gray-900 dark:border-gray-700">
-          {/* Filter Bar */}
-          {filterBar}
-
+        <div className="overflow-hidden rounded-sm border bg-card">
           {/* Items */}
           {items.map((item, index) => (
             <div
               key={getItemKey ? getItemKey(item, index) : `item-${index}`}
-              className="flex flex-col gap-2 p-6 border-b border-gray-200 md:items-center md:flex-row md:gap-6 dark:border-gray-700 last:border-b-0"
+              className="flex flex-col gap-2 p-6 border-b md:items-center md:flex-row md:gap-6 last:border-b-0"
             >
               {renderItem(item, index)}
             </div>
@@ -84,7 +84,7 @@ export function FilterableList<T>({
 
         {items.length === 0 && !error && (
           <div className="py-12 text-center">
-            <p className="text-gray-500 dark:text-gray-400">{emptyMessage}</p>
+            <p className="text-muted-foreground">{emptyMessage}</p>
           </div>
         )}
       </div>

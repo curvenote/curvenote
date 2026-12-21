@@ -1,5 +1,6 @@
 /* eslint-disable import/no-extraneous-dependencies */
-import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, test, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
+import type { runHandler as RunHandler } from '../../src/backend/jobs/run/runHandler.server.js';
 import { JobStatus } from '@curvenote/scms-db';
 import {
   TEST_SECRETS,
@@ -46,6 +47,17 @@ vi.mock('../../src/backend/jobs/handlers/loopback.server.js', () => ({
 }));
 
 import { processJobMessage } from '../../src/backend/jobs/run/processJobMessage.server.js';
+
+/**
+ * The real `runHandler`, for the one test that wires it in. It is loaded here, with the file's
+ * other imports, rather than inside that test: its module graph reaches every job handler and
+ * through them the whole of `@curvenote/scms-core`, and a cold transform of it took longer than
+ * the test's timeout on a loaded CI runner. Loading it at module scope keeps that cost out of
+ * any test's clock. Only this module is real; its own imports still resolve to the mocks above.
+ */
+const { runHandler: actualRunHandler } = await vi.importActual<
+  typeof import('../../src/backend/jobs/run/runHandler.server.js')
+>('../../src/backend/jobs/run/runHandler.server.js');
 
 describe('processJobMessage handshake validation', () => {
   beforeEach(() => {
@@ -279,11 +291,18 @@ describe('processJobMessage queue stamp', () => {
     expect(mockHandleTransportFailure).toHaveBeenCalledOnce();
   });
 
+  // The real runHandler loads every job handler: importing it cold under CI load can take longer
+  // than a test's timeout, so it is loaded once here, outside the test's timer.
+  let actualRunHandler: typeof RunHandler;
+  beforeAll(async () => {
+    const actual = await vi.importActual<{ runHandler: typeof RunHandler }>(
+      '../../src/backend/jobs/run/runHandler.server.js',
+    );
+    actualRunHandler = actual.runHandler;
+  }, 120_000);
+
   test('a stamped message for a row that is not QUEUED does nothing', async () => {
-    const actual = await vi.importActual<
-      typeof import('../../src/backend/jobs/run/runHandler.server.js')
-    >('../../src/backend/jobs/run/runHandler.server.js');
-    mockRunHandler.mockImplementation(actual.runHandler);
+    mockRunHandler.mockImplementation(actualRunHandler);
     for (const status of [JobStatus.RUNNING, JobStatus.CANCELLED, JobStatus.COMPLETED]) {
       mockFindUnique.mockResolvedValue({ id: 'job-1', job_type: 'LOOPBACK', status });
       await processJobMessage(stamped(await machine.queueStamp(JOB)), metadata);
@@ -291,7 +310,7 @@ describe('processJobMessage queue stamp', () => {
     expect(mockRunHandler).toHaveBeenCalledTimes(3);
     expect(mockLoopbackHandler).not.toHaveBeenCalled();
     expect(mockHandleTransportFailure).not.toHaveBeenCalled();
-  }, 15_000);
+  });
 
   test('the stamp never appears in a log line', async () => {
     const good = await machine.queueStamp(JOB);

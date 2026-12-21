@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useFetcher } from 'react-router';
-import { cn, ui } from '@curvenote/scms-core';
+import { ui } from '@curvenote/scms-core';
 import type { TagCatalogRow } from './types.js';
 import {
   getDeleteDialogAlertError,
@@ -10,10 +10,6 @@ import {
   resolveTagCatalogOutcome,
   type TagCatalogFetcherData,
 } from './tags.utils.js';
-
-const DESTRUCTIVE_SOFT_BUTTON_CLASS = cn(
-  'bg-destructive/10 text-red-800 shadow-xs hover:bg-destructive/15 hover:text-red-800 dark:bg-destructive/20 dark:text-red-300 dark:hover:bg-destructive/30 dark:hover:text-red-200',
-);
 
 type DeleteTagDialogProps = {
   open: boolean;
@@ -79,8 +75,7 @@ export function DeleteTagDialog({ open, onOpenChange, tag }: DeleteTagDialogProp
           </ui.DialogClose>
           <ui.Button
             type="button"
-            variant="ghost"
-            className={DESTRUCTIVE_SOFT_BUTTON_CLASS}
+            variant="destructive"
             onClick={handleConfirm}
             disabled={isSubmitting}
           >

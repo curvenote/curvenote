@@ -1,5 +1,5 @@
 import React from 'react';
-import { StatefulButton } from './ui/StatefulButton.js';
+import { Button } from './ui/button.js';
 import { cn } from '../utils/cn.js';
 
 interface FrameHeaderProps {
@@ -48,25 +48,23 @@ export function FrameHeader({
       <div className="flex flex-row gap-4 items-center">
         {iconWithProps && <div className="flex flex-shrink-0 items-center">{iconWithProps}</div>}
         <div className="flex flex-col justify-center">
-          <h1 className="text-2xl font-normal tracking-tight">{title}</h1>
+          <h1 className="text-heading-2">{title}</h1>
           {subtitle && <div className="py-1 text-base">{subtitle}</div>}
         </div>
         {action ? (
           <div className={cn(actionAlign === 'right' && 'ml-auto')}>{action}</div>
         ) : actionLabel ? (
           <div className={cn(actionAlign === 'right' && 'ml-auto')}>
-            <StatefulButton onClick={onAction} disabled={actionDisabled}>
+            <Button onClick={onAction} disabled={actionDisabled}>
               <div className="flex flex-row gap-2 items-center">
                 {actionIcon && <div className="flex flex-shrink-0 items-center">{actionIcon}</div>}
                 <div className="flex flex-shrink-0 items-center">{actionLabel}</div>
               </div>
-            </StatefulButton>
+            </Button>
           </div>
         ) : null}
       </div>
-      {description && (
-        <div className="text-base leading-relaxed text-muted-foreground">{description}</div>
-      )}
+      {description && <div className="text-paragraph text-muted-foreground">{description}</div>}
     </div>
   );
 }

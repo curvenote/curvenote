@@ -12,6 +12,7 @@ import type {
   AuthorFieldMetadata,
 } from '@curvenote/scms-core';
 import type { WorkVersionMetadata, ChecksMetadataSection } from '@curvenote/scms-server';
+import { Spinner } from '@curvenote/design/spinner';
 
 interface ContinueFormProps {
   title: string;
@@ -95,14 +96,14 @@ export function ContinueForm({
   return (
     <div className="mt-6 space-y-2">
       <div className="flex gap-4 items-center">
-        <ui.StatefulButton
+        <ui.Button
           type="button"
-          busy={fetcher.state !== 'idle'}
-          disabled={disabled}
+          disabled={fetcher.state !== 'idle' || disabled}
           onClick={handleContinue}
         >
+          {fetcher.state !== 'idle' && <Spinner data-icon="inline-start" />}
           Continue
-        </ui.StatefulButton>
+        </ui.Button>
         <ui.Button variant="link" asChild>
           <Link to={finishLaterHref}>Come back and finish this later</Link>
         </ui.Button>

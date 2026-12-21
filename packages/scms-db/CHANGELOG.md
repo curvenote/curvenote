@@ -1,5 +1,15 @@
 # @curvenote/scms-db
 
+## 0.39.0
+
+### Minor Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - System → Database, a new read-only page for system administrators: whether this server's connection to the database is encrypted and verified, the certificate the database presented, and the CA, `sslmode` and `uselibpqcompat` the app is configured with. `@curvenote/scms-db` exports `checkDatabaseTls`, which reads the TLS state of a connection from the pool the app already uses. The page asks for the new `system:database:read` scope, which ADMIN holds by default; the migration `20261211120000_database_scope` grants it on existing databases, so a deploy must apply migrations for an administrator to keep seeing the System menu item.
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - System › Database tells the browser nothing that identifies the database. The loader returns an explicit shape, built field by field: the server certificate's subject becomes which kind of Supabase host it named (shared pooler, dedicated pooler, or not a Supabase host) rather than the name itself, `sslmode` and `uselibpqcompat` reach the page only as values pg knows or as `unrecognized`, and no warning repeats a raw value, so a password with an unencoded `?` in it cannot ride along in the query string. A verification failure is reported as its code alone (`checkDatabaseTls` in `@curvenote/scms-db`), never as a message naming the host. The page's responses are `Cache-Control: private, no-store`, and the TLS check is cached for ten seconds per pool in each server instance, with concurrent loads sharing one check, so reloading the page cannot hold several of the app's pool connections at once.
+
 ## 0.38.0
 
 ### Minor Changes

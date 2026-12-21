@@ -1,6 +1,6 @@
 import { cn } from '../../utils/cn.js';
 import { userAvatarColor, userInitials } from '../../utils/userAvatar.js';
-import { Avatar, AvatarFallback, AvatarImage } from './avatar.js';
+import { Avatar, AvatarFallback, AvatarImage } from '@curvenote/design/avatar';
 
 /**
  * A user's picture: their profile photo, or their initials on a color picked from their id

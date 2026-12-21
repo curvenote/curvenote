@@ -49,6 +49,8 @@ vi.mock('../../src/app-config.server.js', () => ({
         prv: { uri: 'prv', cdn: 'https://prv.scms.test/' },
         pub: { uri: 'pub', cdn: 'https://pub.scms.test/' },
       },
+      // The pipeline's extract containers: storage SCMS doesn't write to
+      etl: { allowedCdns: ['https://extract.storage.test/preprints'] },
     },
   })),
 }));
@@ -404,5 +406,52 @@ describe('the ETL key is a legacy folder that overlaps no one else’s key', () 
     db.systemRole = SystemRole.ADMIN;
     expect(await register(`${ARTICLE}-other/files`)).toBe('created');
     expect(await register('Imported_Folder/May_2024')).toBe(403);
+  });
+});
+
+/**
+ * The pipeline registers articles that already sit in its own extract storage,
+ * so its `cdn` is never one of the deployment's buckets. `api.etl.allowedCdns` names those
+ * roots; every check on the key still runs for them.
+ */
+describe('api.etl.allowedCdns: external storage roots the ETL may register on', () => {
+  const EXTRACT = 'https://extract.storage.test/preprints';
+
+  test('an allowlisted cdn is registered, with and without a trailing slash', async () => {
+    expect(await register(ARTICLE, { cdn: EXTRACT })).toBe('created');
+    expect(await register(`${ARTICLE}-2`, { cdn: `${EXTRACT}/` })).toBe('created');
+    expect(db.transactions).toBe(2);
+  });
+
+  test('a cdn neither allowlisted nor a CDN bucket is still refused (400), nothing written', async () => {
+    for (const cdn of [
+      'https://extract.storage.test/other',
+      `${EXTRACT}-other`,
+      `${EXTRACT}/sub`,
+      'https://extract.storage.test/',
+    ]) {
+      expect(await register(ARTICLE, { cdn }), cdn).toBe(400);
+    }
+    expect(db.transactions).toBe(0);
+  });
+
+  test('a CDN bucket is still registered as before', async () => {
+    expect(await register(ARTICLE, { cdn: 'https://prv.scms.test/' })).toBe('created');
+    expect(await register(`${ARTICLE}-2`, { cdn: 'https://pub.scms.test' })).toBe('created');
+  });
+
+  test("on an allowlisted cdn, a key overlapping another user's work is still refused (403)", async () => {
+    for (const key of [`${ARTICLE}-other`, `${ARTICLE}-other/files`, 'Imported_Folder/May_2024']) {
+      expect(await register(key, { cdn: EXTRACT }), key).toBe(403);
+    }
+    expect(db.transactions).toBe(0);
+  });
+
+  test('on an allowlisted cdn, a key that is not a legacy folder is still refused (400)', async () => {
+    const victim = '0190c3a4-0000-7000-8000-00000000000a';
+    for (const key of [`${victim}/files`, 'sub/x', 'static/site', 'Imported_Folder', 'a/../b']) {
+      expect(await register(key, { cdn: EXTRACT }), key).toBe(400);
+    }
+    expect(db.transactions).toBe(0);
   });
 });

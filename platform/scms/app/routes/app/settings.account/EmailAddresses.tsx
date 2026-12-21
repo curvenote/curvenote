@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useFetcher } from 'react-router';
 import {
   CheckCircle2,
@@ -15,6 +15,10 @@ import { cn, ui } from '@curvenote/scms-core';
 import type { VerifyEmailResult } from '../../../components/VerifyEmailForm';
 import { ConfirmEmailDialog } from './ConfirmEmailDialog';
 import { SignInAgain, useSignInAgain } from '../../../components/SignInAgain';
+import { Checkbox } from '@curvenote/design/checkbox';
+import { Input } from '@curvenote/design/input';
+import { Label } from '@curvenote/design/label';
+import { Spinner } from '@curvenote/design/spinner';
 
 type Result = { ok?: boolean; on?: boolean; error?: { message?: string } };
 
@@ -99,7 +103,7 @@ export function EmailAddresses({
       </ui.SectionHead>
 
       {emails.length > 0 ? (
-        <ul className="divide-y divide-stone-200 dark:divide-stone-600">
+        <ul className="divide-y">
           {emails.map((email) => (
             <EmailRow
               key={email.address}
@@ -203,13 +207,13 @@ function AddEmail({
   };
 
   return (
-    <div className="px-5 py-4 space-y-3 border-t border-stone-200 dark:border-stone-600">
+    <div className="px-5 py-4 space-y-3 border-t">
       <form onSubmit={submit} noValidate className="flex flex-col gap-2">
-        <ui.Label htmlFor="new-email" className="text-foreground">
+        <Label htmlFor="new-email" className="text-foreground">
           New email address
-        </ui.Label>
+        </Label>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <ui.Input
+          <Input
             id="new-email"
             type="email"
             autoFocus
@@ -221,16 +225,21 @@ function AddEmail({
             className="h-9 sm:max-w-sm"
           />
           <div className="flex gap-2">
-            <ui.StatefulButton
+            <ui.Button
               type="submit"
               size="sm"
               className="h-9"
-              disabled={!clean}
-              busy={add.state !== 'idle'}
-              busyMessage="Sending code"
+              disabled={add.state !== 'idle' || !clean}
             >
-              <Send /> Send code
-            </ui.StatefulButton>
+              {add.state !== 'idle' && <Spinner data-icon="inline-start" />}
+              {add.state !== 'idle' ? (
+                'Sending code'
+              ) : (
+                <>
+                  <Send /> Send code
+                </>
+              )}
+            </ui.Button>
             <ui.Button type="button" variant="outline" size="sm" className="h-9" onClick={onCancel}>
               Cancel
             </ui.Button>
@@ -271,6 +280,7 @@ function EmailRow({
   canConfirm: boolean;
   onSent: (address: string, resendAt: string | null) => void;
 }) {
+  const reasonId = useId();
   const send = useFetcher<VerifyEmailResult>();
   const primary = useFetcher<{ ok?: boolean; error?: { message?: string } }>();
   const remove = useFetcher<{ ok?: boolean; error?: { message?: string } }>();
@@ -320,16 +330,20 @@ function EmailRow({
       <div className="flex-1 min-w-0">
         <p className="flex flex-wrap gap-2 items-center text-sm">
           <span className="truncate">{email.address}</span>
-          {email.primary && <ui.Tag tone="primary">Primary</ui.Tag>}
+          {email.primary && (
+            <ui.Tag tone="primary">
+              <Star data-icon="inline-start" aria-hidden /> Primary
+            </ui.Tag>
+          )}
           {canConfirm &&
             (email.confirmed ? (
-              <ui.Tag tone="outline">
-                <CheckCircle2 className="text-emerald-600 size-3" /> Confirmed
-              </ui.Tag>
+              <ui.Badge variant="green">
+                <CheckCircle2 data-icon="inline-start" aria-hidden /> Confirmed
+              </ui.Badge>
             ) : (
-              <ui.Tag tone="outline">
-                <CircleAlert className="text-amber-600 size-3" /> Not confirmed
-              </ui.Tag>
+              <ui.Badge variant="orange">
+                <CircleAlert data-icon="inline-start" aria-hidden /> Not confirmed
+              </ui.Badge>
             ))}
         </p>
         {email.added && (
@@ -339,15 +353,16 @@ function EmailRow({
         )}
       </div>
       {canConfirm && !email.confirmed && (
-        <ui.StatefulButton
-          variant="outline"
-          size="sm"
-          busy={send.state !== 'idle'}
-          busyMessage="Sending code"
-          onClick={sendCode}
-        >
-          <MailCheck /> Confirm
-        </ui.StatefulButton>
+        <ui.Button variant="outline" size="sm" disabled={send.state !== 'idle'} onClick={sendCode}>
+          {send.state !== 'idle' && <Spinner data-icon="inline-start" />}
+          {send.state !== 'idle' ? (
+            'Sending code'
+          ) : (
+            <>
+              <MailCheck /> Confirm
+            </>
+          )}
+        </ui.Button>
       )}
       {(canEdit || (canConfirm && !email.confirmed)) && (
         <ui.Menu>
@@ -370,6 +385,7 @@ function EmailRow({
             {canEdit && (
               <ui.MenuItem
                 disabled={email.primary || !email.confirmed}
+                aria-describedby={email.primary || !email.confirmed ? reasonId : undefined}
                 onSelect={() =>
                   primary.submit(
                     { intent: 'email-make-primary', email: email.address },
@@ -384,6 +400,7 @@ function EmailRow({
             {canEdit && (
               <ui.MenuItem
                 disabled={email.primary}
+                aria-describedby={email.primary ? reasonId : undefined}
                 onSelect={() => setRemoving(true)}
                 className="flex items-center group/remove"
               >
@@ -391,12 +408,20 @@ function EmailRow({
                 Remove email
               </ui.MenuItem>
             )}
+            {/* Say why items are grayed out, as Linked Accounts' menus do. */}
+            {canEdit && (email.primary || !email.confirmed) && (
+              <p id={reasonId} className="px-4 py-1.5 text-xs text-muted-foreground">
+                {email.primary
+                  ? 'This is your primary address. To remove it, make another address primary first.'
+                  : 'Confirm this address before you make it primary.'}
+              </p>
+            )}
           </ui.MenuContent>
         </ui.Menu>
       )}
 
       <ui.Dialog open={removing} onOpenChange={setRemoving}>
-        <ui.DialogContent className="max-w-md">
+        <ui.DialogContent>
           <ui.DialogHeader>
             <ui.DialogTitle>Remove {email.address}?</ui.DialogTitle>
             <ui.DialogDescription>
@@ -450,11 +475,11 @@ function Notifications({
   return (
     <label
       className={cn(
-        'flex gap-3 items-start px-5 py-4 border-t border-stone-200 dark:border-stone-600 bg-muted/40',
+        'flex gap-3 items-start px-5 py-4 border-t bg-muted/40',
         canChange && 'cursor-pointer',
       )}
     >
-      <ui.Checkbox
+      <Checkbox
         checked={on}
         disabled={!canChange}
         onCheckedChange={(value) =>

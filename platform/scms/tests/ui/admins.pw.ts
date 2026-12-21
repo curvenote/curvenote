@@ -130,6 +130,17 @@ test.describe('SYS, system admin', () => {
     await expect(page.getByRole('heading', { name: 'Role Management' })).toBeVisible();
   });
 
+  test('System › Database reports the TLS state of the connection', async ({ page }) => {
+    await page.goto('/app/system/database');
+    await expect(page.getByRole('heading', { name: 'Database', exact: true })).toBeVisible();
+    await expect(currentItem(page, 'System Settings')).toHaveText('Database');
+    await expect(page.getByRole('heading', { name: 'Connection status' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Server certificate' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Configuration' })).toBeVisible();
+    // The page never shows the connection string
+    await expect(page.getByText('postgres://')).toHaveCount(0);
+  });
+
   test('the system admin sees the Peers page with its Send to dialog', async ({ page }) => {
     await page.goto('/app/system/peers');
     await expect(page.getByRole('heading', { name: 'Peers', exact: true })).toBeVisible();

@@ -12,6 +12,7 @@ import {
   resolveTagCatalogOutcome,
   type TagCatalogFetcherData,
 } from './tags.utils.js';
+import { Spinner } from '@curvenote/design/spinner';
 
 type EditTagDialogProps = {
   open: boolean;
@@ -124,7 +125,7 @@ export function EditTagDialog({ open, onOpenChange, tag }: EditTagDialogProps) {
           />
           <div className="flex flex-col gap-1">
             <p className="text-sm font-medium">Name</p>
-            <p className="font-mono text-sm text-stone-500 dark:text-stone-400">{tag.name}</p>
+            <p className="font-mono text-sm text-muted-foreground">{tag.name}</p>
           </div>
           <ui.DialogFooter>
             <ui.DialogClose asChild>
@@ -132,9 +133,10 @@ export function EditTagDialog({ open, onOpenChange, tag }: EditTagDialogProps) {
                 Cancel
               </ui.Button>
             </ui.DialogClose>
-            <ui.StatefulButton type="submit" busy={isSubmitting}>
+            <ui.Button type="submit" disabled={isSubmitting}>
+              {isSubmitting && <Spinner data-icon="inline-start" />}
               Save
-            </ui.StatefulButton>
+            </ui.Button>
           </ui.DialogFooter>
         </form>
       </ui.DialogContent>

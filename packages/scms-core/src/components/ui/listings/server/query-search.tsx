@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router';
-import { Search, X } from 'lucide-react';
+import { cn } from '../../../../utils/cn.js';
+import { SearchField } from '../common/search-field.js';
 
 // Debounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -89,34 +90,18 @@ export function QuerySearch<TQuery>({
   }, []);
 
   return (
-    <div className={`mb-6 ${className}`}>
-      <div className="relative">
-        <div className="flex absolute inset-y-0 left-0 items-center pl-3 pointer-events-none">
-          <Search className="w-5 h-5 text-gray-400" />
-        </div>
-        <input
-          type="text"
-          placeholder={placeholder}
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          className="block py-2 pr-10 pl-10 w-full rounded-lg border border-gray-300 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
-        />
-        {searchInput && (
-          <button
-            onClick={clearSearch}
-            className="flex absolute inset-y-0 right-0 items-center pr-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        )}
-      </div>
+    <div className={cn('flex flex-1 flex-col gap-2', className)}>
+      <SearchField
+        value={searchInput}
+        onValueChange={setSearchInput}
+        onClear={clearSearch}
+        placeholder={placeholder}
+      />
       {searchTerm && (
-        <div className="flex justify-between items-center mt-2">
-          <div className="text-sm text-gray-600 dark:text-gray-400">
-            Showing results for "{searchTerm}" • {resultCount} {resultLabel}
-            {resultCount !== 1 ? 's' : ''} found
-          </div>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          Showing results for "{searchTerm}" • {resultCount} {resultLabel}
+          {resultCount !== 1 ? 's' : ''} found
+        </p>
       )}
     </div>
   );

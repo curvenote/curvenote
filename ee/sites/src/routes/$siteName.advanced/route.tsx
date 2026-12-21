@@ -37,6 +37,7 @@ import type { SiteWithAppData } from '../../backend/db.server.js';
 import { z } from 'zod';
 import { zfd } from 'zod-form-data';
 import { useSiteCrumbs } from '../../sitesCrumb.js';
+import { Input } from '@curvenote/design/input';
 
 interface LoaderData {
   site: SiteDTO;
@@ -85,7 +86,7 @@ export async function loader(args: LoaderFunctionArgs): Promise<LoaderData> {
     // admin without it sees neither the own-prefix form nor the system admin badge here, and the
     // form's action asks the same scope
     canManageDoiPrefix: userHasScope(ctx.user, scopes.system.sites.doiPrefix.manage),
-    // Compute comes with the site's plan: only this scope switches it on or off for a site
+    // Compute is an add-on: only this scope switches it on or off for a site
     canManageCompute: userHasScope(ctx.user, scopes.system.computeHubs.manage),
   };
 }
@@ -155,17 +156,17 @@ export default function Settings({ loaderData }: { loaderData: LoaderData }) {
     >
       <div className="flex flex-col space-y-5">
         {canManageDoiPrefix && <SystemAdminBadge />}
-        <ui.Card className="px-6 py-4 space-y-4">
+        <ui.Card className="px-6 py-4 gap-4">
           <h2>Site Information</h2>
           <p className="text-sm font-light">These fields cannot be changed.</p>
           <div className="space-y-4">
             <div>
               <label className="block mb-2 text-sm font-medium">Site ID</label>
-              <ui.Input className="max-w-sm font-mono" disabled value={site.id} />
+              <Input className="max-w-sm font-mono" disabled value={site.id} />
             </div>
             <div>
               <label className="block mb-2 text-sm font-medium">Site Name</label>
-              <ui.Input className="max-w-sm" disabled value={site.name} />
+              <Input className="max-w-sm" disabled value={site.name} />
             </div>
           </div>
         </ui.Card>

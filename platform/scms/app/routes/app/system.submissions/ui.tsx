@@ -3,6 +3,8 @@ import { useFetcher } from 'react-router';
 import { X } from 'lucide-react';
 import { ui } from '@curvenote/scms-core';
 import { WorkRole } from '@curvenote/scms-db';
+import { Badge } from '@curvenote/design/badge';
+import { NativeSelect, NativeSelectOption } from '@curvenote/design/native-select';
 
 interface WorkInfoProps {
   work: {
@@ -51,11 +53,11 @@ export function WorkInfo({ work, users }: WorkInfoProps): React.JSX.Element {
   return (
     <div className="pt-2">
       <div className="text-sm font-medium">Work</div>
-      <div className="text-xs text-gray-500">ID: {work.id}</div>
+      <div className="text-xs text-muted-foreground">ID: {work.id}</div>
       <div className="space-y-1 text-sm">
         <div>DOI: {work.doi}</div>
         {fetcher.data?.error && (
-          <div className="p-2 text-sm text-red-600 bg-red-50 rounded dark:bg-red-900/20 dark:text-red-400">
+          <div className="p-2 text-sm text-destructive bg-destructive-tint rounded">
             {typeof fetcher.data.error === 'string'
               ? fetcher.data.error
               : fetcher.data.error.message}
@@ -74,17 +76,18 @@ export function WorkInfo({ work, users }: WorkInfoProps): React.JSX.Element {
                 return (
                   <li key={workUser.id} className="flex gap-2 items-center text-sm group">
                     <span>{userName}</span>
-                    <span className="text-xs px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-700 text-stone-600 dark:text-stone-300">
-                      {workUser.role}
-                    </span>
+                    <Badge variant="grey">{workUser.role}</Badge>
                     {!isOnlyOwner && (
-                      <button
+                      <ui.Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
                         onClick={() => handleDeleteUser(workUser.id, userName)}
-                        className="p-1 rounded transition-colors cursor-pointer hover:bg-stone-200 dark:hover:bg-stone-700"
                         title="Remove user"
+                        aria-label={`Remove ${userName}`}
                       >
-                        <X className="w-3 h-3 text-stone-500 dark:text-stone-400" />
-                      </button>
+                        <X />
+                      </ui.Button>
                     )}
                   </li>
                 );
@@ -96,30 +99,22 @@ export function WorkInfo({ work, users }: WorkInfoProps): React.JSX.Element {
           <input type="hidden" name="formAction" value="add-work-user" />
           <input type="hidden" name="workId" value={work.id} />
           <div className="flex gap-2">
-            <select
-              name="userId"
-              className="flex-1 px-2 py-1 text-xs rounded border dark:bg-stone-800 dark:border-stone-700"
-              required
-            >
-              <option value="">Select a user</option>
+            <NativeSelect name="userId" size="sm" className="flex-1" required>
+              <NativeSelectOption value="">Select a user</NativeSelectOption>
               {users.map((user) => (
-                <option key={user.id} value={user.id}>
+                <NativeSelectOption key={user.id} value={user.id}>
                   {user.display_name || user.email}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
-            <select
-              name="role"
-              className="px-2 py-1 text-xs rounded border dark:bg-stone-800 dark:border-stone-700"
-              required
-            >
-              <option value="">Role</option>
+            </NativeSelect>
+            <NativeSelect name="role" size="sm" required>
+              <NativeSelectOption value="">Role</NativeSelectOption>
               {Object.values(WorkRole).map((role) => (
-                <option key={role} value={role}>
+                <NativeSelectOption key={role} value={role}>
                   {role}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
             <ui.Button
               type="submit"
               variant="secondary"
@@ -146,19 +141,14 @@ export function SiteSelect({
 }) {
   return (
     <div className="w-full max-w-md">
-      <select
-        className="px-3 py-2 w-full text-sm rounded-lg border border-blue-100 transition-colors duration-200 text-stone-600 placeholder:font-light focus:border-theme-blue-900 focus:ring-theme-blue-900 dark:border-blue-100/20 dark:bg-transparent dark:text-white"
-        name="site_name"
-        disabled={disabled}
-        onChange={onChange}
-      >
-        <option value="">Select a site</option>
+      <NativeSelect className="w-full" name="site_name" disabled={disabled} onChange={onChange}>
+        <NativeSelectOption value="">Select a site</NativeSelectOption>
         {sites.map((site) => (
-          <option key={site.id} value={site.name}>
+          <NativeSelectOption key={site.id} value={site.name}>
             {site.name}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
+      </NativeSelect>
     </div>
   );
 }

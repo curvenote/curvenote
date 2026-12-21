@@ -9,7 +9,7 @@ import {
   shouldIncludeSecondPage,
   type PreviewAstData,
 } from './previewAstUtils.server.js';
-import { loadPdfJs } from './pdfJsUtils.server.js';
+import { loadPdfJs, PDFJS_SECURITY_OPTIONS } from './pdfJsUtils.server.js';
 
 /** Minimum extractable text before falling back to officeparser for scanned/image PDFs. */
 export const PDF_FAST_PATH_MIN_TEXT_LENGTH = 50;
@@ -55,6 +55,7 @@ export async function parsePdfFirstPagePreview(arrayBuffer: ArrayBuffer): Promis
   // pdfjs transfers (detaches) the bytes it is given; copy so the caller's buffer
   // stays usable for the officeparser fallback.
   const loadingTask = pdfjs.getDocument({
+    ...PDFJS_SECURITY_OPTIONS,
     data: new Uint8Array(arrayBuffer.slice(0)),
     verbosity: 0,
   });

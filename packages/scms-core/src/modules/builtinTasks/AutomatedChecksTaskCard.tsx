@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router';
-import { Card } from '../../components/primitives/Card.js';
+import { Card } from '../../components/ui/card.js';
 import checksIllustration from './checks-illustration.svg';
 import { TaskCardNewBadge, TASK_CARD_TITLE_BADGE_PADDING } from './TaskCardNewBadge.js';
 
@@ -11,10 +11,7 @@ export function AutomatedChecksTaskCard() {
   };
 
   return (
-    <Card
-      lift
-      className="relative p-0 h-full bg-white transition-colors cursor-pointer border-stone-400 hover:bg-accent/50"
-    >
+    <Card className="relative p-0 h-full bg-card transition-colors cursor-pointer border-muted-foreground/60 hover:bg-accent/50">
       <button
         type="button"
         onClick={handleClick}

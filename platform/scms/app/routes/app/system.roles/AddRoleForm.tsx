@@ -1,8 +1,12 @@
 import { useFetcher } from 'react-router';
 import { useEffect } from 'react';
 import { Plus, PlusCircle } from 'lucide-react';
-import { primitives, ui, useExpandableForm, cn } from '@curvenote/scms-core';
+import { ui, useExpandableForm, cn } from '@curvenote/scms-core';
 import type { GeneralError } from '@curvenote/scms-core';
+import { Input } from '@curvenote/design/input';
+import { Label } from '@curvenote/design/label';
+import { Spinner } from '@curvenote/design/spinner';
+import { Textarea } from '@curvenote/design/textarea';
 
 export function AddRoleForm() {
   const fetcher = useFetcher<{
@@ -59,7 +63,7 @@ export function AddRoleForm() {
       )}
 
       {isExpanded && (
-        <primitives.Card className="p-6 bg-white dark:bg-white">
+        <ui.Card className="p-6">
           <fetcher.Form
             ref={formRef}
             onSubmit={onSubmit}
@@ -74,8 +78,8 @@ export function AddRoleForm() {
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
-                <ui.Label htmlFor="name">Name *</ui.Label>
-                <ui.Input
+                <Label htmlFor="name">Name *</Label>
+                <Input
                   id="name"
                   name="name"
                   placeholder="special-user"
@@ -90,8 +94,8 @@ export function AddRoleForm() {
               </div>
 
               <div>
-                <ui.Label htmlFor="title">Title *</ui.Label>
-                <ui.Input
+                <Label htmlFor="title">Title *</Label>
+                <Input
                   id="title"
                   name="title"
                   placeholder="Special User"
@@ -104,8 +108,8 @@ export function AddRoleForm() {
             </div>
 
             <div>
-              <ui.Label htmlFor="description">Description *</ui.Label>
-              <ui.Textarea
+              <Label htmlFor="description">Description *</Label>
+              <Textarea
                 id="description"
                 name="description"
                 placeholder="Can view and manage compliance reports and user access"
@@ -117,8 +121,8 @@ export function AddRoleForm() {
             </div>
 
             <div>
-              <ui.Label htmlFor="scopes">Scopes *</ui.Label>
-              <ui.Textarea
+              <Label htmlFor="scopes">Scopes *</Label>
+              <Textarea
                 id="scopes"
                 name="scopes"
                 placeholder="app:works:export, app:platform:admin"
@@ -136,18 +140,14 @@ export function AddRoleForm() {
               <ui.Button type="button" variant="ghost" onClick={handleCancel}>
                 Cancel
               </ui.Button>
-              <ui.StatefulButton
-                type="submit"
-                overlayBusy
-                busy={isSubmitting}
-                disabled={isSubmitting}
-              >
+              <ui.Button type="submit" disabled={isSubmitting}>
+                {isSubmitting && <Spinner data-icon="inline-start" />}
                 <Plus className="mr-2 w-4 h-4" />
                 Create Role
-              </ui.StatefulButton>
+              </ui.Button>
             </div>
           </fetcher.Form>
-        </primitives.Card>
+        </ui.Card>
       )}
     </div>
   );

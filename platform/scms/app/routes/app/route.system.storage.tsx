@@ -1,6 +1,5 @@
 import type { Route } from './+types/route.system.storage';
 import { data, Link, useFetcher } from 'react-router';
-import classNames from 'classnames';
 import {
   Folder,
   File,
@@ -15,14 +14,25 @@ import {
   KnownBuckets,
   SystemAdminBadge,
   ui,
-  primitives,
   formatDate,
   PageFrame,
   useDeploymentConfig,
   system,
+  cn,
 } from '@curvenote/scms-core';
 import type { Context, KnownBucketInfo } from '@curvenote/scms-server';
 import pLimit from 'p-limit';
+import { Badge } from '@curvenote/design/badge';
+import { NativeSelect, NativeSelectOption } from '@curvenote/design/native-select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@curvenote/design/table';
+import { Spinner } from '@curvenote/design/spinner';
 
 export async function loader(args: Route.LoaderArgs) {
   const ctx = await withAppSystemContext(args, [system.storage.read]);
@@ -323,24 +333,24 @@ export async function action(args: Route.ActionArgs) {
 
 function StorageInfo({ info }: { info: Record<KnownBuckets, KnownBucketInfo> }) {
   return (
-    <table className="p-2 my-4 text-sm text-left text-gray-500 table-auto dark:text-gray-400 border-[1px] pointer-events-none">
-      <thead className="text-xs text-gray-700 uppercase bg-gray-200 dark:bg-gray-700 dark:text-gray-400">
-        <tr className="border-b dark:bg-gray-800 dark:border-gray-700">
-          <th className="px-4 py-1 text-center">name</th>
-          <th className="px-4 py-1">bucket uri</th>
-          <th className="px-4 py-1">cdn</th>
-        </tr>
-      </thead>
-      <tbody>
+    <Table className="my-4 w-auto text-muted-foreground border pointer-events-none">
+      <TableHeader>
+        <TableRow>
+          <TableHead className="text-center">name</TableHead>
+          <TableHead>bucket uri</TableHead>
+          <TableHead>cdn</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {Object.entries(info).map(([name, { uri, cdn }]) => (
-          <tr className="even:bg-stone-100 dark:even:bg-stone-700" key={name}>
-            <td className="px-4 py-1 text-center">{name}</td>
-            <td className="px-4 py-1">{uri}</td>
-            <td className={classNames('px-4 py-1', { 'text-center': !cdn })}>{cdn ?? '---'}</td>
-          </tr>
+          <TableRow className="even:bg-muted/50" key={name}>
+            <TableCell className="text-center">{name}</TableCell>
+            <TableCell>{uri}</TableCell>
+            <TableCell className={cn({ 'text-center': !cdn })}>{cdn ?? '---'}</TableCell>
+          </TableRow>
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   );
 }
 
@@ -349,10 +359,10 @@ function Contents({ contents, limit = 50 }: { contents: string[]; limit?: number
     <div className="font-mono text-xs">
       <div className="font-bold">contents:</div>
       {contents.length > limit && (
-        <div className="pl-4 py1 font-xs">{`only showing first ${limit} files...`}</div>
+        <div className="pl-4 text-xs">{`only showing first ${limit} files...`}</div>
       )}
       {contents.slice(0, limit).map((c) => (
-        <div key={c} className="pl-4 py1">
+        <div key={c} className="pl-4">
           {c}
         </div>
       ))}
@@ -375,38 +385,35 @@ function QueryByKeyUI() {
       <h2 className="text-xl font-semibold">Query Storage Path</h2>
       <fetcher.Form className="py-4 space-y-2 max-w-lg" method="POST">
         <input type="hidden" name="action" value="query-by-key" />
-        <primitives.TextField
+        <ui.TextField
           id="path"
           name="path"
           label={'Enter any cdn key or storage path prefix'}
           required
           error={error}
         />
-        <ui.StatefulButton
+        <ui.Button
           variant="secondary"
           type="submit"
-          disabled={fetcher.state === 'loading'}
-          busy={fetcher.state === 'submitting'}
-          overlayBusy
+          disabled={fetcher.state === 'submitting' || fetcher.state === 'loading'}
         >
+          {fetcher.state === 'submitting' && <Spinner data-icon="inline-start" />}
           Search
-        </ui.StatefulButton>
+        </ui.Button>
       </fetcher.Form>
       {hits.length > 1 && (
-        <div
-          className={classNames({ 'text-green-600': !md5Mismatch, 'text-red-600': md5Mismatch })}
-        >
+        <div className={cn({ 'text-success': !md5Mismatch, 'text-destructive': md5Mismatch })}>
           Multiple locations found {md5Mismatch ? ', md5 does not match 👎' : ', md5 match 👍'}
         </div>
       )}
       {locations && locations.length > 0 && (
-        <div className="text-sm border-gray-400 divide-y divide-solid">
+        <div className="text-sm divide-y divide-solid">
           {locations.map(({ cdn, md5, isFolder, contents, exists }) => (
             <div
               key={cdn}
-              className={classNames('p-2 space-y-1', {
-                'text-gray-500 bg-gray-100': !exists,
-                'bg-green-100': exists,
+              className={cn('p-2 space-y-1', {
+                'text-muted-foreground bg-muted': !exists,
+                'bg-success-tint': exists,
               })}
             >
               <div className="font-mono">{`${cdn} ${exists ? `found ${isFolder ? `folder containing ${contents.length} files` : 'a file'} ` : 'nothing found'}`}</div>
@@ -461,8 +468,8 @@ function ReferenceCdn({
   };
   return (
     <span
-      className={classNames('underline cursor-pointer', {
-        'font-semibold text-red-500': updatedWarning || warning,
+      className={cn('underline cursor-pointer', {
+        'font-semibold text-destructive': updatedWarning || warning,
       })}
       onClick={handleClick}
     >
@@ -510,13 +517,13 @@ function CopyToCDN({
   return (
     <fetcher.Form method="POST" onSubmit={handleSubmit}>
       {copied ? (
-        <span className="font-bold text-green-600">copied</span>
+        <span className="font-bold text-success">copied</span>
       ) : (
         <button className="underline opacity-80 cursor-pointer hover:opacity-100">
           copy to here
         </button>
       )}
-      {error && <div className="text-xs text-red-600">{error}</div>}
+      {error && <div className="text-xs text-destructive">{error}</div>}
     </fetcher.Form>
   );
 }
@@ -550,22 +557,22 @@ function Versions({
 }) {
   const config = useDeploymentConfig();
   return (
-    <table className="py-1 my-1 table-auto *:border-[1px] *:border-gray-600">
-      <thead>
-        <tr className="*:border-[1px] *:border-gray-600">
-          <th className="px-2 py-1">LINK</th>
-          <th className="px-2 py-1">STATUS</th>
-          <th className="px-2 py-1 text-center">TMP</th>
-          <th className="px-2 py-1 text-center">CDN</th>
-          <th className="px-2 py-1 text-center">PRV</th>
-          <th className="px-2 py-1 text-center">PUB</th>
-          <th className="px-2 py-1">CREATED</th>
-          <th className="px-2 py-1">CDN</th>
-          <th className="px-2 py-1">KEY</th>
-          <th className="px-2 py-1">ID</th>
-        </tr>
-      </thead>
-      <tbody>
+    <Table className="my-1 w-auto border">
+      <TableHeader>
+        <TableRow>
+          <TableHead>LINK</TableHead>
+          <TableHead>STATUS</TableHead>
+          <TableHead className="text-center">TMP</TableHead>
+          <TableHead className="text-center">CDN</TableHead>
+          <TableHead className="text-center">PRV</TableHead>
+          <TableHead className="text-center">PUB</TableHead>
+          <TableHead>CREATED</TableHead>
+          <TableHead>CDN</TableHead>
+          <TableHead>KEY</TableHead>
+          <TableHead>ID</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {versions.map((v) => {
           let fromBucket = 'tmp';
           if (v.locations.prv) {
@@ -575,88 +582,88 @@ function Versions({
           }
 
           return (
-            <tr key={v.id} className="*:border-[1px] *:border-gray-600">
-              <td className="px-2 py-1 text-center underline text-bold">
+            <TableRow key={v.id}>
+              <TableCell className="text-center underline font-bold">
                 <a
                   href={`${config.renderServiceUrl || site.links.html}/articles/${v.work_version.work_id}`}
                   target="_blank"
                 >
                   work
                 </a>
-              </td>
-              <td className="px-2 py-1 text-bold">{v.status}</td>
-              <td className="px-2 py-1 text-center">
+              </TableCell>
+              <TableCell className="font-bold">{v.status}</TableCell>
+              <TableCell className="text-center">
                 {v.locations.tmp && v.links.tmp ? (
-                  <span className="font-bold text-green-600 underline">
+                  <span className="font-bold text-success underline">
                     <a href={v.links.tmp} target="_blank">
                       found
                     </a>
                   </span>
                 ) : v.locations.tmp ? (
-                  <span className="font-bold text-green-600">found</span>
+                  <span className="font-bold text-success">found</span>
                 ) : (
                   '-'
                 )}
-              </td>
-              <td className="px-2 py-1 text-center">
+              </TableCell>
+              <TableCell className="text-center">
                 {v.locations.cdn && v.links.cdn ? (
-                  <span className="font-bold text-green-600 underline">
+                  <span className="font-bold text-success underline">
                     <a href={v.links.cdn} target="_blank">
                       found
                     </a>
                   </span>
                 ) : v.locations.cdn ? (
-                  <span className="font-bold text-green-600">found</span>
+                  <span className="font-bold text-success">found</span>
                 ) : (
                   '-'
                 )}
-              </td>
-              <td className="px-2 py-1 text-center">
+              </TableCell>
+              <TableCell className="text-center">
                 {v.locations.prv && v.links.prv ? (
-                  <span className="font-bold text-green-600 underline">
+                  <span className="font-bold text-success underline">
                     <a href={v.links.prv} target="_blank">
                       found
                     </a>
                   </span>
                 ) : v.locations.prv ? (
-                  <span className="font-bold text-green-600">found</span>
+                  <span className="font-bold text-success">found</span>
                 ) : v.can_publish.prv ? (
                   <CopyToCDN workVersion={v.work_version} fromBucket={fromBucket} toBucket="prv" />
                 ) : (
                   '-'
                 )}
-              </td>
-              <td className="px-2 py-1 text-center">
+              </TableCell>
+              <TableCell className="text-center">
                 {v.locations.pub && v.links.pub ? (
-                  <span className="font-bold text-green-600 underline">
+                  <span className="font-bold text-success underline">
                     <a href={v.links.pub} target="_blank">
                       found
                     </a>
                   </span>
                 ) : v.locations.pub ? (
-                  <span className="font-bold text-green-600">found</span>
+                  <span className="font-bold text-success">found</span>
                 ) : v.can_publish.pub ? (
                   <CopyToCDN workVersion={v.work_version} fromBucket={fromBucket} toBucket="pub" />
                 ) : (
                   '-'
                 )}
-              </td>
-              <td className="px-2 py-1">{formatDate(v.date_created)}</td>
-              <td className="px-2 py-1">
+              </TableCell>
+              <TableCell>{formatDate(v.date_created)}</TableCell>
+              <TableCell>
                 <ReferenceCdn
                   cdn={v.work_version.cdn ?? undefined}
                   cdnKey={v.work_version.cdn_key ?? undefined}
                   workVersionId={v.work_version_id}
                   warning={v.reference_cdn_warning}
                 />
-              </td>
-              <td className="px-2 py-1">{v.work_version.cdn_key}</td>
-              <td className="px-2 py-1">{v.id}</td>
-            </tr>
+              </TableCell>
+              <TableCell>{v.work_version.cdn_key}</TableCell>
+              <TableCell>{v.id}</TableCell>
+            </TableRow>
           );
         })}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   );
 }
 
@@ -676,33 +683,32 @@ function ManageSubmissions({ sites }: { sites: Awaited<ReturnType<typeof sitesLo
   return (
     <div>
       <h2 className="text-xl font-semibold">Manage Submission Storage</h2>
-      <fetcher.Form className="py-4 space-x-2 max-w-lg" method="POST">
+      <fetcher.Form className="flex gap-2 items-center py-4 max-w-lg" method="POST">
         <input type="hidden" name="action" value="manage-submissions" />
-        <select className="bg-stone-50 dark:bg-stone-900" name="site_id">
-          <option value="">Select a site</option>
+        <NativeSelect name="site_id" aria-label="Site">
+          <NativeSelectOption value="">Select a site</NativeSelectOption>
           {sites.items.map((site) => (
-            <option key={site.id} value={site.id}>
+            <NativeSelectOption key={site.id} value={site.id}>
               {site.name}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-        <ui.StatefulButton
+        </NativeSelect>
+        <ui.Button
           variant="secondary"
           type="submit"
-          disabled={fetcher.state === 'loading'}
-          busy={fetcher.state === 'submitting'}
-          overlayBusy
+          disabled={fetcher.state === 'submitting' || fetcher.state === 'loading'}
         >
+          {fetcher.state === 'submitting' && <Spinner data-icon="inline-start" />}
           Search
-        </ui.StatefulButton>
+        </ui.Button>
       </fetcher.Form>
       {submissions?.length === 0 && <div>No submissions found</div>}
       {submissions.length > 0 && (
-        <div className="text-sm border-gray-400 divide-y divide-solid">
+        <div className="text-sm divide-y divide-solid">
           {submissions.map((s) => (
             <div
               key={s.id}
-              className={classNames('p-2 space-y-1 odd:bg-green-100 even:bg-green-50')}
+              className={cn('p-2 space-y-1 odd:bg-success-tint even:bg-success-tint/50')}
             >
               <div className="font-mono">
                 <span>
@@ -738,12 +744,10 @@ export default function StorageAdminPanel({ loaderData }: Route.ComponentProps) 
         <SystemAdminBadge />
         <div className="py-4">
           <h2 className="text-xl font-semibold">Storage Not Configured</h2>
-          <p className="py-2 text-gray-600 dark:text-gray-400">
+          <p className="py-2 text-muted-foreground">
             No storage provider has been configured for this deployment. Add a{' '}
-            <code className="px-1 py-0.5 bg-gray-100 dark:bg-gray-800 rounded text-sm">
-              storage
-            </code>{' '}
-            section to your app config to enable file storage and CDN management.
+            <code className="px-1 py-0.5 bg-muted rounded text-sm">storage</code> section to your
+            app config to enable file storage and CDN management.
           </p>
         </div>
       </PageFrame>
@@ -756,11 +760,11 @@ export default function StorageAdminPanel({ loaderData }: Route.ComponentProps) 
       <div className="py-4">
         <h2 className="text-xl font-semibold">
           Storage Configuration
-          <span className="ml-2 px-2 py-0.5 text-xs font-medium rounded-full bg-blue-100 text-blue-800 dark:bg-primary/20 dark:text-blue-200 align-middle">
+          <Badge variant="blue" className="ml-2 align-middle">
             {summary.providerType === 'gcs' && 'Google Cloud Storage'}
             {summary.providerType === 'azure' && 'Azure Blob Storage'}
             {summary.providerType === 's3' && 'AWS S3'}
-          </span>
+          </Badge>
         </h2>
         <StorageInfo info={summary.info} />
         <QueryByKeyUI />

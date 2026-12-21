@@ -30,6 +30,7 @@ export * from './stringReplacements.js';
 export * from './truncate.js';
 export * from './wildcard.js';
 export * from './formatZodError.js';
+export * from './validationErrors.js';
 export * from './versionTimelineUrls.js';
 export * from './versionTimelineTrim.js';
 export * from './manuscriptFormats.js';

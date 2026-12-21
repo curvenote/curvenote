@@ -264,7 +264,7 @@ export function ClientFilterableList<T>({
     return filteredItems.map((item, index) => (
       <div
         key={getItemKey ? getItemKey(item, index) : `item-${index}`}
-        className="flex flex-col gap-2 p-6 border-b border-gray-200 md:items-center md:flex-row md:gap-6 dark:border-gray-700 last:border-b-0"
+        className="flex flex-col gap-2 p-6 border-b md:items-center md:flex-row md:gap-6 last:border-b-0"
       >
         {renderItem(item, index)}
       </div>
@@ -275,8 +275,8 @@ export function ClientFilterableList<T>({
   if (error || resolveError) {
     return (
       <div className={className}>
-        <div className="p-4 mb-6 bg-red-50 rounded-lg border border-red-200 dark:bg-red-900/20">
-          <div className="text-red-700 dark:text-red-400">
+        <div className="p-4 mb-6 rounded-lg border border-destructive/30 bg-destructive/10">
+          <div className="text-destructive">
             <h3 className="mb-2 font-semibold">Error</h3>
             <p>{error || resolveError}</p>
           </div>
@@ -288,21 +288,21 @@ export function ClientFilterableList<T>({
   return (
     <ClientListErrorBoundary>
       <div className={className}>
-        {/* Search Component */}
-        {searchComponent && searchComponent(searchTerm, setSearchTerm)}
+        {(searchComponent || filterBar) && (
+          <div className="flex gap-2 justify-end items-start mb-4">
+            {searchComponent && searchComponent(searchTerm, setSearchTerm)}
+            {filterBar && filterBar(resolvedItems, activeFilters, setActiveFilters, filters)}
+          </div>
+        )}
 
-        {/* List Container */}
-        <div className="overflow-hidden bg-white rounded-sm border border-gray-200 dark:bg-gray-900 dark:border-gray-700">
-          {/* Filter Bar */}
-          {filterBar && filterBar(resolvedItems, activeFilters, setActiveFilters, filters)}
-
+        <div className="overflow-hidden rounded-sm border bg-card">
           {/* Items */}
           {!isLoading && renderedContent}
           {isLoading && (
             <div className={className}>
               {loadingComponent || (
                 <div className="flex justify-center py-8">
-                  <div className="flex gap-2 items-center text-sm text-gray-500">
+                  <div className="flex gap-2 items-center text-sm text-muted-foreground">
                     <LoaderCircle className="w-4 h-4 animate-spin" />
                     Loading items...
                   </div>
@@ -312,7 +312,7 @@ export function ClientFilterableList<T>({
           )}
           {!isLoading && filteredItems.length === 0 && (
             <div className="py-12 text-center">
-              <p className="text-gray-500 dark:text-gray-400">{emptyMessage}</p>
+              <p className="text-muted-foreground">{emptyMessage}</p>
             </div>
           )}
         </div>

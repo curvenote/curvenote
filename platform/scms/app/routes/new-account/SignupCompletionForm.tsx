@@ -2,6 +2,7 @@ import { Form, useFetcher } from 'react-router';
 import { useEffect } from 'react';
 import type { ActionResponse } from './types';
 import { ui } from '@curvenote/scms-core';
+import { Spinner } from '@curvenote/design/spinner';
 
 export function SignupCompletionForm({ disabled = false }: { disabled?: boolean }) {
   const fetcher = useFetcher<ActionResponse>();
@@ -15,7 +16,7 @@ export function SignupCompletionForm({ disabled = false }: { disabled?: boolean 
   }, [fetcher.data]);
 
   return (
-    <div className="border-t border-stone-300">
+    <div className="border-t">
       <div className="flex justify-between px-8 py-6">
         <Form action="/logout" method="POST" className="flex justify-center">
           <ui.Button variant="link" type="submit">
@@ -25,16 +26,15 @@ export function SignupCompletionForm({ disabled = false }: { disabled?: boolean 
         <div className="flex justify-end">
           <fetcher.Form method="post">
             <input type="hidden" name="intent" value="complete-signup" />
-            <ui.StatefulButton
+            <ui.Button
               type="submit"
               name="intent"
               value="complete-signup"
-              busy={fetcher.state !== 'idle'}
-              overlayBusy
-              disabled={disabled}
+              disabled={fetcher.state !== 'idle' || disabled}
             >
+              {fetcher.state !== 'idle' && <Spinner data-icon="inline-start" />}
               Complete Signup
-            </ui.StatefulButton>
+            </ui.Button>
           </fetcher.Form>
         </div>
       </div>

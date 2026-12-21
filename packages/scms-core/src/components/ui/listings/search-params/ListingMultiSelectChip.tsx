@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useSearchParams } from 'react-router';
+import { useListingNavigationPending, useListingSearchParams } from './useListingSearchParams.js';
 import { MultiSelectChip, type MultiSelectChipProps } from '../../multi-select-chip.js';
 import { parseListingCsv, setListingCsvParam } from './listingUrlParams.js';
 
@@ -24,13 +24,16 @@ export function ListingMultiSelectChip({
   defaultValue = [],
   ...chipProps
 }: ListingMultiSelectChipProps) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useListingSearchParams();
+  const pending = useListingNavigationPending();
   const hasParam = searchParams.has(paramKey);
   const value = hasParam ? parseListingCsv(searchParams.get(paramKey)) : defaultValue;
   const defaultCsv = defaultValue.join(',');
 
   useEffect(() => {
-    if (hasParam || !defaultCsv) return;
+    if (pending || hasParam || !defaultCsv) {
+      return;
+    }
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -39,7 +42,7 @@ export function ListingMultiSelectChip({
       },
       { replace: true, preventScrollReset: true },
     );
-  }, [hasParam, defaultCsv, paramKey, setSearchParams]);
+  }, [pending, hasParam, defaultCsv, paramKey, setSearchParams]);
 
   return (
     <MultiSelectChip

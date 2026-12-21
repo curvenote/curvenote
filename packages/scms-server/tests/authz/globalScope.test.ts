@@ -32,7 +32,8 @@ const SITE = {
   external: false,
   metadata: {},
 };
-const WORK = { id: 'work-closed' };
+// Work ids are UUIDs; the context rejects anything else before hitting the database
+const WORK = { id: '018b9034-d660-7a20-9135-5794c1eb0bf0' };
 
 const state = vi.hoisted(() => ({ user: undefined as unknown }));
 

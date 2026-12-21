@@ -1,5 +1,10 @@
 import { cn } from '../../utils/index.js';
-import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '../ui/Accordion.js';
+import {
+  Accordion,
+  AccordionItem,
+  AccordionTrigger,
+  AccordionContent,
+} from '@curvenote/design/accordion';
 import React from 'react';
 
 interface SectionWithHeadingProps {
@@ -56,7 +61,7 @@ export function SectionWithHeading({
     <div className={cn(className)}>
       <div className="flex items-center gap-2 my-4">
         {iconElement && <span className="flex items-center align-middle">{iconElement}</span>}
-        <h2 className="w-full text-lg font-light align-middle font-base">{heading}</h2>
+        <h2 className="w-full text-lg font-light align-middle">{heading}</h2>
       </div>
       {children}
     </div>

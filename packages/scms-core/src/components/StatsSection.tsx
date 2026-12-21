@@ -1,4 +1,5 @@
-import { Card } from './primitives/Card.js';
+import { cn } from '../utils/cn.js';
+import { Card } from './ui/card.js';
 import { Badge } from './ui/badge.js';
 
 export type StatCardData = {
@@ -20,17 +21,17 @@ export function StatsSection({ stats, actionButton }: StatsSectionProps) {
       case 'count':
         return (
           <Card className="p-4" key={stat.label}>
-            <div className={`text-2xl font-bold ${stat.colorClass || 'text-blue-600'}`}>
+            <div className={cn('text-2xl font-bold', stat.colorClass || 'text-primary')}>
               {stat.value}
             </div>
-            <div className="text-sm text-gray-600">{stat.label}</div>
+            <div className="text-sm text-muted-foreground">{stat.label}</div>
           </Card>
         );
 
       case 'date':
         return (
           <Card className="p-4" key={stat.label}>
-            <div className="text-sm font-medium text-gray-600">{stat.label}</div>
+            <div className="text-sm font-medium text-muted-foreground">{stat.label}</div>
             <div className="text-sm">{stat.value}</div>
           </Card>
         );
@@ -38,7 +39,7 @@ export function StatsSection({ stats, actionButton }: StatsSectionProps) {
       case 'status':
         return (
           <Card className="p-4" key={stat.label}>
-            <div className="text-sm font-medium text-gray-600">{stat.label}</div>
+            <div className="text-sm font-medium text-muted-foreground">{stat.label}</div>
             <div className="flex items-center gap-2">
               <Badge variant={stat.variant || 'default'}>{stat.value}</Badge>
             </div>

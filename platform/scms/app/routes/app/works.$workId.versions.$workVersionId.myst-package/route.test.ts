@@ -15,9 +15,14 @@ vi.mock('@curvenote/cdn', () => ({ getConfig }));
 
 import { loader } from './route';
 
+const workId = '018f7d1e-9c4a-7b3d-8e2f-1a2b3c4d5e6f';
+const workVersionId = '018f7d1e-9c4a-7b3d-8e2f-1a2b3c4d5e70';
+
 const args = {
-  params: { workId: 'wrk_fgfr', workVersionId: 'wv_1' },
-  request: new Request('http://localhost/app/works/wrk_fgfr/versions/wv_1/myst-package'),
+  params: { workId, workVersionId },
+  request: new Request(
+    `http://localhost/app/works/${workId}/versions/${workVersionId}/myst-package`,
+  ),
 } as unknown as LoaderFunctionArgs;
 
 const mystVersion = { cdn: 'https://prv.curvenote.com/', cdn_key: 'abc.123', contains: ['myst'] };
@@ -33,14 +38,23 @@ async function statusOfThrown(promise: Promise<unknown>) {
 describe('myst-package loader', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    withAppWorkContext.mockResolvedValue({ work: { id: 'wrk_fgfr' } });
+    withAppWorkContext.mockResolvedValue({ work: { id: workId } });
     signCdnHost.mockImplementation((_ctx, host) => ({ ...host, query: 'Signature=x' }));
   });
 
   it('answers 404 for a version that is not part of the work', async () => {
     dbGetWorkVersionCdn.mockResolvedValue(null);
     expect(await statusOfThrown(loader(args))).toBe(404);
-    expect(dbGetWorkVersionCdn).toHaveBeenCalledWith('wrk_fgfr', 'wv_1');
+    expect(dbGetWorkVersionCdn).toHaveBeenCalledWith(workId, workVersionId);
+  });
+
+  it('answers 404 for a malformed workVersionId without hitting the database', async () => {
+    const badArgs = {
+      params: { workId, workVersionId: '\0' },
+      request: new Request(`http://localhost/app/works/${workId}/versions/%00/myst-package`),
+    } as unknown as LoaderFunctionArgs;
+    expect(await statusOfThrown(loader(badArgs))).toBe(404);
+    expect(dbGetWorkVersionCdn).not.toHaveBeenCalled();
   });
 
   it('answers 404 for a version that holds no MyST package', async () => {

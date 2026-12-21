@@ -153,7 +153,10 @@ function SiteMark({
       onMouseEnter={() => onShow(true)}
       onFocus={() => onShow(true)}
       onBlur={() => onShow(false)}
-      className={cn('block cursor-default border-2 border-background bg-background', className)}
+      className={cn(
+        'block cursor-default border-2 border-[var(--sidebar,var(--background))] bg-[var(--sidebar,var(--background))]',
+        className,
+      )}
     >
       <Mark src={site.logo} name={site.name} size="size-8 text-sm" />
     </span>

@@ -4,6 +4,12 @@ import { needsAnswer } from '../../backend/deposit/authorTypes.js';
 import { AuthorTypeRow, SETTLED_BY, shownSplit } from './AuthorTypeRow.js';
 import { authorsAwaitingAnswer } from './AuthorTypes.utils.js';
 import type { AuthorAnswersControl, SummaryAuthor } from './AuthorTypes.utils.js';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@curvenote/design/accordion';
 
 const FOLD = 'set';
 
@@ -57,7 +63,7 @@ function HowSet({ authors }: HowSetProps) {
           return null;
         }
         return (
-          <ui.Badge key={by} variant="neutral">
+          <ui.Badge key={by} variant="secondary">
             {count} {reason}
           </ui.Badge>
         );
@@ -75,23 +81,23 @@ type SetAuthorsProps = AuthorAnswersControl & {
 
 function SetAuthors({ authors, withQuestions, open, onOpenChange, ...control }: SetAuthorsProps) {
   return (
-    <ui.Accordion
+    <Accordion
       type="single"
       collapsible
       value={open ? FOLD : ''}
       onValueChange={(value) => onOpenChange(value === FOLD)}
       className="rounded-md border"
     >
-      <ui.AccordionItem value={FOLD}>
-        <ui.AccordionTrigger className="px-3 py-2 font-normal hover:no-underline">
+      <AccordionItem value={FOLD}>
+        <AccordionTrigger className="px-3 py-2 font-normal hover:no-underline">
           <span>{foldLabel(authors.length, withQuestions)}</span>
           <HowSet authors={authors} />
-        </ui.AccordionTrigger>
-        <ui.AccordionContent className="pb-0">
+        </AccordionTrigger>
+        <AccordionContent className="pb-0">
           <Rows authors={authors} {...control} className="overflow-y-auto max-h-72 border-t" />
-        </ui.AccordionContent>
-      </ui.AccordionItem>
-    </ui.Accordion>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
   );
 }
 

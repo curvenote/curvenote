@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, useFetcher } from 'react-router';
 import { ui } from '@curvenote/scms-core';
 import type { ExtensionSiteStatus } from './extensionSites.server';
+import { Spinner } from '@curvenote/design/spinner';
 
 export const INSTALL_SITE_INTENT = 'install-extension-site';
 
@@ -45,18 +46,24 @@ function MissingSite({ site }: { site: ExtensionSiteStatus }) {
   }, [fetcher.state, fetcher.data, site.title]);
 
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-amber-700 dark:text-amber-500">
-        The <code className="text-xs">{site.name}</code> site is not on this deployment yet.
-      </p>
-      <fetcher.Form method="post">
-        <input type="hidden" name="intent" value={INSTALL_SITE_INTENT} />
-        <input type="hidden" name="siteName" value={site.name} />
-        <ui.StatefulButton type="submit" size="sm" busy={fetcher.state !== 'idle'}>
-          Install site
-        </ui.StatefulButton>
-      </fetcher.Form>
-    </div>
+    <ui.SimpleAlert
+      type="warning"
+      message={
+        <>
+          The <code className="text-xs">{site.name}</code> site is not on this deployment yet.
+        </>
+      }
+      action={
+        <fetcher.Form method="post">
+          <input type="hidden" name="intent" value={INSTALL_SITE_INTENT} />
+          <input type="hidden" name="siteName" value={site.name} />
+          <ui.Button type="submit" size="sm" disabled={fetcher.state !== 'idle'}>
+            {fetcher.state !== 'idle' && <Spinner data-icon="inline-start" />}
+            Install site
+          </ui.Button>
+        </fetcher.Form>
+      }
+    />
   );
 }
 
@@ -64,7 +71,7 @@ export function ExtensionSitesPanel({ sites }: { sites: ExtensionSiteStatus[] })
   return (
     <div className="space-y-2">
       {sites.map((site) => (
-        <ui.Card key={site.name} className="p-4 space-y-4">
+        <ui.Card key={site.name} className="p-4 gap-4">
           <div className="flex flex-wrap gap-3 justify-between items-start">
             <h3 className="text-sm font-medium">{site.title} site</h3>
             {site.installed && (

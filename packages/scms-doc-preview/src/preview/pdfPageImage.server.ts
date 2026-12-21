@@ -17,7 +17,12 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Canvas, SKRSContext2D } from '@napi-rs/canvas';
-import { loadNodeCanvas, loadPdfJs, type NodeCanvasModule } from './pdfJsUtils.server.js';
+import {
+  loadNodeCanvas,
+  loadPdfJs,
+  PDFJS_SECURITY_OPTIONS,
+  type NodeCanvasModule,
+} from './pdfJsUtils.server.js';
 
 /** Width (px) of the rendered first-page image. */
 export const PDF_PAGE_IMAGE_WIDTH = 1000;
@@ -64,6 +69,10 @@ function canvasFactoryFor(canvasModule: NodeCanvasModule) {
       canvas.height = height;
     }
 
+    getNoAlphaContext(canvas: Canvas): SKRSContext2D {
+      return canvas.getContext('2d', { alpha: false });
+    }
+
     destroy(canvasAndContext: CanvasAndContext): void {
       if (!canvasAndContext.canvas) throw new Error('Canvas is not specified');
       canvasAndContext.canvas.width = 0;
@@ -79,6 +88,7 @@ export async function renderPdfFirstPageImage(arrayBuffer: ArrayBuffer): Promise
   const [pdfjs, canvasModule] = await Promise.all([loadPdfJs(), loadNodeCanvas()]);
   // pdfjs transfers (detaches) the bytes it is given; copy so the caller's buffer stays usable.
   const loadingTask = pdfjs.getDocument({
+    ...PDFJS_SECURITY_OPTIONS,
     data: new Uint8Array(arrayBuffer.slice(0)),
     verbosity: 0,
     CanvasFactory: canvasFactoryFor(canvasModule),

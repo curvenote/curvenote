@@ -123,6 +123,14 @@ cases:
       name: no-such-site-x
     status: 302
     location: /login
+  - title: POST /app/sites/:siteName/users/service-account
+    url: /app/sites/science/users/service-account
+    method: POST
+    form:
+      formAction: create-account
+      role: SUBMITTER
+    status: 302
+    location: /login
   - title: POST /app/sites/:siteName/domains with an unknown intent
     url: /app/sites/science/domains
     method: POST

@@ -32,7 +32,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(function (
     <div
       ref={ref}
       className={cn(
-        'overflow-hidden relative px-4 py-4 w-full bg-white rounded-sm duration-300 ease-in-out hide-scrollbar border-[1px] border-stone-200 dark:bg-stone-900 dark:border-stone-500 transition-[padding]',
+        'overflow-hidden relative px-4 py-4 w-full bg-card rounded-sm duration-300 ease-in-out hide-scrollbar border-[1px] border-border dark:bg-card dark:border-foreground/10 transition-[padding]',
         {
           'shadow-xs': lift,
           'pb-8': hasMessage,

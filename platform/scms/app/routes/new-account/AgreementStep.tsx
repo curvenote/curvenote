@@ -5,6 +5,7 @@ import { TaskListStep } from './TaskListStep';
 import { ui, cn } from '@curvenote/scms-core';
 import type { AgreementURL } from '@/types/app-config';
 import type { SignupData, SignupStepData, UserData } from '@curvenote/scms-core';
+import { Checkbox } from '@curvenote/design/checkbox';
 
 export function AgreementStep({
   title,
@@ -60,7 +61,7 @@ export function AgreementStep({
         <input type="hidden" name="agreedToTerms" value={checked ? 'true' : 'false'} />
         <div className="p-4">
           <div className="flex items-start gap-3">
-            <ui.Checkbox
+            <Checkbox
               id="terms-checkbox"
               defaultChecked={checked}
               disabled={fetcher.state !== 'idle'}
@@ -86,7 +87,7 @@ export function AgreementStep({
                         href={url.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-blue-600 underline hover:text-blue-800"
+                        className="text-link underline"
                       >
                         {url.label}
                       </a>

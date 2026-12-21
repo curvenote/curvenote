@@ -3,6 +3,8 @@ import * as ui from '../../components/ui/index.js';
 import { cn } from '../../utils/index.js';
 import { answerField, stoppedQuestion, type QuestionAnswers } from '../questions.js';
 import type { QuestionsStepConfig } from '../schema.js';
+import { Label } from '@curvenote/design/label';
+import { RadioGroup, RadioGroupItem } from '@curvenote/design/radio-group';
 
 type QuestionsStepProps = {
   step: QuestionsStepConfig;
@@ -60,7 +62,7 @@ type AnswerInputProps = {
 function RadioAnswer({ question, picked, onPick }: AnswerInputProps) {
   const questionId = useId();
   return (
-    <ui.RadioGroup
+    <RadioGroup
       name={answerField(question.id)}
       defaultValue={picked}
       onValueChange={onPick}
@@ -74,16 +76,16 @@ function RadioAnswer({ question, picked, onPick }: AnswerInputProps) {
             option.id === picked && 'bg-primary/5',
           )}
         >
-          <ui.RadioGroupItem value={option.id} id={`${questionId}-${option.id}`} />
-          <ui.Label
+          <RadioGroupItem value={option.id} id={`${questionId}-${option.id}`} />
+          <Label
             htmlFor={`${questionId}-${option.id}`}
             className="flex-1 font-normal leading-snug cursor-pointer"
           >
             {option.label}
-          </ui.Label>
+          </Label>
         </div>
       ))}
-    </ui.RadioGroup>
+    </RadioGroup>
   );
 }
 

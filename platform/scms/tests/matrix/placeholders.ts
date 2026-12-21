@@ -21,8 +21,8 @@
  *
  * Variants: own (default), other-job, expired, finished-job, wrong-aud (legacy only), other-key,
  * revoked (job token only: a version 1 token for a job whose token_version is 2).
- * `${TOKEN}`, `${PENDING_TOKEN}` and `${DISABLED_TOKEN}` are the sweep's user placeholders and are
- * not machine placeholders.
+ * `${TOKEN}`, `${PENDING_TOKEN}`, `${DISABLED_TOKEN}` and `${API_TOKEN}` are the sweep's user
+ * placeholders and are not machine placeholders.
  */
 
 export type TokenVariant =
@@ -57,6 +57,12 @@ export type MachinePlaceholder = { text: string } & (
 );
 
 export const USER_PLACEHOLDERS = ['${TOKEN}', '${PENDING_TOKEN}', '${DISABLED_TOKEN}'] as const;
+
+/**
+ * The suite user's API token, as Settings › Tokens mints it (with its `UserToken` row), for
+ * `POST /v1/login`. The other user placeholders are a session token, which `/v1/login` refuses.
+ */
+export const API_TOKEN_PLACEHOLDER = '${API_TOKEN}';
 
 const TOKEN_VARIANTS: readonly TokenVariant[] = [
   'own',
@@ -194,7 +200,9 @@ export function parseMachinePlaceholders(text: string): MachinePlaceholder[] {
 
 /** Whether the string holds one of the sweep's user placeholders. */
 export function hasUserPlaceholder(text: string | undefined): boolean {
-  return !!text && USER_PLACEHOLDERS.some((user) => text.includes(user));
+  return (
+    !!text && [...USER_PLACEHOLDERS, API_TOKEN_PLACEHOLDER].some((user) => text.includes(user))
+  );
 }
 
 function strings(value: unknown, out: string[] = []): string[] {

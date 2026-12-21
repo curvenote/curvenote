@@ -4,11 +4,7 @@ import { formatDate, formatDatetime, formatToNow } from '@curvenote/scms-core';
 import { formatPublicationDate } from '../../publicationDateCalendar.js';
 
 function DateMetaSeparator() {
-  return (
-    <span className="hidden text-gray-300 sm:inline dark:text-gray-600" aria-hidden>
-      |
-    </span>
-  );
+  return <span className="hidden h-3 w-px bg-border sm:inline-block" aria-hidden />;
 }
 
 function DateMetaItem({
@@ -23,9 +19,9 @@ function DateMetaItem({
   title?: string;
 }) {
   return (
-    <span className="inline-flex gap-1 items-center min-w-0" title={title}>
-      <span className="text-gray-400 shrink-0 dark:text-gray-500">{icon}</span>
-      <span className="whitespace-nowrap">
+    <span className="inline-flex min-w-0 items-center gap-1" title={title}>
+      <span className="shrink-0 text-muted-foreground">{icon}</span>
+      <span className="whitespace-nowrap text-muted-foreground">
         {label} {value}
       </span>
     </span>
@@ -42,23 +38,23 @@ export function SubmissionListingDates({
   dateLastUpdated: string;
 }) {
   return (
-    <div className="flex flex-col gap-1 mt-2 text-xs font-light text-gray-600 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1 dark:text-gray-400">
+    <div className="flex flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-1">
       <DateMetaItem
         icon={<Calendar className="size-3.5" aria-hidden />}
-        label="Publication Date:"
-        value={datePublished ? formatPublicationDate(datePublished) : 'n/a'}
+        label="Published:"
+        value={datePublished ? formatPublicationDate(datePublished) : 'not yet'}
       />
       <DateMetaSeparator />
       <DateMetaItem
         icon={<Send className="size-3.5" aria-hidden />}
-        label="First Submitted:"
+        label="First submitted:"
         value={formatDate(dateFirstSubmitted)}
         title={formatDatetime(dateFirstSubmitted)}
       />
       <DateMetaSeparator />
       <DateMetaItem
         icon={<Clock className="size-3.5" aria-hidden />}
-        label="Last Updated:"
+        label="Last updated:"
         value={formatToNow(dateLastUpdated, { addSuffix: true })}
         title={formatDatetime(dateLastUpdated)}
       />

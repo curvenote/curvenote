@@ -1,5 +1,64 @@
 # @curvenote/scms-server
 
+## 0.39.0
+
+### Minor Changes
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - My Account can use the picture of a linked Google, GitHub or Bluesky account as the profile photo. The image editor offers photos from other sources and can be opened from outside. A source's `load` receives an abort signal, `words.sources` words the heading above them, and `PHOTO` (the default photo words) is exported.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - System → Database, a new read-only page for system administrators: whether this server's connection to the database is encrypted and verified, the certificate the database presented, and the CA, `sslmode` and `uselibpqcompat` the app is configured with. `@curvenote/scms-db` exports `checkDatabaseTls`, which reads the TLS state of a connection from the pool the app already uses. The page asks for the new `system:database:read` scope, which ADMIN holds by default; the migration `20261211120000_database_scope` grants it on existing databases, so a deploy must apply migrations for an administrator to keep seeing the System menu item.
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Update the Anthropic SDK to v1 and stop sending removed sampling parameters in Messages API requests.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - `GET /v1/sites/:siteName` no longer returns a private site's details and landing content to anyone. A caller without `site:read` on the site or its site token gets 404, and the private answer is never cached by the CDN. Public sites answer as before. `withSecureSiteContext` takes `{ privateNotFound: true }` for this.
+
+- Thanks [@jarnett93](https://github.com/jarnett93)! - Email confirmation design pass: a wrong code says "Check it and try again" instead of offering a resend that isn't available yet; the Linked Accounts code dialog can send a new code, with the same countdown as the others; the Curvenote Editor sign-in is called "Email and password", not "Firebase Email"; Linked Accounts' row menus name the address for screen readers; and My Account's menu says why the primary address can't be removed. Linked Accounts' code dialog takes its resend countdown from the server, and a code dialog or the email sign-in page sent with its boxes empty asks for the code instead of showing a validation error, without using up a try.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Work detail routes no longer crash with a 500 (Postgres 22021) when a path param isn't a well-formed id or slug: `withSecureWorkContext` and `withAppWorkContext` reject a malformed `workId` with 404 before hitting the database, and the upload and site submission/resume routes do the same for their id and site-name params. The shared error boundary no longer shows an error's message or stack trace outside development.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Route params holding control characters (e.g. a `workId` like `a%00b`) get the route's normal not-found response instead of crashing the loader with an unhandled 500. `withContext` — which every context helper funnels through — rejects any such param before auth or config runs, so every route param (`workId`, `siteName`, `submissionId`, `jobId`, `versionId`, DOI parts, …) is covered at once.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - `POST /v1/login` no longer gives a session token to a disabled or pending account, or one waiting for approval, and answers a missing account with 401 instead of 404. API routes, the ETL routes, the job routes, upload commits, CDN signing and job tokens now refuse accounts waiting for approval too, as they already refused disabled and pending ones.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - `safeCheckServiceRunDataUpdate` can write a run's status columns in the same update as its data. A check service can name `scopes`: the upload page, the work's checks page and timeline, My Works and a site's submission page offer it and show its runs only to users who hold them, even when its extension's checks are switched off, and the checks route and upload confirm won't dispatch it for anyone else.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Updates React Router and its companion packages to 7.18.7 across the workspace, fixing the open redirect, CSRF bypass, XSS, and prototype pollution vulnerabilities.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - A credential belonging to a disabled, pending or awaiting-approval account no longer elevates on the user-identity paths the insecure contexts leave open: unpublished and embargoed work thumbnails, and the submission preview and private-site details on `/build/:jobId`. Those callers now read as anonymous.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Legacy site, work and submission route contexts now apply the same inactive-account policy as the secured API context: disabled, pending and awaiting-approval accounts receive 401 before resource lookup, authorization or mutations. Anonymous public reads remain available, while public reads made with inactive credentials are refused.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Bounds API and form validation error serialization (`MAX_VALIDATION_ERROR_ISSUES`, `MAX_VALIDATION_ERROR_MESSAGE_LENGTH`) so invalid array bodies cannot amplify a small request into a very large 400 response. Upload stage and commit file metadata also bound `path` and `content_type` lengths through shared `@curvenote/common` constants.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - `POST /v1/uploads/commit` caps its `files` array at `MAX_UPLOAD_COMMIT_FILES` (4096, exported from `@curvenote/common`): each entry costs a staged-object HEAD check and a copy into the CDN, so an uncapped array was an unbounded storage fan-out per request. `POST /v1/uploads/stage` gets the same bound (`MAX_UPLOAD_STAGE_FILES`, 4096): each entry costs a HEAD check and a presigned URL per miss. Over the cap either request is a 400 before any storage call. The CLI and the task converter commit a larger deploy in chunks (`chunkUploadCommitFiles`) and stage it in chunks too (`chunkUploadStageFiles`): `POST /v1/uploads/stage` takes an optional `cdnKey`, and the clients send back the key the first chunk minted, so the whole deploy still commits under one key.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Branded emails load their images from the deployment's own public CDN (`api.knownBucketInfoMap.cdn.cdn`) instead of `cdn.curvenote.com`.
+
+- Thanks [@fwkoch](https://github.com/fwkoch)! - `POST /v1/etl/register-work` accepts a `cdn` listed in the new optional `api.etl.allowedCdns` setting (external storage roots), compared with or without a trailing slash. Any other `cdn` must still be one of the deployment's CDN buckets, and the legacy key checks still run either way.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - A job credential is now refused with 401 on every route when the job's owner is disabled, pending or waiting for approval — a legacy handshake at verification, and a scoped job token on both verification and renewal. These are user-derived machine credentials, so they die with the account instead of keeping access to the job after the account is deactivated.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - `app:works:create-draft` is listed with the custom-role scopes (`CUSTOM_ROLE_SCOPES`) rather than the admin-only ones, since the dev seed's `my-works-preview` role now grants it: local users can use New Work.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - 📨 The sign-in code, welcome (and account approved) and submission published emails are drawn in the brand frame through `ScmsBrandEmail`, in Curvenote's look or the deployment's partner look. The sign-in email names the address it was sent to and keeps the code out of the inbox preview; the published email lists the article, the site and its link. Subjects follow the designs (`Welcome to <platform>`, `Your <platform> account is approved`, `Published: <title>`) and come from shared helpers in `@curvenote/scms-core` (`signInEmailSubject`, `welcomeEmailSubject`, `publishedEmailSubject`). The sign-in email leaves out the email preferences link (`ScmsBrandEmail` takes `preferencesLink={false}`), since it is sent whatever the preferences. The admin Email Test page can preview the sign-in email.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - 📨 The site access, work access, sign-up approval request and help request emails are drawn in the brand frame through `ScmsBrandEmail`. Access emails say who added the person, to what and with which role (capitalized), with a fallback when the inviter is unknown; the site email uses the site's title. The approval request links to the user in the admin users list, and the help request quotes the message with a button to email the user; neither shows the email preferences link. Subjects come from new helpers in `@curvenote/scms-core` (`siteRoleEmailSubject`, `workRoleEmailSubject`, `approvalRequestEmailSubject`, `helpRequestEmailSubject`); the compute upsell keeps its own subject. The admin Email Test page can preview the help request. `EmailContent` takes `placeholders={false}` so `ScmsBrandEmail` draws text such as a user's help message as written, braces included.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Reject path params holding a control character (e.g. `%00` decoded to a NUL byte) at the shared `withContext` layer with a 404, and guard the `dbGet*`/`find*` lookup helpers the same way. Postgres rejects `\0` in text values (error 22021), which surfaced as a 500 leaking the `PrismaClientKnownRequestError` message (error class, query and SQLSTATE) on routes such as `/v1/works/:workId`. A param holding a control char can never name a real resource, so every context-wrapped route answers 404 — including routes that call `getPrismaClient()` directly — and the helpers answer a miss (`null`, `false` or `[]`) as a second layer.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - A job error is retried as transient only when its message names a 503 or 429 as a number of its own, or a refused or timed-out connection. Before, digits inside an ID counted too, so a failure naming one of the ~3% of job, work or version IDs that contain `503` or `429` was retried instead of failing, and a PEER_SUBMIT send that couldn't be prepared wasn't closed as not sent.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Set `X-Content-Type-Options: nosniff` on every `/v1` response and return API errors as `application/json` without reflecting the request URL.
+
+- Updated dependencies:
+  - @curvenote/scms-core@0.39.0
+  - @curvenote/scms-db@0.39.0
+  - @curvenote/common@0.14.1
+  - @curvenote/check-definitions@0.20.2
+  - @curvenote/cdn@0.14.1
+
 ## 0.38.0
 
 ### Minor Changes

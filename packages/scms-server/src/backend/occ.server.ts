@@ -83,12 +83,16 @@ const modelConfig = {
  * Generic OCC function that can update any model with metadata and occ fields
  *
  * If the modifyFn returns null, the record is not updated and the current record is returned.
+ * `extraFields` are plain columns written in the same update as the JSON, and only when it is
+ * written, so a column that mirrors the JSON (a status, a timestamp) can't drift from it. Pass a
+ * function to derive them from the new JSON of the attempt being written.
  */
 export async function safeJsonUpdateGeneric<T extends Prisma.JsonObject, M extends ModelType>(
   modelType: M,
   recordId: string,
   modifyFn: (metadata?: Prisma.JsonValue) => T | null,
   maxRetries: number = 5,
+  extraFields?: Record<string, unknown> | ((newMetadata: T) => Record<string, unknown> | undefined),
 ): Promise<ModelReturnType<M>> {
   const prisma = await getPrismaClient();
   const config = modelConfig[modelType];
@@ -121,6 +125,7 @@ export async function safeJsonUpdateGeneric<T extends Prisma.JsonObject, M exten
           [config.occField]: currentRecord[config.occField], // This ensures we only update if OCC matches
         },
         data: {
+          ...((typeof extraFields === 'function' ? extraFields(newMetadata) : extraFields) ?? {}),
           [config.metadataField]: newMetadata,
           [config.occField]: { increment: 1 }, // Increment OCC on successful update
           date_modified: timestamp,
@@ -270,15 +275,24 @@ export async function safeObjectDataUpdate<T extends Prisma.JsonObject>(
   return safeJsonUpdateGeneric('object', objectId, modifyFn, maxRetries);
 }
 
+/** CheckServiceRun columns that can be written together with its `data`. */
+export type CheckServiceRunColumnsUpdate = {
+  status?: string | null;
+  failed_at?: string | null;
+  no_auto_retry?: boolean;
+};
+
 /**
- * OCC function specifically for CheckServiceRun, data field
+ * OCC function specifically for CheckServiceRun, data field. `columns` are written in the same
+ * update as `data`, and only when `modifyFn` returns new data; a function derives them from it.
  */
 export async function safeCheckServiceRunDataUpdate<T extends Prisma.JsonObject>(
   checkServiceRunId: string,
   modifyFn: (data?: Prisma.JsonValue) => T | null,
   maxRetries: number = 5,
+  columns?: CheckServiceRunColumnsUpdate | ((data: T) => CheckServiceRunColumnsUpdate | undefined),
 ): Promise<Prisma.CheckServiceRunGetPayload<Record<string, never>>> {
-  return safeJsonUpdateGeneric('checkServiceRun', checkServiceRunId, modifyFn, maxRetries);
+  return safeJsonUpdateGeneric('checkServiceRun', checkServiceRunId, modifyFn, maxRetries, columns);
 }
 
 /**

@@ -25,8 +25,12 @@ export const depositSourceSelect = {
       kind: { select: { name: true, content: true, doi_content_type: true } },
       site: {
         select: {
+          name: true,
+          title: true,
           domains: { select: { default: true, hostname: true } },
-          doiConfig: { select: { status: true, prefix: true, role: true } },
+          doiConfig: {
+            select: { status: true, prefix: true, role: true, mode: true, prefix_owner: true },
+          },
           doiContainer: {
             select: {
               type: true,

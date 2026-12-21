@@ -1,6 +1,6 @@
 {
   "name": "@curvenote/image-editor",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "Choose, frame and save an image in the browser — an avatar, a banner, a thumbnail: drag, zoom and a background in a dialog, saved as WebP and uploaded where you say.",
   "license": "MIT",

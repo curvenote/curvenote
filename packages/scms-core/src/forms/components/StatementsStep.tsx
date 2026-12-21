@@ -1,7 +1,8 @@
-import * as ui from '../../components/ui/index.js';
 import type { StatementsStepConfig } from '../schema.js';
 import { isStatementAccepted, statementField, type AcceptedStatements } from '../statements.js';
 import { StatusIcon } from './StatusIcon.js';
+import { Checkbox } from '@curvenote/design/checkbox';
+import { Label } from '@curvenote/design/label';
 
 type StatementsStepProps = {
   step: StatementsStepConfig;
@@ -43,17 +44,17 @@ export function StatementsStep({ step, accepted, readOnly }: StatementsStepProps
     <div className="flex flex-col rounded-md border divide-y bg-background">
       {step.statements.map((statement) => (
         <div key={statement.id} className="flex gap-3 items-start p-4">
-          <ui.Checkbox
+          <Checkbox
             id={`statement-${statement.id}`}
             name={statementField(statement.id)}
             defaultChecked={isStatementAccepted(statement, accepted)}
           />
-          <ui.Label
+          <Label
             htmlFor={`statement-${statement.id}`}
             className="flex-1 text-sm font-normal leading-snug cursor-pointer"
           >
             {statement.text}
-          </ui.Label>
+          </Label>
         </div>
       ))}
     </div>

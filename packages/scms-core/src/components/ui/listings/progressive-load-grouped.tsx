@@ -164,7 +164,7 @@ export function ProgressiveList<T>({
 
   const defaultLoadingComponent = (
     <div className="flex justify-center py-8">
-      <div className="flex items-center gap-2 text-sm text-gray-500">
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <Loader2 className="w-4 h-4 animate-spin" />
         Loading more items...
       </div>
@@ -174,13 +174,13 @@ export function ProgressiveList<T>({
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const defaultErrorComponent = (
     <div className="flex justify-center py-8">
-      <div className="text-sm text-red-500">Error loading items. Please try again.</div>
+      <div className="text-sm text-destructive">Error loading items. Please try again.</div>
     </div>
   );
 
   const defaultEmptyComponent = (
     <div className="flex justify-center py-8">
-      <div className="text-sm text-gray-500">No items found.</div>
+      <div className="text-sm text-muted-foreground">No items found.</div>
     </div>
   );
 
@@ -318,7 +318,7 @@ export class ProgressiveListErrorBoundary extends React.Component<
       return (
         this.props.fallback || (
           <div className="flex justify-center py-8">
-            <div className="text-sm text-red-500">Something went wrong loading the items.</div>
+            <div className="text-sm text-destructive">Something went wrong loading the items.</div>
           </div>
         )
       );

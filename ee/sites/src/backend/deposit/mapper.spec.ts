@@ -40,6 +40,7 @@ describe('toDeposit', () => {
       id: '019a-batch',
       timestamp: 1_700_000_000_000,
       depositor: { name: 'Curvenote', email: 'doi@curvenote.com' },
+      registrant: 'Curvenote Inc.',
     });
     expect(preprint).toMatchObject({
       title: 'La Palma Seismicity 2021',
@@ -51,6 +52,7 @@ describe('toDeposit', () => {
         resource: 'https://doi.example.com/10.62329/abcd1234',
       },
       citations: { Oldenburg_2005: '10.1190/1.9781560801719.ch5' },
+      institution: { name: 'Volcano Lab' },
     });
     expect(toXml(preprint!.abstract!)).toContain('<jats:p>In September 2021');
     expect(toXml(preprint!.contributors!)).toContain('<surname>Purves</surname>');
@@ -69,7 +71,14 @@ describe('toDeposit', () => {
       license: 'https://creativecommons.org/licenses/by-sa/4.0/',
       hasAbstract: true,
       citationCount: 1,
+      postingServer: 'Volcano Lab',
     });
+  });
+
+  it('has no institution or posting server when the Site has no title', () => {
+    const { preprint, summary } = mapPreprint(lapalmaSource({ siteTitle: '' }), lapalmaOptions);
+    expect(preprint).not.toHaveProperty('institution');
+    expect(summary).not.toHaveProperty('postingServer');
   });
 
   it('summarises the calendar day the preprint deposits', () => {
@@ -102,7 +111,13 @@ describe('toDeposit', () => {
       lapalmaSource({
         frontmatter: { authors: [] },
         dates: {},
-        doiConfig: { status: 'PENDING_ROLE', prefix: '10.5555', role: null },
+        doiConfig: {
+          status: 'PENDING_ROLE',
+          prefix: '10.5555',
+          role: null,
+          mode: 'CURVENOTE_PREFIX',
+          prefix_owner: null,
+        },
       }),
       lapalmaOptions,
     );
@@ -221,6 +236,32 @@ describe('toDeposit', () => {
   });
 });
 
+describe('toDeposit batch registrant', () => {
+  const customConfig = {
+    status: 'ACTIVE',
+    prefix: '10.62329',
+    role: null,
+    mode: 'CUSTOM_PREFIX',
+  } as const;
+
+  it('is the prefix owner for a custom prefix', () => {
+    const doiConfig = { ...customConfig, prefix_owner: 'Volcano Society' };
+    const { batch } = toDeposit(lapalmaSource({ doiConfig }), lapalmaOptions);
+    expect(batch.registrant).toBe('Volcano Society');
+  });
+
+  it('is unset for a custom prefix without an owner', () => {
+    const doiConfig = { ...customConfig, prefix_owner: null };
+    const { batch } = toDeposit(lapalmaSource({ doiConfig }), lapalmaOptions);
+    expect(batch).not.toHaveProperty('registrant');
+  });
+
+  it('is unset when the site has no DOI config', () => {
+    const { batch } = toDeposit(lapalmaSource({ doiConfig: null }), lapalmaOptions);
+    expect(batch).not.toHaveProperty('registrant');
+  });
+});
+
 const emOptions = {
   ...lapalmaOptions,
   doi: '10.69761/abcd1234',
@@ -228,6 +269,11 @@ const emOptions = {
 };
 
 describe('toDeposit for a Journal Article', () => {
+  it('has no posting server', () => {
+    const mapped = toDeposit(em000009Source(), emOptions);
+    expect(mapped.ready && mapped.summary).not.toHaveProperty('postingServer');
+  });
+
   it('maps the article and its journal', () => {
     const mapped = toDeposit(em000009Source(), emOptions);
     expect(mapped.issues.filter((i) => i.severity === 'blocking')).toEqual([]);
@@ -249,6 +295,7 @@ describe('toDeposit for a Journal Article', () => {
         journal: { title: 'Elemental Microscopy', doi: '10.69761/EM' },
       },
     });
+    expect(mapped.body).not.toHaveProperty('article.institution');
   });
 
   it.each([

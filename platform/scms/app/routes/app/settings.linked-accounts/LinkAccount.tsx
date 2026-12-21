@@ -4,6 +4,7 @@ import type { ClientSideSafeAuthOptions } from '@curvenote/scms-core';
 import { useEffect, useState } from 'react';
 import { LogIn } from 'lucide-react';
 import { copyFor, logoHasName } from './providers';
+import { Spinner } from '@curvenote/design/spinner';
 
 /** One provider you could link: what it adds, and the button that starts its sign-in. */
 export function LinkAccount({
@@ -50,15 +51,21 @@ export function LinkAccount({
       <fetcher.Form method="POST" action={`/auth/${options.provider}`} onSubmit={handleSubmit}>
         <input type="hidden" name="provider" value={options.provider} />
         <input type="hidden" name="intent" value="link" />
-        <ui.StatefulButton
+        <ui.Button
           size="sm"
           variant="outline"
           type="submit"
-          busy={fetcher.state !== 'idle' || laggySubmitting}
-          busyMessage={`Linking ${name}`}
+          disabled={fetcher.state !== 'idle' || laggySubmitting}
         >
-          <LogIn /> Link {name}
-        </ui.StatefulButton>
+          {(fetcher.state !== 'idle' || laggySubmitting) && <Spinner data-icon="inline-start" />}
+          {fetcher.state !== 'idle' || laggySubmitting ? (
+            `Linking ${name}`
+          ) : (
+            <>
+              <LogIn /> Link {name}
+            </>
+          )}
+        </ui.Button>
       </fetcher.Form>
     </li>
   );

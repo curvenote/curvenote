@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useFetcher } from 'react-router';
 import type { DropzoneProps } from '../ui/dropzone.js';
 import { Dropzone } from '../ui/dropzone.js';
-import { toast } from 'sonner';
+import { toast } from '@curvenote/design/sonner';
 import type { UploadFileInfo } from '@curvenote/common';
 import { getFileMD5Hash, handleFileUpload } from './utils.js';
 import { UploadIcon } from 'lucide-react';
@@ -278,13 +278,13 @@ export function FileDropzone({
         )}
 
         {errorMessage && (
-          <div className="px-3 py-2 text-xs text-red-600 rounded-md bg-red-50 dark:bg-red-900/20 dark:text-red-400 max-w-[90%] pointer-events-auto">
+          <div className="px-3 py-2 text-xs text-destructive rounded-md bg-destructive/10 max-w-[90%] pointer-events-auto">
             {errorMessage}
           </div>
         )}
 
         {showProgress && uploadState.file && !errorMessage && (
-          <div className="w-[90%] px-3 py-2 rounded-md bg-white/95 dark:bg-slate-950/95 pointer-events-auto">
+          <div className="w-[90%] px-3 py-2 rounded-md bg-background/95 pointer-events-auto">
             <div className="space-y-2">
               <div className="flex justify-between items-center text-xs">
                 <span className="flex-1 mr-2 font-medium truncate w-[60%]">
@@ -294,9 +294,9 @@ export function FileDropzone({
                   {Math.round(uploadState.progress)}%
                 </span>
               </div>
-              <div className="w-full h-1.5 bg-gray-200 rounded-full dark:bg-gray-700">
+              <div className="w-full h-1.5 bg-border rounded-full">
                 <div
-                  className="h-1.5 transition-all duration-300 bg-blue-600 rounded-full"
+                  className="h-1.5 transition-all duration-300 bg-primary rounded-full"
                   style={{ width: `${uploadState.progress}%` }}
                 />
               </div>

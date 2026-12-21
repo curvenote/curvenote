@@ -8,7 +8,12 @@ import type {
   DataCollectionStepData,
   UserData,
 } from '@curvenote/scms-core';
-import { KnownResendEvents, TrackEvent } from '@curvenote/scms-core/server';
+import {
+  KnownResendEvents,
+  TrackEvent,
+  approvalRequestEmailSubject,
+  welcomeEmailSubject,
+} from '@curvenote/scms-core/server';
 import type { Context } from '../context.server.js';
 import type { User } from '@curvenote/scms-db';
 import {
@@ -230,7 +235,7 @@ export async function completeSignupFlow(
       await ctx.sendEmail({
         eventType: KnownResendEvents.USER_WELCOME,
         to: updatedUser.email,
-        subject: 'Welcome!',
+        subject: welcomeEmailSubject(ctx.$config.app?.branding, false),
         templateProps: {
           approval: false,
         },
@@ -278,13 +283,13 @@ async function sendAdminApprovalNotifications(ctx: Context, user: User) {
       throw new Error('Support email is not configured');
     }
     const userDisplayName = user.display_name || 'Unknown User';
-    const userEmail = user.email || 'No email provided';
+    const userEmail = user.email || undefined;
     const userProvider = user.primaryProvider || 'Unknown Provider';
 
     await ctx.sendEmail({
       eventType: KnownResendEvents.USER_APPROVAL_REQUESTED,
       to: adminEmail,
-      subject: `New User Approval Request: ${userDisplayName}`,
+      subject: approvalRequestEmailSubject(userDisplayName),
       ignoreUnsubscribe: true,
       templateProps: {
         userDisplayName,

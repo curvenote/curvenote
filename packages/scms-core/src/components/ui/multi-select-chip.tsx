@@ -11,7 +11,7 @@ import {
   CommandList,
   CommandSeparator,
 } from './command.js';
-import { Popover, PopoverContent, PopoverTrigger } from './popover.js';
+import { Popover, PopoverContent, PopoverTrigger } from '@curvenote/design/popover';
 import {
   findMatchingPreset,
   formatMultiSelectChipSummary,
@@ -106,7 +106,7 @@ export function MultiSelectChip({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
-          variant="action"
+          variant="outline"
           size="sm"
           className={cn(
             'gap-1.5 whitespace-nowrap font-normal',
@@ -128,7 +128,7 @@ export function MultiSelectChip({
               role="button"
               tabIndex={0}
               aria-label={`Clear ${label.toLowerCase()} filter`}
-              className="-mr-1 ml-0.5 inline-flex size-4 items-center justify-center rounded-sm hover:bg-stone-200 dark:hover:bg-stone-700"
+              className="-mr-1 ml-0.5 inline-flex size-4 items-center justify-center rounded-sm hover:bg-foreground/10"
               onClick={(event) => {
                 event.preventDefault();
                 event.stopPropagation();

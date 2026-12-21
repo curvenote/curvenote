@@ -34,9 +34,10 @@ export const passwordFormEmail = (page: Page) =>
     .locator('input[name=email]');
 
 /**
- * Sign in with email and password through the Firebase Auth emulator. The form sits behind the
- * login page's link button (its text comes from the app-config: "Don't have a Google account?"
- * in the dev config), which does nothing until React hydrates. On a cold dev server the first
+ * Sign in with email and password through the Firebase Auth emulator. The form sits behind
+ * "Continue with email" on Core (on the classic page, a link button whose text comes from the
+ * app-config: "Don't have a Google account?" in the dev config), which does nothing until React
+ * hydrates. On a cold dev server the first
  * visit can also reload while Vite optimizes dependencies, so open the page again until a click
  * shows the form. Never logs the password.
  */
@@ -46,14 +47,14 @@ export async function signIn(page: Page, persona: Persona) {
     await page.goto('/login');
     await page
       .getByRole('button', {
-        name: /Don't have a Google account|More sign in options|Sign in with email and password/,
+        name: /Continue with email|Don't have a Google account|More sign in options|Sign in with email and password/,
       })
       .click();
     await expect(password).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 90_000 });
   await passwordFormEmail(page).fill(email(persona));
   await password.fill(localUserPassword(PERSONAS[persona]));
-  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await page.getByRole('button', { name: /^Sign in$/i }).click();
   await page.waitForURL((url) => !/^\/(login|auth)\b/.test(url.pathname), { timeout: 30_000 });
 }
 

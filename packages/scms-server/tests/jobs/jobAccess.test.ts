@@ -152,6 +152,7 @@ function userRow(
     system_role?: SystemRole;
     disabled?: boolean;
     pending?: boolean;
+    ready_for_approval?: boolean;
     site_roles?: [Row, SiteRole][];
     roleScopes?: string[];
   } = {},
@@ -164,7 +165,7 @@ function userRow(
     session_version: 0,
     disabled: opts.disabled ?? false,
     pending: opts.pending ?? false,
-    ready_for_approval: false,
+    ready_for_approval: opts.ready_for_approval ?? false,
     site_roles: (opts.site_roles ?? []).map(([site, role]) => siteRole(site, role, id)),
     work_roles: [],
     linkedAccounts: [],
@@ -512,6 +513,14 @@ describe('who may read and update a job', () => {
     addJob('job-1', 'CLI_CHECK', { invoked_by_id: 'pending-owner' });
     const ctx = await as.token('pending-owner', 'job-1');
     expect(ctx.user?.id).toBe('pending-owner');
+    expect(await access(ctx, 'job-1')).toEqual({ read: false, update: false });
+  });
+
+  test('owner waiting for approval: read ✗, update ✗', async () => {
+    addUser(userRow('awaiting-owner', { ready_for_approval: true }));
+    addJob('job-1', 'CLI_CHECK', { invoked_by_id: 'awaiting-owner' });
+    const ctx = await as.token('awaiting-owner', 'job-1');
+    expect(ctx.user?.id).toBe('awaiting-owner');
     expect(await access(ctx, 'job-1')).toEqual({ read: false, update: false });
   });
 

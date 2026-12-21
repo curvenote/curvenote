@@ -20,9 +20,9 @@ import { RegisterDoiForm } from './RegisterDoiDialog.js';
 
 function render(readiness: RegistrableDoiReadiness) {
   return renderToStaticMarkup(
-    <ui.Dialog open>
+    <ui.Sheet open>
       <RegisterDoiForm readiness={readiness} siteTitle="OpenNotes Journal" resolvesTo="the work" />
-    </ui.Dialog>,
+    </ui.Sheet>,
   );
 }
 

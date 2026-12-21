@@ -1,5 +1,5 @@
 import { error401, error403, error404, httpError } from '@curvenote/scms-core/server';
-import { throwRedirectOr404 } from '../utils.server.js';
+import { isSafeRouteParam, throwRedirectOr404 } from '../utils.server.js';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 import type { Context } from './context.server.js';
 import { withContext } from './context.server.js';
@@ -22,6 +22,7 @@ import type {
   JobRegistration,
 } from '@curvenote/scms-core';
 import { requireJobGrant } from './jobTokenContext.server.js';
+import { isInactiveAccount } from './inactiveAccount.server.js';
 
 type SubmissionAndVersionsDBO = Exclude<Awaited<ReturnType<typeof dbGetSubmission>>, null>;
 
@@ -107,10 +108,12 @@ export async function withScopedSubmissionContext<
   const ctx = await withContext(args);
 
   if (!ctx.user) throw error401();
+  if (isInactiveAccount(ctx.user)) throw error401();
 
   const { siteName, submissionId } = args.params;
   if (!siteName) throw httpError(400, 'Missing site name');
   if (!submissionId) throw httpError(400, 'Missing submission ID');
+  if (!isSafeRouteParam(siteName) || !isSafeRouteParam(submissionId)) throw error404();
 
   const site = await dbGetSite(siteName);
   const submission = await dbGetSubmission({ id: submissionId });
@@ -181,7 +184,10 @@ export async function withAppSubmissionContext<T extends LoaderFunctionArgs | Ac
   const { siteName, submissionId } = args.params;
   if (!siteName) throw httpError(400, 'Missing site name');
   if (!submissionId) throw httpError(400, 'Missing submission ID');
+  if (!isSafeRouteParam(siteName) || !isSafeRouteParam(submissionId))
+    throw throwRedirectOr404(opts);
   if (!ctx.user) throw error401();
+  if (isInactiveAccount(ctx.user)) throw error401();
   const site = await dbGetSite(siteName);
   const submission = await dbGetSubmission({ id: submissionId });
   if (!site || !site.metadata || !submission) throw throwRedirectOr404(opts);
@@ -217,6 +223,7 @@ async function workerSubmissionContext(
   siteName: string,
   submissionId: string,
 ): Promise<SubmissionContext> {
+  if (!isSafeRouteParam(siteName) || !isSafeRouteParam(submissionId)) throw error404();
   const site = await dbGetSite(siteName);
   const submission = await dbGetSubmission({ id: submissionId });
   if (!site || !site.metadata || !submission) throw error404();

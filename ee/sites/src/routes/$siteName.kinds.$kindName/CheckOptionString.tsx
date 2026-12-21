@@ -1,6 +1,7 @@
 import { ui } from '@curvenote/scms-core';
 import { useFetcher } from 'react-router';
 import type { Check, CheckOptionDefinition } from '@curvenote/check-definitions';
+import { Input } from '@curvenote/design/input';
 
 interface CheckOptionStringProps {
   option: CheckOptionDefinition;
@@ -27,7 +28,7 @@ export function CheckOptionString({ option, check }: CheckOptionStringProps) {
       <input type="hidden" name="optionId" value={option.id} />
       <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
         {label}
-        <ui.Input
+        <Input
           type="text"
           name="value"
           id={`${check.id}-${option.id}`}

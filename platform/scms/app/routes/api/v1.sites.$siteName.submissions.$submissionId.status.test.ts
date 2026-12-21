@@ -137,11 +137,9 @@ vi.mock('@curvenote/scms-server', async (importOriginal) => {
 });
 
 /**
- * A workflow shaped like the PMC deposit workflow (extensions/demo-ext/packages/pmc/
- * src/workflows.ts, read-only submodule): its exact state names, none `visible` or `published`,
+ * A workflow shaped like a PMC deposit workflow from an extension: its state names, none `visible` or `published`,
  * and the one job transition, `send_to_pmc` (PENDING → DEPOSITED, jobType PMC_DEPOSIT_FTP). The
- * PMC FTP worker (pmc-ftp-service/src/service.ts) sends `successState` = that transition's target
- * (DEPOSITED, pmc-deposit.ts) on success and `failureState` = DEPOSIT_FAILED on failure.
+ * worker sends `successState` = that transition's target (DEPOSITED) on success and `failureState` = DEPOSIT_FAILED on failure.
  */
 const PMC_STATES = [
   'DRAFT',

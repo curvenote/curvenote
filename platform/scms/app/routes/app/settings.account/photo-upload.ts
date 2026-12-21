@@ -1,6 +1,10 @@
 import type { ImageUpload } from '@curvenote/image-editor';
 import { FILE_UPLOAD_INTENTS, getFileMD5Hash, handleFileUpload } from '@curvenote/scms-core';
-import { PHOTO_ORIGINAL_UPLOAD, PHOTO_UPLOAD } from '../../../lib/profile-photo';
+import {
+  LINKED_PHOTO_UNAVAILABLE,
+  PHOTO_ORIGINAL_UPLOAD,
+  PHOTO_UPLOAD,
+} from '../../../lib/profile-photo';
 
 /** The resource route the photo goes through (`settings.account-photo/route.ts`). */
 export const PHOTO_ENDPOINT = '/app/settings/account-photo';
@@ -38,6 +42,23 @@ const EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg',
 };
 
+export async function loadLinkedPhoto(accountId: string, signal?: AbortSignal): Promise<File> {
+  try {
+    const response = await fetch(`${PHOTO_ENDPOINT}?account=${encodeURIComponent(accountId)}`, {
+      credentials: 'same-origin',
+      signal,
+    });
+    const type = response.headers.get('Content-Type') ?? '';
+    if (!response.ok || !type.startsWith('image/')) {
+      throw new Error(LINKED_PHOTO_UNAVAILABLE);
+    }
+    const blob = await response.blob();
+    return new File([blob], `photo.${EXTENSIONS[type] ?? 'png'}`, { type });
+  } catch {
+    throw new Error(LINKED_PHOTO_UNAVAILABLE);
+  }
+}
+
 /** Stages an image in the hashstore, in a slot, and gives back what was staged. */
 async function stage(image: Blob, name: string, slot: string) {
   const file = new File([image], `${name}.${EXTENSIONS[image.type] ?? 'png'}`, {
@@ -74,6 +95,7 @@ export const uploadProfilePhoto: ImageUpload = async (image, info) => {
     completedFiles: JSON.stringify([fileInfo]),
     ...(original ? { original: JSON.stringify(original) } : {}),
     framing: JSON.stringify(info.framing),
+    ...(info.source ? { source: info.source } : {}),
   });
   if (!stored.url) throw new Error('The photo wasn’t stored');
   return stored.url;

@@ -10,33 +10,14 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Roboto', ...defaultTheme.fontFamily.sans],
-        body: ['Roboto', ...defaultTheme.fontFamily.sans],
-        heading: ['Roboto', ...defaultTheme.fontFamily.sans],
+        sans: ['var(--cn-font-sans, Roboto)', ...defaultTheme.fontFamily.sans],
+        body: ['var(--cn-font-sans, Roboto)', ...defaultTheme.fontFamily.sans],
+        heading: ['var(--cn-font-heading, Roboto)', ...defaultTheme.fontFamily.sans],
       },
       typography: {
         // modify typography here
       },
       colors: {
-        'curvenote-blue': '#235f9c',
-        'theme-blue-900': '#0D3D78',
-        'theme-blue-800': '#184D8A',
-        'theme-blue-700': '#215f9b', // Base color
-        'theme-blue-500': '#4A7EB7',
-        'theme-blue-300': '#6E9FD3',
-        'theme-blue-100': '#92BFEA',
-        'theme-blue-50': '#F0F8FE',
-        'blue-950': '#060E17',
-        'blue-900': '#0D1C2E',
-        'blue-800': '#133C5A',
-        'blue-700': '#1B5B83',
-        'blue-600': '#227CAD',
-        'blue-500': '#2B9CD8',
-        'blue-400': '#56B0E1',
-        'blue-300': '#7FC4E8',
-        'blue-200': '#ABD7EF',
-        'blue-100': '#D4EBF8',
-        'blue-50': '#EAF5FA',
         'teal-900': '#006766',
         'teal-800': '#008284',
         'teal-700': '#0098A0',

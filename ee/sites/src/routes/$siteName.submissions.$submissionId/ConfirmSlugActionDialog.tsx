@@ -1,9 +1,5 @@
-import { cn, ui } from '@curvenote/scms-core';
+import { ui } from '@curvenote/scms-core';
 import { getSlugConfirmCopy, type SlugConfirmAction } from './SlugManagerDialog.utils.js';
-
-const DESTRUCTIVE_SOFT_BUTTON_CLASS = cn(
-  'bg-destructive/10 text-red-800 shadow-xs hover:bg-destructive/15 hover:text-red-800 dark:bg-destructive/20 dark:text-red-300 dark:hover:bg-destructive/30 dark:hover:text-red-200',
-);
 
 type ConfirmSlugActionDialogProps = {
   open: boolean;
@@ -42,8 +38,7 @@ export function ConfirmSlugActionDialog({
             </ui.Button>
           </ui.DialogClose>
           <ui.Button
-            variant={isRemove ? 'ghost' : 'default'}
-            className={isRemove ? DESTRUCTIVE_SOFT_BUTTON_CLASS : undefined}
+            variant={isRemove ? 'destructive' : 'default'}
             onClick={onConfirm}
             disabled={isSubmitting}
           >

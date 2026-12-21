@@ -19,16 +19,16 @@ export function SubmissionVersionsTable<T extends SubmissionVersionTableRow>({
   renderTitle,
 }: Props<T>) {
   return (
-    <table className="w-full text-left table-fixed dark:text-white">
+    <table className="w-full text-left table-fixed text-foreground">
       <thead>
-        <tr className="border-gray-400 border-b-[1px] pointer-events-none">
+        <tr className="border-border border-b pointer-events-none">
           <th className="w-32 px-4 py-2">Date</th>
           <th className="px-4 py-2 min-w-[250px]">Title</th>
         </tr>
       </thead>
       <tbody>
         {submissionVersions.map((row) => (
-          <tr key={row.id} className="border-b-[1px] border-gray-300 last:border-none">
+          <tr key={row.id} className="border-b border-border last:border-none">
             <td className="px-4 py-2 align-top whitespace-nowrap">
               {formatDate(row.date_created)}
             </td>

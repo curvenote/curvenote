@@ -3,7 +3,7 @@ import { cn } from '../../utils/cn.js';
 import { ExternalLink } from 'lucide-react';
 import { useHydrated } from '../../hooks/useHydrated.js';
 import { LoadingSpinner } from '../LoadingSpinner.js';
-import { Card } from '../primitives/index.js';
+import { Card } from './card.js';
 import { usePingEvent } from '../../utils/analytics.js';
 import type { TrackEvent } from '../../backend/services/analytics/events.js';
 
@@ -60,16 +60,16 @@ export function VideoPlayer({ video, playEventType, className }: VideoPlayerProp
 
   return (
     <div className={className}>
-      <div className="relative overflow-hidden bg-gray-100 rounded aspect-video dark:bg-gray-700">
+      <div className="relative overflow-hidden bg-foreground/5 rounded aspect-video dark:bg-foreground/10">
         {hasError ? (
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="text-center">
-              <p className="mb-2 text-gray-500 dark:text-gray-400">Unable to load video</p>
+              <p className="mb-2 text-muted-foreground">Unable to load video</p>
               <a
                 href={video.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-blue-600 dark:text-blue-400 hover:underline"
+                className="text-link hover:underline"
               >
                 Open video in new tab
               </a>
@@ -78,8 +78,8 @@ export function VideoPlayer({ video, playEventType, className }: VideoPlayerProp
         ) : (
           <>
             {isLoading && (
-              <div className="absolute inset-0 flex items-center justify-center bg-gray-100 dark:bg-gray-700">
-                <LoadingSpinner size={32} color="text-blue-600" thickness={4} />
+              <div className="absolute inset-0 flex items-center justify-center">
+                <LoadingSpinner size={32} color="text-primary" thickness={4} />
               </div>
             )}
             <video
@@ -98,13 +98,13 @@ export function VideoPlayer({ video, playEventType, className }: VideoPlayerProp
               style={{ transition: 'opacity 0.3s ease-in-out' }}
             >
               {shouldLoad && <source src={video.url} type="video/mp4" />}
-              <p className="text-gray-500 dark:text-gray-400">
+              <p className="text-muted-foreground">
                 Your browser does not support the video tag.{' '}
                 <a
                   href={video.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-blue-600 dark:text-blue-400 hover:underline"
+                  className="text-link hover:underline"
                 >
                   Download the video
                 </a>
@@ -119,7 +119,7 @@ export function VideoPlayer({ video, playEventType, className }: VideoPlayerProp
           href={video.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+          className="text-xs text-link hover:underline"
         >
           Open in a new tab
           <ExternalLink className="inline-block w-3 h-3 ml-1 align-middle" />
@@ -144,11 +144,11 @@ export function VideoPlayerCard({
 }: VideoPlayerCardProps) {
   const heading = video.title?.trim();
   return (
-    <Card className={cn('overflow-hidden p-0', className)}>
+    <Card className={cn('overflow-hidden gap-0 p-0', className)}>
       <div className="p-4">
         {heading ? (
           <h3
-            className={cn('mb-3 font-semibold text-gray-900 text-md dark:text-gray-100', {
+            className={cn('mb-3 font-semibold text-foreground', {
               'text-sm font-medium mb-2': size === 'compact',
             })}
           >

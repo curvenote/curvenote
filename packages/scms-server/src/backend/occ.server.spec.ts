@@ -6,6 +6,7 @@ import {
   safeWorkVersionJsonUpdate,
   safeSubmissionVersionJsonUpdate,
   safeSubmissionKindJsonUpdate,
+  safeCheckServiceRunDataUpdate,
 } from './occ.server.js';
 
 // Mock dependencies
@@ -43,6 +44,10 @@ describe('OCC Functions', () => {
         update: vi.fn(),
       },
       submissionKind: {
+        findUnique: vi.fn(),
+        update: vi.fn(),
+      },
+      checkServiceRun: {
         findUnique: vi.fn(),
         update: vi.fn(),
       },
@@ -334,6 +339,52 @@ describe('OCC Functions', () => {
         content: updatedContent,
         occ: 2,
       });
+    });
+
+    it('writes CheckServiceRun columns in the same update as its data', async () => {
+      mockPrisma.checkServiceRun.findUnique.mockResolvedValue({ id: 'run-1', data: {}, occ: 3 });
+      mockPrisma.checkServiceRun.update.mockImplementation(async (args: any) => args);
+
+      await safeCheckServiceRunDataUpdate(
+        'run-1',
+        () => ({ serviceData: { phase: 'failed' } }),
+        5,
+        {
+          status: 'error',
+          failed_at: '2026-12-08T00:00:00.000Z',
+        },
+      );
+
+      const args = mockPrisma.checkServiceRun.update.mock.calls[0][0];
+      expect(args.where).toEqual({ id: 'run-1', occ: 3 });
+      expect(args.data).toMatchObject({
+        status: 'error',
+        failed_at: '2026-12-08T00:00:00.000Z',
+        data: { serviceData: { phase: 'failed' } },
+        occ: { increment: 1 },
+      });
+    });
+
+    it('derives CheckServiceRun columns from the data being written', async () => {
+      mockPrisma.checkServiceRun.findUnique.mockResolvedValue({ id: 'run-1', data: {}, occ: 3 });
+      mockPrisma.checkServiceRun.update.mockImplementation(async (args: any) => args);
+
+      await safeCheckServiceRunDataUpdate(
+        'run-1',
+        () => ({ serviceData: { phase: 'failed' } }),
+        5,
+        (data) => ({ status: (data.serviceData as any).phase === 'failed' ? 'error' : 'healthy' }),
+      );
+
+      expect(mockPrisma.checkServiceRun.update.mock.calls[0][0].data.status).toBe('error');
+    });
+
+    it('writes no CheckServiceRun columns when the modifier returns null', async () => {
+      mockPrisma.checkServiceRun.findUnique.mockResolvedValue({ id: 'run-1', data: {}, occ: 3 });
+
+      await safeCheckServiceRunDataUpdate('run-1', () => null, 5, { status: 'error' });
+
+      expect(mockPrisma.checkServiceRun.update).not.toHaveBeenCalled();
     });
   });
 });

@@ -9,5 +9,5 @@ export function RecommendedTag({ row }: RecommendedTagProps) {
   if (!row.optional || row.issues.length === 0) {
     return null;
   }
-  return <ui.Badge variant="neutral">Recommended</ui.Badge>;
+  return <ui.Badge variant="secondary">Recommended</ui.Badge>;
 }

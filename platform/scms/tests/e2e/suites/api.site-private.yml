@@ -10,6 +10,15 @@ headers:
 cases:
   - title: Private Site Routes - Site Member
     cases:
+      - title: Private site by name returns the site to a member
+        url: /v1/sites/private
+        status: 200
+        response:
+          id: string
+          name: string
+          private: boolean
+          links: object
+
       - title: Private site collections endpoint returns the site collections
         url: /v1/sites/private/collections
         status: 200

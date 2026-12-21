@@ -73,7 +73,7 @@ export function SubmitButton({
           className="flex flex-col gap-2 justify-center items-center px-3 py-3 w-full text-sm text-center rounded-lg border transition-colors cursor-pointer border-border bg-muted/50 text-muted-foreground hover:bg-muted"
         >
           <span>
-            <span className="font-medium text-blue-600 dark:text-blue-400">Sign in</span>
+            <span className="font-medium text-link">Sign in</span>
             {' to save your progress and continue later'}
           </span>
         </button>
@@ -119,13 +119,13 @@ export function SubmitButton({
           <input type="hidden" name="intent" value="submit" />
           {draftObjectId && <input type="hidden" name="objectId" value={draftObjectId} />}
           {agreedToTerms && <input type="hidden" name="agreedToTerms" value="true" />}
-          <button
+          <ui.Button
             type="submit"
             disabled={!draftObjectId || submitFetcher.state !== 'idle' || !canSubmit}
-            className="inline-flex gap-2 items-center justify-center min-w-[7rem] px-5 py-2 text-sm font-medium text-white rounded-md bg-[#3E7AA9] hover:bg-[#3E7AA9]/90 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            className="min-w-[7rem]"
           >
             {submitFetcher.state !== 'idle' ? 'Submitting…' : 'Submit'}
-          </button>
+          </ui.Button>
         </submitFetcher.Form>
       </div>
     );
@@ -140,7 +140,7 @@ export function SubmitButton({
         className="inline-flex items-center px-4 py-2 text-sm font-medium rounded-md border transition-colors cursor-pointer border-border bg-muted/50 text-muted-foreground hover:bg-muted"
       >
         <span>
-          <span className="text-blue-600 dark:text-blue-400">Sign in</span>
+          <span className="text-link">Sign in</span>
           {' to submit'}
         </span>
       </button>

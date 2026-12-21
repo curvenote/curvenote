@@ -1,5 +1,7 @@
 import type { FileUploadConfig } from '@curvenote/scms-core';
 
+export const LINKED_PHOTO_UNAVAILABLE = 'We couldn’t get that photo. Try again, or choose one.';
+
 /** The profile photo's upload: one image, which the editor saves as a 256 px square. */
 export const PHOTO_UPLOAD: FileUploadConfig = {
   slot: 'user-profile-photo',

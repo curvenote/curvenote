@@ -1,9 +1,23 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { useBlocker, useFetcher } from 'react-router';
+import { useBlocker, useFetcher, type BlockerFunction } from 'react-router';
 
 type LeaveResult = { ok: true } | { error: string };
 
 type PendingLeave = { before: LeaveResult | undefined };
+
+function stepOf({ search }: { search: string }): string | null {
+  return new URLSearchParams(search).get('step');
+}
+
+function leavesTheStep(action: string): BlockerFunction {
+  const shown = stepOf(new URL(action, 'http://localhost'));
+  return ({ currentLocation, nextLocation }) => {
+    if (currentLocation.pathname !== nextLocation.pathname) {
+      return true;
+    }
+    return (stepOf(currentLocation) ?? shown) !== stepOf(nextLocation);
+  };
+}
 
 export type SaveOnLeave = {
   error: string | undefined;
@@ -18,9 +32,7 @@ export function useSaveOnLeave(
   const fetcher = useFetcher<LeaveResult>();
   const pending = useRef<PendingLeave | undefined>(undefined);
   const [error, setError] = useState<string>();
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) => currentLocation.pathname !== nextLocation.pathname,
-  );
+  const blocker = useBlocker(leavesTheStep(action));
   const lastState = useRef(blocker.state);
 
   useEffect(() => {

@@ -1,66 +1,30 @@
 import * as React from 'react';
-import * as RadixMenu from '@radix-ui/react-dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@curvenote/design/dropdown-menu';
+
 import { cn } from '../../utils/cn.js';
 
-export const Menu = RadixMenu.Root;
-export const MenuTrigger = RadixMenu.Trigger;
+/** The library's dropdown menu, under the names SCMS screens use. */
+export const Menu = DropdownMenu;
+export const MenuTrigger = DropdownMenuTrigger;
 
-export const MenuContent = React.forwardRef<
-  React.ElementRef<typeof RadixMenu.Content>,
-  React.ComponentPropsWithoutRef<typeof RadixMenu.Content>
->(({ className, ...props }, ref) => (
-  <RadixMenu.Portal>
-    <RadixMenu.Content
-      ref={ref}
-      className={cn(
-        'p-1 w-40 bg-white rounded-md border shadow-lg dark:bg-popover text-stone-700 dark:text-popover-foreground border-stone-200 dark:border-border',
-        className,
-      )}
-      {...props}
-    />
-  </RadixMenu.Portal>
-));
-MenuContent.displayName = 'MenuContent';
+/**
+ * Menus open at 10rem wide unless a screen sets a width: the library's default is the trigger's
+ * width, which for the usual icon button is narrower than any item.
+ */
+export function MenuContent({
+  className,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuContent>) {
+  return <DropdownMenuContent className={cn('w-40', className)} {...props} />;
+}
 
-export const MenuItem = React.forwardRef<
-  React.ElementRef<typeof RadixMenu.Item>,
-  React.ComponentPropsWithoutRef<typeof RadixMenu.Item>
->(({ className, ...props }, ref) => (
-  <RadixMenu.Item
-    ref={ref}
-    className={cn(
-      'px-4 py-2 text-sm font-normal rounded transition-colors cursor-pointer hover:bg-stone-100 dark:hover:bg-accent focus:bg-stone-100 dark:focus:bg-accent active:bg-stone-200 dark:active:bg-stone-700',
-      'data-[disabled]:pointer-events-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[disabled]:hover:bg-transparent data-[disabled]:focus:bg-transparent data-[disabled]:active:bg-transparent',
-      className,
-    )}
-    {...props}
-  />
-));
-MenuItem.displayName = 'MenuItem';
-
-export const MenuSeparator = React.forwardRef<
-  React.ElementRef<typeof RadixMenu.Separator>,
-  React.ComponentPropsWithoutRef<typeof RadixMenu.Separator>
->(({ className, ...props }, ref) => (
-  <RadixMenu.Separator
-    ref={ref}
-    className={cn('my-1 h-px bg-stone-200 dark:bg-border', className)}
-    {...props}
-  />
-));
-MenuSeparator.displayName = 'MenuSeparator';
-
-export const MenuLabel = React.forwardRef<
-  React.ElementRef<typeof RadixMenu.Label>,
-  React.ComponentPropsWithoutRef<typeof RadixMenu.Label>
->(({ className, ...props }, ref) => (
-  <RadixMenu.Label
-    ref={ref}
-    className={cn(
-      'px-2 py-1.5 text-sm font-semibold text-stone-900 dark:text-stone-100',
-      className,
-    )}
-    {...props}
-  />
-));
-MenuLabel.displayName = 'MenuLabel';
+export const MenuItem = DropdownMenuItem;
+export const MenuSeparator = DropdownMenuSeparator;
+export const MenuLabel = DropdownMenuLabel;

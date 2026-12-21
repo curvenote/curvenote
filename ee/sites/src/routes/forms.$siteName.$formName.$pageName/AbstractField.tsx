@@ -1,6 +1,7 @@
 import { AlertCircle } from 'lucide-react';
 import type { ParagraphOption } from './types.js';
 import { cn, ui } from '@curvenote/scms-core';
+import { Textarea } from '@curvenote/design/textarea';
 import { useSaveField } from './useSaveField.js';
 
 type AbstractFieldProps = {
@@ -35,7 +36,7 @@ export function AbstractField({
       >
         {schema.title}
       </ui.FormLabel>
-      <textarea
+      <Textarea
         id={schema.name}
         rows={8}
         value={value}
@@ -44,17 +45,13 @@ export function AbstractField({
           onChange(v);
           save(v);
         }}
-        className={cn(
-          'px-3 py-2 w-full text-base bg-transparent border rounded-xs min-h-[200px] border-input',
-          'focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
-          'resize-y',
-        )}
+        className="w-full min-h-[200px] resize-y field-sizing-fixed"
       />
       {maxWords > 0 && (
         <div className="flex gap-3 items-center">
-          <div className="overflow-hidden flex-1 h-2 bg-gray-200 rounded-full dark:bg-gray-700">
+          <div className="overflow-hidden flex-1 h-2 rounded-full bg-muted">
             <div
-              className={cn('h-full transition-all', isOverLimit ? 'bg-red-500' : 'bg-green-500')}
+              className={cn('h-full transition-all', isOverLimit ? 'bg-destructive' : 'bg-success')}
               style={{ width: `${Math.min(progressPercentage, 100)}%` }}
             />
           </div>

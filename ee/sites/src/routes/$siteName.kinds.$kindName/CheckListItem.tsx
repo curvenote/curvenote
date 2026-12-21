@@ -7,6 +7,7 @@ import { CheckOptionsForm } from './CheckOptionsForm.js';
 import { CheckDocsTray } from './CheckDocsTray.js';
 import type { Check, CheckOptionDefinition } from '@curvenote/check-definitions';
 import { useFetcher } from 'react-router';
+import { Switch } from '@curvenote/design/switch';
 
 export function CheckListItem({
   check,
@@ -21,8 +22,8 @@ export function CheckListItem({
   const switchFetcher = useFetcher();
 
   const switchColor = check.optional
-    ? 'data-[state=checked]:bg-yellow-400 dark:data-[state=checked]:bg-yellow-300'
-    : 'data-[state=checked]:bg-green-600 dark:data-[state=checked]:bg-green-400';
+    ? 'data-[state=checked]:bg-yellow'
+    : 'data-[state=checked]:bg-success';
 
   function handleCogClick() {
     setTrayOpen((open) => !open);
@@ -48,7 +49,7 @@ export function CheckListItem({
   return (
     <div className="w-full">
       <div className={`flex items-center  ${enabled ? 'pl-6 pr-3 py-3' : 'px-6 py-5'}`}>
-        <ui.Switch
+        <Switch
           defaultChecked={!!enabled}
           aria-label={`Enable ${check.title}`}
           tabIndex={0}
@@ -83,10 +84,10 @@ export function CheckListItem({
           <ui.Button
             type="button"
             variant="ghost"
-            size="icon"
+            size="icon-lg"
             aria-label={`Configure ${check.title}`}
             tabIndex={0}
-            className="cursor-pointer"
+            className="cursor-pointer rounded-full"
             aria-expanded={trayOpen}
             onClick={handleCogClick}
           >

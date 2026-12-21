@@ -113,11 +113,13 @@ describe('ChecksRows', () => {
 
   it('draws no bordered button, on a row with something missing, a passing row or an open row', async () => {
     await renderRows();
-    const bordered = () => [...container.querySelectorAll('button.border')];
+    const bordered = () => [
+      ...container.querySelectorAll('button[data-variant="outline"], button.border'),
+    ];
     expect(bordered()).toHaveLength(0);
     await click('Add abstract');
     expect(bordered()).toHaveLength(0);
-    expect(button('Close').className).toContain('hover:bg-accent');
+    expect(button('Close').dataset.variant).toBe('ghost');
   });
 
   it('offers no button on a passing funding row, which has no reader for its awards', async () => {
@@ -353,7 +355,7 @@ describe('ChecksRows', () => {
       expect(items).toHaveLength(3);
       expect(items[1].textContent).toContain('Authors');
       expect(labels().filter((text) => text === 'Edit authors')).toHaveLength(1);
-      expect(button('Edit authors').className).toContain('hover:bg-accent');
+      expect(button('Edit authors').dataset.variant).toBe('ghost');
     });
 
     it('lists each check with its status, label and finding', async () => {

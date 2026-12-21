@@ -1,6 +1,6 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, test } from 'vitest';
-import { activeItemPath } from './activeItem.js';
+import { activeItemPath, isUnder } from './activeItem.js';
 
 const items = [
   { to: '/app/dashboard' },
@@ -34,5 +34,27 @@ describe('activeItemPath', () => {
 
   test('none under no item', () => {
     expect(activeItemPath(items, '/app/content/format-preprint')).toBeUndefined();
+  });
+});
+
+describe('isUnder', () => {
+  test('at the path or under it', () => {
+    expect(isUnder('/app/works', '/app/works')).toBe(true);
+    expect(isUnder('/app/works', '/app/works/w1/details')).toBe(true);
+  });
+
+  test('trailing slashes on either side do not matter', () => {
+    expect(isUnder('/app/works/', '/app/works')).toBe(true);
+    expect(isUnder('/app/works', '/app/works/')).toBe(true);
+    expect(isUnder('/app/works', '/app/works/w1/')).toBe(true);
+  });
+
+  test('only whole path segments match', () => {
+    expect(isUnder('/app/works', '/app/works-drafts')).toBe(false);
+  });
+
+  test('with `end`, only at the path', () => {
+    expect(isUnder('/app/works', '/app/works/', true)).toBe(true);
+    expect(isUnder('/app/works', '/app/works/w1', true)).toBe(false);
   });
 });

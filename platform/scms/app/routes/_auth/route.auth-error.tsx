@@ -32,7 +32,7 @@ export default function LoginPage() {
 
   return (
     <div className="flex flex-col justify-center px-4 py-12 mx-auto space-y-10 max-w-sm md:max-w-md lg:max-w-lg">
-      <div className="flex flex-col space-y-6 w-full items-left">
+      <div className="flex flex-col space-y-6 w-full">
         <h1 className="text-4xl font-light text-left">Authentication Error</h1>
         {error && (
           <div className="py-2 space-y-2">

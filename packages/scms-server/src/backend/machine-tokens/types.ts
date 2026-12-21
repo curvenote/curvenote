@@ -54,7 +54,8 @@ export type TokenFailure =
   | 'ver'
   | 'renewable'
   | 'narrower'
-  | 'max_total';
+  | 'max_total'
+  | 'owner';
 
 export type Verified<C, P> =
   { ok: true; claims: C; principal: P } | { ok: false; failure: TokenFailure };
@@ -64,6 +65,12 @@ export type JobTokenRow = {
   job_type: string;
   status: JobStatus;
   token_version: number;
+  /**
+   * The account flags of the user who started the job, when the lookup loads them. A token dies
+   * with its owner's account: the verifier refuses it when the owner is inactive. Absent or null
+   * (an ownerless job, or a lookup that doesn't load the owner) means there is no account to check.
+   */
+  invoked_by?: { disabled?: boolean; pending?: boolean; ready_for_approval?: boolean } | null;
 };
 export type JobTokenLookup = { find(jobId: string): Promise<JobTokenRow | null> };
 

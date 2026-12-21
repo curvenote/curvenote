@@ -231,6 +231,12 @@ cases:
         status: 302
         location: /login
 
+      - title: Profile photo linked account picture (Blocked)
+        url: /app/settings/account-photo?account=missing
+        method: GET
+        status: 302
+        location: /login
+
   # Email sign-in is off in the test config, so these routes don't exist here. Its flow is
   # tested with email on in tests/integration/auth/email-sign-in.spec.ts.
   - title: Email Sign-in Routes
@@ -318,6 +324,11 @@ cases:
 
       - title: System Design Endpoint
         url: /app/system/design
+        status: 302
+        location: /login
+
+      - title: System Database Endpoint
+        url: /app/system/database
         status: 302
         location: /login
 

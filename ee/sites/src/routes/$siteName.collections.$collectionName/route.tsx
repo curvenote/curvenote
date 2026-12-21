@@ -2,7 +2,6 @@ import type { LoaderFunctionArgs, ActionFunctionArgs, MetaFunction } from 'react
 import { redirect, data, useFetcher } from 'react-router';
 import {
   PageFrame,
-  primitives,
   ui,
   httpError,
   getBrandingFromMetaMatches,
@@ -10,6 +9,7 @@ import {
   SectionWithHeading,
   scopes,
 } from '@curvenote/scms-core';
+import { Badge } from '@curvenote/design/badge';
 import { Library, Trash2, Shapes, Settings, Pencil } from 'lucide-react';
 import type { SubmissionKindDBO } from '@curvenote/scms-server';
 import { withAppSiteContext } from '@curvenote/scms-server';
@@ -185,10 +185,13 @@ export default function CollectionDetails({ loaderData }: { loaderData: LoaderDa
       subtitle={`Edit details for the ${title ?? collection.name} collection.`}
       breadcrumbs={breadcrumbs}
     >
-      <primitives.Card className="flex relative flex-col gap-4 p-8 mb-8" lift>
+      <ui.Card className="flex relative flex-col gap-4 p-8 mb-8">
         <div className="flex gap-4">
           <div className="flex gap-3 items-center mb-2 grow">
-            <Library className="w-6 h-6 text-stone-500 stroke-[1.5px]" aria-label="Collection" />
+            <Library
+              className="w-6 h-6 text-muted-foreground stroke-[1.5px]"
+              aria-label="Collection"
+            />
             <ui.InlineEditable
               intent="update-collection-title"
               defaultValue={title}
@@ -206,9 +209,9 @@ export default function CollectionDetails({ loaderData }: { loaderData: LoaderDa
               error={nameError || undefined}
               onChange={handleNameChange}
               renderDisplay={(value) => (
-                <span className="px-3 py-1 font-mono text-xs rounded-full border border-stone-400 dark:border-stone-200">
+                <Badge variant="outline" className="max-w-full font-mono" title={value}>
                   {value}
-                </span>
+                </Badge>
               )}
               className="px-3 py-1 font-mono text-xs"
             />
@@ -223,8 +226,8 @@ export default function CollectionDetails({ loaderData }: { loaderData: LoaderDa
             placeholder="Collection description"
           />
         </div>
-      </primitives.Card>
-      <primitives.Card className="flex flex-col gap-0 p-0 mb-8" lift>
+      </ui.Card>
+      <ui.Card className="flex flex-col gap-0 p-0 mb-8">
         <CollectionToggleItem
           intent="update-collection-open"
           title="Can submissions be made to this collection?"
@@ -232,7 +235,7 @@ export default function CollectionDetails({ loaderData }: { loaderData: LoaderDa
           noText="No, collection is closed for submissions"
           checked={collection.open}
         />
-      </primitives.Card>
+      </ui.Card>
       <SectionWithHeading
         heading={<span className="font-normal">Which kinds are allowed in this collection?</span>}
         className="mb-8"
@@ -240,8 +243,8 @@ export default function CollectionDetails({ loaderData }: { loaderData: LoaderDa
       >
         <div className="rounded bg-muted">
           {kinds && kinds.length > 0 ? (
-            <primitives.Card className="p-0" lift>
-              <div className="flex flex-col divide-y divide-stone-300 dark:divide-stone-700">
+            <ui.Card className="p-0">
+              <div className="flex flex-col divide-y">
                 {kinds.map((kind) => {
                   const included = includedKindIds.has(kind.id);
                   return (
@@ -254,13 +257,13 @@ export default function CollectionDetails({ loaderData }: { loaderData: LoaderDa
                   );
                 })}
               </div>
-            </primitives.Card>
+            </ui.Card>
           ) : (
             <div className="flex flex-col justify-center items-center py-8 text-center text-muted-foreground">
               <Pencil className="mb-2 w-8 h-8 text-muted-foreground" />
               <a
                 href={`/app/sites/${siteName}/kinds`}
-                className="text-base text-blue-600 rounded hover:underline focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="text-base rounded text-link hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 No kinds defined.
               </a>
@@ -273,7 +276,7 @@ export default function CollectionDetails({ loaderData }: { loaderData: LoaderDa
         className="mb-8"
         icon={<Settings className="w-6 h-6 stroke-[1.5px]" />}
       >
-        <primitives.Card className="flex flex-col gap-0 p-0" lift>
+        <ui.Card className="flex flex-col gap-0 p-0">
           <CollectionToggleItem
             intent="update-collection-default"
             title="Make this the default collection?"
@@ -285,10 +288,10 @@ export default function CollectionDetails({ loaderData }: { loaderData: LoaderDa
             }
             checked={collection.default}
           />
-          <div className="px-6 py-4 border-t border-stone-200">
+          <div className="px-6 py-4 border-t">
             <div className="flex justify-between items-center">
               <div className="flex gap-4 items-center">
-                <span className="text-sm text-stone-700">
+                <span className="text-sm text-foreground">
                   <span className="font-semibold">Parent:</span>
                 </span>
                 <fetcher.Form method="post" className="w-48" ref={parentFormRef}>
@@ -320,24 +323,25 @@ export default function CollectionDetails({ loaderData }: { loaderData: LoaderDa
                   </ui.Select>
                 </fetcher.Form>
               </div>
-              <div className="text-sm text-stone-700">
+              <div className="text-sm text-foreground">
                 <span className="font-semibold">Workflow:</span> {collection.workflow}
               </div>
             </div>
           </div>
-        </primitives.Card>
+        </ui.Card>
       </SectionWithHeading>
       <div className="flex justify-end mt-2">
         <ui.Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <ui.DialogTrigger asChild>
-            <button
+            <ui.Button
               type="button"
-              className={`flex items-center gap-2 text-red-600 bg-transparent border-none p-0 m-0 text-sm font-medium ${submissionsCount ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:underline hover:text-red-700'}`}
+              variant="link"
+              className="group p-0 h-auto text-foreground"
               disabled={!canDelete}
             >
-              <Trash2 className="w-4 h-4" />
+              <Trash2 className="w-4 h-4 group-hover:text-destructive group-focus-visible:text-destructive" />
               {`${submissionsCount ? `Cannot delete: collection has ${plural('%s submission(s)', submissionsCount)}` : 'Delete Collection'}`}
-            </button>
+            </ui.Button>
           </ui.DialogTrigger>
           <ui.DialogContent>
             <ui.DialogHeader>

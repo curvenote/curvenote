@@ -16,7 +16,7 @@ import {
   useState,
 } from 'react';
 import { Button } from './button.js';
-import { Input } from './input.js';
+import { Input } from '@curvenote/design/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select.js';
 import { cn } from '../../utils/cn.js';
 
@@ -330,9 +330,9 @@ export const ColorPickerEyeDropper = ({ className, ...props }: ColorPickerEyeDro
 
   return (
     <Button
-      className={cn('shrink-0 text-muted-foreground', className)}
+      className={cn('shrink-0 rounded-full text-muted-foreground', className)}
       onClick={handleEyeDropper}
-      size="icon"
+      size="icon-lg"
       variant="outline"
       type="button"
       {...props}

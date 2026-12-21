@@ -2,22 +2,33 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
+import { DoubleSidebar } from '@curvenote/design/double-sidebar';
+import { TooltipProvider } from '@curvenote/design/tooltip';
 import { SecondaryNav } from './SecondaryNav.js';
 import type { MenuSubItem } from './types.js';
 
 function renderSubmissions(subMenus: MenuSubItem[]) {
   return renderToStaticMarkup(
     <MemoryRouter initialEntries={['/app/works/w_4f2a/details']}>
-      <SecondaryNav
-        title="Work"
-        contents={[
-          {
-            menus: [
-              { name: 'work.submissions', label: 'Submissions', url: subMenus[0].url, subMenus },
-            ],
-          },
-        ]}
-      />
+      <TooltipProvider>
+        <DoubleSidebar>
+          <SecondaryNav
+            title="Work"
+            contents={[
+              {
+                menus: [
+                  {
+                    name: 'work.submissions',
+                    label: 'Submissions',
+                    url: subMenus[0].url,
+                    subMenus,
+                  },
+                ],
+              },
+            ]}
+          />
+        </DoubleSidebar>
+      </TooltipProvider>
     </MemoryRouter>,
   );
 }

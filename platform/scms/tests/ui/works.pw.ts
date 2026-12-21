@@ -66,14 +66,14 @@ test.describe('U, an author', () => {
     });
     await expect(heading).toBeVisible();
 
-    // A click before hydration does nothing: click again until its options show, but never
-    // click an open chip, which would close it.
-    const chip = page.getByRole('button', { name: 'Role: All' });
+    // A click before hydration does nothing: click again until the panel shows, but never click
+    // an open Filter, which would close it.
+    const filter = page.getByRole('button', { name: 'Filter' });
     await expect(async () => {
-      if ((await chip.getAttribute('aria-expanded')) !== 'true') await chip.click();
-      await expect(page.getByRole('option', { name: 'Viewing' })).toBeVisible({ timeout: 2_000 });
+      if ((await filter.getAttribute('aria-expanded')) !== 'true') await filter.click();
+      await expect(page.getByRole('checkbox', { name: 'Viewing' })).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
-    await page.getByRole('option', { name: 'Viewing' }).click();
+    await page.getByRole('checkbox', { name: 'Viewing' }).click();
     await expect(page).toHaveURL(/[?&]roles=VIEWER\b/);
     await expect(heading).toHaveCount(0);
 
@@ -177,7 +177,8 @@ test.describe('sharing a work', () => {
     }
     await expect(page.getByText(saName, { exact: true })).toHaveCount(0);
 
-    await page.getByRole('combobox', { name: 'Role' }).selectOption('Viewer');
+    await page.getByRole('combobox', { name: 'Role' }).click();
+    await page.getByRole('option', { name: 'Viewer' }).click();
     await page.getByRole('combobox').filter({ hasText: 'Select a user' }).click();
     await page.keyboard.type('Site Admin');
     await page.getByRole('option', { name: new RegExp(saName.replace(/[()]/g, '\\$&')) }).click();

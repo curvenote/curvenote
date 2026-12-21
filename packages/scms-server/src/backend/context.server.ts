@@ -1,12 +1,14 @@
 import type { MyUserDBO, UserWithRolesDBO } from './db.types.js';
 import {
   error401,
+  error404,
   httpError,
   withApiBaseUrl,
   withBaseUrl,
   system,
   app,
   sanitizeStringReplacements,
+  emailAssetsUrl,
 } from '@curvenote/scms-core/server';
 import type {
   Context as ContextType,
@@ -51,11 +53,12 @@ import type { ModifyUrl } from './loaders/types.js';
 import { getConfig } from '../app-config.server.js';
 import { sessionStorageFactory, type Session } from '../session.server.js';
 import { validateSessionJWT } from './loaders/tokens/session.server.js';
+import { isInactiveAccount } from './inactiveAccount.server.js';
 import { throwOnMinimumCurvenoteClientVersion } from './minimumClient.server.js';
 import type { AppAuthenticator } from '../modules/auth/auth.server.js';
 import { authenticatorFactory } from '../modules/auth/auth.server.js';
 import { provisionNewUserFromEditorAPI } from '../modules/auth/common.server.js';
-import { throwRedirectOr401, throwRedirectOr403 } from '../utils.server.js';
+import { isSafeRouteParam, throwRedirectOr401, throwRedirectOr403 } from '../utils.server.js';
 import type { SlackMessage } from './services/slack.server.js';
 import { $sendSlackNotification } from './services/slack.server.js';
 import type { Resend } from 'resend';
@@ -70,6 +73,20 @@ import {
 } from './services/analytics/segment.server.js';
 import { shouldSuppressTrackEventForDataFetch } from './services/analytics/suppress-for-data-fetch.server.js';
 import { getPrismaClient } from './prisma.server.js';
+
+/**
+ * The job's owner's account flags, for the handshake owner check: one query joining the job to
+ * its owner. Null when no such job exists.
+ */
+async function prismaJobOwnerFlags(jobId: string) {
+  const prisma = await getPrismaClient();
+  return prisma.job.findUnique({
+    where: { id: jobId },
+    select: {
+      invoked_by: { select: { disabled: true, pending: true, ready_for_approval: true } },
+    },
+  });
+}
 
 /**
  * Look up user by curvenote userId
@@ -337,6 +354,16 @@ export class Context implements ContextType {
         if (!opts?.allowJobHandshake) {
           reportHandshakeGuardViolation(this, 'route_not_opted_in', detail);
         }
+        // A handshake is a user-derived machine credential: it is minted for a job a user
+        // started, so it dies with the account. Refuse it when the job's owner is disabled,
+        // pending or waiting for approval, on every route, whatever the guard mode. A job
+        // without an owner (invoked_by_id null, or no such row) has no account to check.
+        const handshakeJob = await prismaJobOwnerFlags(claims.jobId as string);
+        if (handshakeJob?.invoked_by && isInactiveAccount(handshakeJob.invoked_by)) {
+          const path = new URL(this.request.url).pathname;
+          console.warn('[handshake] refused', JSON.stringify({ failure: 'owner_inactive', path }));
+          throw error401();
+        }
         this.$verifiedHandshakeToken = token;
         // claims come from the verified token, never from the unverified decode above
         this.$handshakeClaims = {
@@ -429,6 +456,14 @@ export class Context implements ContextType {
     await $sendSlackNotification(message, this.$config.api?.slack);
   }
 
+  defaultEmailProps(): DefaultEmailProps {
+    return {
+      asBaseUrl: (path) => this.asBaseUrl(path),
+      branding: this.$config.app?.branding,
+      emailAssets: emailAssetsUrl(this.$config.api?.knownBucketInfoMap?.cdn?.cdn),
+    };
+  }
+
   async sendEmail<T extends ResendEventType, P extends object>(
     email: TemplatedResendEmail<T, P>,
     extensionTemplates?: ExtensionEmailTemplate[],
@@ -438,10 +473,7 @@ export class Context implements ContextType {
       console.log(`Not sending to unsubscribed email: ${email.to}`);
       return;
     }
-    const defaultProps: DefaultEmailProps = {
-      asBaseUrl: (path) => this.asBaseUrl(path),
-      branding: this.$config.app?.branding,
-    };
+    const defaultProps = this.defaultEmailProps();
     const jwtKey = this.$config.api?.resend?.apiKey;
     if (jwtKey && !email.ignoreUnsubscribe) {
       defaultProps.unsubscribeUrl = this.asBaseUrl(
@@ -472,10 +504,7 @@ export class Context implements ContextType {
             console.log(`Not sending to unsubscribed email: ${email.to}`);
             return;
           }
-          const defaultProps: DefaultEmailProps = {
-            asBaseUrl: (path) => this.asBaseUrl(path),
-            branding: this.$config.app?.branding,
-          };
+          const defaultProps = this.defaultEmailProps();
           const jwtKey = this.$config.api?.resend?.apiKey;
           if (jwtKey && !email.ignoreUnsubscribe) {
             defaultProps.unsubscribeUrl = this.asBaseUrl(
@@ -577,6 +606,16 @@ export async function withContext<T extends LoaderFunctionArgs | ActionFunctionA
   args: T,
   opts?: WithContextOptions,
 ) {
+  // Every context helper funnels through here, so route params are checked in one place: a
+  // path param holding a control character (e.g. `%00` decoded to a NUL byte) can never name a
+  // real resource — Postgres rejects `\0` in text values (error 22021) and no id or slug holds
+  // one. Reject it here, before auth or any lookup, so each route — including the ones that
+  // call `getPrismaClient()` directly — answers a 404 instead of a 500 leaking the Prisma error
+  // class, query and SQLSTATE.
+  for (const value of Object.values(args.params)) {
+    if (typeof value === 'string' && !isSafeRouteParam(value)) throw error404();
+  }
+
   // Try to get analytics from RouterContextProvider (set by middleware)
   // Type assertion needed because context.get is not in the type definition yet
   // TODO: Bring this back in once v8_middleware is supported on vercel
@@ -721,6 +760,7 @@ export async function withSecureContext<T extends LoaderFunctionArgs | ActionFun
   const ctx = await withContext<T>(args, { noTokens: true });
 
   const secureCtx = new SecureContext(ctx); // checks for user and throws 401 if not defined
+  if (isInactiveAccount(secureCtx.user)) throw error401();
 
   // Check if user has any of the required scopes
   const hasRequiredScope = userHasScopes(secureCtx.user, scopes);
@@ -903,11 +943,8 @@ export async function withAPISecureContext<T extends LoaderFunctionArgs | Action
     throw error401('Invalid/expired token');
   }
 
-  // Check if user is disabled - treat as authentication failure
-  if (ctx.user && ctx.user.disabled) throw error401();
-
-  // Check if user is pending - treat as authentication failure
-  if (ctx.user && ctx.user.pending) throw error401();
+  // A disabled, pending or not-yet-approved user - treat as authentication failure
+  if (ctx.user && isInactiveAccount(ctx.user)) throw error401();
 
   return new SecureContext(ctx);
 }

@@ -102,6 +102,7 @@ function buildData(
       ],
     },
     stepIndex,
+    furthestStep: stepIndex,
     workVersionId: 'wv_v3',
     collections: [],
     siteKinds: [],
@@ -178,15 +179,45 @@ describe('DraftSubmission', () => {
     );
   });
 
-  it('says nothing reaches the site before Submit, at the left edge of the footer', () => {
-    expect(render(1)).toMatch(
-      /<p [^>]*class="[^"]*\bmr-auto\b[^"]*"[^>]*>Nothing reaches Neuro Letters until you submit\.</,
-    );
+  it('says nothing reaches the site before Submit', () => {
+    expect(render(1)).toContain('Nothing reaches Neuro Letters until you submit.');
   });
 
   it('names the next step on Next and the site on Submit', () => {
     expect(render(0)).toMatch(/value="next"[^>]*>Next: Preview &amp; submit/);
     expect(render(1)).toMatch(/value="submit"[^>]*>Submit to Neuro Letters/);
+  });
+
+  it('keeps a step reached after the current one as a link in the stepper', () => {
+    const data = buildData(0, {});
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <DraftSubmission
+          data={{ ...data, furthestStep: 1 }}
+          workTitle="A careful note-taking strategy"
+        />
+      </MemoryRouter>,
+    );
+    expect(html).toMatch(/<a [^>]*href="[^"]*step=2"[^>]*>(?:(?!<\/a>).)*Preview &amp; submit/);
+  });
+
+  it('shows the version being submitted in the header, after the finished versions', () => {
+    layout = {
+      versions: [
+        { id: 'wv_v1', date_created: '2026-01-01T00:00:00Z', draft: false },
+        { id: 'wv_v2', date_created: '2026-02-01T00:00:00Z', draft: false },
+        { id: 'wv_v3', date_created: '2026-03-01T00:00:00Z', draft: true },
+      ],
+    };
+    const html = render(0);
+    expect(html).toContain('Version 3');
+    expect(html).not.toContain('>Draft<');
+    layout = undefined;
+  });
+
+  it('numbers the first version of a new work as Version 1', () => {
+    layout = undefined;
+    expect(render(0)).toContain('Version 1');
   });
 
   it('saves and closes the draft for later', () => {
@@ -259,8 +290,8 @@ describe('DraftSubmission', () => {
   });
 
   it('keeps the Summary step title for screen readers only, so the work title leads', () => {
-    expect(render(1)).toMatch(/class="[^"]*sr-only[^"]*"[^>]*>Preview &amp; submit</);
-    expect(render(0)).not.toMatch(/sr-only[^"]*"[^>]*>Categorize</);
+    expect(render(1)).toMatch(/<h2 class="[^"]*sr-only[^"]*"[^>]*>Preview &amp; submit</);
+    expect(render(0)).not.toMatch(/<h2 class="[^"]*sr-only[^"]*"[^>]*>Categorize</);
   });
 
   it('counts the files included in the submission in the Summary', () => {

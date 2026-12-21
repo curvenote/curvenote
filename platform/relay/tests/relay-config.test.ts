@@ -15,9 +15,9 @@ describe('instanceCredentials', () => {
   it('passes a configured model', () => {
     const credentials = instanceCredentials({
       ...getInstanceConfig('checker'),
-      model: 'pangram-4',
+      model: 'example-model',
     });
-    expect(credentials.model).toBe('pangram-4');
+    expect(credentials.model).toBe('example-model');
   });
 
   it('loads an instance with no signingSecret (schema allows it)', () => {

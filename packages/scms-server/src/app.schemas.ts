@@ -1,7 +1,11 @@
 /* eslint-disable import/no-named-as-default-member */
 import type { ZodError, ZodIssue, z } from 'zod';
 import { data as dataResponse } from 'react-router';
-import type { FormError } from '@curvenote/scms-core';
+import {
+  boundedValidationIssues,
+  serializeValidationIssues,
+  type FormError,
+} from '@curvenote/scms-core/server';
 
 /**
  * Validates form data against a Zod schema and executes a callback with the validated payload.
@@ -35,7 +39,7 @@ export async function withValidFormData<T, R>(
         error: {
           ...opts?.errorFields,
           message: error.message ?? 'Invalid form data',
-          details: { issues: error.issues },
+          details: { issues: boundedValidationIssues(error.issues ?? []) },
         },
       },
       { status: 400 },
@@ -61,15 +65,14 @@ export function validateFormData<T>(schema: z.ZodType<T>, data: unknown): T {
     throw {
       message: statusText,
       error: 'Invalid form data',
-      issues: error.issues,
+      issues: boundedValidationIssues((error as ZodError).issues),
     };
   }
 }
 
 export function summarizeZodIssues(issues: ZodIssue[]) {
-  return issues.reduce((acc, issue) => {
+  return serializeValidationIssues(issues, (issue) => {
     const { message, path } = issue as any;
-    const msg = `[${path}]: ${message}`;
-    return acc.length > 0 ? `${acc}, ${msg}` : msg;
-  }, '');
+    return `[${path}]: ${message}`;
+  });
 }

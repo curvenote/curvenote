@@ -1,5 +1,113 @@
 # @curvenote/scms-core
 
+## 0.39.0
+
+### Minor Changes
+
+- Thanks [@jarnett93](https://github.com/jarnett93)! - A site's Users & Access page has the new design: people in a table with search, a role filter, roles changed in place, people added several at a time, and changes undone from a notice. Member shows as Site Editor, and a site keeps at least one Admin. The service account has its own tab, built like API tokens: tokens expire by default, and each `site.serviceAccount.*` scope is enforced by its own action. The token table and dialogs are shared from `@curvenote/scms-core` (`userTokens`).
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The SCMS's buttons are the design library's Button. `ui.Button` and `ui.buttonVariants` come from `@curvenote/design/button`. A busy button is a disabled `ui.Button` with `<Spinner data-icon="inline-start" />` (from `@curvenote/design/spinner`) inside. The `action` variant becomes `outline`, the round 40px `icon` size becomes `icon-lg` with `rounded-full`, and the `tiny` size becomes `xs`. `ui.StatefulButton`, the `action` variant and the `tiny` size still work but are deprecated: they will be removed in a later release.
+
+  System > Design has a Library tab that shows the design library's Button in every variant, size and state.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - SCMS dialogs are the design library's: 384px wide by default, the footer on a gray band, and a long one scrolls inside so it fits the window. Tall dialogs that scrolled a lot become sheets: `ui.SimpleDialog` takes `layout="sheet"`. Wide ones stay dialogs: `variant="wide"` is the library's widest dialog, 512px. Register DOI opens beside the page, from the new `ui.Sheet` (`SheetBody` scrolls, `SheetActions` is a dialog-style footer). Short wide ones (resume drafts, manage slugs) stay centered dialogs, 512px wide. `@curvenote/design` exports `./dialog` and `./sheet`.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The SCMS's badges, inputs, selects, checkboxes, radios, switches, textareas, labels and date picker come from `@curvenote/design`, which exports each of them on its own path (`@curvenote/design/badge`). Badges take the library's names (`warning` is `orange`, `success` is `green`, `neutral` is `secondary`, `primary` is `blue`, `outline-muted` is `outline`, `mono-light` is `ghost`, `mono-dark` is `default`) and its one size. The old names, `ui.BadgeSize` and the badge `size` prop still work but are deprecated: they will be removed in a later release. `ui.TextField` keeps its name and is built from the library's Field parts. The calendar moves to react-day-picker 9: `ui.pastDateCalendarBounds` returns `startMonth` and `endMonth`, and the caption layout is `dropdown`.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The SCMS's menus, tooltips, popovers, hover cards, toasts, alerts, cards, tabs, accordion, pagination, avatars and toggles come from `@curvenote/design`. Screens keep their `ui.*` names. Tooltips and hover cards keep their 800 ms delay, toasts stay in the bottom-right corner, and `SimpleAlert` and the toast helpers keep their API, built from the library's `Alert` and typed toasts. `TooltipArrow`, `HoverCardArrow` and the accordion trigger's `showChevron` and `chevronSize` are gone, and `PopoverArrow` draws nothing: the library's tooltip draws its own arrow, and its popovers and hover cards have none. `CardTitle` is still a level-3 heading, and `ToggleGroup` items stay joined (`spacing` 0).
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - A deployment can name a theme with `app.branding.theme`, where the build includes one. Unset, the SCMS keeps its own look. The SCMS's fonts now come from the theme's `--cn-font-sans` and `--cn-font-heading`, with Roboto when no theme sets them.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - System → Database, a new read-only page for system administrators: whether this server's connection to the database is encrypted and verified, the certificate the database presented, and the CA, `sslmode` and `uselibpqcompat` the app is configured with. `@curvenote/scms-db` exports `checkDatabaseTls`, which reads the TLS state of a connection from the pool the app already uses. The page asks for the new `system:database:read` scope, which ADMIN holds by default; the migration `20261211120000_database_scope` grants it on existing databases, so a deploy must apply migrations for an administrator to keep seeing the System menu item.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - SCMS listings take their search bar, filters and pagination from the design library: one Filter button at the end of the search opens every filter, the search is the library's input group, and pagination reads "Showing 1 to 20 of 54". scms-core adds `ListingFilter` and `ListingSortableHead` for the areas' tables, and imports the library directly instead of through new `ui` re-exports.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Core imports Accordion, Avatar, Calendar, Checkbox, Empty, Input, Label, Popover, RadioGroup, Spinner, Switch, Tabs, Textarea and Toggle from `@curvenote/design/<name>` instead of scms-core's `ui`. scms-core's `ui` no longer exports Avatar, Calendar, Empty, RadioGroup, Spinner or Toggle: import them from `@curvenote/design`.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - `/login` now has designs: the SCMS works out the sign-in state and a design draws the page and lays out its own buttons. The new Core design, the plain sign-in for Curvenote's open core (Curvenote logo, "Welcome to Curvenote", a "Continue with …" button per provider, email behind its own button, Curvenote's terms, black and white in light and dark), is the default; `classic` keeps the previous page: a deployment that should keep its own logo, title and splash on `/login` sets `app.branding.signIn.design: classic` when it upgrades. Extensions can supply more designs through `getSignInDesigns` (a design receives the `SignInState` and draws providers with `ProviderLoginUI`), picked with `app.branding.signIn.design`. With no `app.signin.mode`, every provider that allows sign-in now shows, and a sign-in error shows above the form as well as in a toast. Each provider's `LoginUI` takes a `button`, and the email and password forms take `fields`, so a design can draw its own buttons while the LoginUI keeps the sign-in logic. The email `LoginUI` also takes `codeDialog`, so a design can put its own logo and colors on the code dialog. A blank `app.branding.signIn.termsUrl` or `privacyUrl` is ignored, so Curvenote's legal page shows instead. Each sign-in provider's module now carries its label and mark, and scms-core exports `SIGN_IN_PROVIDERS` (every provider, in the order a design lists them), `providerLabel`, `ProviderMark` and an `ExternalLink` (a new tab, underlined unless the caller's class says otherwise), which the Core design draws from and other designs can.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The Compute page's upsell now uses the design-system empty state and new add-on copy, with Contact sales opening a prefilled request. Compute Hubs' empty registry uses the same empty state.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - 🧭 The steps of a submission draft now sit in the page next to the form (above it on narrow screens) instead of in the side menu, which keeps the site header and the back link. The draft page keeps the work's own menu, with the site selected, instead of a nested "Submission" menu.
+
+  🐛 Clicking a finished step in the draft now saves the step you are on first, as leaving the page already did, so its unsaved answers are no longer dropped.
+
+  ✨ A submission draft remembers the furthest step its author reached (`furthestStepIndex`, `FormSteps` takes `furthestStep`), so going back keeps the later steps done and clickable.
+
+  🏷️ The header above a submission draft's steps shows the work version being submitted (for example "Version 2") instead of a second "Draft" badge; the work menu still marks the site as a draft.
+
+  🧭 The steps list now sits beside the form from a content width of 768px (about a 1440px window with both menus open) instead of 1024px, and the draft's footer keeps Back, Save and close and Next together on one line, below the note when the row is too narrow.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Badges use the design library's badge with one color and one icon per status (`ui.StatusBadge`, `ui.SubmissionStatusBadge`). `getStatusButtonClasses` is removed.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The SCMS's frame and side menus are built from the design library: the double sidebar (the main menu and the section's menu, each collapsing to a rail of icons and remembered in a cookie), its menu items, and the library's breadcrumbs in the page's bar. On a phone the menus open from a bar at the top. The SCMS no longer uses `@curvenote/app-shell`. `SecondaryNav` and the menu headers (`WorkHeader`, `SiteHeader`) now draw inside the app's `AppFrame`, as every `/app` route already does. `@curvenote/design` exports `breadcrumb`, `collapsible`, `sidebar`, `double-sidebar` and `sidebar-cookie` on their own paths, the double sidebar's panels stick to the top in a page that scrolls the window, the phone menu closes when a router link is chosen, and `DoubleSidebarMain` takes `keyboardShortcut`.
+
+### Patch Changes
+
+- Thanks [@jarnett93](https://github.com/jarnett93)! - The SCMS draws its frame from the design library's tokens: the side menus are the sidebar color (off-white beside a white page in light mode, a darker ink than the page in dark), the active menu item is the sidebar's accent, and the page and its bars are the background. Page titles are the library's heading 2 and descriptions its paragraph, from the library's type scale, which the SCMS's theme now names. `@curvenote/design` exports `./separator`.
+
+- Thanks [@jarnett93](https://github.com/jarnett93)! - Email confirmation design pass: a wrong code says "Check it and try again" instead of offering a resend that isn't available yet; the Linked Accounts code dialog can send a new code, with the same countdown as the others; the Curvenote Editor sign-in is called "Email and password", not "Firebase Email"; Linked Accounts' row menus name the address for screen readers; and My Account's menu says why the primary address can't be removed. Linked Accounts' code dialog takes its resend countdown from the server, and a code dialog or the email sign-in page sent with its boxes empty asks for the code instead of showing a validation error, without using up a try.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Work detail routes no longer crash with a 500 (Postgres 22021) when a path param isn't a well-formed id or slug: `withSecureWorkContext` and `withAppWorkContext` reject a malformed `workId` with 404 before hitting the database, and the upload and site submission/resume routes do the same for their id and site-name params. The shared error boundary no longer shows an error's message or stack trace outside development.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - SCMS screens use the `ui` cards, badges, text fields and hover card instead of the deprecated `primitives` ones. Save results on Site settings, kinds, forms, collections and file uploads show as toasts instead of a banner inside the card.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The SCMS loads the design library's `components.css`, scans the library's components for their classes, and depends on `@curvenote/design` from `scms-core`, ready to show library components one at a time.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - `safeCheckServiceRunDataUpdate` can write a run's status columns in the same update as its data. A check service can name `scopes`: the upload page, the work's checks page and timeline, My Works and a site's submission page offer it and show its runs only to users who hold them, even when its extension's checks are switched off, and the checks route and upload confirm won't dispatch it for anyone else.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - On a submission form's Checks step, the integrity checks group is now titled "Additional Checks" and says check results aren't sent to the site with the submission, with an info icon. The Summary no longer shows that group, and `ChecksDigest` no longer takes an `integrity` prop. `ChecksGroup` takes an optional description.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - 🐛 URL-backed listing controls (Filter, sort, search, pagination) read the URL the page is loading, so a change shows at once while the loader runs, two quick changes no longer undo each other, and the search box shows a spinner until the list arrives.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The works screens (dashboard, My Works, drafts, a work's files, users and submission pages) and the upload, document preview and new-work wizard parts draw with the design library's tokens and components instead of Tailwind grays and blues. The Files table is the library's table, the work's role picker is the library's select, and the "Submitted to" bar shows each status as the library's status badge.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - SCMS site settings take their colors, tables and controls from the design library, and the user search dropdown uses the library's menu items.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Account and sign-in screens take their colors from the design tokens: My Account, Linked Accounts, API tokens, login, signup, link accounts, awaiting approval, new account, unsubscribe, the 404 and 500 pages and the error boundary. The three email code dialogs share one layout, every code message says "6-digit", a wrong code's error is hidden while the next code is checked, and "Email confirmed" stays until Continue or Done instead of closing after 1.8 seconds.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - The SCMS's last screens that named Tailwind's grays and blues (the build page, status bar, page ground, video player, check reports…) draw from the theme's tokens, and Curvenote's theme no longer remaps Tailwind's gray, stone, slate and blue. Unclassed borders take the theme's `--border`.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Upgrade DOMPurify to 3.5.1 through a workspace override, fixing its SAFE_FOR_TEMPLATES reparse vulnerabilities for the Mermaid, PostHog and Sanity dependency chains.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Updates React Router and its companion packages to 7.18.7 across the workspace, fixing the open redirect, CSRF bypass, XSS, and prototype pollution vulnerabilities.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - The Resume Previous Work dialog wraps a long title within its column, with when it last changed and its menu beside the title's first line, rather than running off the edge under them.
+
+- Thanks [@devin-ai-integration](https://github.com/apps/devin-ai-integration)! - Bounds API and form validation error serialization (`MAX_VALIDATION_ERROR_ISSUES`, `MAX_VALIDATION_ERROR_MESSAGE_LENGTH`) so invalid array bodies cannot amplify a small request into a very large 400 response. Upload stage and commit file metadata also bound `path` and `content_type` lengths through shared `@curvenote/common` constants.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Branded emails load their images from the deployment's own public CDN (`api.knownBucketInfoMap.cdn.cdn`) instead of `cdn.curvenote.com`.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - In dark mode, `primitives.Card` uses `dark:border-foreground/10` so its edge matches the `@curvenote/design` `Card`.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - 📨 The sign-in code, welcome (and account approved) and submission published emails are drawn in the brand frame through `ScmsBrandEmail`, in Curvenote's look or the deployment's partner look. The sign-in email names the address it was sent to and keeps the code out of the inbox preview; the published email lists the article, the site and its link. Subjects follow the designs (`Welcome to <platform>`, `Your <platform> account is approved`, `Published: <title>`) and come from shared helpers in `@curvenote/scms-core` (`signInEmailSubject`, `welcomeEmailSubject`, `publishedEmailSubject`). The sign-in email leaves out the email preferences link (`ScmsBrandEmail` takes `preferencesLink={false}`), since it is sent whatever the preferences. The admin Email Test page can preview the sign-in email.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - 📨 The SCMS admin test email and the generic notification email are drawn in the new brand frame (`BrandEmail`), through `ScmsBrandEmail`, which every SCMS email will share. A deployment whose `app.branding.brand` names a partner gets that partner's look; every other deployment gets Curvenote's. The DOI emails are drawn through `ScmsBrandEmail` too, so they follow it and gain the email preferences link in their footer; `ScmsBrandEmail` takes a `tree` for a message with links, bold text or a quote. The partners' definitions move to `@curvenote/email` (`partners`). `BrandEmail` leaves out its heading when it is empty, for a message that brings its own, and its footer can link to email preferences and to unsubscribe separately.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - SCMS colors are stored as full colors and the design library's animations and variants load. Screens look the same; popovers now slide in as their classes ask, collapsible sections slide open and closed, and a few dialogs open in 200 ms instead of 150 ms.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - 📨 The site access, work access, sign-up approval request and help request emails are drawn in the brand frame through `ScmsBrandEmail`. Access emails say who added the person, to what and with which role (capitalized), with a fallback when the inviter is unknown; the site email uses the site's title. The approval request links to the user in the admin users list, and the help request quotes the message with a button to email the user; neither shows the email preferences link. Subjects come from new helpers in `@curvenote/scms-core` (`siteRoleEmailSubject`, `workRoleEmailSubject`, `approvalRequestEmailSubject`, `helpRequestEmailSubject`); the compute upsell keeps its own subject. The admin Email Test page can preview the help request. `EmailContent` takes `placeholders={false}` so `ScmsBrandEmail` draws text such as a user's help message as written, braces included.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Submissions and the Inbox use the design library's tokens and components: the Inbox's view (grouped or sorted) moves into its Filter, its table and badges come from the library, and the sorted view's sections fold away. All Submissions shows the DOI as a link and each submission's version count, which opens its history. Submission Detail marks each version with its status color, shows activity by default behind a switch, and shows the published version in brand purple.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - A site's submission page shows check runs only to people with rights on the work (its authors, a system admin), never to someone who only administers the site. Those who see them get each check's own row, rather than a generic "completed" one.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Fixes Tailwind classes that did nothing (such as `text-md`, `pointer-not-allowed` and `py1`) now that lint checks every class in the SCMS and its packages.
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Set `X-Content-Type-Options: nosniff` on every `/v1` response and return API errors as `application/json` without reflecting the request URL.
+
+- Thanks [@agutierrezgit](https://github.com/agutierrezgit)! - Workflow diagrams are readable in dark mode: `ui.MermaidDiagram` draws with Mermaid's dark theme when the app is dark and redraws when the mode changes. Its frame, controls and messages take the theme's tokens instead of fixed grays, and the built-in workflows' end and error states keep dark text on their light fills.
+
+  The search box in user pickers (Inbox site admins, site users, authors) focuses in the theme's ring color, as the library's inputs do, instead of the forms plugin's blue.
+
+- Updated dependencies:
+  - @curvenote/design@0.2.0
+  - @curvenote/scms-db@0.39.0
+  - @curvenote/common@0.14.1
+  - @curvenote/email@0.2.1
+  - @curvenote/check-definitions@0.20.2
+  - @curvenote/cdn@0.14.1
+
 ## 0.38.0
 
 ### Minor Changes

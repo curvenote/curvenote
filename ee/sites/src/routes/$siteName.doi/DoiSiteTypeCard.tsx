@@ -7,6 +7,7 @@ import type { SiteJournalDTO } from '../../backend/doi/types.js';
 import type { DoiActionData } from './doi.utils.js';
 import { JournalSetupDialog } from './JournalSetupDialog.js';
 import { resetWhenIdle } from './journal.utils.js';
+import { RadioGroup, RadioGroupItem } from '@curvenote/design/radio-group';
 
 type SiteType = 'basic' | 'journal';
 
@@ -47,7 +48,7 @@ function JournalSummary({
     ['Print ISSN', journal.issnPrint],
   ];
   return (
-    <div className="p-4 space-y-3 border rounded-sm bg-stone-50 dark:bg-stone-800">
+    <div className="p-4 space-y-3 border rounded-sm bg-muted">
       <div>
         <div className="text-xs uppercase text-muted-foreground">Journal</div>
         <div className="font-medium">
@@ -118,9 +119,9 @@ export function DoiSiteTypeCard({
     fetcher.state !== 'idle' || (option === 'basic' && (locked || kindsHoldJournal));
 
   return (
-    <ui.Card className="px-6 py-4 space-y-4">
+    <ui.Card className="px-6 py-4 gap-4">
       <h2>Site type</h2>
-      <ui.RadioGroup
+      <RadioGroup
         aria-label="Site type"
         value={value}
         onValueChange={onValueChange}
@@ -136,7 +137,7 @@ export function DoiSiteTypeCard({
               disabled(option.value) ? 'opacity-60' : 'cursor-pointer',
             )}
           >
-            <ui.RadioGroupItem
+            <RadioGroupItem
               value={option.value}
               id={`doi-site-type-${option.value}`}
               disabled={disabled(option.value)}
@@ -148,7 +149,7 @@ export function DoiSiteTypeCard({
             </span>
           </label>
         ))}
-      </ui.RadioGroup>
+      </RadioGroup>
       {kindsHoldJournal && !locked && (
         <p className="text-sm font-light">{journalKindsMapped(journalKinds)}</p>
       )}
@@ -173,7 +174,7 @@ export function DoiSiteTypeCard({
           </ui.DialogHeader>
           <ui.DialogFooter>
             <ui.DialogClose asChild>
-              <ui.Button variant="ghost">Cancel</ui.Button>
+              <ui.Button variant="outline">Cancel</ui.Button>
             </ui.DialogClose>
             <ui.Button
               variant="destructive"

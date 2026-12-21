@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
   extensionChecksEnabledFromClientConfig,
   extensionChecksEnabledFromServerConfig,
+  filterVisibleCheckServices,
+  getAllExtensionCheckServices,
   getCheckServiceRunServiceData,
+  hiddenCheckServiceIds,
+  isCheckServiceVisible,
+  withoutHiddenCheckServices,
   getExtensionCheckServicesFromClientConfig,
   getExtensionCheckServicesFromServerConfig,
   isCheckWorkListSummaryVisible,
@@ -221,5 +226,48 @@ describe('check work-list summary helpers', () => {
         'hide',
       ),
     ).toBe(false);
+  });
+});
+
+describe('check service scopes', () => {
+  it('lists every registered service, whatever the deployment turns on', () => {
+    const noChecks = { id: 'no-checks' } as Pick<ClientExtension, 'getChecks'>;
+    expect(getAllExtensionCheckServices([mockCheckExtension, noChecks]).map((s) => s.id)).toEqual([
+      'mock-service',
+    ]);
+  });
+
+  const open = { id: 'example-open' };
+  const gated = { id: 'example-gated', scopes: ['ext:example:read'] };
+  const twoScopes = { id: 'example-two', scopes: ['ext:example:read', 'ext:example:admin'] };
+  const holds =
+    (...held: string[]) =>
+    (scope: string) =>
+      held.includes(scope);
+
+  it('shows a service that names no scopes to everyone', () => {
+    expect(isCheckServiceVisible(open, holds())).toBe(true);
+    expect(isCheckServiceVisible({ id: 'x', scopes: [] }, holds())).toBe(true);
+  });
+
+  it('shows a service only to a user who holds every scope it names', () => {
+    expect(isCheckServiceVisible(gated, holds())).toBe(false);
+    expect(isCheckServiceVisible(gated, holds('ext:example:read'))).toBe(true);
+    expect(isCheckServiceVisible(twoScopes, holds('ext:example:read'))).toBe(false);
+  });
+
+  it('filters a list, and names the hidden ids, keeping the order', () => {
+    const services = [gated, open, twoScopes];
+    expect(
+      filterVisibleCheckServices(services, holds('ext:example:read')).map((s) => s.id),
+    ).toEqual(['example-gated', 'example-open']);
+    expect(hiddenCheckServiceIds(services, holds())).toEqual(['example-gated', 'example-two']);
+  });
+
+  it('drops hidden ids from a client list, and leaves it alone with none', () => {
+    const services = [gated, open];
+    expect(withoutHiddenCheckServices(services, ['example-gated'])).toEqual([open]);
+    expect(withoutHiddenCheckServices(services, undefined)).toBe(services);
+    expect(withoutHiddenCheckServices(services, [])).toBe(services);
   });
 });

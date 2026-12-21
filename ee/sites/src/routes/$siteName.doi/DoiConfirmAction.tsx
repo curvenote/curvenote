@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FetcherWithComponents } from 'react-router';
 import { ui } from '@curvenote/scms-core';
 import type { DoiActionData } from './doi.utils.js';
+import { Spinner } from '@curvenote/design/spinner';
 
 export type DoiConfirmActionProps = {
   intent: 'unlink-role' | 'reset';
@@ -34,17 +35,16 @@ export function DoiConfirmAction({
   };
   return (
     <>
-      <ui.StatefulButton
+      <ui.Button
         type="button"
         variant="outline"
         className="ml-auto shrink-0"
         onClick={() => setConfirmOpen(true)}
-        busy={busy && fetcher.formData?.get('intent') === intent}
         disabled={busy}
-        overlayBusy
       >
+        {busy && fetcher.formData?.get('intent') === intent && <Spinner data-icon="inline-start" />}
         {buttonLabel}
-      </ui.StatefulButton>
+      </ui.Button>
       <ui.Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <ui.DialogContent>
           <ui.DialogHeader>
@@ -53,7 +53,7 @@ export function DoiConfirmAction({
           </ui.DialogHeader>
           <ui.DialogFooter>
             <ui.DialogClose asChild>
-              <ui.Button variant="ghost">Cancel</ui.Button>
+              <ui.Button variant="outline">Cancel</ui.Button>
             </ui.DialogClose>
             <ui.Button variant={confirmVariant} onClick={onConfirm}>
               {buttonLabel}

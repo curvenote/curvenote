@@ -210,11 +210,9 @@ export function FormBody({
     <FormArea stepNumber={stepNumber} stepTitle={stepTitle}>
       {formChildren.map((child) => renderFormChild(child))}
       {showValidationBox && (
-        <section className="p-4 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20">
-          <h4 className="mb-2 text-sm font-semibold text-amber-800 dark:text-amber-200">
-            Please fix the following
-          </h4>
-          <ul className="space-y-1 text-sm list-disc list-inside text-amber-800 dark:text-amber-200">
+        <section className="p-4 rounded-lg border border-warning-line bg-warning-tint">
+          <h4 className="mb-2 text-sm font-semibold text-foreground">Please fix the following</h4>
+          <ul className="space-y-1 text-sm list-disc list-inside text-foreground">
             {missingRequired.map((f) => (
               <li key={f.name}>{f.title} (required)</li>
             ))}

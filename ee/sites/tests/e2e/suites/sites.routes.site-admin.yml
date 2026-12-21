@@ -435,26 +435,49 @@ cases:
         fetcher: true
         form:
           intent: grant
-          email: e2e-missing@example.com
-        status: 422
-      - title: Site users answers 404 to grant for an email with no account
+          userId: e2e-missing-user
+        status: 400
+      - title: Site users refuses a change with no one chosen
         url: /app/sites/science/users
         method: POST
         fetcher: true
         form:
-          intent: grant
-          email: e2e-missing@example.com
+          intent: set
           role: MEMBER
-        status: 404
-      - title: Site users answers 404 to revoke for an email with no account
+        status: 400
+      - title: Site users refuses an unknown intent
         url: /app/sites/science/users
         method: POST
         fetcher: true
         form:
           intent: revoke
-          email: e2e-missing@example.com
+          userId: e2e-missing-user
+          role: MEMBER
+        status: 400
+      - title: Site users answers 404 to grant for a user id with no account
+        url: /app/sites/science/users
+        method: POST
+        fetcher: true
+        form:
+          intent: grant
+          userId: e2e-missing-user
           role: MEMBER
         status: 404
+      - title: Site service account refuses a Site Editor service account
+        url: /app/sites/science/users/service-account
+        method: POST
+        fetcher: true
+        form:
+          formAction: create-account
+          role: MEMBER
+        status: 400
+      - title: Site service account refuses an unknown form action
+        url: /app/sites/science/users/service-account
+        method: POST
+        fetcher: true
+        form:
+          formAction: rename
+        status: 400
       - title: Website refuses site.update with an invalid primary color
         url: /app/sites/science/website
         method: POST

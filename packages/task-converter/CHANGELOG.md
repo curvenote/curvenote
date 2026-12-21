@@ -1,5 +1,16 @@
 # @curvenote/task-converter
 
+## 0.5.1
+
+### Patch Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Runs DOCX-to-Markdown conversion through Pandoc's sandbox to prevent document-controlled file reads, writes, and network access during conversion.
+
+- Updated dependencies:
+  - @curvenote/scms-core@0.39.0
+  - @curvenote/common@0.14.1
+  - @curvenote/scms-tasks@0.39.0
+
 ## 0.5.0
 
 ### Minor Changes

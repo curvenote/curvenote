@@ -6,9 +6,10 @@ import { useWorkVersion } from '../works.$workId/useWorkVersion';
 
 type DraftIntegrityChecksProps = {
   workVersionId: string;
+  siteTitle: string;
 };
 
-export function DraftIntegrityChecks({ workVersionId }: DraftIntegrityChecksProps) {
+export function DraftIntegrityChecks({ workVersionId, siteTitle }: DraftIntegrityChecksProps) {
   const layout = useRouteLoaderData<typeof workLayoutLoader>('routes/app/works.$workId/route');
   const checkServices = useClientCheckServices();
   const { workVersion, workVersionNumberById } = useWorkVersion(workVersionId);
@@ -21,7 +22,10 @@ export function DraftIntegrityChecks({ workVersionId }: DraftIntegrityChecksProp
     return null;
   }
   return (
-    <ChecksGroup title="Integrity">
+    <ChecksGroup
+      title="Additional Checks"
+      description={`Check results aren't sent to ${siteTitle} with your submission.`}
+    >
       <div className="flex flex-col gap-1.5 px-4 py-3">
         {rows.map((row) => (
           <ui.CheckSummaryRow

@@ -4,6 +4,7 @@ import type { Context } from '../../context.server.js';
 import type { UserDBO, WorkVersionDBO, WorkDBO } from '../../db.types.js';
 import { formatAuthorDTO } from '../../format.server.js';
 import { getPrismaClient } from '../../prisma.server.js';
+import { paramContainsNulByte } from '../../db-params.server.js';
 import { error401, error404, site } from '@curvenote/scms-core/server';
 import { dbGetSubmission } from '../sites/submissions/get.server.js';
 import { signPrivateUrls } from '../../sign.private.server.js';
@@ -93,6 +94,7 @@ export async function dbGetWorkForUser(
   user: UserDBO,
   workId: string,
 ): Promise<WorkAndVersionsDBO | null> {
+  if (paramContainsNulByte(workId)) return null;
   const prisma = await getPrismaClient();
   const work = await prisma.work.findUnique({
     where: {
@@ -117,6 +119,7 @@ export async function dbGetWorkForUser(
 }
 
 export async function dbGetWork(workId: string): Promise<WorkAndVersionsDBO | null> {
+  if (paramContainsNulByte(workId)) return null;
   const prisma = await getPrismaClient();
   const work = await prisma.work.findUnique({
     where: {
@@ -136,6 +139,7 @@ export async function dbGetWork(workId: string): Promise<WorkAndVersionsDBO | nu
 }
 
 export async function dbGetUserWorkRoles(userId: string, workId: string): Promise<WorkUserDBO[]> {
+  if (paramContainsNulByte(workId)) return [];
   const prisma = await getPrismaClient();
   const workUsers = await prisma.workUser.findMany({
     where: {

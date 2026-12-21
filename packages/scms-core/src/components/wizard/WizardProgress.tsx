@@ -29,11 +29,11 @@ export function WizardProgress({
       {/* Progress bar with stops */}
       <div className="relative w-1/2">
         {/* Background line */}
-        <div className="absolute top-2 left-0 right-0 h-0.5 bg-gray-200" />
+        <div className="absolute top-2 left-0 right-0 h-0.5 bg-border" />
 
         {/* Progress line */}
         <div
-          className="absolute top-2 left-0 h-0.5 bg-blue-500 transition-all duration-300"
+          className="absolute top-2 left-0 h-0.5 bg-primary transition-all duration-300"
           style={{
             width:
               currentStep === 1
@@ -61,10 +61,10 @@ export function WizardProgress({
                     w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all duration-300
                     ${
                       isCompletedStep
-                        ? 'text-white bg-blue-500 border-blue-500'
+                        ? 'text-primary-foreground bg-primary border-primary'
                         : isCurrent
-                          ? 'text-blue-500 bg-white border-blue-500'
-                          : 'text-gray-400 bg-white border-gray-300'
+                          ? 'text-primary bg-card border-primary'
+                          : 'text-muted-foreground bg-card border-border'
                     }
                   `}
                 >
@@ -85,7 +85,7 @@ export function WizardProgress({
         data-name="wizard-progress-text"
         className="flex flex-row items-center justify-between h-6 gap-2 text-left"
       >
-        <div className="text-sm text-blue-600">
+        <div className="text-sm text-link">
           Step {Math.min(currentStep, totalSteps)} of {totalSteps} • {answeredSteps} completed
         </div>
         <div data-name="wizard-progress-buttons" className="flex flex-row gap-4">

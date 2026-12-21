@@ -147,7 +147,7 @@ export async function actionUpdateSiteSettings(ctx: SiteContext, formData: FormD
       const updatedData = {
         ...existingData,
         magicLinksEnabled: payload.magicLinksEnabled,
-        // Compute comes with the site's plan, so only a system admin switches it; for anyone
+        // Compute is an add-on a system admin switches on for the site; for anyone
         // else the (disabled) checkbox isn't submitted and the stored value stays.
         ...(canManageCompute ? { computeEnabled: payload.computeEnabled } : {}),
       };

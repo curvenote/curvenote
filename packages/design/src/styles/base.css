@@ -1,0 +1,96 @@
+/*
+ * What every app that takes the design library needs, with no component's look: the animation
+ * and variant classes the components are written with (`animate-in`, `data-disabled:`), the
+ * library's keyframes and helper utilities. Its utilities emit nothing until a class uses them; its keyframes and
+ * registered properties always load (under 1 KB gzipped on SCMS). An app
+ * that renders no library component yet imports this; `components.css` adds the looks.
+ */
+@import 'tw-animate-css';
+/* The variants and utilities the components use, from upstream (`bun run pull`). */
+@import './shadcn.css';
+
+@custom-variant dark (&:is(.dark *));
+
+/* The hover and pressed washes laid over a fill a thing keeps (an outline button's ground, a
+   card), where `bg-hover` would replace it. */
+@utility wash-hover {
+  background-image: linear-gradient(var(--hover), var(--hover));
+}
+@utility wash-pressed {
+  background-image: linear-gradient(var(--pressed), var(--pressed));
+}
+
+/*
+ * The gradient is the theme's: five stops, `--gradient-1` to `--gradient-5`, at 0%, 25%, 55%, 78%
+ * and 100%. A theme with three names 1, 3 and 5, and 2 and 4 fall half way between. A page with
+ * no theme has no gradient: every stop is the selection color.
+ */
+/* The theme's run of color. */
+@utility bg-brand-gradient {
+  --cn-gradient-1: var(--gradient-1, var(--selection));
+  --cn-gradient-2: var(
+    --gradient-2,
+    color-mix(in oklab, var(--cn-gradient-1), var(--cn-gradient-3))
+  );
+  --cn-gradient-3: var(--gradient-3, var(--selection));
+  --cn-gradient-4: var(
+    --gradient-4,
+    color-mix(in oklab, var(--cn-gradient-3), var(--cn-gradient-5))
+  );
+  --cn-gradient-5: var(--gradient-5, var(--selection));
+  background-image: linear-gradient(
+    90deg,
+    var(--cn-gradient-1) 0%,
+    var(--cn-gradient-2) 25%,
+    var(--cn-gradient-3) 55%,
+    var(--cn-gradient-4) 78%,
+    var(--cn-gradient-5) 100%
+  );
+}
+
+/* The gradient top to bottom, for a line down the side of something (the selected item). */
+@utility bg-brand-gradient-down {
+  --cn-gradient-1: var(--gradient-1, var(--selection));
+  --cn-gradient-2: var(
+    --gradient-2,
+    color-mix(in oklab, var(--cn-gradient-1), var(--cn-gradient-3))
+  );
+  --cn-gradient-3: var(--gradient-3, var(--selection));
+  --cn-gradient-4: var(
+    --gradient-4,
+    color-mix(in oklab, var(--cn-gradient-3), var(--cn-gradient-5))
+  );
+  --cn-gradient-5: var(--gradient-5, var(--selection));
+  background-image: linear-gradient(
+    180deg,
+    var(--cn-gradient-1) 0%,
+    var(--cn-gradient-2) 25%,
+    var(--cn-gradient-3) 55%,
+    var(--cn-gradient-4) 78%,
+    var(--cn-gradient-5) 100%
+  );
+}
+
+@utility text-brand-gradient {
+  --cn-gradient-1: var(--gradient-1, var(--selection));
+  --cn-gradient-2: var(
+    --gradient-2,
+    color-mix(in oklab, var(--cn-gradient-1), var(--cn-gradient-3))
+  );
+  --cn-gradient-3: var(--gradient-3, var(--selection));
+  --cn-gradient-4: var(
+    --gradient-4,
+    color-mix(in oklab, var(--cn-gradient-3), var(--cn-gradient-5))
+  );
+  --cn-gradient-5: var(--gradient-5, var(--selection));
+  background-image: linear-gradient(
+    90deg,
+    var(--cn-gradient-1) 0%,
+    var(--cn-gradient-2) 25%,
+    var(--cn-gradient-3) 55%,
+    var(--cn-gradient-4) 78%,
+    var(--cn-gradient-5) 100%
+  );
+  background-clip: text;
+  color: transparent;
+}

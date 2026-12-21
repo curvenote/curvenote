@@ -17,6 +17,9 @@ import {
   requireScopes,
   checkStagedUpload,
   verifiedStagedCopy,
+  MAX_UPLOAD_COMMIT_FILES,
+  MAX_UPLOAD_FILE_PATH_LENGTH,
+  MAX_UPLOAD_CONTENT_TYPE_LENGTH,
 } from '@curvenote/scms-server';
 import { app, httpError, machine } from '@curvenote/scms-core';
 import { extensions } from '../../extensions/server';
@@ -24,15 +27,21 @@ import { extensions } from '../../extensions/server';
 const UploadCommitPostBodySchema = z.object({
   cdn: z.url(),
   cdnKey: z.uuid(),
-  files: z.array(
-    z.object({
-      path: z.string(),
-      content_type: z.string(),
-      // Names the staged object (`<namespace>/<md5>` in the hashstore), so a hex digest only
-      md5: z.string().regex(/^[a-f0-9]{32}$/i, 'md5 must be a hex digest'),
-      size: z.number().int().nonnegative(),
+  files: z
+    .array(
+      z.object({
+        path: z.string().max(MAX_UPLOAD_FILE_PATH_LENGTH),
+        content_type: z.string().max(MAX_UPLOAD_CONTENT_TYPE_LENGTH),
+        // Names the staged object (`<namespace>/<md5>` in the hashstore), so a hex digest only
+        md5: z.string().regex(/^[a-f0-9]{32}$/i, 'md5 must be a hex digest'),
+        size: z.number().int().nonnegative(),
+      }),
+    )
+    // each entry costs a staged-object HEAD check and a copy — an uncapped array is
+    // unbounded storage fan-out per request
+    .max(MAX_UPLOAD_COMMIT_FILES, {
+      error: `files must hold at most ${MAX_UPLOAD_COMMIT_FILES} entries; commit a larger deploy in several requests`,
     }),
-  ),
 });
 import pLimit from 'p-limit';
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ui, primitives, TrackEvent, usePingEvent } from '@curvenote/scms-core';
+import { ui, TrackEvent, usePingEvent } from '@curvenote/scms-core';
 import RequestSiteModal from './RequestSiteModal.js';
 
 interface RequestSiteCTAProps {
@@ -62,7 +62,7 @@ export default function RequestSiteCTA({
     // Horizontal row version when sites exist or featured content is configured
     return (
       <>
-        <primitives.Card className="p-6 space-y-8" lift>
+        <ui.Card className="p-6 space-y-8">
           <div className="flex flex-col gap-8 xl:flex-row xl:items-center">
             {video ? (
               <div className="flex-shrink-0 xl:w-96">
@@ -77,7 +77,7 @@ export default function RequestSiteCTA({
             <div className="flex-1 space-y-4">
               <div>
                 <h3 className="mb-2 text-3xl font-light tracking-tight">{CTA_CONTENT.title}</h3>
-                <p className="text-normal text-muted-foreground">{CTA_CONTENT.description}</p>
+                <p className="text-muted-foreground">{CTA_CONTENT.description}</p>
               </div>
               <div className="flex gap-2 items-center">
                 {canCreateSite && (
@@ -114,7 +114,7 @@ export default function RequestSiteCTA({
           {hasFeaturedConfig ? (
             <section className="pt-4 border-t border-border">
               <h4 className="text-2xl font-light tracking-tight">{featured?.title}</h4>
-              <p className="mt-2 text-normal text-muted-foreground">{featured?.description}</p>
+              <p className="mt-2 text-muted-foreground">{featured?.description}</p>
               <div className="grid grid-cols-1 gap-8 mt-3 sm:grid-cols-2 lg:grid-cols-3">
                 {featured?.sites?.map((site) => (
                   <a
@@ -140,7 +140,7 @@ export default function RequestSiteCTA({
               </div>
             </section>
           ) : null}
-        </primitives.Card>
+        </ui.Card>
 
         <RequestSiteModal isOpen={isModalOpen} onClose={handleCloseModal} />
       </>
@@ -150,11 +150,11 @@ export default function RequestSiteCTA({
   // Larger component version when no sites exist
   return (
     <>
-      <primitives.Card className="p-8 text-center" lift>
+      <ui.Card className="p-8 text-center">
         <div className="mx-auto space-y-8 max-w-4xl">
           <div>
             <h2 className="mb-4 text-3xl font-light tracking-tight">{CTA_CONTENT.title}</h2>
-            <p className="text-normal text-muted-foreground">{CTA_CONTENT.description}</p>
+            <p className="text-muted-foreground">{CTA_CONTENT.description}</p>
           </div>
 
           {video && (
@@ -192,7 +192,7 @@ export default function RequestSiteCTA({
             )}
           </div>
         </div>
-      </primitives.Card>
+      </ui.Card>
 
       <RequestSiteModal isOpen={isModalOpen} onClose={handleCloseModal} />
     </>

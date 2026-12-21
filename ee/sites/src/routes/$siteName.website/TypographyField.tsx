@@ -1,4 +1,4 @@
-import { FileDropzone, ui } from '@curvenote/scms-core';
+import { cn, FileDropzone, ui } from '@curvenote/scms-core';
 import {
   ChevronDown,
   ChevronRight,
@@ -23,6 +23,10 @@ import {
   switchDraftTab,
   type DraftState,
 } from './fontDrafts.js';
+import { Checkbox } from '@curvenote/design/checkbox';
+import { Input } from '@curvenote/design/input';
+import { Label } from '@curvenote/design/label';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@curvenote/design/tabs';
 
 /*
  * Editor for `theme_config.fonts`. Four slots, each either left to the theme's default, a
@@ -104,7 +108,7 @@ function DisplaySelect({
 }) {
   return (
     <div className="space-y-1">
-      <ui.Label className="text-xs">Loading</ui.Label>
+      <Label className="text-xs">Loading</Label>
       <ui.Select
         value={value ?? 'swap'}
         onValueChange={(next) => onChange(next as FontSlot['display'])}
@@ -145,10 +149,10 @@ function FallbackInput({
 }) {
   return (
     <div className="space-y-1">
-      <ui.Label htmlFor={id} className="text-xs">
+      <Label htmlFor={id} className="text-xs">
         Fallback fonts
-      </ui.Label>
-      <ui.Input
+      </Label>
+      <Input
         id={id}
         value={value ?? ''}
         placeholder="Georgia, serif"
@@ -219,9 +223,9 @@ function ChooseEditor({
   return (
     <div className="space-y-4">
       <div className="space-y-1.5">
-        <ui.Label htmlFor={`${id}-family`} className="text-xs">
+        <Label htmlFor={`${id}-family`} className="text-xs">
           Font
-        </ui.Label>
+        </Label>
         <ui.ClientComboBox
           options={options}
           value={slot ? family : DEFAULT_OPTION}
@@ -239,11 +243,11 @@ function ChooseEditor({
       {slot && (
         <Advanced id={id}>
           <div className="space-y-1.5">
-            <ui.Label className="text-xs">Weights</ui.Label>
+            <Label className="text-xs">Weights</Label>
             <div className="flex flex-wrap items-center gap-3">
               {GOOGLE_WEIGHTS.map((weight) => (
                 <label key={weight} className="flex items-center gap-1.5 text-sm">
-                  <ui.Checkbox
+                  <Checkbox
                     checked={!variable && chosen.has(String(weight))}
                     disabled={disabled || variable}
                     onCheckedChange={(checked) => {
@@ -257,7 +261,7 @@ function ChooseEditor({
                 </label>
               ))}
               <label className="flex items-center gap-1.5 text-sm">
-                <ui.Checkbox
+                <Checkbox
                   checked={!!variable}
                   disabled={disabled}
                   onCheckedChange={(checked) =>
@@ -270,7 +274,7 @@ function ChooseEditor({
             <p className="text-xs text-muted-foreground">Regular and bold are loaded by default.</p>
           </div>
           <label className="flex items-center gap-2 text-sm">
-            <ui.Checkbox
+            <Checkbox
               checked={!!slot.italic}
               disabled={disabled}
               onCheckedChange={(checked) => update({ italic: checked === true || undefined })}
@@ -319,10 +323,10 @@ function UploadEditor({
   return (
     <div className="space-y-4">
       <div className="space-y-1.5">
-        <ui.Label htmlFor={`${id}-family`} className="text-xs">
+        <Label htmlFor={`${id}-family`} className="text-xs">
           Font name
-        </ui.Label>
-        <ui.Input
+        </Label>
+        <Input
           id={`${id}-family`}
           value={slot.family}
           placeholder="e.g. Matter"
@@ -334,7 +338,7 @@ function UploadEditor({
         </p>
       </div>
       <div className="space-y-2">
-        <ui.Label className="text-xs">Font files</ui.Label>
+        <Label className="text-xs">Font files</Label>
         {faces.map((face, index) => {
           const fileName = face.src.split('/').pop() ?? face.src;
           return (
@@ -362,7 +366,7 @@ function UploadEditor({
                     size="icon-xs"
                     disabled={disabled}
                     aria-label={`Remove ${fileName}`}
-                    className="shrink-0 text-muted-foreground hover:text-red-600"
+                    className="shrink-0 text-muted-foreground hover:text-destructive"
                     onClick={() =>
                       onChange({ ...slot, faces: faces.filter((_, i) => i !== index) })
                     }
@@ -373,7 +377,7 @@ function UploadEditor({
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
-                  <ui.Label className="text-xs text-muted-foreground">Weight</ui.Label>
+                  <Label className="text-xs text-muted-foreground">Weight</Label>
                   <ui.Select
                     value={faceWeightValue(face)}
                     disabled={disabled}
@@ -397,7 +401,7 @@ function UploadEditor({
                   </ui.Select>
                 </div>
                 <div className="space-y-1">
-                  <ui.Label className="text-xs text-muted-foreground">Style</ui.Label>
+                  <Label className="text-xs text-muted-foreground">Style</Label>
                   <ui.Select
                     value={face.style ?? 'normal'}
                     disabled={disabled}
@@ -440,7 +444,7 @@ function UploadEditor({
           <code>.ttf</code> also work. Make sure the license covers web use.
         </p>
         {warnings.length > 0 && (
-          <ul className="space-y-1 text-xs text-amber-700 dark:text-amber-400">
+          <ul className="space-y-1 text-xs text-warning">
             {warnings.map((warning) => (
               <li key={warning} className="flex items-start gap-2">
                 <TriangleAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" />
@@ -473,7 +477,7 @@ function SlotDot({ error }: { error?: string }) {
   return (
     <ui.SimpleTooltip title={label} className="max-w-xs text-left">
       <span role="status" aria-label={label} className="flex">
-        <ui.Dot className={error ? 'bg-red-500' : 'bg-amber-500'} />
+        <ui.Dot className={cn(error ? 'bg-destructive' : 'bg-warning')} />
       </span>
     </ui.SimpleTooltip>
   );
@@ -555,16 +559,16 @@ function SlotEditor({
       {open && (
         <div id={`${id}-editor`} className="px-4 pb-5 space-y-4">
           <p className="text-xs text-muted-foreground">{SLOT_HELP[name].used}</p>
-          <ui.Tabs value={tab} onValueChange={switchTab}>
-            <ui.TabsList className="w-full">
-              <ui.TabsTrigger value="choose" className="flex-1 cursor-pointer" disabled={disabled}>
+          <Tabs value={tab} onValueChange={switchTab}>
+            <TabsList className="w-full">
+              <TabsTrigger value="choose" className="flex-1 cursor-pointer" disabled={disabled}>
                 Choose a font
-              </ui.TabsTrigger>
-              <ui.TabsTrigger value="upload" className="flex-1 cursor-pointer" disabled={disabled}>
+              </TabsTrigger>
+              <TabsTrigger value="upload" className="flex-1 cursor-pointer" disabled={disabled}>
                 Upload a font
-              </ui.TabsTrigger>
-            </ui.TabsList>
-            <ui.TabsContent value="choose" className="pt-4">
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="choose" className="pt-4">
               <ChooseEditor
                 id={id}
                 name={name}
@@ -572,8 +576,8 @@ function SlotEditor({
                 onChange={changeGoogle}
                 disabled={disabled}
               />
-            </ui.TabsContent>
-            <ui.TabsContent value="upload" className="pt-4">
+            </TabsContent>
+            <TabsContent value="upload" className="pt-4">
               <UploadEditor
                 id={id}
                 name={name}
@@ -583,8 +587,8 @@ function SlotEditor({
                 uploadFolder={uploadFolder}
                 toPublicUrl={toPublicUrl}
               />
-            </ui.TabsContent>
-          </ui.Tabs>
+            </TabsContent>
+          </Tabs>
         </div>
       )}
     </div>
@@ -642,7 +646,7 @@ export function LicenseField({
                   size="icon-xs"
                   disabled={disabled}
                   aria-label={`Remove ${file.name}`}
-                  className="shrink-0 text-muted-foreground hover:text-red-600"
+                  className="shrink-0 text-muted-foreground hover:text-destructive"
                   onClick={() =>
                     onChange({ ...license, files: files.filter((_, i) => i !== index) })
                   }
@@ -717,21 +721,21 @@ export function LicenseRow({
   if (invalidated && (savedCount || count)) {
     // Unsaved edits that will drop verification: say so before Save, not after
     status = (
-      <span className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
+      <span className="flex items-center gap-1.5 text-warning">
         <Clock className="w-4 h-4 shrink-0" />
         Requires verification
       </span>
     );
   } else if (savedLicense.verified && savedCount) {
     status = (
-      <span className="flex items-center gap-1.5 text-green-700 dark:text-green-400">
+      <span className="flex items-center gap-1.5 text-success">
         <ShieldCheck className="w-4 h-4 shrink-0" />
         Verified
       </span>
     );
   } else if (savedCount) {
     status = (
-      <span className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
+      <span className="flex items-center gap-1.5 text-warning">
         <Clock className="w-4 h-4 shrink-0" />
         Awaiting verification
       </span>
@@ -787,7 +791,7 @@ export function LicenseCallout({ saved }: { saved: FontLicense }) {
   if (!saved.files?.length) return null;
   if (saved.verified) {
     return (
-      <p className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
+      <p className="flex items-center gap-2 text-sm text-success">
         <ShieldCheck className="w-4 h-4 shrink-0" />
         Verified.
       </p>
@@ -796,7 +800,7 @@ export function LicenseCallout({ saved }: { saved: FontLicense }) {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 p-3 text-sm font-medium border rounded-md text-amber-900 bg-amber-50 border-amber-200 dark:text-amber-200 dark:bg-amber-950/40 dark:border-amber-900"
+      className="flex items-start gap-3 p-3 text-sm font-medium border rounded-md text-foreground bg-warning-tint border-warning-line"
     >
       <Clock className="w-5 h-5 mt-0.5 shrink-0" />
       <div>

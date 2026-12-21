@@ -90,6 +90,8 @@ vi.mock('@curvenote/scms-server', async (importOriginal) => {
 vi.mock('../../extensions/server', () => ({ extensions: [] }));
 
 const { loader, action } = await import('./v1.uploads.commit');
+const { MAX_UPLOAD_COMMIT_FILES, MAX_UPLOAD_FILE_PATH_LENGTH, MAX_UPLOAD_CONTENT_TYPE_LENGTH } =
+  await import('@curvenote/scms-server');
 
 const KEY = '0190c3a4-0000-7000-8000-000000000001';
 const MD5 = 'd41d8cd98f00b204e9800998ecf8427e';
@@ -285,6 +287,28 @@ describe('/v1/uploads/commit key binding wiring', () => {
       args('POST', [file('index.html'), file('../0190c3a4-0000-7000-8000-000000000002/x')]),
     ).catch((e: unknown) => e);
     expect((thrown as Response).status).toBe(400);
+    expect(fileExists).not.toHaveBeenCalled();
+    expect(fileCopy).not.toHaveBeenCalled();
+  });
+
+  it('a files array over the cap is a 400 before anything is read or copied', async () => {
+    const files = Array.from({ length: MAX_UPLOAD_COMMIT_FILES + 1 }, (_, i) => file(`f${i}`));
+    const thrown = await action(args('POST', files)).catch((e: unknown) => e);
+    expect((thrown as Response).status).toBe(400);
+    expect(assertCanCommitToCdnKey).not.toHaveBeenCalled();
+    expect(fileExists).not.toHaveBeenCalled();
+    expect(fileCopy).not.toHaveBeenCalled();
+  });
+
+  it('oversized path and content_type strings are 400 before anything is read or copied', async () => {
+    for (const oversized of [
+      { ...file('index.html'), path: 'x'.repeat(MAX_UPLOAD_FILE_PATH_LENGTH + 1) },
+      { ...file('index.html'), content_type: 'x'.repeat(MAX_UPLOAD_CONTENT_TYPE_LENGTH + 1) },
+    ]) {
+      const thrown = await action(args('POST', [oversized])).catch((e: unknown) => e);
+      expect((thrown as Response).status).toBe(400);
+    }
+    expect(assertCanCommitToCdnKey).not.toHaveBeenCalled();
     expect(fileExists).not.toHaveBeenCalled();
     expect(fileCopy).not.toHaveBeenCalled();
   });

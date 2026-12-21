@@ -69,9 +69,9 @@ export function UnlinkAccount({
           {Badge && <Badge size={18} />}
           {!(Badge && logoHasName(account.provider)) && <span className="font-medium">{name}</span>}
           {primary && (
-            <span className="px-[4px] py-[1px] text-xs rounded border border-blue-600 bg-blue-100 text-blue-600 dark:border-stone-200 dark:bg-stone-600 dark:text-inherit">
-              Primary sign-in
-            </span>
+            <ui.Tag tone="primary">
+              <Star data-icon="inline-start" aria-hidden /> Primary sign-in
+            </ui.Tag>
           )}
         </div>
         {handle && <p className="font-mono text-xs truncate text-muted-foreground">{handle}</p>}
@@ -89,7 +89,8 @@ export function UnlinkAccount({
           <ui.Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`Actions for ${name}`}
+            // Name the address or handle too: two Email rows would otherwise read the same.
+            aria-label={handle ? `Actions for ${name}, ${handle}` : `Actions for ${name}`}
             disabled={busy || primaryFetcher.state !== 'idle'}
           >
             <EllipsisVertical />
@@ -121,7 +122,7 @@ export function UnlinkAccount({
       </ui.Menu>
 
       <ui.Dialog open={confirming} onOpenChange={setConfirming}>
-        <ui.DialogContent className="max-w-md">
+        <ui.DialogContent>
           <ui.DialogHeader>
             <ui.DialogTitle>Unlink {name}?</ui.DialogTitle>
             <ui.DialogDescription>

@@ -1,18 +1,5 @@
-import {
-  Body,
-  Button,
-  Container,
-  Head,
-  Heading,
-  Hr,
-  Html,
-  Preview,
-  Section,
-  Tailwind,
-  Text,
-} from '@react-email/components';
-import { Logo } from './Logo.js';
-import { UnsubscribeButton } from './UnsubscribeButton.js';
+import { ScmsBrandEmail, absoluteUrl, messageTree } from './brand.js';
+import { publishedEmailSubject } from './subjects.js';
 import type { DefaultEmailProps } from './types.js';
 
 export interface SubmissionPublishedEmailProps {
@@ -25,54 +12,50 @@ export interface SubmissionPublishedEmailProps {
 export const SubmissionPublishedEmail = ({
   asBaseUrl,
   branding,
+  emailAssets,
   unsubscribeUrl,
   submissionTitle,
   siteTitle,
   publishedUrl,
   authorName,
 }: SubmissionPublishedEmailProps & DefaultEmailProps) => {
-  const previewText = `Your submission "${submissionTitle}" has been published`;
-
+  const href = absoluteUrl(asBaseUrl, publishedUrl);
   return (
-    <Html>
-      <Preview>{previewText}</Preview>
-      <Tailwind>
-        <Head />
-        <Body className="px-2 mx-auto my-auto font-sans bg-white">
-          <Container className="mx-auto my-[40px] max-w-[465px] rounded border border-[#eaeaea] border-solid p-[20px]">
-            <Logo asBaseUrl={asBaseUrl} branding={branding} />
-            <Heading className="mx-0 my-[30px] p-0 text-center font-normal text-[24px] text-black">
-              🎉 Congratulations!
-            </Heading>
-            <Text className="text-[14px] text-black leading-[24px]">
-              Hello{authorName ? ` ${authorName}` : ''},
-            </Text>
-            <Text className="text-[14px] text-black leading-[24px]">
-              Your submission <strong>"{submissionTitle}"</strong> has been successfully published
-              to <strong>{siteTitle}</strong>.
-            </Text>
-
-            <Section className="mt-[32px] mb-[32px] text-center">
-              <Button
-                className="rounded bg-[#000000] px-5 py-3 text-center font-semibold text-[12px] text-white no-underline"
-                href={publishedUrl}
-              >
-                View Published Article
-              </Button>
-            </Section>
-            <Hr className="mx-0 my-[26px] w-full border border-[#eaeaea] border-solid" />
-            <Section className="mt-[20px] mb-[20px] text-center">
-              <UnsubscribeButton
-                asBaseUrl={asBaseUrl}
-                unsubscribeUrl={unsubscribeUrl}
-                className="text-[#666666]"
-              />
-            </Section>
-          </Container>
-        </Body>
-      </Tailwind>
-    </Html>
+    <ScmsBrandEmail
+      asBaseUrl={asBaseUrl}
+      branding={branding}
+      emailAssets={emailAssets}
+      unsubscribeUrl={unsubscribeUrl}
+      preview={`Your article is live on ${siteTitle}, ready to read and share.`}
+      subject={publishedEmailSubject(submissionTitle)}
+      eyebrow="Published"
+      heading="Your article is published"
+      tree={messageTree([
+        [
+          `Congratulations, ${authorName?.trim() || DEFAULT_GREETING_NAME}. `,
+          { strong: submissionTitle },
+          ` is now published on ${siteTitle}, with you listed as an author.`,
+        ],
+        [SHARE_PARAGRAPH],
+      ])}
+      details={[
+        { label: 'Article', value: submissionTitle, primary: true },
+        { label: 'Published in', value: siteTitle },
+        { label: 'Link', value: withoutProtocol(href), href },
+      ]}
+      cta={{ label: 'Read the article', href }}
+      reason="You’re getting this because you’re listed as an author of this article."
+    />
   );
 };
+
+const DEFAULT_GREETING_NAME = 'there';
+
+const SHARE_PARAGRAPH =
+  'Share the link with your lab, your collaborators and anyone following your work.';
+
+function withoutProtocol(url: string): string {
+  return url.replace(/^https?:\/\//, '');
+}
 
 export default SubmissionPublishedEmail;

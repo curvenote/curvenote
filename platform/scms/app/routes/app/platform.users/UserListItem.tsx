@@ -1,6 +1,6 @@
 import { formatDatetime, ui } from '@curvenote/scms-core';
 import { LinkedAccountBadge } from './LinkedAccountBadge';
-import { Copy, UserPlus } from 'lucide-react';
+import { Ban, CircleDashed, CircleX, Clock, Copy, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import type { UserDTO } from './db.server';
 import { UserToggleDisabledButton } from './UserToggleDisabledButton';
@@ -27,11 +27,11 @@ function CopyableUserID({ userId }: { userId: string }) {
   };
 
   return (
-    <div className="text-xs text-gray-500 dark:text-gray-500">
+    <div className="text-xs text-muted-foreground">
       <span>ID: </span>
       <button
         onClick={copyToClipboard}
-        className="inline-flex items-center gap-1 font-mono text-xs transition-colors cursor-pointer hover:text-gray-700 dark:hover:text-gray-300"
+        className="inline-flex items-center gap-1 font-mono text-xs transition-colors cursor-pointer hover:text-foreground"
         title={copied ? 'Copied!' : 'Copy user ID'}
       >
         <span>{userId}</span>
@@ -58,7 +58,7 @@ function CopyableEmail({ email }: { email: string }) {
   return (
     <button
       onClick={copyToClipboard}
-      className="inline-flex items-center gap-1 text-sm text-gray-600 truncate transition-colors cursor-pointer dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
+      className="inline-flex items-center gap-1 text-sm truncate transition-colors cursor-pointer text-muted-foreground hover:text-foreground"
       title={copied ? 'Copied!' : 'Copy email'}
     >
       <span className="truncate">{email}</span>
@@ -87,24 +87,32 @@ export function UserListItem({ user, availableRoles }: UserCardProps) {
           {/* Header row with name and status badges */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center min-w-0 gap-2">
-              <h3 className="text-lg font-medium text-gray-900 truncate dark:text-gray-100">
-                {getDisplayName()}
-              </h3>
+              <h3 className="text-lg font-medium truncate">{getDisplayName()}</h3>
               {user.username && (
-                <span className="text-sm text-gray-600 dark:text-gray-400">@{user.username}</span>
+                <span className="text-sm text-muted-foreground">@{user.username}</span>
               )}
             </div>
             <div className="flex flex-wrap gap-1">
               {user.pending && !user.ready_for_approval && (
-                <ui.Badge variant="warning">Pending</ui.Badge>
+                <ui.Badge variant="outline">
+                  <CircleDashed data-icon="inline-start" aria-hidden /> Pending
+                </ui.Badge>
               )}
               {!user.disabled && user.pending && user.ready_for_approval && (
-                <ui.Badge variant="warning">Awaiting Approval</ui.Badge>
+                <ui.Badge variant="yellow">
+                  <Clock data-icon="inline-start" aria-hidden /> Awaiting Approval
+                </ui.Badge>
               )}
               {user.disabled && user.ready_for_approval && (
-                <ui.Badge variant="destructive">Approval Rejected</ui.Badge>
+                <ui.Badge variant="red">
+                  <CircleX data-icon="inline-start" aria-hidden /> Approval Rejected
+                </ui.Badge>
               )}
-              {user.disabled && <ui.Badge variant="destructive">Disabled</ui.Badge>}
+              {user.disabled && (
+                <ui.Badge variant="grey">
+                  <Ban data-icon="inline-start" aria-hidden /> Disabled
+                </ui.Badge>
+              )}
             </div>
           </div>
 
@@ -115,16 +123,14 @@ export function UserListItem({ user, availableRoles }: UserCardProps) {
           </div>
 
           {/* Dates row */}
-          <div className="text-xs text-gray-500 dark:text-gray-500">
+          <div className="text-xs text-muted-foreground">
             Created: {formatDatetime(user.date_created, 'MMM dd, yyyy')} • Modified:{' '}
             {formatDatetime(user.date_modified, 'MMM dd, yyyy')}
           </div>
 
           {/* Site Roles row */}
           <div className="flex flex-wrap items-center gap-1">
-            <span className="flex-shrink-0 text-sm font-medium text-gray-700 dark:text-gray-300">
-              Site Roles:
-            </span>
+            <span className="flex-shrink-0 text-sm font-medium">Site Roles:</span>
             {user.site_roles.length > 0 ? (
               user.site_roles.map((siteRole) => (
                 <ui.Badge key={siteRole.id} variant="outline" className="text-xs">
@@ -132,15 +138,13 @@ export function UserListItem({ user, availableRoles }: UserCardProps) {
                 </ui.Badge>
               ))
             ) : (
-              <span className="text-xs text-gray-500 dark:text-gray-500">None</span>
+              <span className="text-xs text-muted-foreground">None</span>
             )}
           </div>
 
           {/* Additional Roles row */}
           <div className="flex flex-wrap items-center gap-1 mt-3">
-            <span className="flex-shrink-0 text-sm font-medium text-gray-700 dark:text-gray-300">
-              Additional Roles:
-            </span>
+            <span className="flex-shrink-0 text-sm font-medium">Additional Roles:</span>
             {user.roles && user.roles.length > 0 ? (
               user.roles.map((userRole) => (
                 <RoleBadge
@@ -154,7 +158,7 @@ export function UserListItem({ user, availableRoles }: UserCardProps) {
                 />
               ))
             ) : (
-              <span className="text-xs text-gray-500 dark:text-gray-500">None</span>
+              <span className="text-xs text-muted-foreground">None</span>
             )}
           </div>
         </div>
@@ -164,13 +168,11 @@ export function UserListItem({ user, availableRoles }: UserCardProps) {
       <div className="flex flex-col gap-3 lg:flex-shrink-0 lg:w-42">
         {/* Primary Account */}
         <div className="flex flex-wrap items-center gap-1">
-          <span className="flex-shrink-0 text-sm font-medium text-gray-700 dark:text-gray-300">
-            Primary Account:
-          </span>
+          <span className="flex-shrink-0 text-sm font-medium">Primary Account:</span>
           {user.primaryProvider ? (
             <ui.Badge variant="outline">{user.primaryProvider}</ui.Badge>
           ) : (
-            <span className="text-xs text-gray-500 dark:text-gray-500">unknown</span>
+            <span className="text-xs text-muted-foreground">unknown</span>
           )}
         </div>
 
@@ -191,9 +193,7 @@ export function UserListItem({ user, availableRoles }: UserCardProps) {
           if (filteredLinkedAccounts.length > 0) {
             return (
               <div className="flex flex-wrap items-center gap-1">
-                <span className="flex-shrink-0 text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Linked Accounts:
-                </span>
+                <span className="flex-shrink-0 text-sm font-medium">Linked Accounts:</span>
                 {filteredLinkedAccounts.map((account) => (
                   <LinkedAccountBadge key={`${user.id}-${account.id}`} account={account} />
                 ))}
@@ -202,10 +202,8 @@ export function UserListItem({ user, availableRoles }: UserCardProps) {
           } else {
             return (
               <div className="flex flex-wrap items-center gap-1">
-                <span className="flex-shrink-0 text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Linked Accounts:
-                </span>
-                <span className="text-xs text-gray-500 dark:text-gray-500">None</span>
+                <span className="flex-shrink-0 text-sm font-medium">Linked Accounts:</span>
+                <span className="text-xs text-muted-foreground">None</span>
               </div>
             );
           }
@@ -213,19 +211,17 @@ export function UserListItem({ user, availableRoles }: UserCardProps) {
 
         {/* System role */}
         <div className="flex flex-wrap items-center gap-1">
-          <span className="flex-shrink-0 text-sm font-medium text-gray-700 dark:text-gray-300">
-            System Role:
-          </span>
+          <span className="flex-shrink-0 text-sm font-medium">System Role:</span>
           {user.system_role !== 'USER' && <ui.Badge variant="outline">{user.system_role}</ui.Badge>}
           {user.system_role === 'USER' && (
-            <span className="text-xs text-gray-500 dark:text-gray-500">User</span>
+            <span className="text-xs text-muted-foreground">User</span>
           )}
         </div>
       </div>
 
       {/* Actions Section */}
       <div className="flex flex-col items-start gap-2 lg:flex-shrink-0 lg:w-32">
-        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Actions:</span>
+        <span className="text-sm font-medium">Actions:</span>
         {!(user.ready_for_approval && !user.disabled) && <UserToggleDisabledButton user={user} />}
         {!user.disabled && user.pending && user.ready_for_approval && (
           <UserApproveRejectControls user={user} />

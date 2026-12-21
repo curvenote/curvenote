@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router';
+import { useListingSearchParams } from './useListingSearchParams.js';
 import { ArrowDownWideNarrow, Check, ChevronDown, type LucideIcon } from 'lucide-react';
 import { cn } from '../../../../utils/cn.js';
 import { Button } from '../../button.js';
@@ -38,7 +38,7 @@ export function ListingSortMenu({
   paramKey = 'sort',
   className,
 }: ListingSortMenuProps) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useListingSearchParams();
   const current = listingSortValue(searchParams, options, defaultValue, paramKey);
   const selected = options.find((option) => option.id === current);
   const label = selected?.label ?? current;
@@ -54,8 +54,7 @@ export function ListingSortMenu({
     <Menu>
       <MenuTrigger asChild>
         <Button
-          variant="action"
-          size="sm"
+          variant="outline"
           className={cn('gap-1.5 font-normal whitespace-nowrap', className)}
           aria-label={`Sort by: ${label}`}
         >

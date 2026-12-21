@@ -137,7 +137,7 @@ function StartingFromScratch() {
   }
   return (
     <StartFrame>
-      <LoadingSpinner size={40} color="text-blue-600" thickness={4} />
+      <LoadingSpinner size={40} color="text-primary" thickness={4} />
       <p className="text-lg font-medium text-muted-foreground">Preparing</p>
       <p className="text-sm text-muted-foreground">
         You should be taken to the upload form in a moment.

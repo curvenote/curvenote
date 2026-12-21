@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
 import { useFetcher } from 'react-router';
-import { Input } from './input.js';
-import { Textarea } from './textarea.js';
+import { Input } from '@curvenote/design/input';
+import { Textarea } from '@curvenote/design/textarea';
 import { Loader2 } from 'lucide-react';
 import { cn } from '../../utils/cn.js';
 
@@ -119,9 +119,9 @@ export const InlineEditable = forwardRef(function (
     }
   }
 
-  const inputSizeClass = size === 'compact' ? 'h-7 text-xs px-2 py-1' : '';
-  const errorClass = error ? 'border-red-500' : '';
-  const displaySizeClass = size === 'compact' ? 'h-7 text-xs' : 'h-9 px-3 py-1';
+  const inputSizeClass = cn(size === 'compact' && 'h-7 text-xs px-2 py-1');
+  const errorClass = cn(error && 'border-red-500');
+  const displaySizeClass = cn(size === 'compact' ? 'h-7 text-xs' : 'h-9 px-3 py-1');
 
   // Helper function to filter input based on pattern
   function filterInput(inputValue: string): string {
@@ -197,7 +197,7 @@ export const InlineEditable = forwardRef(function (
     >
       {renderDisplay
         ? renderDisplay(value)
-        : value || <span className="text-stone-400">{placeholder}</span>}
+        : value || <span className="text-muted-foreground">{placeholder}</span>}
       {fetcher.state === 'submitting' && (
         <Loader2 className="inline ml-2 w-4 h-4 align-middle animate-spin text-muted-foreground" />
       )}

@@ -14,6 +14,7 @@ import {
   KnownResendEvents,
   asSiteSubmissionUrl,
   ensureTrailingSlash,
+  publishedEmailSubject,
 } from '@curvenote/scms-core/server';
 import { cancelSubmissionVersionTransitionOnJobFailure } from './cancelSubmissionVersionTransition.server.js';
 import { updateCdnOnWorkVersion, validateSitePublishingScopes } from './utils.server.js';
@@ -287,7 +288,7 @@ export async function publishHandler(
         emails.push({
           eventType: KnownResendEvents.SUBMISSION_PUBLISHED,
           to: author.email,
-          subject: `🎉 Congratulations on publishing to ${updated.submission.site.title}!`,
+          subject: publishedEmailSubject(updated.work_version.title),
           templateProps: {
             submissionTitle: updated.work_version.title,
             siteTitle: updated.submission.site.title,

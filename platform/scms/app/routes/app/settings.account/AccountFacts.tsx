@@ -21,7 +21,7 @@ export function AccountFacts({
       <div className="grid gap-5 p-5 sm:grid-cols-2">
         <div>
           <p className="mb-1.5 text-sm font-medium">Account ID</p>
-          <div className="flex items-center max-w-sm h-9 rounded-md border border-input bg-stone-50 dark:bg-input/30">
+          <div className="flex items-center max-w-sm h-9 rounded-md border border-input bg-muted dark:bg-input/30">
             <code className="flex-1 px-3 font-mono text-xs truncate">{id}</code>
             <button
               type="button"

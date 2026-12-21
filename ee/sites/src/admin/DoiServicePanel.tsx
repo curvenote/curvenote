@@ -6,6 +6,7 @@ import {
   type DoiServiceAdminConfig,
   type DoiServiceTestResult,
 } from './doiServiceAdmin.js';
+import { Spinner } from '@curvenote/design/spinner';
 
 export function DoiServicePanel({ config }: { config: DoiServiceAdminConfig }) {
   const fetcher = useFetcher<DoiServiceTestResult>();
@@ -39,20 +40,19 @@ export function DoiServicePanel({ config }: { config: DoiServiceAdminConfig }) {
         </tbody>
       </table>
       <div className="flex flex-wrap gap-4 items-center">
-        <ui.StatefulButton
+        <ui.Button
           type="button"
           size="sm"
-          overlayBusy
-          busy={busy}
-          disabled={problem !== null || busy}
+          disabled={busy || problem !== null}
           onClick={() => {
             const fd = new FormData();
             fd.set('intent', DOI_SERVICE_TEST_INTENT);
             fetcher.submit(fd, { method: 'post' });
           }}
         >
+          {busy && <Spinner data-icon="inline-start" />}
           Test connection
-        </ui.StatefulButton>
+        </ui.Button>
         <div role="status">
           {result && 'success' in result && (
             <span className="inline-flex gap-2 items-center text-sm text-green-700 dark:text-green-400">

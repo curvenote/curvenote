@@ -75,6 +75,13 @@ export function buildMenu(baseUrl: string) {
           requiredScope: system.cron.read,
         },
         {
+          name: 'admin.database',
+          label: 'Database',
+          icon: 'database',
+          url: `${baseUrl}/database`,
+          requiredScope: system.database.read,
+        },
+        {
           name: 'admin.peers',
           label: 'Peers',
           icon: 'network',

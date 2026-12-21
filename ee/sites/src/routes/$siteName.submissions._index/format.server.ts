@@ -52,6 +52,7 @@ export function formatSubmissionsIndexItems(
       dateLastUpdated: row.activity[0]?.date_created ?? row.date_created,
       doi: formatIndexItemDoi(row),
       versionTag: row.versionTag,
+      versionCount: row._count.versions,
       status,
       statusLabel: workflow.states[status]?.label ?? status,
       publishedVersion: row.publishedVersion,

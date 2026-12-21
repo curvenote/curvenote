@@ -17,7 +17,6 @@ import {
   joinPageTitle,
   httpError,
   scopes,
-  getExtensionCheckServicesFromServerConfig,
   sortExtensionCheckServicesByExtensionName,
   formatDateWithRecentTime,
   formatDatetime,
@@ -34,6 +33,7 @@ import {
 } from '@curvenote/scms-core';
 import { dbGetLatestNonDraftWorkVersion, formatWorkVersionDTO } from './db.server';
 import { dbGetCheckServiceRunsByWorkVersionIds } from '../works.$workId/db.server';
+import { checkServicesForUser } from '../works.$workId/checkServiceVisibility.server';
 import { extensions } from '../../../extensions/client';
 import { useClientCheckServices } from '../works.$workId/useClientCheckServices';
 import { extensions as serverExtensions } from '../../../extensions/server';
@@ -73,7 +73,15 @@ export async function loader(args: Route.LoaderArgs) {
   const latestNonDraftWorkVersion = formatWorkVersionDTO(ctx, ctx.work.id, latestVersion);
 
   const nonDraftVersionIds = nonDraftVersions.map((v) => v.id);
-  const runsByVersionId = await dbGetCheckServiceRunsByWorkVersionIds(nonDraftVersionIds);
+  // Runs of checks this user may not see never leave the server
+  const { visible: pageCheckServices, hiddenIds: hiddenCheckServiceIds } = checkServicesForUser(
+    ctx.$config,
+    ctx.user,
+    serverExtensions,
+  );
+  const runsByVersionId = await dbGetCheckServiceRunsByWorkVersionIds(nonDraftVersionIds, {
+    excludeKinds: hiddenCheckServiceIds,
+  });
   const { latestRunByServiceKind, previousRunsByServiceKind } = getCheckRunSummaryByKind(
     nonDraftVersions,
     runsByVersionId,
@@ -106,10 +114,6 @@ export async function loader(args: Route.LoaderArgs) {
   }
   // Mirror the list of services the page will render (same util the component
   // uses). Any service id that doesn't yet have a run needs a manifest fallback.
-  const pageCheckServices = getExtensionCheckServicesFromServerConfig(
-    ctx.$config,
-    serverExtensions,
-  );
   const kindsNeedingManifest = pageCheckServices
     .map((s) => s.id)
     .filter((kind) => latestRunByServiceKind[kind] == null);
@@ -202,7 +206,11 @@ export default function CheckMyWorkPage({ loaderData }: Route.ComponentProps) {
   const sortedCheckServices = sortExtensionCheckServicesByExtensionName(checkServices, extensions);
 
   const basePath = `/app/works/${work.id}`;
-  const enabledCheckKinds = metadata.checks?.enabled ?? [];
+  // Only the checks this user sees: a hidden one has no runs here, so it would look pending
+  const visibleCheckKinds = new Set(checkServices.map((service) => service.id));
+  const enabledCheckKinds = (metadata.checks?.enabled ?? []).filter((kind) =>
+    visibleCheckKinds.has(kind),
+  );
   const enabledCheckKindSet = new Set<string>(enabledCheckKinds);
   const hasPendingLatestRun = enabledCheckKinds.some(
     (kind) => latestRunByServiceKind[kind]?.workVersionId !== latestNonDraftWorkVersion.id,
@@ -283,7 +291,7 @@ export default function CheckMyWorkPage({ loaderData }: Route.ComponentProps) {
       className="max-w-none"
     >
       {showDispatchingState ? (
-        <ui.Card className="mt-4 border-primary/30 bg-primary/5">
+        <ui.Card className="mt-4 border ring-0 border-primary/30 bg-primary/5">
           <ui.CardContent className="py-4">
             <p className="text-sm font-medium">Checks are starting</p>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -307,7 +315,7 @@ export default function CheckMyWorkPage({ loaderData }: Route.ComponentProps) {
           if (showDispatchingSkeletons && isSelectedPendingService) {
             return (
               <div key={service.id} className="space-y-4">
-                <ui.Card className="border-dashed">
+                <ui.Card className="border border-dashed ring-0">
                   <ui.CardContent className="py-6">
                     <div className="space-y-4 animate-pulse">
                       <div className="flex gap-4 justify-between items-center">

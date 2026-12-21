@@ -315,6 +315,12 @@ cases:
           intent: nope
         status: 400
 
+      - title: Profile photo has no picture for an unknown linked account
+        url: /app/settings/account-photo?account=missing
+        method: GET
+        status: 404
+        responseContains: 'We couldn’t get that photo. Try again, or choose one.'
+
   # System Routes Group
   - title: System Administration Routes
     cases:
@@ -349,6 +355,10 @@ cases:
 
       - title: System Design Endpoint
         url: /app/system/design
+        status: 200
+
+      - title: System Database Endpoint
+        url: /app/system/database
         status: 200
 
       - title: System Roles Management Endpoint

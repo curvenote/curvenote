@@ -1,16 +1,19 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ListingResultsSummary } from './ListingResultsSummary.js';
 
 const FILTERS = { keys: ['q', 'siteIds'] };
 
 function renderAt(url: string, total: number) {
   return renderToStaticMarkup(
-    <MemoryRouter initialEntries={[url]}>
-      <ListingResultsSummary total={total} filters={FILTERS} />
-    </MemoryRouter>,
+    <RouterProvider
+      router={createMemoryRouter(
+        [{ path: '*', element: <ListingResultsSummary total={total} filters={FILTERS} /> }],
+        { initialEntries: [url] },
+      )}
+    />,
   );
 }
 

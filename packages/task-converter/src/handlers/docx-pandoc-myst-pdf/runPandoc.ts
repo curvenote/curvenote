@@ -2,7 +2,8 @@
  * Run pandoc on the given docx file (absolute path) and write index.md in the same folder.
  * Uses -t gfm (GitHub-Flavored Markdown) so image links have no {width=... height=...} attributes (MyST Markdown doesn't support those).
  * Uses --extract-media=. so embedded images are extracted to ./media and markdown uses relative paths (e.g. media/image1.png).
- * We run with cwd: workDir so extraction is in workDir/media/.
+ * Uses --sandbox because the input is user-controlled: DOCX conversion and media extraction still work, while document-controlled
+ * reads outside the command-line input and network fetches are refused. We run with cwd: workDir so extraction is in workDir/media/.
  * tmpFolder must be an absolute path; inputDocxBasename is the file name under tmpFolder.
  * Stdout and stderr are streamed to the console with [pandoc] prefix.
  */
@@ -18,7 +19,7 @@ export async function runPandoc(tmpFolder: string, inputDocxBasename: string): P
   try {
     await runWithLogging(
       'pandoc',
-      [inputPath, '-o', outputPath, '-t', 'gfm', '--extract-media', '.'],
+      ['--sandbox', inputPath, '-o', outputPath, '-t', 'gfm', '--extract-media', '.'],
       { cwd: workDir },
       'pandoc',
     );

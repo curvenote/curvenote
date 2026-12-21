@@ -3,6 +3,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { NavigationType } from 'react-router';
 import type * as ReactRouter from 'react-router';
 import { useSaveOnLeave, type SaveOnLeave } from './useSaveOnLeave';
 
@@ -10,13 +11,17 @@ type FakeBlocker = { state: string; proceed: () => void; reset: () => void };
 type FakeFetcher = { state: string; data: unknown; submit: (form: FormData, opts: object) => void };
 
 let blocker: FakeBlocker;
+let shouldBlock: ReactRouter.BlockerFunction;
 let fetcher: FakeFetcher;
 
 vi.mock('react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof ReactRouter>();
   return {
     ...actual,
-    useBlocker: () => ({ ...blocker }),
+    useBlocker: (fn: ReactRouter.BlockerFunction) => {
+      shouldBlock = fn;
+      return { ...blocker };
+    },
     useFetcher: () => ({ ...fetcher }),
   };
 });
@@ -59,6 +64,20 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
 });
+
+const draftPath = '/app/works/w_4f2a/site/test-site/submission/sv_81c2';
+
+function navigation(from: string, to: string) {
+  const at = (href: string) => {
+    const { pathname, search, hash } = new URL(href, 'http://localhost');
+    return { pathname, search, hash, state: null, key: href };
+  };
+  return {
+    currentLocation: at(from),
+    nextLocation: at(to),
+    historyAction: NavigationType.Push,
+  };
+}
 
 function clickAwayAndAnswer(answer: unknown) {
   blocker.state = 'blocked';
@@ -130,5 +149,33 @@ describe('useSaveOnLeave', () => {
     render();
 
     expect(blocker.proceed).not.toHaveBeenCalled();
+  });
+
+  describe('which navigations are held to save the step first', () => {
+    it('holds a link to another step of the same draft', () => {
+      expect(shouldBlock(navigation(`${draftPath}?step=3`, `${draftPath}?step=1`))).toBe(true);
+    });
+
+    it('holds a link to a step when the current page has no step', () => {
+      expect(shouldBlock(navigation(draftPath, `${draftPath}?step=2`))).toBe(true);
+    });
+
+    it('holds a link to another page', () => {
+      expect(shouldBlock(navigation(`${draftPath}?step=3`, '/app/works'))).toBe(true);
+    });
+
+    it('lets the form post to its own step through, as Next and Save and close do', () => {
+      expect(shouldBlock(navigation(`${draftPath}?step=3`, `${draftPath}?step=3`))).toBe(false);
+    });
+
+    it('lets the form post to the step the page shows when its address has no step', () => {
+      expect(shouldBlock(navigation(draftPath, `${draftPath}?step=3`))).toBe(false);
+    });
+
+    it('lets the post through when the page carries other parameters', () => {
+      expect(shouldBlock(navigation(`${draftPath}?step=3&ref=email`, `${draftPath}?step=3`))).toBe(
+        false,
+      );
+    });
   });
 });

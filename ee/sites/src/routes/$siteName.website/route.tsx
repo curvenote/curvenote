@@ -42,6 +42,14 @@ import { ColorSwatch } from './ColorSwatch.js';
 import { $actionUpdateSiteDesign } from './actionHelpers.server.js';
 import type { FileUploadConfig } from '@curvenote/scms-core';
 import { useSitesCrumb } from '../../sitesCrumb.js';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@curvenote/design/accordion';
+import { Input } from '@curvenote/design/input';
+import { Label } from '@curvenote/design/label';
 
 interface LoaderData {
   scopes: string[];
@@ -206,7 +214,7 @@ function SectionDot({ error }: { error?: string }) {
   return (
     <ui.SimpleTooltip title={label} className="max-w-xs text-left">
       <span role="status" aria-label={label} className="flex">
-        <ui.Dot className={error ? 'bg-red-500' : 'bg-amber-500'} />
+        <ui.Dot className={cn(error ? 'bg-destructive' : 'bg-warning')} />
       </span>
     </ui.SimpleTooltip>
   );
@@ -230,8 +238,7 @@ function Field({
       id={id}
       className={cn(
         'rounded-xs transition-shadow duration-500',
-        highlighted === id &&
-          'ring-2 ring-sky-500/70 ring-offset-4 ring-offset-white dark:ring-offset-slate-950',
+        highlighted === id && 'ring-2 ring-ring/70 ring-offset-4 ring-offset-background',
         className,
       )}
     >
@@ -254,12 +261,12 @@ function FieldLabel({
 }) {
   return (
     <div className="flex items-center gap-1.5">
-      <ui.Label htmlFor={htmlFor}>{children}</ui.Label>
+      <Label htmlFor={htmlFor}>{children}</Label>
       <ui.SimpleTooltipWithIcon title={title} />
       {error && (
         <ui.SimpleTooltip title={error} className="max-w-xs text-left">
           <span className="flex" role="img" aria-label={error}>
-            <TriangleAlert className="w-4 h-4 text-red-600" />
+            <TriangleAlert className="w-4 h-4 text-destructive" />
           </span>
         </ui.SimpleTooltip>
       )}
@@ -565,19 +572,19 @@ export default function WebsiteAndDesign({ loaderData }: { loaderData: LoaderDat
         </div>
       </PageFrame>
 
-      <div className="flex flex-col h-full bg-white shadow-sm dark:bg-slate-950 lg:sticky lg:top-0 lg:h-[calc(100vh-1.75rem)]">
+      <div className="flex flex-col h-full shadow-sm bg-card lg:sticky lg:top-0 lg:h-[calc(100vh-1.75rem)]">
         <h2 className="p-6 text-xl font-semibold border-b shrink-0">Website & Design</h2>
 
         <div className="flex-1 min-h-0 overflow-auto">
-          <ui.Accordion
+          <Accordion
             type="single"
             collapsible
             value={openSection}
             onValueChange={setOpenSection}
             className="w-full"
           >
-            <ui.AccordionItem value="item-title">
-              <ui.AccordionTrigger className="justify-between px-4 hover:no-underline">
+            <AccordionItem value="item-title">
+              <AccordionTrigger className="justify-between px-4 hover:no-underline">
                 <div className="flex items-center flex-1 gap-3">
                   <TypeIcon className="w-5 h-5 text-muted-foreground flex-shrink-0" />
                   <div className="flex-1 text-left">
@@ -587,8 +594,8 @@ export default function WebsiteAndDesign({ loaderData }: { loaderData: LoaderDat
                     </div>
                   </div>
                 </div>
-              </ui.AccordionTrigger>
-              <ui.AccordionContent>
+              </AccordionTrigger>
+              <AccordionContent>
                 <div className="px-4 pt-2 space-y-4">
                   <Field id="field-title" highlighted={highlighted} className="space-y-2">
                     <FieldLabel
@@ -597,7 +604,7 @@ export default function WebsiteAndDesign({ loaderData }: { loaderData: LoaderDat
                     >
                       Title
                     </FieldLabel>
-                    <ui.Input
+                    <Input
                       id="site-title"
                       value={currentTitle}
                       onChange={(e) => {
@@ -614,7 +621,7 @@ export default function WebsiteAndDesign({ loaderData }: { loaderData: LoaderDat
                     >
                       Description
                     </FieldLabel>
-                    <ui.Input
+                    <Input
                       id="site-description"
                       value={currentDescription}
                       onChange={(e) => {
@@ -625,11 +632,11 @@ export default function WebsiteAndDesign({ loaderData }: { loaderData: LoaderDat
                     />
                   </div>
                 </div>
-              </ui.AccordionContent>
-            </ui.AccordionItem>
+              </AccordionContent>
+            </AccordionItem>
 
-            <ui.AccordionItem value="item-logos">
-              <ui.AccordionTrigger className="justify-between px-4 hover:no-underline">
+            <AccordionItem value="item-logos">
+              <AccordionTrigger className="justify-between px-4 hover:no-underline">
                 <div className="flex items-center flex-1 gap-3">
                   <ImageIcon className="w-5 h-5 text-muted-foreground flex-shrink-0" />
                   <div className="flex-1 text-left">
@@ -639,8 +646,8 @@ export default function WebsiteAndDesign({ loaderData }: { loaderData: LoaderDat
                     </div>
                   </div>
                 </div>
-              </ui.AccordionTrigger>
-              <ui.AccordionContent>
+              </AccordionTrigger>
+              <AccordionContent>
                 <div className="px-4 pt-2 space-y-4">
                   {/* Light Mode Logo */}
                   <Field id="field-logo" highlighted={highlighted} className="space-y-2">
@@ -751,11 +758,11 @@ export default function WebsiteAndDesign({ loaderData }: { loaderData: LoaderDat
                     </div>
                   </Field>
                 </div>
-              </ui.AccordionContent>
-            </ui.AccordionItem>
+              </AccordionContent>
+            </AccordionItem>
 
-            <ui.AccordionItem value="item-colors">
-              <ui.AccordionTrigger className="justify-between px-4 hover:no-underline">
+            <AccordionItem value="item-colors">
+              <AccordionTrigger className="justify-between px-4 hover:no-underline">
                 <div className="flex items-center flex-1 gap-3">
                   <PaletteIcon className="w-5 h-5 text-muted-foreground flex-shrink-0" />
                   <div className="flex-1 text-left">
@@ -765,8 +772,8 @@ export default function WebsiteAndDesign({ loaderData }: { loaderData: LoaderDat
                     </div>
                   </div>
                 </div>
-              </ui.AccordionTrigger>
-              <ui.AccordionContent>
+              </AccordionTrigger>
+              <AccordionContent>
                 <div className="px-4 pt-2 space-y-6">
                   <Field id="field-color-primary" highlighted={highlighted} className="space-y-2">
                     <FieldLabel title="Your main brand color, used for the site banner and footer.">
@@ -810,11 +817,11 @@ export default function WebsiteAndDesign({ loaderData }: { loaderData: LoaderDat
                     </ui.ColorPicker>
                   </Field>
                 </div>
-              </ui.AccordionContent>
-            </ui.AccordionItem>
+              </AccordionContent>
+            </AccordionItem>
 
-            <ui.AccordionItem value="item-typography">
-              <ui.AccordionTrigger className="justify-between px-4 hover:no-underline">
+            <AccordionItem value="item-typography">
+              <AccordionTrigger className="justify-between px-4 hover:no-underline">
                 <div className="flex items-center flex-1 gap-3">
                   <CaseSensitive className="w-5 h-5 text-muted-foreground flex-shrink-0" />
                   <div className="flex-1 text-left">
@@ -826,8 +833,8 @@ export default function WebsiteAndDesign({ loaderData }: { loaderData: LoaderDat
                     </div>
                   </div>
                 </div>
-              </ui.AccordionTrigger>
-              <ui.AccordionContent>
+              </AccordionTrigger>
+              <AccordionContent>
                 <div className="px-4 pt-2 space-y-4">
                   <Field id="field-fonts" highlighted={highlighted} className="space-y-2">
                     <FieldLabel
@@ -855,11 +862,11 @@ export default function WebsiteAndDesign({ loaderData }: { loaderData: LoaderDat
                     />
                   </Field>
                 </div>
-              </ui.AccordionContent>
-            </ui.AccordionItem>
+              </AccordionContent>
+            </AccordionItem>
 
-            <ui.AccordionItem value="item-footer">
-              <ui.AccordionTrigger className="justify-between px-4 hover:no-underline">
+            <AccordionItem value="item-footer">
+              <AccordionTrigger className="justify-between px-4 hover:no-underline">
                 <div className="flex items-center flex-1 gap-3">
                   <PanelBottomIcon className="w-5 h-5 text-muted-foreground flex-shrink-0" />
                   <div className="flex-1 text-left">
@@ -871,8 +878,8 @@ export default function WebsiteAndDesign({ loaderData }: { loaderData: LoaderDat
                     </div>
                   </div>
                 </div>
-              </ui.AccordionTrigger>
-              <ui.AccordionContent>
+              </AccordionTrigger>
+              <AccordionContent>
                 <div className="px-4 pt-2 space-y-4">
                   {/* Footer Logo */}
                   <Field id="field-footer-logo" highlighted={highlighted} className="space-y-2">
@@ -958,7 +965,7 @@ export default function WebsiteAndDesign({ loaderData }: { loaderData: LoaderDat
                     >
                       Tagline
                     </FieldLabel>
-                    <ui.Input
+                    <Input
                       id="site-tagline"
                       value={currentTagline}
                       onChange={(e) => setCurrentTagline(e.target.value)}
@@ -997,8 +1004,8 @@ export default function WebsiteAndDesign({ loaderData }: { loaderData: LoaderDat
                     />
                   </Field>
                 </div>
-              </ui.AccordionContent>
-            </ui.AccordionItem>
+              </AccordionContent>
+            </AccordionItem>
 
             {/* <AccordionItem value="item-navigation">
               <AccordionTrigger className="justify-between px-4 hover:no-underline">
@@ -1017,11 +1024,11 @@ export default function WebsiteAndDesign({ loaderData }: { loaderData: LoaderDat
                 </div>
               </AccordionContent>
             </AccordionItem> */}
-          </ui.Accordion>
+          </Accordion>
         </div>
 
         {/* Save/Reset Buttons */}
-        <div className="p-4 bg-white border-t dark:bg-slate-950">
+        <div className="p-4 border-t bg-card">
           <div className="flex justify-end gap-2">
             <ui.Button variant="outline" onClick={handleReset} disabled={!dirty || !canEdit}>
               Reset

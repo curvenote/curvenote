@@ -15,6 +15,8 @@ import {
   confirmedElsewhere,
   SIGN_IN_AGAIN,
   signInTooOldForFirstAddress,
+  liveCode,
+  ENTER_CODE,
 } from '@curvenote/scms-server';
 import {
   PageFrame,
@@ -92,7 +94,7 @@ const MakePrimarySchema = zfd.formData({
 const EmailSignInSchema = zfd.formData({
   intent: zfd.text(z.enum(['email-send', 'email-confirm'])),
   email: zfd.text(z.string().trim().toLowerCase().email('Enter an email address.')),
-  code: zfd.text(z.string()).optional(),
+  code: zfd.text(z.string().optional()),
 });
 
 export async function action(args: Route.ActionArgs) {
@@ -158,14 +160,18 @@ export async function action(args: Route.ActionArgs) {
               { status: 400 },
             );
           }
-          return { sent: true, email };
+          const live = await liveCode(email);
+          return { sent: true, email, resendAt: live?.resendAt };
         }
-        if (!code || !(await verifyEmailCode(email, code))) {
+        if (!code?.trim()) {
+          return data({ error: { type: 'general', message: ENTER_CODE } }, { status: 400 });
+        }
+        if (!(await verifyEmailCode(email, code))) {
           return data(
             {
               error: {
                 type: 'general',
-                message: 'That code didn’t work. Check it, or send a new one.',
+                message: 'That code didn’t work. Check it and try again.',
               },
             },
             { status: 400 },
@@ -401,13 +407,13 @@ export default function LinkedAccounts({ loaderData }: Route.ComponentProps) {
       containerClassName="space-y-8"
     >
       {linkedProviders.length > 0 && (
-        <ui.Card className="overflow-hidden p-0 shadow-xs">
+        <ui.Card className="overflow-hidden gap-0 p-0 shadow-xs">
           <SectionHead title="Linked">
             {linkedProviders.length === 1
               ? 'One account. Link another as a way back in.'
               : `${linkedProviders.length} accounts you can sign in with.`}
           </SectionHead>
-          <ul className="divide-y divide-stone-200 dark:divide-stone-600">
+          <ul className="divide-y">
             {linkedProviders.map((account) => (
               <UnlinkAccount
                 key={account.id + account.provider}
@@ -426,9 +432,9 @@ export default function LinkedAccounts({ loaderData }: Route.ComponentProps) {
       )}
 
       {linkableOrPendingProviders.length > 0 && (
-        <ui.Card className="overflow-hidden p-0 shadow-xs">
+        <ui.Card className="overflow-hidden gap-0 p-0 shadow-xs">
           <SectionHead title="Add an account">What each one adds when you link it.</SectionHead>
-          <ul className="grid gap-px bg-stone-200 sm:grid-cols-2 dark:bg-stone-600">
+          <ul className="grid gap-px bg-border sm:grid-cols-2">
             {showEmailSignIn && <EmailSignInCard defaultEmail={userEmail} />}
             {linkableOrPendingProviders
               .filter((item) => item.provider !== 'email')
@@ -454,7 +460,7 @@ export default function LinkedAccounts({ loaderData }: Route.ComponentProps) {
             {linkedProviders.length > 1 ? (
               <>
                 <span className="font-medium text-foreground">You have a way back in.</span> If you
-                lose access to {primaryName ?? 'your primary sign-in'}, sign in with another linked
+                can’t sign in with {primaryName ?? 'your primary sign-in'}, use another linked
                 account.
               </>
             ) : (
@@ -472,7 +478,7 @@ export default function LinkedAccounts({ loaderData }: Route.ComponentProps) {
 
 function SectionHead({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="px-5 py-4 border-b border-stone-200 dark:border-stone-600">
+    <div className="px-5 py-4 border-b">
       <h2 className="text-base font-semibold">{title}</h2>
       <p className="mt-0.5 text-sm text-muted-foreground">{children}</p>
     </div>

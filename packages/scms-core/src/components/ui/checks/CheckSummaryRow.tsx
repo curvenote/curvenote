@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { GitBranch } from 'lucide-react';
+import { CircleCheck, CircleDashed, GitBranch } from 'lucide-react';
 import type { CheckServiceRunRow } from '../../../modules/extensions/checkServiceRun.js';
 import type { CheckRow } from '../../../modules/extensions/checkRows.js';
 import { cn } from '../../../utils/cn.js';
 import { coerceToObjectOrNull } from '../../../utils/coerceToObject.js';
-import { Badge } from '../badge.js';
+import { Badge } from '@curvenote/design/badge';
 import { SimpleTooltip } from '../tooltip.js';
 import { VersionTagBadge } from '../VersionTagBadge.js';
 
@@ -130,12 +130,18 @@ export function CheckSummaryRow({
             {SummaryBadgeComponent ? (
               <SummaryBadgeComponent metadata={metadata} />
             ) : (
-              <Badge variant="success">{fallbackScore ? `Score ${fallbackScore}` : 'Run'}</Badge>
+              <Badge variant="green">
+                <CircleCheck data-icon="inline-start" aria-hidden />
+                {fallbackScore ? `Score ${fallbackScore}` : 'Run'}
+              </Badge>
             )}
           </CheckSummaryBadgeSlot>
         </span>
       ) : (
-        <Badge variant="outline-muted">Not run</Badge>
+        <Badge variant="outline">
+          <CircleDashed data-icon="inline-start" aria-hidden />
+          Not run
+        </Badge>
       )}
     </div>
   );

@@ -33,8 +33,9 @@ export function PageNav({
     }
   };
 
-  const continueClassName =
-    'inline-flex gap-2 items-center px-4 py-2 text-sm font-medium rounded-md transition-colors';
+  const continueClassName = cn(
+    'inline-flex gap-2 items-center px-4 py-2 text-sm font-medium rounded-md transition-colors',
+  );
 
   return (
     <div className="flex justify-between items-center pt-6 mt-6 border-t border-border">
@@ -56,7 +57,7 @@ export function PageNav({
           <span
             className={cn(
               continueClassName,
-              'text-white bg-[#3E7AA9]/60 cursor-not-allowed border border-transparent',
+              'text-primary-foreground bg-primary/60 cursor-not-allowed border border-transparent',
             )}
             aria-disabled="true"
           >
@@ -68,7 +69,7 @@ export function PageNav({
             onClick={handleContinueClick}
             className={cn(
               continueClassName,
-              'text-white bg-[#3E7AA9] hover:bg-[#3E7AA9]/90 border border-transparent',
+              'text-primary-foreground bg-primary hover:bg-primary/90 border border-transparent',
             )}
           >
             Continue ›

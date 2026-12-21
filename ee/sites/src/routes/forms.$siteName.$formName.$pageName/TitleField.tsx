@@ -1,6 +1,7 @@
 import type { FieldSchema } from './types.js';
 import { ui } from '@curvenote/scms-core';
 import { useSaveField } from './useSaveField.js';
+import { Input } from '@curvenote/design/input';
 
 type TitleFieldProps = {
   schema: FieldSchema;
@@ -30,7 +31,7 @@ export function TitleField({
       >
         {schema.title}
       </ui.FormLabel>
-      <ui.Input
+      <Input
         id={schema.name}
         type="text"
         value={value}

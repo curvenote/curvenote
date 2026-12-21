@@ -288,3 +288,38 @@ describe('getting started links', () => {
     expect(await at('gradient-top', true, false)).not.toContain('Getting started');
   });
 });
+
+describe('BrandEmail footer and heading', () => {
+  const withFooter = (footer: { unsubscribe?: string; preferences?: string }, heading = 'Hi') =>
+    render(
+      <BrandEmail
+        look={lookById('gradient-top')}
+        assets="https://example.org/email"
+        preview="Preview"
+        subject="Subject"
+        heading={heading}
+        footer={footer}
+      >
+        <p>Body</p>
+      </BrandEmail>,
+    );
+
+  test('an unsubscribe link alone is the email preferences link, as before', async () => {
+    const html = await withFooter({ unsubscribe: 'https://example.org/u' });
+    expect(html).toMatch(/href="https:\/\/example.org\/u"[^>]*>Email preferences</);
+  });
+
+  test('with a preferences link too, each says what it does', async () => {
+    const html = await withFooter({
+      unsubscribe: 'https://example.org/u',
+      preferences: 'https://example.org/p',
+    });
+    expect(html).toMatch(/href="https:\/\/example.org\/p"[^>]*>Email preferences</);
+    expect(html).toMatch(/href="https:\/\/example.org\/u"[^>]*>Unsubscribe</);
+  });
+
+  test('an empty heading is left out', async () => {
+    expect(await withFooter({}, '')).not.toContain('<h1');
+    expect(await withFooter({}, 'Hi')).toContain('<h1');
+  });
+});

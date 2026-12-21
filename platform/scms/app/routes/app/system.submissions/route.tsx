@@ -14,11 +14,11 @@ import {
   formatDatetime,
   formatToNow,
   ui,
-  primitives,
   SectionWithHeading,
   EmptyMessage,
   LoadingSpinner,
   system,
+  cn,
 } from '@curvenote/scms-core';
 import type { Route } from './+types/route';
 import { data, Link, useFetcher } from 'react-router';
@@ -33,6 +33,14 @@ import { firstPublishedVersionDateCreated, lastPublishedVersionWorkDate } from '
 import { SiteSelect, WorkInfo } from './ui';
 import { uuidv7 } from 'uuidv7';
 import { dbListSitesForSelect } from './sites-select.server.js';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@curvenote/design/table';
 
 export async function loader(args: Route.LoaderArgs) {
   const ctx = await withAppSystemContext(args, [system.submissions.manage]);
@@ -209,7 +217,7 @@ export default function SubmissionAdmin({ loaderData }: Route.ComponentProps) {
       <SystemAdminBadge />
       <ui.TooltipProvider>
         <div className="space-y-8">
-          <primitives.Card className="p-6">
+          <ui.Card className="p-6">
             <fetcher.Form method="post" className="flex items-center space-x-4">
               <SiteSelect
                 sites={sites}
@@ -222,12 +230,12 @@ export default function SubmissionAdmin({ loaderData }: Route.ComponentProps) {
               />
               {fetcher.state !== 'idle' && <LoadingSpinner />}
             </fetcher.Form>
-          </primitives.Card>
+          </ui.Card>
 
           {fetcher.data && (
             <div className="space-y-8">
               {itemsPublishedButNoDate.length > 0 && (
-                <primitives.Card className="p-6">
+                <ui.Card className="p-6">
                   <SectionWithHeading heading="Published submissions without date_published">
                     <div className="flex gap-4 mb-6">
                       <fetcher.Form method="post">
@@ -258,51 +266,42 @@ export default function SubmissionAdmin({ loaderData }: Route.ComponentProps) {
                       </fetcher.Form>
                     </div>
                     <div className="overflow-x-auto">
-                      <table className="w-full border-collapse">
-                        <thead>
-                          <tr className="border-b-2 bg-stone-100 dark:bg-stone-800">
-                            <th className="p-3 text-sm font-medium text-left">Submission ID</th>
-                            <th className="p-3 text-sm font-medium text-left">
-                              Submission work date
-                            </th>
-                            <th className="p-3 text-sm font-medium text-left">
-                              Published Version date_created
-                            </th>
-                            <th className="p-3 text-sm font-medium text-left">
-                              Submission date_published
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Submission ID</TableHead>
+                            <TableHead>Submission work date</TableHead>
+                            <TableHead>Published Version date_created</TableHead>
+                            <TableHead>Submission date_published</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
                           {itemsPublishedButNoDate.map((s) => (
-                            <tr
-                              key={`${s.id}-3`}
-                              className="hover:bg-stone-50 dark:hover:bg-stone-700/50"
-                            >
-                              <td className="p-3 text-sm">{s.id}</td>
-                              <td className="p-3 text-sm">{lastPublishedVersionWorkDate(s)}</td>
-                              <td className="p-3 text-sm">{firstPublishedVersionDateCreated(s)}</td>
-                              <td className="p-3 text-sm">{s.date_published}</td>
-                            </tr>
+                            <TableRow key={`${s.id}-3`}>
+                              <TableCell>{s.id}</TableCell>
+                              <TableCell>{lastPublishedVersionWorkDate(s)}</TableCell>
+                              <TableCell>{firstPublishedVersionDateCreated(s)}</TableCell>
+                              <TableCell>{s.date_published}</TableCell>
+                            </TableRow>
                           ))}
-                        </tbody>
-                      </table>
+                        </TableBody>
+                      </Table>
                     </div>
                   </SectionWithHeading>
-                </primitives.Card>
+                </ui.Card>
               )}
 
               <div className="space-y-8">
                 <SectionWithHeading heading={`${siteName} (${items.length} total submissions)`}>
                   <div className="grid gap-6">
                     {items.map((s) => (
-                      <primitives.Card key={s.id} className="p-4">
+                      <ui.Card key={s.id} className="p-4">
                         <div className="space-y-6">
                           {/* Submission Header */}
                           <div className="flex justify-between items-center pb-4 border-b">
                             <div className="space-y-1">
                               <div className="flex gap-4 items-center">
-                                <span className="text-sm text-gray-500 dark:text-gray-400">
+                                <span className="text-sm text-muted-foreground">
                                   {formatDatetime(s.date_created)}
                                 </span>
                                 <span className="text-sm font-medium">{s.kind.name}</span>
@@ -310,7 +309,7 @@ export default function SubmissionAdmin({ loaderData }: Route.ComponentProps) {
                               </div>
                               <Link
                                 to={`/app/sites/${siteName}/submissions/${s.id}`}
-                                className="font-medium text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
+                                className="font-medium text-link"
                               >
                                 Submission ID: {s.id}
                               </Link>
@@ -330,21 +329,20 @@ export default function SubmissionAdmin({ loaderData }: Route.ComponentProps) {
                                 return (
                                   <div
                                     key={sv.id}
-                                    className={`grid grid-cols-2 gap-4 p-4 rounded-lg ${
-                                      index % 2 === 0
-                                        ? 'bg-stone-50 dark:bg-stone-800/50'
-                                        : 'bg-stone-100 dark:bg-stone-800'
-                                    }`}
+                                    className={cn(
+                                      'grid grid-cols-2 gap-4 p-4 rounded-lg',
+                                      index % 2 === 0 ? 'bg-muted/50' : 'bg-muted',
+                                    )}
                                   >
                                     {/* Work Version Info */}
                                     <div className="space-y-3">
                                       <div>
                                         <div className="text-sm font-medium">Work Version</div>
-                                        <div className="text-xs text-gray-500">
+                                        <div className="text-xs text-muted-foreground">
                                           ID: {workVersion.id}
                                         </div>
                                       </div>
-                                      <div className="text-xs text-gray-500">
+                                      <div className="text-xs text-muted-foreground">
                                         {formatToNow(workVersion.date_created)}
                                       </div>
                                       <div className="space-y-1 text-sm">
@@ -367,19 +365,23 @@ export default function SubmissionAdmin({ loaderData }: Route.ComponentProps) {
                                         <div className="text-sm font-medium">
                                           Submission Version
                                         </div>
-                                        <div className="text-xs text-gray-500">ID: {sv.id}</div>
+                                        <div className="text-xs text-muted-foreground">
+                                          ID: {sv.id}
+                                        </div>
                                       </div>
-                                      <div className="text-xs text-gray-500">{sv.status}</div>
+                                      <div className="text-xs text-muted-foreground">
+                                        {sv.status}
+                                      </div>
                                       <div className="space-y-1 text-sm">
                                         <div>Created: {formatDate(sv.date_created)}</div>
                                         <div>Published: {sv.date_published || 'Not published'}</div>
                                       </div>
                                       <ui.Tooltip>
-                                        <ui.TooltipTrigger className="text-xs text-blue-600 cursor-pointer hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300">
+                                        <ui.TooltipTrigger className="text-xs text-link cursor-pointer">
                                           View Details
                                         </ui.TooltipTrigger>
-                                        <ui.TooltipContent className="max-w-[800px] max-h-[300px] overflow-y-auto">
-                                          <pre className="text-xs whitespace-pre-wrap break-words">
+                                        <ui.TooltipContent className="max-w-[800px]">
+                                          <pre className="max-h-[300px] overflow-y-auto text-xs whitespace-pre-wrap break-words">
                                             {JSON.stringify(sv, null, 2)}
                                           </pre>
                                         </ui.TooltipContent>
@@ -391,7 +393,7 @@ export default function SubmissionAdmin({ loaderData }: Route.ComponentProps) {
                             </div>
                           </div>
                         </div>
-                      </primitives.Card>
+                      </ui.Card>
                     ))}
                   </div>
                 </SectionWithHeading>

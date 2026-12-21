@@ -21,6 +21,8 @@ import type { Author, Affiliation, RorSearchHit } from './types.js';
 import { isValidEmail, isValidOrcid } from './validation.js';
 import { getAffiliationName } from './affiliationHelpers.js';
 import { AffiliationSortableList } from './AffiliationSortableList.js';
+import { Checkbox } from '@curvenote/design/checkbox';
+import { Input } from '@curvenote/design/input';
 
 export type AuthorCardProps = {
   value: Author;
@@ -208,7 +210,7 @@ export function AuthorCard({
             <div className="pl-6 space-y-3 border-l-2 border-border">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground">Name</label>
-                <ui.Input
+                <Input
                   type="text"
                   autoComplete="off"
                   value={addDetailsName}
@@ -219,7 +221,7 @@ export function AuthorCard({
               </div>
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground">Department</label>
-                <ui.Input
+                <Input
                   type="text"
                   autoComplete="off"
                   value={addDetailsDepartment}
@@ -231,7 +233,7 @@ export function AuthorCard({
               <div className="flex gap-2">
                 <div className="flex-1 space-y-1">
                   <label className="text-xs font-medium text-muted-foreground">City</label>
-                  <ui.Input
+                  <Input
                     type="text"
                     autoComplete="off"
                     value={addDetailsCity}
@@ -242,7 +244,7 @@ export function AuthorCard({
                 </div>
                 <div className="flex-1 space-y-1">
                   <label className="text-xs font-medium text-muted-foreground">Country</label>
-                  <ui.Input
+                  <Input
                     type="text"
                     autoComplete="off"
                     value={addDetailsCountry}
@@ -356,7 +358,7 @@ export function AuthorCard({
                     return (
                       <ui.Badge
                         key={affId}
-                        variant="outline-muted"
+                        variant="outline"
                         className="flex gap-1 items-center text-xs"
                       >
                         <Building2 className="w-3 h-3 shrink-0" />
@@ -379,7 +381,7 @@ export function AuthorCard({
               >
                 Full Name
               </ui.FormLabel>
-              <ui.Input
+              <Input
                 id={`author-${index}-name`}
                 type="text"
                 autoComplete="off"
@@ -407,7 +409,7 @@ export function AuthorCard({
                   ORCID
                 </ui.FormLabel>
               </div>
-              <ui.Input
+              <Input
                 id={`author-${index}-orcid`}
                 type="text"
                 autoComplete="off"
@@ -429,7 +431,7 @@ export function AuthorCard({
               >
                 Email {editCorresponding && '(required for corresponding)'}
               </ui.FormLabel>
-              <ui.Input
+              <Input
                 id={`author-${index}-email`}
                 type="email"
                 autoComplete="off"
@@ -443,7 +445,7 @@ export function AuthorCard({
             </div>
 
             <div className="flex gap-2 items-center">
-              <ui.Checkbox
+              <Checkbox
                 id={`author-${index}-corresponding`}
                 checked={editCorresponding}
                 onCheckedChange={(checked) => {
@@ -555,7 +557,7 @@ export function AuthorCard({
                   return (
                     <ui.Badge
                       key={affId}
-                      variant="outline-muted"
+                      variant="outline"
                       className="flex gap-1 items-center text-xs"
                     >
                       <Building2 className="w-3 h-3 shrink-0" />

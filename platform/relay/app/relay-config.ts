@@ -14,6 +14,8 @@ export type ServiceInstanceConfig = {
   integrationVersion: string;
   /** Provider model selector, for plugins that have one. */
   model?: string;
+  /** Plugin-specific settings, passed to the plugin as `credentials.options`. */
+  options?: Record<string, unknown>;
 };
 
 export type RelayAppConfig = {
@@ -85,5 +87,6 @@ export function instanceCredentials(instance: ServiceInstanceConfig): Record<str
     integrationName: instance.integrationName,
     integrationVersion: instance.integrationVersion,
     ...(instance.model ? { model: instance.model } : {}),
+    ...(instance.options ? { options: instance.options } : {}),
   };
 }

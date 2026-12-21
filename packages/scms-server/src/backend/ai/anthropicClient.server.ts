@@ -54,13 +54,11 @@ export class AnthropicClient {
     system?: string;
     messages: Anthropic.MessageParam[];
     maxTokens?: number;
-    temperature?: number;
   }): Promise<Anthropic.Message> {
     const client = await this.getClient();
     const response = await client.messages.create({
       model: this.model,
       max_tokens: params.maxTokens ?? 20000,
-      temperature: params.temperature ?? 1,
       system: params.system,
       messages: params.messages,
     });
@@ -76,7 +74,6 @@ export class AnthropicClient {
     messages: Anthropic.MessageParam[];
     schema: T;
     maxTokens?: number;
-    temperature?: number;
   }): Promise<z.infer<T> | null> {
     const [client, { zodOutputFormat }] = await Promise.all([
       this.getClient(),
@@ -85,7 +82,6 @@ export class AnthropicClient {
     const message = await client.messages.parse({
       model: this.model,
       max_tokens: params.maxTokens ?? 20000,
-      temperature: params.temperature ?? 1,
       system: params.system,
       messages: params.messages,
       output_config: {

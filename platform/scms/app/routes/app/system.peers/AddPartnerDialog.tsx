@@ -4,6 +4,9 @@ import { ui } from '@curvenote/scms-core';
 import type { ActionResult } from './describeOutcome';
 import { DIRECTIONS } from './directions';
 import { useResultToasts } from './useResultToasts';
+import { Input } from '@curvenote/design/input';
+import { Label } from '@curvenote/design/label';
+import { Spinner } from '@curvenote/design/spinner';
 
 type AddPartnerFormProps = { integration: PeerIntegration; onDone: () => void };
 
@@ -17,8 +20,8 @@ function AddPartnerForm({ integration, onDone }: AddPartnerFormProps) {
       <input type="hidden" name="intent" value="add" />
       <input type="hidden" name="integration" value={integration} />
       <div className="space-y-1.5">
-        <ui.Label htmlFor="peer-origin">Origin</ui.Label>
-        <ui.Input
+        <Label htmlFor="peer-origin">Origin</Label>
+        <Input
           id="peer-origin"
           name="origin"
           placeholder="https://partner.example"
@@ -32,12 +35,13 @@ function AddPartnerForm({ integration, onDone }: AddPartnerFormProps) {
         </p>
       </div>
       <ui.DialogFooter>
-        <ui.Button type="button" variant="ghost" onClick={onDone}>
+        <ui.Button type="button" variant="outline" onClick={onDone}>
           Cancel
         </ui.Button>
-        <ui.StatefulButton type="submit" busy={busy} overlayBusy disabled={busy}>
+        <ui.Button type="submit" disabled={busy}>
+          {busy && <Spinner data-icon="inline-start" />}
           Add peer
-        </ui.StatefulButton>
+        </ui.Button>
       </ui.DialogFooter>
     </fetcher.Form>
   );

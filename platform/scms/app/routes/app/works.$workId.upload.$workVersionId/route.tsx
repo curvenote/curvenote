@@ -19,15 +19,17 @@ import {
   TrackEvent,
   useDeploymentConfig,
   getExtensionCheckServicesFromClientConfig,
-  getExtensionCheckServicesFromServerConfig,
+  withoutHiddenCheckServices,
   loadCheckMaintenanceByServiceIds,
   resolveUploadCheckLogoUrls,
   CheckMaintenanceProvider,
   capitalize,
   scopes,
   encodeFigureLocator,
+  looksLikeUUID,
 } from '@curvenote/scms-core';
 import { extensions } from '../../../extensions/client';
+import { checkServicesForUser } from '../works.$workId/checkServiceVisibility.server';
 import { extensions as serverExtensions } from '../../../extensions/server';
 import { WorkUploadChecksForm } from './WorkUploadChecksForm';
 import { ContinueForm } from './ContinueForm';
@@ -77,7 +79,8 @@ export async function loader(args: Route.LoaderArgs) {
   const ctx = await withAppScopedContext(args, [scopes.app.works.upload], { redirect: true });
   const { workId, workVersionId } = args.params;
 
-  if (!workId || !workVersionId) {
+  // A malformed ID can't match a row and invalid bytes (e.g. %00) crash Postgres
+  if (!workId || !workVersionId || !looksLikeUUID(workId) || !looksLikeUUID(workVersionId)) {
     throw redirect('/app/works');
   }
 
@@ -140,8 +143,10 @@ export async function loader(args: Route.LoaderArgs) {
 
   const uploadCheckLogoUrls = await resolveUploadCheckLogoUrls(ctx, ctx.$config, serverExtensions);
 
-  const uploadCheckServices = getExtensionCheckServicesFromServerConfig(
+  // Only the checks this user may be offered (`ExtensionCheckService.scopes`)
+  const { visible: uploadCheckServices, hiddenIds: hiddenCheckServiceIds } = checkServicesForUser(
     ctx.$config,
+    ctx.user,
     serverExtensions,
   );
   const maintenanceByServiceId = await loadCheckMaintenanceByServiceIds(
@@ -171,6 +176,7 @@ export async function loader(args: Route.LoaderArgs) {
     canDispatchChecks,
     uploadCheckLogoUrls,
     maintenanceByServiceId,
+    hiddenCheckServiceIds,
   };
 }
 
@@ -179,7 +185,7 @@ export async function action(args: Route.ActionArgs) {
   const formData = await args.request.formData();
   const { workId, workVersionId } = args.params;
 
-  if (!workId || !workVersionId) {
+  if (!workId || !workVersionId || !looksLikeUUID(workId) || !looksLikeUUID(workVersionId)) {
     return data(
       { error: { type: 'general', message: 'Work ID and version ID are required' } },
       { status: 400 },
@@ -254,6 +260,14 @@ export async function action(args: Route.ActionArgs) {
         const isChecked = checked === 'true';
 
         if (!userHasWorkScope(userWithWorkRoles, scopes.work.id.checks.dispatch, workId)) {
+          return rejectCheckDispatch();
+        }
+        if (
+          isChecked &&
+          checkServicesForUser(baseCtx.$config, baseCtx.user, serverExtensions).hiddenIds.includes(
+            checkName,
+          )
+        ) {
           return rejectCheckDispatch();
         }
 
@@ -353,8 +367,12 @@ export default function WorksUpload({ loaderData }: Route.ComponentProps) {
 
   const deploymentConfig = useDeploymentConfig();
   const checkServices = useMemo(
-    () => getExtensionCheckServicesFromClientConfig(deploymentConfig, extensions),
-    [deploymentConfig],
+    () =>
+      withoutHiddenCheckServices(
+        getExtensionCheckServicesFromClientConfig(deploymentConfig, extensions),
+        loaderData.hiddenCheckServiceIds,
+      ),
+    [deploymentConfig, loaderData.hiddenCheckServiceIds],
   );
 
   return (

@@ -4,6 +4,7 @@ import type { Prisma } from '@curvenote/scms-db';
 import { signPrivateUrls } from '../../../../sign.private.server.js';
 import type { SiteContext } from '../../../../context.site.server.js';
 import { getPrismaClient } from '../../../../prisma.server.js';
+import { paramContainsNulByte } from '../../../../db-params.server.js';
 import { submissionVersionForSiteWorkSelect } from '../../../../prisma.selects.server.js';
 import { coerceToObject, error404 } from '@curvenote/scms-core/server';
 import type { ModifiedSiteWorkDTO } from '../published/get.server.js';
@@ -27,6 +28,12 @@ export async function dbGetSubmissionVersionOnSubmission(
   submissionId: string,
   versionId: string,
 ) {
+  if (
+    paramContainsNulByte(siteName) ||
+    paramContainsNulByte(submissionId) ||
+    paramContainsNulByte(versionId)
+  )
+    return null;
   const prisma = await getPrismaClient();
   return prisma.submissionVersion.findFirst({
     where: {

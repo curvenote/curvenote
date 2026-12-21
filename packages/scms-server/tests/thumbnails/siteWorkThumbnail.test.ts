@@ -137,6 +137,9 @@ function userRow(
     site_roles?: [Row, SiteRole][];
     work_roles?: [string, WorkRole][];
     system_role?: SystemRole;
+    disabled?: boolean;
+    pending?: boolean;
+    ready_for_approval?: boolean;
   } = {},
 ) {
   return {
@@ -144,9 +147,9 @@ function userRow(
     email: `${id}@scms.test`,
     display_name: id,
     system_role: opts.system_role ?? SystemRole.USER,
-    disabled: false,
-    pending: false,
-    ready_for_approval: false,
+    disabled: opts.disabled ?? false,
+    pending: opts.pending ?? false,
+    ready_for_approval: opts.ready_for_approval ?? false,
     site_roles: (opts.site_roles ?? []).map(([site, role]) => ({
       id: `sr-${id}-${site.id}`,
       user_id: id,
@@ -294,5 +297,46 @@ describe('a work with no published version', () => {
 
   test('a system admin gets the unpublished thumbnail', async () => {
     await expectThumbnail({ user: 'admin' }, 'THUMB:key-sv-latest');
+  });
+
+  // a session minted while the account was active stops elevating once the account is
+  // inactive, however strong its roles — the caller gets what anonymous gets
+  test.each([
+    ['disabled', { disabled: true }],
+    ['pending', { pending: true }],
+    ['ready for approval', { ready_for_approval: true }],
+    ['pending and ready for approval', { pending: true, ready_for_approval: true }],
+  ])(
+    'a work owner whose account is %s gets 404, not the unpublished thumbnail',
+    async (_name, flags) => {
+      db.users.set(
+        'inactive-author',
+        userRow('inactive-author', { work_roles: [[WORK, WorkRole.OWNER]], ...flags }),
+      );
+      await expectNotFound({ user: 'inactive-author' });
+    },
+  );
+
+  test.each([
+    ['disabled', { disabled: true }],
+    ['pending', { pending: true }],
+    ['ready for approval', { ready_for_approval: true }],
+  ])(
+    'site staff whose account is %s gets 404, not the unpublished thumbnail',
+    async (_name, flags) => {
+      db.users.set(
+        'inactive-staff',
+        userRow('inactive-staff', { site_roles: [[SITE, SiteRole.MEMBER]], ...flags }),
+      );
+      await expectNotFound({ user: 'inactive-staff' });
+    },
+  );
+
+  test('an active work owner still gets the unpublished thumbnail (control)', async () => {
+    db.users.set(
+      'active-author',
+      userRow('active-author', { work_roles: [[WORK, WorkRole.OWNER]] }),
+    );
+    await expectThumbnail({ user: 'active-author' }, 'THUMB:key-sv-latest');
   });
 });

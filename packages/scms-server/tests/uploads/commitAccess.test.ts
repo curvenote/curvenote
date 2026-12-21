@@ -238,6 +238,16 @@ describe('a user commits into a key only when they may write it', () => {
     expect(await commit(await as.user('viewer'), PRV, KEY)).toBe(403);
   });
 
+  test.each([
+    ['disabled', { disabled: true }],
+    ['pending', { pending: true }],
+    ['waiting for approval', { ready_for_approval: true }],
+  ])('a %s owner of the work cannot commit into its key (401)', async (_, flags) => {
+    const ctx = await as.user('owner');
+    Object.assign(ctx.user!, flags);
+    expect(await commit(ctx, PRV, KEY)).toBe(401);
+  });
+
   test('a system admin with no role on the work still commits (today’s access)', async () => {
     expect(await commit(await as.user('admin'), PRV, KEY)).toBe('ok');
   });

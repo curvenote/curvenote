@@ -2,12 +2,14 @@ import { Form, useFetcher } from 'react-router';
 import logo from './okta-logo.svg';
 import logoDark from './okta-logo-dark.svg';
 import icon from './icon.svg';
+import type { LoginButton } from '../types.js';
 import { useEffect, useState } from 'react';
 import type { OktaProfile } from '@curvenote/remix-auth-okta';
 import { ProfileContentLayout } from '../common.js';
 import { cn } from '../../../utils/cn.js';
 import { Shield } from 'lucide-react';
-import { StatefulButton } from '../../../components/ui/index.js';
+import { Button } from '../../../components/ui/index.js';
+import { Spinner } from '@curvenote/design/spinner';
 
 export function Badge({
   className,
@@ -47,11 +49,11 @@ export function ProfileCardContent({
               {profile.email}
               {profile.email_verified && (
                 <span className="inline-block ml-[2px]" title="email is verified">
-                  <Shield className="w-3 h-3 fill-blue-200 stroke-blue-600 dark:fill-stone-600 dark:stroke-stone-200" />
+                  <Shield className="w-3 h-3 fill-info-tint stroke-info" />
                 </span>
               )}
             </p>
-            <p title="UID" className="inline-block pt-1 font-mono text-xs text-stone-400">
+            <p title="UID" className="inline-block pt-1 font-mono text-xs text-muted-foreground">
               {profile.id}
             </p>
           </div>
@@ -68,11 +70,14 @@ export function LoginUI({
   setSubmitting,
   className,
   returnTo,
+  button: DesignButton,
 }: {
   disabled: boolean;
   setSubmitting: (flag: boolean) => void;
   className?: string;
   returnTo?: string;
+  /** A design's own button, drawn in place of the default one. */
+  button?: LoginButton;
 }) {
   const fetcher = useFetcher();
   const [eagerBusy, setEagerBusy] = useState(false);
@@ -85,6 +90,9 @@ export function LoginUI({
     } else setSubmitting(false);
   }, [fetcher.state]);
 
+  const busy = eagerBusy || fetcher.state !== 'idle';
+  const isDisabled = busy || !!disabled;
+
   return (
     <Form
       method="post"
@@ -93,19 +101,17 @@ export function LoginUI({
       onSubmit={() => setEagerBusy(true)}
       className="w-full"
     >
-      <StatefulButton
-        variant="outline"
-        type="submit"
-        disabled={disabled}
-        busy={eagerBusy || fetcher.state !== 'idle'}
-        overlayBusy
-        className={className}
-      >
-        <div>
-          <img className="mt-[3px] bg-cover dark:hidden" src={logo} alt="Sign in with OKTA" />
-          <img className="hidden bg-contain dark:block" src={logoDark} alt="Sign in with OKTA" />
-        </div>
-      </StatefulButton>
+      {DesignButton ? (
+        <DesignButton type="submit" busy={busy} disabled={isDisabled} />
+      ) : (
+        <Button variant="outline" type="submit" disabled={isDisabled} className={className}>
+          {busy && <Spinner data-icon="inline-start" />}
+          <div>
+            <img className="mt-[3px] bg-cover dark:hidden" src={logo} alt="Sign in with OKTA" />
+            <img className="hidden bg-contain dark:block" src={logoDark} alt="Sign in with OKTA" />
+          </div>
+        </Button>
+      )}
     </Form>
   );
 }

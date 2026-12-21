@@ -42,7 +42,7 @@ export function ToggleGroup({
         </label>
       )}
       <RadixToggleGroup.Root
-        className="inline-flex bg-gray-50 rounded shadow-[0_0_1px] shadow-blackA4 space-x-px divide-x divide-solid divide-gray-200"
+        className="inline-flex bg-gray-50 rounded shadow-[0_0_1px] space-x-px divide-x divide-solid divide-gray-200"
         type="single"
         value={value ?? localValue}
         onValueChange={(v: string) => {
@@ -73,7 +73,7 @@ export function ToggleItem({
 }>) {
   const classes = cn(
     'flex h-[35px] w-[35px] items-center justify-center',
-    'hover:bg-gray-100 color-gray-700 data-[state=on]:bg-gray-200 data-[state=on]:text-black',
+    'hover:bg-gray-100 text-gray-700 data-[state=on]:bg-gray-200 data-[state=on]:text-black',
     'bg-white text-base leading-4 first:rounded-l last:rounded-r',
     'focus:z-10 focus:shadow-[0_0_0_2px] focus:shadow-black focus:outline-hidden',
     className,

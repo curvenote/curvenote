@@ -59,7 +59,7 @@ export function ManuscriptUploadSection({ details, uploadConfig }: ManuscriptUpl
       icon={<Upload className="w-5 h-5" />}
       className="space-y-4 max-w-3xl"
     >
-      <p className="text-md text-muted-foreground">
+      <p className="text-base text-muted-foreground">
         Preferably MS Word (.docx) of up to 100 MB (although PDF files will also be accepted). See
         messages on individual check services below for any stricter limits they may impose.
       </p>

@@ -1,5 +1,10 @@
 import type { SiteRole } from '@curvenote/scms-db';
-import { KnownResendEvents, TrackEvent } from '@curvenote/scms-core/server';
+import {
+  KnownResendEvents,
+  TrackEvent,
+  addedByLabel,
+  siteRoleEmailSubject,
+} from '@curvenote/scms-core/server';
 import type { SiteContextWithUser } from '../../../context.site.server.js';
 import { SlackEventType } from '../../../services/slack.server.js';
 import { dbAddSiteUserRole, dbGetUserWithSiteRoles, dbRemoveSiteUserRole } from './db.server.js';
@@ -55,16 +60,20 @@ export async function grantSiteUserRole(
     await dbAddSiteUserRole(ctx.site.id, user.id, role);
 
     if (user.email) {
+      const siteName = ctx.site.title || ctx.site.name;
+      const inviterName = ctx.user.display_name || ctx.user.username || undefined;
+      const inviterEmail = ctx.user.email ?? undefined;
       await ctx.sendEmail({
         eventType: KnownResendEvents.SITE_INVITATION,
         to: user.email,
-        subject: `You've been invited to join ${ctx.site.name}`,
+        subject: siteRoleEmailSubject(siteName, addedByLabel(inviterName, inviterEmail)),
         templateProps: {
-          siteName: ctx.site.name,
+          siteName,
           siteUrl: ctx.asBaseUrl(`/app/sites/${ctx.site.name}`),
           role: role.toLowerCase(),
-          inviterName: ctx.user.display_name || ctx.user.username || undefined,
-          inviterEmail: ctx.user.email ?? undefined,
+          inviterName,
+          inviterEmail,
+          recipientName: user.display_name || undefined,
         },
       });
     }

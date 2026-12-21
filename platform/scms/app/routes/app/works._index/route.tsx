@@ -44,6 +44,8 @@ import {
   DraftDeleteRefusedError,
 } from './db.server';
 import { getValidDraftWorksForUser } from './getDrafts.server';
+import { checkServicesForUser } from '../works.$workId/checkServiceVisibility.server';
+import { extensions as serverExtensions } from '../../../extensions/server';
 import {
   isMyWorksRole,
   MY_WORKS_PAGING,
@@ -81,14 +83,22 @@ export const loader = async (args: LoaderFunctionArgs) => {
   );
   try {
     const [works, sites] = await Promise.all([
-      dbGetWorksAndSubmissionVersions(ctx.user.id, ctx.$config, {
-        page: query.page,
-        perPage: query.perPage,
-        q: query.q,
-        siteNames: query.sites,
-        roles: query.roles,
-        sort: query.sort,
-      }),
+      dbGetWorksAndSubmissionVersions(
+        ctx.user.id,
+        ctx.$config,
+        {
+          page: query.page,
+          perPage: query.perPage,
+          q: query.q,
+          siteNames: query.sites,
+          roles: query.roles,
+          sort: query.sort,
+        },
+        {
+          excludeCheckKinds: checkServicesForUser(ctx.$config, ctx.user, serverExtensions)
+            .hiddenIds,
+        },
+      ),
       dbListMyWorkSites(ctx.user.id),
     ]);
 
@@ -311,7 +321,7 @@ export default function MyWorks({ loaderData }: Route.ComponentProps) {
   const worksList = (
     <div>
       {/* Works List Section without title when no tasks */}
-      {error && <div className="p-2 my-2 text-red-600 bg-red-50">{error}</div>}
+      {error && <div className="p-2 my-2 text-destructive bg-destructive/10">{error}</div>}
       {items && (
         <WorkList
           items={items}

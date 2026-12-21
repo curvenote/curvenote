@@ -1,19 +1,23 @@
+import { useEffect } from 'react';
 import { Link, useFetcher } from 'react-router';
-import { primitives, ui } from '@curvenote/scms-core';
+import { ui } from '@curvenote/scms-core';
+import { Badge } from '@curvenote/design/badge';
 import { MoreVertical, ShieldCheck, SquareCheckBig } from 'lucide-react';
 
 // TODO: kind Type
 export function KindCard({ kind }: { kind: any }) {
   const title = kind.content?.title ?? kind.name;
   const description = kind.content?.description ?? 'No description';
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<{ error?: string | { message?: string } }>();
+  useEffect(() => {
+    if (fetcher.state === 'idle' && fetcher.data?.error) {
+      const { error } = fetcher.data;
+      ui.toastError(typeof error === 'string' ? error : (error.message ?? 'Something went wrong'));
+    }
+  }, [fetcher.state, fetcher.data]);
   return (
     <Link to={`${kind.name}`} tabIndex={0} aria-label={title} className="block focus:outline-none">
-      <primitives.Card
-        lift
-        className="relative group cursor-pointer border rounded-md transition-colors"
-        validateUsing={fetcher}
-      >
+      <ui.Card className="p-4 relative group cursor-pointer border rounded-md transition-colors">
         <div className="flex flex-col gap-2 p-5">
           <div className="flex items-start justify-between">
             <div>
@@ -23,9 +27,9 @@ export function KindCard({ kind }: { kind: any }) {
             <div onClick={(e) => e.stopPropagation()}>
               <ui.Menu>
                 <ui.MenuTrigger asChild>
-                  <button className="p-1 rounded hover:bg-stone-100" aria-label="Open menu">
-                    <MoreVertical className="w-5 h-5 text-stone-500" />
-                  </button>
+                  <ui.Button variant="ghost" size="icon-sm" aria-label="Open menu">
+                    <MoreVertical className="w-5 h-5 text-muted-foreground" />
+                  </ui.Button>
                 </ui.MenuTrigger>
                 <ui.MenuContent align="end">
                   <fetcher.Form method="post">
@@ -53,7 +57,7 @@ export function KindCard({ kind }: { kind: any }) {
           <ul className="grid grid-cols-2 gap-x-4 gap-y-1 mt-2">
             {kind.checks.slice(0, 5).map((check: any, i: number) => (
               <li key={i} className="flex items-center gap-2 text-sm min-w-0">
-                <ShieldCheck className="w-4 h-4 text-green-500 shrink-0" />
+                <ShieldCheck className="w-4 h-4 text-success shrink-0" />
                 <span className="truncate whitespace-nowrap overflow-ellipsis block">
                   {check.title}
                 </span>
@@ -61,15 +65,15 @@ export function KindCard({ kind }: { kind: any }) {
             ))}
             {kind.checks.length > 5 && (
               <li className="flex items-center gap-2 text-sm min-w-0">
-                <ShieldCheck className="w-4 h-4 text-green-500 shrink-0" />
+                <ShieldCheck className="w-4 h-4 text-success shrink-0" />
                 <span className="truncate whitespace-nowrap overflow-ellipsis block">
                   +{kind.checks.length - 5} more checks
                 </span>
               </li>
             )}
           </ul>
-          <div className="flex justify-between items-center mt-4">
-            <div className="flex items-center text-sm text-green-500">
+          <div className="flex flex-wrap gap-2 justify-between items-center mt-4">
+            <div className="flex items-center text-sm text-success">
               {kind.default && (
                 <>
                   <SquareCheckBig className="inline w-4 h-4 mr-1" />
@@ -77,12 +81,12 @@ export function KindCard({ kind }: { kind: any }) {
                 </>
               )}
             </div>
-            <span className="px-3 py-1 rounded-full border border-stone-400 dark:border-stone-200 text-xs font-mono">
-              {kind.name}
-            </span>
+            <Badge variant="outline" className="max-w-full font-mono" title={kind.name}>
+              <span className="min-w-0 truncate">{kind.name}</span>
+            </Badge>
           </div>
         </div>
-      </primitives.Card>
+      </ui.Card>
     </Link>
   );
 }

@@ -1,6 +1,8 @@
 import { abstractFromMdast } from 'crossref-utils-sdk';
+import type { DoiBatchOptions } from 'crossref-utils-sdk';
 import { DOI_CONTENT_TYPE, SITE_DOI_CONFIG_STATUS, utcDayFromDate } from '@curvenote/scms-core';
 import { doiPrefix } from '../crossref/doi.js';
+import { prefixOwner } from '../doi/owner.js';
 import { contributorsFromFrontmatter } from './authors.js';
 import type {
   DepositBody,
@@ -79,7 +81,15 @@ function licenseUrl(source: DepositSource, issues: DepositIssue[]): string | und
  */
 export function toDeposit(source: DepositSource, opts: DepositOptions): MappedDeposit {
   const issues: DepositIssue[] = [];
-  const batch = { id: opts.batchId, timestamp: opts.timestamp, depositor: opts.depositor };
+  const batch: DoiBatchOptions = {
+    id: opts.batchId,
+    timestamp: opts.timestamp,
+    depositor: opts.depositor,
+  };
+  const registrant = source.doiConfig ? prefixOwner(source.doiConfig) : null;
+  if (registrant) {
+    batch.registrant = registrant;
+  }
   if (!source.doiConfig || source.doiConfig.status !== SITE_DOI_CONFIG_STATUS.ACTIVE) {
     issues.push(blocking('site_not_active', 'The site is not set up for DOI registration.'));
   }
@@ -131,7 +141,14 @@ export function toDeposit(source: DepositSource, opts: DepositOptions): MappedDe
         article: { ...paper, publication_dates: [date] },
         ...container,
       }
-    : { contentType: DOI_CONTENT_TYPE.PREPRINT, preprint: { ...paper, date } };
+    : {
+        contentType: DOI_CONTENT_TYPE.PREPRINT,
+        preprint: {
+          ...paper,
+          date,
+          ...(source.siteTitle ? { institution: { name: source.siteTitle } } : {}),
+        },
+      };
   const summary: DepositSummary = {
     contentType: body.contentType,
     title,
@@ -145,6 +162,7 @@ export function toDeposit(source: DepositSource, opts: DepositOptions): MappedDe
       title: container.journal.title,
       ...(container.journal.doi ? { doi: container.journal.doi } : {}),
     },
+    ...(container || !source.siteTitle ? {} : { postingServer: source.siteTitle }),
   };
   return { ready: true, body, summary, batch, issues };
 }

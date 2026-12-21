@@ -2,7 +2,7 @@ import { useLoaderData, useRevalidator } from 'react-router';
 import type { UserData } from '@curvenote/scms-core';
 import type { LoaderData } from './types';
 import { TaskListStep } from './TaskListStep';
-import { VERIFIED_PAUSE_MS, VerifyEmailForm } from '../../components/VerifyEmailForm';
+import { VerifyEmailForm } from '../../components/VerifyEmailForm';
 
 /**
  * Signup step: prove the account's email address with a code. Signup can't finish until it's
@@ -48,11 +48,11 @@ export function VerifyEmailStep({
       ) : (
         <div className="space-y-3">
           <p className="text-sm">
-            We’ll send a six-digit code to your address, so we know it’s yours.
+            We’ll send a 6-digit code to your address, so we know it’s yours.
           </p>
           <VerifyEmailForm
             defaultEmail={collected?.email ?? user.email}
-            onVerified={() => setTimeout(() => revalidator.revalidate(), VERIFIED_PAUSE_MS)}
+            onVerified={() => revalidator.revalidate()}
           />
         </div>
       )}

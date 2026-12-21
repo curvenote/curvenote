@@ -15,6 +15,8 @@ import {
 } from './formState.js';
 import { HubSelect, type UnregisteredServer } from './HubSelect.js';
 import { useSaveFeedback, type SaveResponse } from './SiteComputeForm.js';
+import { Label } from '@curvenote/design/label';
+import { Spinner } from '@curvenote/design/spinner';
 
 function onOff(value: boolean | undefined) {
   return value ? 'on' : 'off';
@@ -40,7 +42,7 @@ function ChoiceSelect({
   return (
     <div className="grid gap-x-4 gap-y-1 items-center sm:grid-cols-[1fr_14rem]">
       <div>
-        <ui.Label htmlFor={id}>{label}</ui.Label>
+        <Label htmlFor={id}>{label}</Label>
         {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       </div>
       <ui.Select value={value} onValueChange={(v) => onChange(v as Choice)} disabled={disabled}>
@@ -196,15 +198,10 @@ function KindOverrideForm({
         <ui.Button type="button" variant="outline" disabled={busy} onClick={onDone}>
           Cancel
         </ui.Button>
-        <ui.StatefulButton
-          type="button"
-          busy={busy}
-          overlayBusy
-          disabled={!dirty || busy}
-          onClick={save}
-        >
+        <ui.Button type="button" disabled={busy || !dirty} onClick={save}>
+          {busy && <Spinner data-icon="inline-start" />}
           Save changes
-        </ui.StatefulButton>
+        </ui.Button>
       </ui.DialogFooter>
     </div>
   );
@@ -227,7 +224,7 @@ function OverrideDialog({
 }) {
   return (
     <ui.Dialog open={open} onOpenChange={onOpenChange}>
-      <ui.DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+      <ui.DialogContent>
         <ui.DialogHeader>
           <ui.DialogTitle>{kind ? `${kindTitle(kind)} override` : 'Override'}</ui.DialogTitle>
           <ui.DialogDescription>
@@ -301,7 +298,7 @@ function OverrideRow({
         </ui.Menu>
       )}
       <ui.Dialog open={confirming} onOpenChange={setConfirming}>
-        <ui.DialogContent className="max-w-md">
+        <ui.DialogContent>
           <ui.DialogHeader>
             <ui.DialogTitle>Remove the {title} override?</ui.DialogTitle>
             <ui.DialogDescription>
@@ -383,7 +380,7 @@ export function KindOverrides({
         Settings can be changed on each Kind.
       </ui.SectionHead>
       {overridden.length > 0 ? (
-        <ul className="divide-y divide-stone-200 dark:divide-stone-600">
+        <ul className="divide-y">
           {overridden.map((k) => (
             <OverrideRow
               key={k.name}

@@ -4,6 +4,8 @@ import { ui } from '@curvenote/scms-core';
 import { publicationDateCalendarBounds } from '../../publicationDateCalendar.js';
 import { emptyDetailValue } from './SubmissionDetails.utils.js';
 import { DetailFieldEditorShell, DetailFieldEditorTrigger } from './DetailFieldEditor.js';
+import { Calendar } from '@curvenote/design/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@curvenote/design/popover';
 
 export function hyphenatedFromDate(date: Date) {
   const year = date.getFullYear().toString();
@@ -85,22 +87,22 @@ export function PublicationDate({ submissionId, datePublished, canUpdate }: Publ
   return (
     <DetailFieldEditorShell value={displayValue}>
       {canUpdate ? (
-        <ui.Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
-          <ui.PopoverTrigger asChild>
+        <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+          <PopoverTrigger asChild>
             <DetailFieldEditorTrigger
               title={`Publication Date${committedDate ? ` ${datePublished}` : ''}`}
             />
-          </ui.PopoverTrigger>
-          <ui.PopoverContent align="end" side="bottom" className="p-0 w-auto">
-            <ui.Calendar
+          </PopoverTrigger>
+          <PopoverContent align="end" side="bottom" className="p-0 w-auto">
+            <Calendar
               mode="single"
-              captionLayout="dropdown-buttons"
+              captionLayout="dropdown"
               {...publicationDateCalendarBounds()}
               selected={selectedDate}
               onSelect={setSelectedDate}
               month={visibleMonth}
               onMonthChange={setVisibleMonth}
-              initialFocus
+              autoFocus
             />
             <div className="flex gap-1.5 px-2 pb-2 pt-1">
               <ui.Button
@@ -123,8 +125,8 @@ export function PublicationDate({ submissionId, datePublished, canUpdate }: Publ
                 Save
               </ui.Button>
             </div>
-          </ui.PopoverContent>
-        </ui.Popover>
+          </PopoverContent>
+        </Popover>
       ) : null}
     </DetailFieldEditorShell>
   );

@@ -6,7 +6,14 @@ export function lapalmaSource(overrides: Partial<DepositSource> = {}): DepositSo
     submissionVersionId: 'sv-lapalma',
     siteId: 'site-a',
     kind: { title: 'Article', doiContentType: 'PREPRINT' },
-    doiConfig: { status: 'ACTIVE', prefix: '10.62329', role: null },
+    siteTitle: 'Volcano Lab',
+    doiConfig: {
+      status: 'ACTIVE',
+      prefix: '10.62329',
+      role: null,
+      mode: 'CURVENOTE_PREFIX',
+      prefix_owner: null,
+    },
     journal: null,
     siteUrl: 'https://science.example.com',
     dates: {

@@ -23,6 +23,7 @@ import {
   userProfilePrefix,
 } from './profile-photo';
 import { ORIGINAL_SIZE, optimizePhoto } from './profile-photo-image.server';
+import { findLinkedPhoto, type PhotoSource } from './linked-photo.server';
 
 /**
  * The profile photo is stored in the private bucket at a path the server picks
@@ -30,12 +31,22 @@ import { ORIGINAL_SIZE, optimizePhoto } from './profile-photo-image.server';
  * framed from is kept beside it, to reframe it later: `photoOriginal`, with `photoFraming`.
  * Photos saved before originals were kept have neither.
  */
-type Profile = { photo?: string; photoOriginal?: string; photoFraming?: ImageFraming };
+type Profile = {
+  photo?: string;
+  photoOriginal?: string;
+  photoFraming?: ImageFraming;
+  photoSource?: PhotoSource;
+};
 type ProfileData = { profile?: Profile };
 
 /** The photo's path from a user's `data`, if they have one. */
 export function photoPathOf(userData: unknown) {
   return ((userData ?? {}) as ProfileData).profile?.photo;
+}
+
+/** The provider of the linked account the photo came from, from a user's `data`, if known. */
+export function photoProviderOf(userData: unknown) {
+  return ((userData ?? {}) as ProfileData).profile?.photoSource?.provider ?? null;
 }
 
 async function dbGetProfile(userId: string) {
@@ -44,18 +55,22 @@ async function dbGetProfile(userId: string) {
   return ((user?.data ?? {}) as ProfileData).profile ?? {};
 }
 
+type PhotoUpdate = {
+  photo: string;
+  original?: string;
+  framing?: ImageFraming;
+  source?: PhotoSource;
+};
+
 /**
  * Records the photo on the user, or removes it with `null`, keeping the rest of `data`, and
  * gives back the paths it replaced. A photo saved without an `original` was reframed from the
- * one already kept, which stays; its framing is kept only while there's an original to frame.
+ * one already kept, which stays with the source it came from; its framing is kept only while there's an original to frame.
  * The user's row is locked while `data` is read and written, so a write to another key (a
  * sign-up step, another tab) or a second upload can't be lost in between, and each caller
  * deletes only the files it replaced.
  */
-async function dbSetPhoto(
-  userId: string,
-  next: { photo: string; original?: string; framing?: ImageFraming } | null,
-) {
+export async function dbSetPhoto(userId: string, next: PhotoUpdate | null) {
   const prisma = await getPrismaClient();
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
@@ -65,10 +80,16 @@ async function dbSetPhoto(
     const profile: Profile = { ...current.profile };
     delete profile.photo;
     delete profile.photoFraming;
-    if (!next || next.original) delete profile.photoOriginal;
+    if (!next || next.original) {
+      delete profile.photoOriginal;
+      delete profile.photoSource;
+    }
     if (next) {
       profile.photo = next.photo;
       if (next.original) profile.photoOriginal = next.original;
+      if (next.source) {
+        profile.photoSource = next.source;
+      }
       if (profile.photoOriginal && next.framing) profile.photoFraming = next.framing;
     }
     await tx.user.update({
@@ -154,6 +175,8 @@ const CompletePhotoSchema = zfd.formData({
   completedFiles: zfd.json(z.array(StagedFile).length(1)),
   // The image it was framed from, staged in the original's slot, when a new one was chosen.
   original: zfd.json(StagedFile.optional()),
+  // A linked account's id, when the picture came from it.
+  source: zfd.text(z.string().optional()),
   // How it was framed (`ImageFraming`), kept with the original.
   framing: zfd.json(
     z
@@ -214,7 +237,15 @@ export async function actionCompletePhotoUpload(ctx: SecureContext, formData: Fo
   return withValidFormData(
     CompletePhotoSchema,
     formData,
-    async ({ completedFiles: [image], original, framing }) => {
+    async ({ completedFiles: [image], original, framing, source }) => {
+      let photoSource: PhotoSource | undefined;
+      if (source) {
+        const account = findLinkedPhoto(ctx.user.linkedAccounts, source);
+        if (!account) {
+          return badRequest('That account has no picture to use');
+        }
+        photoSource = { provider: account.provider, savedAt: new Date().toISOString() };
+      }
       const backend = new StorageBackend(ctx, [KnownBuckets.hashstore, KnownBuckets.prv]);
       const photo = await readStaged(ctx, backend, image, PHOTO_UPLOAD);
       if (typeof photo === 'string') return badRequest(photo);
@@ -231,7 +262,12 @@ export async function actionCompletePhotoUpload(ctx: SecureContext, formData: Fo
         if (kept && originalPath) {
           await backend.provider.writeBuffer(KnownBuckets.prv, originalPath, kept, 'image/webp');
         }
-        previous = await dbSetPhoto(ctx.user.id, { photo: path, original: originalPath, framing });
+        previous = await dbSetPhoto(ctx.user.id, {
+          photo: path,
+          original: originalPath,
+          framing,
+          source: photoSource,
+        });
       } catch (error) {
         console.warn('[profile-photo] storing the photo failed', { userId: ctx.user.id, error });
         return badRequest('The photo couldn’t be stored');

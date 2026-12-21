@@ -17,6 +17,8 @@ import {
   setEligible,
   typeOptions,
 } from './eligibleKinds.utils.js';
+import { Checkbox } from '@curvenote/design/checkbox';
+import { Spinner } from '@curvenote/design/spinner';
 
 const JOURNAL_MISSING_ID = 'doi-kinds-journal-missing';
 export const DOI_ELIGIBLE_KINDS_ID = 'doi-eligible-kinds';
@@ -63,15 +65,11 @@ function EligibleKindRow({
   const problem = rowProblem(value, journalTitle !== null);
   return (
     <li
-      className={cn(
-        'py-3',
-        !eligible && 'bg-stone-50 dark:bg-stone-800/50',
-        eligible && fromArticle && 'bg-primary/5',
-      )}
+      className={cn('py-3', !eligible && 'bg-muted/50', eligible && fromArticle && 'bg-primary/5')}
     >
       <div className={cn('flex flex-wrap', COLUMNS, 'gap-y-2')}>
         <div className="flex gap-3 items-center w-full min-w-0">
-          <ui.Checkbox
+          <Checkbox
             id={checkboxId}
             checked={eligible}
             disabled={busy}
@@ -101,10 +99,7 @@ function EligibleKindRow({
           >
             <span className="flex gap-2 items-center min-w-0 *:data-[slot=select-value]:truncate">
               {problem === 'no_journal' && (
-                <TriangleAlert
-                  className="w-4 h-4 text-yellow-600 shrink-0 dark:text-yellow-400"
-                  aria-hidden
-                />
+                <TriangleAlert className="w-4 h-4 text-warning shrink-0" aria-hidden />
               )}
               <ui.SelectValue placeholder="Select…" />
             </span>
@@ -155,20 +150,20 @@ function EligibleKindsForm({
           <ui.SimpleAlert type="warning" size="compact" message={JOURNAL_MISSING_NOTICE} />
         </div>
       )}
-      <div className="overflow-hidden rounded-sm border @container border-stone-200 dark:border-stone-600">
+      <div className="overflow-hidden rounded-sm border @container">
         <div
           className={cn(
             'hidden',
             COLUMNS,
             'py-3 text-xs tracking-wide uppercase border-b text-muted-foreground',
-            'border-stone-200 bg-stone-50 dark:border-stone-600 dark:bg-stone-800',
+            'bg-muted',
           )}
         >
           <div>Submission Kind</div>
           <div>Published</div>
           <div>DOI content type</div>
         </div>
-        <ul className="divide-y divide-stone-200 dark:divide-stone-600">
+        <ul className="divide-y">
           {kinds.map((kind) => (
             <EligibleKindRow
               key={kind.id}
@@ -195,14 +190,10 @@ function EligibleKindsForm({
         >
           Discard
         </ui.Button>
-        <ui.StatefulButton
-          type="submit"
-          disabled={!dirty || !canSave(kinds, draft, journalSite)}
-          busy={busy}
-          overlayBusy
-        >
+        <ui.Button type="submit" disabled={busy || !dirty || !canSave(kinds, draft, journalSite)}>
+          {busy && <Spinner data-icon="inline-start" />}
           Save
-        </ui.StatefulButton>
+        </ui.Button>
       </div>
     </fetcher.Form>
   );
@@ -214,11 +205,11 @@ type NewKindsNoteProps = {
 
 function NewKindsNote({ kindsUrl }: NewKindsNoteProps) {
   return (
-    <div className="flex gap-2 items-center px-4 py-3 rounded-sm border border-stone-200 bg-stone-50 text-muted-foreground dark:border-stone-600 dark:bg-stone-800">
+    <div className="flex gap-2 items-center px-4 py-3 rounded-sm border bg-muted text-muted-foreground">
       <Info className="w-4 h-4 shrink-0" aria-hidden />
       <p className="text-sm">
         New Submission Kinds don&apos;t get DOIs until you check them here.{' '}
-        <Link to={kindsUrl} className="text-primary hover:underline">
+        <Link to={kindsUrl} className="text-link hover:underline">
           Manage Submission Kinds
         </Link>
       </p>
@@ -254,7 +245,7 @@ export function DoiEligibleKindsCard({
   const note = <NewKindsNote kindsUrl={kindsUrl} />;
 
   return (
-    <ui.Card id={DOI_ELIGIBLE_KINDS_ID} className="px-6 py-4 space-y-4">
+    <ui.Card id={DOI_ELIGIBLE_KINDS_ID} className="px-6 py-4 gap-4">
       <div className="space-y-1">
         <h2>Eligible Submission Kinds</h2>
         <p className="text-sm font-light">

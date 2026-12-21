@@ -58,7 +58,7 @@
  *       <div className="flex items-center gap-2 px-6 py-3">
  *         <StatusIcon status={key} />
  *         <h3 className="text-lg font-semibold">{key}</h3>
- *         <span className="text-sm text-gray-500">({count})</span>
+ *         <span className="text-sm text-muted-foreground">({count})</span>
  *       </div>
  *     )}
  *   />
@@ -100,7 +100,7 @@
  * ## Styling Consistency
  *
  * Item containers use the same styling as ClientFilterableList:
- * - `border-b border-gray-200 dark:border-gray-700`
+ * - `border-b`
  * - `p-6 gap-2 md:gap-6`
  * - `flex flex-col md:flex-row md:items-center`
  * - `last:border-b-0` to remove border from last item
@@ -169,26 +169,14 @@ export function GroupedItems<T>({
   }
 
   const defaultHeaderContent = (
-    <div
-      className={cn(
-        'px-6 pt-3 pb-1 border-b border-gray-200 dark:border-gray-700',
-        headerClassName,
-      )}
-    >
-      <h3
-        className={cn('font-medium text-gray-700 text-md dark:text-gray-300', headingTextClassName)}
-      >
+    <div className={cn('px-6 pt-3 pb-1 border-b', headerClassName)}>
+      <h3 className={cn('font-medium text-foreground text-base', headingTextClassName)}>
         {groupKey}
       </h3>
     </div>
   );
 
-  const defaultItemContainerClass = [
-    'w-full',
-    'border-b border-gray-200 dark:border-gray-700',
-    'last:border-b-0',
-    itemClassName,
-  ]
+  const defaultItemContainerClass = ['w-full', 'border-b', 'last:border-b-0', itemClassName]
     .filter(Boolean)
     .join(' ');
 
@@ -241,13 +229,11 @@ export interface GroupHeaderProps {
 
 export function GroupHeader({ title, count, icon, children, className = '' }: GroupHeaderProps) {
   return (
-    <div className={`px-6 py-3 border-b border-gray-200 dark:border-gray-700 ${className}`}>
+    <div className={`px-6 py-3 border-b ${className}`}>
       <div className="flex items-center gap-2">
-        {icon && <span className="text-gray-500 dark:text-gray-400">{icon}</span>}
-        <h3 className="text-lg font-semibold text-gray-700 dark:text-gray-300">{title}</h3>
-        {count !== undefined && (
-          <span className="text-sm text-gray-500 dark:text-gray-400">({count})</span>
-        )}
+        {icon && <span className="text-muted-foreground">{icon}</span>}
+        <h3 className="text-lg font-semibold text-foreground">{title}</h3>
+        {count !== undefined && <span className="text-sm text-muted-foreground">({count})</span>}
         {children}
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { error401, error403, httpError, site, work } from '@curvenote/scms-core/server';
 import type { SiteContext } from '../../context.site.server.js';
 import { getPrismaClient } from '../../prisma.server.js';
+import { isInactiveAccount } from '../../inactiveAccount.server.js';
 import { userHasSiteScope, userHasWorkScope } from '../../scopes.helpers.server.js';
 import { dbGetUserWorkRoles } from '../works/get.server.js';
 import { isPlainName, isUuid } from '../../cdnKeys.js';
@@ -83,7 +84,7 @@ export async function assertSignablePrefixForSite(
   const prefix = parseSignablePrefix(ctx, baseUrl);
   if (ctx.authorized.handshake) throw error403('Job tokens cannot sign CDN prefixes');
   const user = ctx.user;
-  if (!user || user.disabled || user.pending) throw error401();
+  if (!user || isInactiveAccount(user)) throw error401();
 
   const prisma = await getPrismaClient();
   const versions = await prisma.workVersion.findMany({

@@ -74,12 +74,14 @@ export function SubmissionTimeline({
           key={submissionVersion.id}
           label={
             <span className="flex gap-2 items-center">
-              <ui.Badge variant="mono-dark">
+              <ui.Badge variant="default">
                 v{submissionVersionNumberById[submissionVersion.id]}
               </ui.Badge>
-              <ui.Badge variant="primary">
-                {workflow.states[submissionVersion.status]?.label ?? submissionVersion.status}
-              </ui.Badge>
+              <ui.SubmissionStatusBadge
+                status={submissionVersion.status}
+                tags={workflow.states[submissionVersion.status]?.tags}
+                label={workflow.states[submissionVersion.status]?.label}
+              />
               <span className="text-sm text-muted-foreground">
                 from work v{workVersionNumberById[submissionVersion.work_version_id]}
               </span>

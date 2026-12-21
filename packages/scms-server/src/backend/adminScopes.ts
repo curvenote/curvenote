@@ -27,8 +27,6 @@ export const ADMIN_ONLY_SCOPES: Readonly<Record<string, string>> = {
   [work.id.delete]: 'unused',
   [app.sites.read]: 'unused',
   [app.works.componentExtract]: 'unused',
-  [app.works.createDraft]:
-    'R/app/works._index create-new-draft; C/modules/workCreate/siteSubmissionOption.ts (also SERVICE default)',
   // Each System screen, action and admin-only power, beside the admin gate
   [system.users.read]: 'R/app/system.users loader; System menu',
   [system.users.manage]: 'R/app/system.users updateSystemRole',
@@ -50,6 +48,7 @@ export const ADMIN_ONLY_SCOPES: Readonly<Record<string, string>> = {
   [system.cron.read]: 'R/app/system.cron loader; System menu',
   [system.cron.manage]:
     'R/app/system.cron create, toggle, run-now, delete, update-endpoint, push-secret, cutover-drain-backup, restore-drain-backup',
+  [system.database.read]: 'R/app/system.database loader; System menu',
   [system.design.read]: 'R/app/system.design loader; System menu',
   [system.analytics.read]: 'R/app/system.analytics-dashboards loader; System menu',
   [system.analytics.manage]: 'R/app/system.analytics-dashboards create, update, delete',
@@ -81,6 +80,8 @@ export const CUSTOM_ROLE_SCOPES: readonly string[] = [
   app.platform.admin,
   app.sites.doi.feature,
   app.works.upload,
+  // New Work and the site upload options: the my-works-preview role (and SERVICE's default)
+  app.works.createDraft,
   app.works.submitToSite,
   app.works.checks.feature,
   app.works.archive.feature,
@@ -103,7 +104,7 @@ export const TOKEN_ONLY_PREFIXES: readonly string[] = ['machine:'];
  * `NOT_FOR_ADMIN_SCOPES`). 130 entries.
  */
 export const CORE_ADMIN_SCOPES: readonly string[] = Object.freeze([
-  // system (29)
+  // system (30): system:admin and the system screens' scopes
   system.admin,
   system.users.read,
   system.users.manage,
@@ -121,6 +122,7 @@ export const CORE_ADMIN_SCOPES: readonly string[] = Object.freeze([
   system.jobs.manage,
   system.cron.read,
   system.cron.manage,
+  system.database.read,
   system.design.read,
   system.analytics.read,
   system.analytics.manage,
@@ -259,9 +261,9 @@ export const EXTENSION_ADMIN_SCOPES: Readonly<Record<string, readonly string[]>>
 
 /**
  * The explicit ADMIN list: the core scopes, then the extension groups, sorted and
- * unique. Each is an `all` grant; nothing here is a wildcard or a prefix. 135 entries;
- * `job:read` and `job:update` are left out, as no role may hold them. It is ADMIN's default, and
- * a role-scope migration writes it to the stored row.
+ * unique. Each is an `all` grant; nothing here is a wildcard or a prefix. 138 entries;
+ * `job:read` and `job:update` are left out, since no role may hold them. It is ADMIN's default,
+ * and the stored row holds it too.
  */
 export const ADMIN_SYSTEM_SCOPES: readonly string[] = Object.freeze(
   Array.from(

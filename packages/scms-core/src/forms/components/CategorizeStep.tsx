@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
-import * as ui from '../../components/ui/index.js';
 import { cn } from '../../utils/index.js';
 import {
   categorizeLabel,
@@ -9,6 +8,8 @@ import {
   type CategorizeCollection,
   type CategorizeKind,
 } from '../categorize.js';
+import { Label } from '@curvenote/design/label';
+import { RadioGroup, RadioGroupItem } from '@curvenote/design/radio-group';
 
 type CategorizeStepProps = {
   collections: CategorizeCollection[];
@@ -33,28 +34,28 @@ type ChoiceProps = {
 
 function CollectionCard({ id, value, label }: ChoiceProps) {
   return (
-    <ui.Label
+    <Label
       htmlFor={id}
       className={cn('flex gap-3 items-center p-4 rounded-lg border cursor-pointer', CHOICE_CHECKED)}
     >
-      <ui.RadioGroupItem value={value} id={id} />
+      <RadioGroupItem value={value} id={id} />
       <span className="text-base font-medium">{label}</span>
-    </ui.Label>
+    </Label>
   );
 }
 
 function KindPill({ id, value, label }: ChoiceProps) {
   return (
-    <ui.Label
+    <Label
       htmlFor={id}
       className={cn(
         'flex gap-2 items-center px-4 py-2 font-normal rounded-full border cursor-pointer',
         KIND_CHECKED,
       )}
     >
-      <ui.RadioGroupItem value={value} id={id} />
+      <RadioGroupItem value={value} id={id} />
       {label}
-    </ui.Label>
+    </Label>
   );
 }
 
@@ -98,7 +99,7 @@ export function CategorizeStep({ collections, siteKinds, choice, readOnly }: Cat
       </p>
       <fieldset className="flex flex-col">
         <legend className="mb-3 text-sm font-medium">Collection</legend>
-        <ui.RadioGroup
+        <RadioGroup
           name="collectionId"
           value={options.collectionId ?? ''}
           onValueChange={(collectionId) => setCurrent({ collectionId, kindId: current.kindId })}
@@ -112,7 +113,7 @@ export function CategorizeStep({ collections, siteKinds, choice, readOnly }: Cat
               label={categorizeLabel(collection)}
             />
           ))}
-        </ui.RadioGroup>
+        </RadioGroup>
       </fieldset>
       {options.collectionId && (
         <fieldset className="flex flex-col">
@@ -125,7 +126,7 @@ export function CategorizeStep({ collections, siteKinds, choice, readOnly }: Cat
               <input type="hidden" name="kindId" value={options.kindId} />
             </>
           ) : (
-            <ui.RadioGroup
+            <RadioGroup
               name="kindId"
               value={options.kindId ?? ''}
               onValueChange={(kindId) => setCurrent({ ...current, kindId })}
@@ -139,7 +140,7 @@ export function CategorizeStep({ collections, siteKinds, choice, readOnly }: Cat
                   label={categorizeLabel(kind)}
                 />
               ))}
-            </ui.RadioGroup>
+            </RadioGroup>
           )}
         </fieldset>
       )}

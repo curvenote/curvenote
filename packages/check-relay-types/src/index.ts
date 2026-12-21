@@ -9,6 +9,7 @@ export type {
 
 export type {
   AiWritingReportWire,
+  ImageIntegrityReportWire,
   NotifyEventName,
   RelayNotifyEnvelope,
   RelayNotifyEnvelopeBase,

@@ -39,6 +39,49 @@ export async function addUnconfirmedAddress(profile: LocalUserProfile, address: 
 }
 
 /**
+ * Links an account to a local user, with the picture its provider holds when `photoURL` is given.
+ * Every local user already has a Google account by the time the tests run: that one gets the picture.
+ * Returns a function that puts the user's linked accounts back as they were.
+ */
+export async function addLinkedAccount(
+  profile: LocalUserProfile,
+  { provider, photoURL }: { provider: string; photoURL?: string },
+) {
+  const { id } = LOCAL_USERS[profile];
+  const prisma = await uiDb();
+  const picture = photoURL ? { photoURL } : {};
+  const seeded = await prisma.userLinkedAccount.findFirst({ where: { user_id: id, provider } });
+  if (seeded) {
+    await prisma.userLinkedAccount.update({
+      where: { id: seeded.id },
+      data: { profile: { ...(seeded.profile as object), ...picture } },
+    });
+    return async () => {
+      await prisma.userLinkedAccount.update({
+        where: { id: seeded.id },
+        data: { profile: seeded.profile as object },
+      });
+    };
+  }
+  const now = new Date().toISOString();
+  const account = await prisma.userLinkedAccount.create({
+    data: {
+      id: uuidv7(),
+      user_id: id,
+      provider,
+      idAtProvider: `ui-${provider}-${id}`,
+      profile: { id: `ui-${provider}-${id}`, ...picture },
+      pending: false,
+      date_created: now,
+      date_modified: now,
+    },
+  });
+  return async () => {
+    await prisma.userLinkedAccount.delete({ where: { id: account.id } });
+  };
+}
+
+/**
  * Resets a local user's My Account and Linked Accounts settings to the seed's: their display
  * name, no username, no photo, and primary sign-in `firebase-email`
  * (`prisma/local-users-db.mts`).

@@ -33,6 +33,14 @@ export function resumeStepIndex(form: VersionedStepList, metadata: unknown): num
   return stepInForm(form, saved.index);
 }
 
+export function furthestStepIndex(form: VersionedStepList, metadata: unknown): number | undefined {
+  const saved = readResumeStep(metadata);
+  if (saved?.version !== form.version) {
+    return undefined;
+  }
+  return stepInForm(form, saved.furthest ?? saved.index);
+}
+
 export function stepSearch(index: number): string {
   return `?step=${index + 1}`;
 }

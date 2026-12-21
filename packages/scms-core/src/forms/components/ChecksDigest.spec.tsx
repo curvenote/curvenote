@@ -16,7 +16,7 @@ const missing = (id: string, label: string): ChecksRow => ({
 function render(rows: ChecksRow[]) {
   return renderToStaticMarkup(
     <MemoryRouter>
-      <ChecksDigest rows={rows} integrity={<p>Integrity</p>} fixHref="/draft?step=3" />
+      <ChecksDigest rows={rows} fixHref="/draft?step=3" />
     </MemoryRouter>,
   );
 }
@@ -58,7 +58,7 @@ describe('ChecksDigest', () => {
     expect(html).toContain('1 missing from your paper: Abstract');
   });
 
-  it('keeps the integrity checks', () => {
-    expect(render(rows)).toContain('<p>Integrity</p>');
+  it('leaves out the integrity checks, which are not sent to the site', () => {
+    expect(render(rows)).not.toContain('Additional Checks');
   });
 });

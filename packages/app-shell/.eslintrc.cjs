@@ -1,6 +1,6 @@
 module.exports = {
   root: true,
-  extends: ['curvenote'],
+  extends: ['curvenote', '../../eslintrc.tailwind.cjs'],
   plugins: ['react-hooks'],
   ignorePatterns: ['**/*.d.ts'],
   rules: {

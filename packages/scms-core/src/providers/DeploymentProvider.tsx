@@ -12,11 +12,48 @@ export type ClientDeploymentBranding = {
   iconDark?: string;
   /** The main menu's look: light (the default) or a dark blue column. */
   primaryNav?: 'light' | 'dark';
+  /** The look of the whole app: unset for the SCMS's own, `curvenote` for Curvenote's theme. */
+  theme?: 'curvenote';
   splash?: string;
   showLoginLink?: boolean;
   poweredBy?: boolean;
   supportEmail?: string;
+  signIn?: ClientSignInBranding;
 };
+
+/** How `/login` looks (`app.branding.signIn`). */
+export type ClientSignInBranding = {
+  /**
+   * The design: `core` or `classic` from the base, or an id an extension supplies (such as
+   * `basic`). Unset, the base picks (see `resolveSignInDesign`).
+   */
+  design?: string;
+  /** Where the deployment's terms of service are, linked under the form. */
+  termsUrl?: string;
+  /** Where the deployment's privacy policy is, linked under the form. */
+  privacyUrl?: string;
+  /**
+   * The deployment's own color, as `#rrggbb`, for sign-in designs that show one.
+   */
+  color?: string;
+  /** Who made the splash image and what it shows, on the image. */
+  splashCredit?: string;
+  /** The logo over the splash image, drawn as it is. */
+  imageLogo?: string;
+  /** The logo over the sign-in form, when it isn't `logo`. */
+  formLogo?: string;
+  /** The logo over the sign-in form in dark mode. */
+  formLogoDark?: string;
+  /** The links on a design's rail; a section left out gets Curvenote's, an empty one hides. */
+  rail?: {
+    gettingStarted?: SignInRailLink[];
+    whatsNew?: SignInRailLink[];
+    support?: SignInRailLink[];
+  };
+};
+
+/** A link on the sign-in page's rail. */
+export type SignInRailLink = { title: string; url: string };
 
 export type WelcomeContent = {
   title?: string;

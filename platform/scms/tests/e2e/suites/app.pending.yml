@@ -228,6 +228,12 @@ cases:
         status: 302
         location: /new-account/pending
 
+      - title: Profile photo linked account picture (Blocked)
+        url: /app/settings/account-photo?account=missing
+        method: GET
+        status: 302
+        location: /new-account/pending
+
   # Platform Routes Group (Blocked for Pending Users)
   - title: Platform Routes (Blocked)
     cases:
@@ -301,6 +307,11 @@ cases:
 
       - title: System Design Endpoint (Blocked)
         url: /app/system/design
+        status: 302
+        location: /new-account/pending
+
+      - title: System Database Endpoint (Blocked)
+        url: /app/system/database
         status: 302
         location: /new-account/pending
 

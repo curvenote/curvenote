@@ -9,9 +9,9 @@ export function ListingResultsSummary({ total, filters }: ListingResultsSummaryP
     return null;
   }
   return (
-    <div className="flex items-center justify-between gap-2 border-t border-gray-200 px-3 py-1.5 text-xs text-muted-foreground dark:border-gray-700">
+    <div className="flex items-center justify-between gap-2 border-t px-3 py-1.5 text-xs text-muted-foreground">
       <p>{formatResultsSummary(total, searchTerm)}</p>
-      <button type="button" onClick={clear} className="font-medium text-primary hover:underline">
+      <button type="button" onClick={clear} className="font-medium text-link hover:underline">
         Clear filters
       </button>
     </div>

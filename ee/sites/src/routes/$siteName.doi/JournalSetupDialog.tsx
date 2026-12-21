@@ -28,7 +28,7 @@ export function JournalSetupDialog({
   }
   return (
     <ui.Dialog open={open} onOpenChange={onOpenChange}>
-      <ui.DialogContent className="sm:max-w-xl">
+      <ui.DialogContent className="sm:max-w-lg">
         <ui.DialogHeader>
           <ui.DialogTitle>
             {setup.journal ? 'Edit Crossref journal' : 'Connect your Crossref journal'}

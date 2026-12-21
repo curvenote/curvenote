@@ -1,7 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { CheckSquare, Square } from 'lucide-react';
-import { Button } from '../../button.js';
+import { Chip } from '@curvenote/design/chip';
+import {
+  Filter,
+  FilterCheckbox,
+  FilterChips,
+  FilterContent,
+  FilterHeader,
+  FilterSection,
+  FilterSections,
+  FilterTrigger,
+} from '@curvenote/design/filter';
 import type { FilterDefinition } from '../common/types.js';
 
 export interface FilterBarProps<TQuery> {
@@ -76,55 +85,51 @@ export function FilterBar<TQuery>({
     setSearchParams(newSearchParams);
   };
 
-  const hasFilters = hasActiveFilters(currentQuery);
+  const active = filters.filter((filter) => isFilterActive(currentQuery, filter.key, filter.value));
 
   return (
-    <div
-      className={`flex flex-col gap-4 p-4 bg-gray-50 border-b border-gray-200 dark:bg-gray-900 dark:border-gray-700 ${className}`}
-    >
-      <div className="flex flex-wrap gap-4 items-center">
-        {/* All Filter */}
-        <Button
-          variant={!hasFilters ? 'default' : 'ghost'}
-          size="sm"
-          onClick={handleClearAllFilters}
-          className="flex items-center px-3 space-x-2 h-8"
-        >
-          {!hasFilters ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4" />}
-          <span>
-            All
-            {totalCount !== undefined && (
-              <span className="ml-1 text-xs opacity-75">({totalCount})</span>
-            )}
-          </span>
-        </Button>
-
-        {/* Filter Buttons */}
-        {filters.map((filter) => (
-          <Button
-            key={`${filter.key}-${filter.value}`}
-            variant={isFilterActive(currentQuery, filter.key, filter.value) ? 'default' : 'ghost'}
-            size="sm"
-            onClick={() => handleUpdateQuery(filter.key, filter.value)}
-            className="flex items-center px-3 space-x-2 h-8"
-          >
-            {isFilterActive(currentQuery, filter.key, filter.value) ? (
-              <CheckSquare className="w-4 h-4" />
-            ) : (
-              <Square className="w-4 h-4" />
-            )}
-            <span>
+    <Filter>
+      <FilterTrigger count={active.length} className={className} />
+      <FilterContent>
+        <FilterHeader
+          onClearAll={handleClearAllFilters}
+          canClear={hasActiveFilters(currentQuery)}
+        />
+        <FilterChips>
+          {active.map((filter) => (
+            <Chip
+              key={`${filter.key}-${filter.value}`}
+              onRemove={() => handleUpdateQuery(filter.key, filter.value)}
+            >
               {filter.label}
-              {filter.count !== undefined && (
-                <span className="ml-1 text-xs opacity-75">({filter.count})</span>
-              )}
-            </span>
-          </Button>
-        ))}
-      </div>
-
-      {/* Right side - placeholder for future filters - only show if there's content */}
-      {/* Future filters can go here */}
-    </div>
+            </Chip>
+          ))}
+        </FilterChips>
+        <FilterSections>
+          <FilterSection
+            title="Show"
+            summary={totalCount !== undefined ? `${totalCount} in all` : undefined}
+            defaultOpen
+          >
+            {filters.map((filter) => (
+              <FilterCheckbox
+                key={`${filter.key}-${filter.value}`}
+                checked={isFilterActive(currentQuery, filter.key, filter.value)}
+                onCheckedChange={() => handleUpdateQuery(filter.key, filter.value)}
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="truncate">{filter.label}</span>
+                  {filter.count !== undefined ? (
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {filter.count}
+                    </span>
+                  ) : null}
+                </span>
+              </FilterCheckbox>
+            ))}
+          </FilterSection>
+        </FilterSections>
+      </FilterContent>
+    </Filter>
   );
 }

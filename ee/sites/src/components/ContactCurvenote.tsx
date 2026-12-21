@@ -11,12 +11,21 @@ export function CurvenoteSupportDialog({
   prompt,
   description,
   defaultMessage,
+  successMessage,
+  intent,
+  context,
 }: HelpRequest & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   description?: string;
   /** Message the form starts with */
   defaultMessage?: string;
+  /** Message shown once the request is sent */
+  successMessage?: string;
+  /** The kind of request, for the help endpoint's subject and routing */
+  intent?: string;
+  /** Extra context sent with the request */
+  context?: Record<string, string>;
 }) {
   return (
     <RequestHelpDialog
@@ -26,6 +35,9 @@ export function CurvenoteSupportDialog({
       prompt={prompt}
       description={description}
       defaultMessage={defaultMessage}
+      successMessage={successMessage}
+      intent={intent}
+      context={context}
       actionUrl="/app/request-help"
     />
   );

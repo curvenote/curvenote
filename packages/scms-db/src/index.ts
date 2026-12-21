@@ -16,6 +16,7 @@ import type { Prisma } from './generated/client.js';
 import { PrismaClient } from './generated/client.js';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
+import { DEFAULT_POOL_NAME, registerPool } from './tls.js';
 
 // Type-safe global cache (dev hot-reload & serverless runtime reuse). Keyed by
 // pool name so the process can hold more than one isolated client/pool (e.g. a
@@ -26,7 +27,7 @@ const g = globalThis as unknown as {
 };
 
 /** Cache key for the shared, app-wide default client/pool. */
-const DEFAULT_CLIENT_NAME = 'default';
+const DEFAULT_CLIENT_NAME = DEFAULT_POOL_NAME;
 
 function isPrismaQueryDebugEnabled(): boolean {
   if (process.env.NODE_ENV === 'production') return false;
@@ -60,9 +61,16 @@ function attachQueryDebugLogging(client: PrismaClient): void {
  * Creates a PrismaClient instance with the PostgreSQL adapter.
  *
  * @param connectionString - Database connection string. If not provided, uses DATABASE_URL env var.
+ * @param dbCACertificate - Optional CA certificate for the TLS connection.
+ * @param name - Cache key of the client this pool backs; the pool is registered under it so
+ *               `checkDatabaseTls` can read the TLS state of the connections the app uses.
  * @returns Configured PrismaClient instance
  */
-function makeClient(connectionString?: string, dbCACertificate?: string): PrismaClient {
+function makeClient(
+  connectionString?: string,
+  dbCACertificate?: string,
+  name: string = DEFAULT_CLIENT_NAME,
+): PrismaClient {
   const dbUrl = connectionString || process.env.DATABASE_URL;
 
   if (!dbUrl) {
@@ -82,6 +90,7 @@ function makeClient(connectionString?: string, dbCACertificate?: string): Prisma
   pool.on('error', (error) => {
     console.error('[db:pool:error]', error);
   });
+  registerPool(name, pool);
 
   const adapter = new PrismaPg(pool);
   const debugQueries = isPrismaQueryDebugEnabled();
@@ -176,7 +185,7 @@ export async function getNamedLowLevelPrismaClient(
 
   const init = (async () => {
     try {
-      const client = makeClient(connectionString, dbCACertificate);
+      const client = makeClient(connectionString, dbCACertificate, name);
 
       if (process.env.NODE_ENV !== 'production') {
         // fail fast in dev and prove the pool path is correct
@@ -195,6 +204,12 @@ export async function getNamedLowLevelPrismaClient(
   inits.set(name, init);
   return init;
 }
+
+// The TLS state of the pools above (System → Database). `registerPool` and `getRegisteredPool`
+// stay internal: a pool belongs to the client that built it.
+// `DEFAULT_POOL_NAME` goes out too, so a caller can key a cache of checks by pool.
+export { checkDatabaseTls, DEFAULT_POOL_NAME } from './tls.js';
+export type { DatabaseTlsCertificate, DatabaseTlsCheck, DatabaseTlsSocket } from './tls.js';
 
 // Re-export types and the Prisma namespace from the generated client for server-side usage
 export { Prisma, PrismaClient } from './generated/client.js';

@@ -54,7 +54,10 @@ vi.mock('../../src/backend/minimumClient.server.js', async (importOriginal) => (
   throwOnMinimumCurvenoteClientVersion: vi.fn(async () => undefined),
 }));
 vi.mock('../../src/backend/prisma.server.js', () => ({
-  getPrismaClient: vi.fn(async () => ({ user: { findUnique: state.userFindUnique } })),
+  getPrismaClient: vi.fn(async () => ({
+    user: { findUnique: state.userFindUnique },
+    job: { findUnique: vi.fn(async () => null) },
+  })),
 }));
 vi.mock('../../src/backend/roles.server.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, any>;

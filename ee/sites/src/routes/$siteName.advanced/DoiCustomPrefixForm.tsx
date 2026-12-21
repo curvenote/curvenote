@@ -3,6 +3,8 @@ import { useFetcher } from 'react-router';
 import { InfoIcon } from 'lucide-react';
 import { ui } from '@curvenote/scms-core';
 import type { SiteWithAppData } from '../../backend/db.server.js';
+import { Checkbox } from '@curvenote/design/checkbox';
+import { Spinner } from '@curvenote/design/spinner';
 
 type DoiCustomPrefixFormProps = {
   siteWithAppData: SiteWithAppData;
@@ -26,7 +28,7 @@ export function DoiCustomPrefixForm({ siteWithAppData }: DoiCustomPrefixFormProp
   }, [fetcher.state, fetcher.data]);
 
   return (
-    <ui.Card className="px-6 py-4 space-y-4">
+    <ui.Card className="px-6 py-4 gap-4">
       <h2>DOI Registration</h2>
       <p className="text-sm font-light">
         Every Site can register DOIs under Curvenote&apos;s prefix. Registering under the
@@ -35,7 +37,7 @@ export function DoiCustomPrefixForm({ siteWithAppData }: DoiCustomPrefixFormProp
       <fetcher.Form method="POST" className="m-0 space-y-4">
         <input type="hidden" name="formAction" value="set-doi-custom-prefix" />
         <div className="flex items-center space-x-2">
-          <ui.Checkbox
+          <Checkbox
             id="doiCustomPrefixEnabled"
             name="doiCustomPrefixEnabled"
             value="doiCustomPrefixEnabled"
@@ -51,13 +53,12 @@ export function DoiCustomPrefixForm({ siteWithAppData }: DoiCustomPrefixFormProp
               <ui.TooltipTrigger asChild>
                 <InfoIcon className="w-4 h-4 text-muted-foreground" />
               </ui.TooltipTrigger>
-              <ui.TooltipContent sideOffset={5} className="max-w-sm bg-blue-600">
-                <p className="text-blue-50">
+              <ui.TooltipContent sideOffset={5} className="max-w-sm">
+                <p>
                   Lets site admins register DOIs under their organization&apos;s Crossref prefix.
                   Turning this off does not change a Site that is already configured; it only hides
                   the option in the setup.
                 </p>
-                <ui.TooltipArrow className="fill-blue-600" />
               </ui.TooltipContent>
             </ui.Tooltip>
           </ui.TooltipProvider>
@@ -71,15 +72,10 @@ export function DoiCustomPrefixForm({ siteWithAppData }: DoiCustomPrefixFormProp
           >
             Reset
           </ui.Button>
-          <ui.StatefulButton
-            type="submit"
-            variant="default"
-            busy={busy}
-            overlayBusy
-            disabled={!dirty || busy}
-          >
+          <ui.Button type="submit" variant="default" disabled={busy || !dirty}>
+            {busy && <Spinner data-icon="inline-start" />}
             Save
-          </ui.StatefulButton>
+          </ui.Button>
         </div>
       </fetcher.Form>
     </ui.Card>

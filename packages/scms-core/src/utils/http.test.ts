@@ -1,6 +1,6 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, it, expect } from 'vitest';
-import { httpError, pathHasDotSegments } from './http.js';
+import { httpError, error404, pathHasDotSegments } from './http.js';
 
 describe('httpError', () => {
   it('carries the status and the full message in the JSON body', async () => {
@@ -25,6 +25,36 @@ describe('httpError', () => {
   it('replaces non-ASCII characters the status line cannot hold', () => {
     const response = httpError(400, 'bad — request');
     expect(response.statusText).toBe('bad ? request');
+  });
+
+  it('returns a JSON content-type and nosniff', async () => {
+    const response = httpError(500, 'boom');
+    expect(response.headers.get('Content-Type')).toBe('application/json');
+    expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(await response.json()).toMatchObject({ status: 500, message: 'boom' });
+  });
+
+  it('merges caller headers instead of dropping them', () => {
+    const response = httpError(429, 'slow down', undefined, {
+      headers: { 'Retry-After': '30' },
+    });
+    expect(response.headers.get('Retry-After')).toBe('30');
+    expect(response.headers.get('Content-Type')).toBe('application/json');
+    expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+  });
+
+  it('keeps caller-provided content headers', () => {
+    const response = httpError(400, 'bad', undefined, {
+      headers: { 'Content-Type': 'application/problem+json' },
+    });
+    expect(response.headers.get('Content-Type')).toBe('application/problem+json');
+  });
+});
+
+describe('error404', () => {
+  it('does not reflect the request URL', async () => {
+    const response = error404();
+    expect(await response.json()).toEqual({ status: 404, message: 'Not found.' });
   });
 });
 

@@ -2,6 +2,7 @@ import { ui } from '@curvenote/scms-core';
 import { useFetcher } from 'react-router';
 import type { Check, CheckOptionDefinition } from '@curvenote/check-definitions';
 import { useState } from 'react';
+import { Checkbox } from '@curvenote/design/checkbox';
 
 interface CheckOptionBooleanProps {
   option: CheckOptionDefinition;
@@ -24,7 +25,7 @@ export function CheckOptionBoolean({ option, check }: CheckOptionBooleanProps) {
   return (
     <div className="flex flex-col gap-1">
       <label className="flex items-center gap-2 text-sm font-medium text-foreground">
-        <ui.Checkbox
+        <Checkbox
           name="value"
           id={`${check.id}-${option.id}`}
           defaultChecked={checked}

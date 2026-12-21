@@ -12,10 +12,17 @@ const TimelineActivitiesVisibilityContext = createContext<TimelineActivitiesVisi
 
 /**
  * Holds whether activity rows are visible on a timeline.
- * Activities are hidden by default; use {@link TimelineActivitiesToggle} in the timeline header.
+ * Activities are hidden unless `defaultShowActivities`; use {@link TimelineActivitiesToggle} in
+ * the timeline header.
  */
-export function TimelineActivitiesVisibilityProvider({ children }: { children: ReactNode }) {
-  const [showActivities, setShowActivities] = useState(false);
+export function TimelineActivitiesVisibilityProvider({
+  defaultShowActivities = false,
+  children,
+}: {
+  defaultShowActivities?: boolean;
+  children: ReactNode;
+}) {
+  const [showActivities, setShowActivities] = useState(defaultShowActivities);
   return (
     <TimelineActivitiesVisibilityContext.Provider value={{ showActivities, setShowActivities }}>
       {children}

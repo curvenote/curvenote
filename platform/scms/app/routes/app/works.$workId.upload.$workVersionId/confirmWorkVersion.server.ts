@@ -25,6 +25,7 @@ import {
 import { waitUntil } from '@vercel/functions';
 import { uuidv7 } from 'uuidv7';
 import { extensions as serverExtensions } from '../../../extensions/server';
+import { checkServicesForUser } from '../works.$workId/checkServiceVisibility.server';
 import {
   deletePreviewArtifactsForVersion,
   persistThumbnailListingForVersion,
@@ -114,8 +115,10 @@ export async function confirmWorkVersion(
   const currentMetadata = (wv?.metadata as any) || makeDefaultWorkVersionMetadata();
   const enabledChecks = (currentMetadata.checks?.enabled as WorkVersionCheckName[]) || [];
 
-  const uploadCheckServices = getExtensionCheckServicesFromServerConfig(
+  // A check this user may not be offered (`ExtensionCheckService.scopes`) is not dispatched
+  const { visible: uploadCheckServices, hiddenIds: hiddenCheckServiceIds } = checkServicesForUser(
     ctx.$config,
+    ctx.user,
     serverExtensions,
   );
 
@@ -125,7 +128,8 @@ export async function confirmWorkVersion(
     enabledChecks,
   );
   const dispatchableChecks = enabledChecks.filter(
-    (name) => !maintenanceByServiceId[name]?.underMaintenance,
+    (name) =>
+      !maintenanceByServiceId[name]?.underMaintenance && !hiddenCheckServiceIds.includes(name),
   );
 
   if (hasInvalidEnabledUploadChecks(currentMetadata, dispatchableChecks, uploadCheckServices)) {

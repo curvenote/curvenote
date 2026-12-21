@@ -58,10 +58,8 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
         ) : (
           <PageFrame hasSecondaryNav title="Settings">
             <div className="py-16 mx-auto max-w-xl text-center">
-              <h2 className="mb-4 text-2xl font-light text-blue-900 dark:text-gray-100">
-                No settings available
-              </h2>
-              <p className="text-gray-600 dark:text-gray-400">
+              <h2 className="mb-4 text-2xl font-light text-foreground">No settings available</h2>
+              <p className="text-muted-foreground">
                 Your account doesn't have permission to view any settings sections. If you believe
                 this is a mistake, please contact your administrator.
               </p>

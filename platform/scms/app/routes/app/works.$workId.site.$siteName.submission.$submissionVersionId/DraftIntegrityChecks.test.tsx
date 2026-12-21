@@ -33,7 +33,7 @@ describe('DraftIntegrityChecks', () => {
     });
     const html = renderToStaticMarkup(
       <MemoryRouter>
-        <DraftIntegrityChecks workVersionId="wv_v3" />
+        <DraftIntegrityChecks workVersionId="wv_v3" siteTitle="Test Site" />
       </MemoryRouter>,
     );
     expect(html).toBe('');
@@ -50,11 +50,12 @@ describe('DraftIntegrityChecks', () => {
     ]);
     const html = renderToStaticMarkup(
       <MemoryRouter>
-        <DraftIntegrityChecks workVersionId="wv_v3" />
+        <DraftIntegrityChecks workVersionId="wv_v3" siteTitle="Test Site" />
       </MemoryRouter>,
     );
-    expect(html).toContain('Integrity');
+    expect(html).toContain('Additional Checks');
     expect(html).toContain('Proofig');
+    expect(html).toContain('Check results aren&#x27;t sent to Test Site with your submission.');
   });
 
   it('renders nothing when no integrity check ran on the version', () => {
@@ -66,7 +67,7 @@ describe('DraftIntegrityChecks', () => {
     checkSummaryRows.mockReturnValue([]);
     const html = renderToStaticMarkup(
       <MemoryRouter>
-        <DraftIntegrityChecks workVersionId="wv_v3" />
+        <DraftIntegrityChecks workVersionId="wv_v3" siteTitle="Test Site" />
       </MemoryRouter>,
     );
     expect(html).toBe('');

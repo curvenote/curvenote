@@ -18,6 +18,7 @@ import { KnownBuckets } from '../storage/constants.server.js';
 import type { StorageBackend } from '../storage/backend.server.js';
 import { knownBucketLookup } from '../storage/backend.server.js';
 import type { UserDBO } from '../db.types.js';
+import { isInactiveAccount } from '../inactiveAccount.server.js';
 import { cdnKeyPath, isPlainName, isUuid, legacyCdnKeyProblem } from '../cdnKeys.js';
 
 /** The buckets a commit may copy into: the ones the deployment serves through a CDN. */
@@ -116,7 +117,7 @@ export async function assertCanCommitToCdnKey(
 
   // A context that carries a job principal never reaches the user rules (403)
   const user = userForScopeRules(ctx);
-  if (!user || user.disabled || user.pending) throw error401();
+  if (!user || isInactiveAccount(user)) throw error401();
   await assertUserMayUseCdnKey(user, cdnKey, sameBucket);
 }
 

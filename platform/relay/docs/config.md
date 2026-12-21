@@ -48,6 +48,7 @@ Each entry configures credentials and routing for one linked provider account (o
 | `apiUrl`             | string | yes      | no      | Provider API base URL                                              |
 | `signingSecret`      | string | no       | **yes** | Base64-encoded webhook signing secret for HMAC-SHA256 verification. Leave it out for a provider that sends no webhooks: ingest (`404`) and `configure` (`400`) are then refused for the instance. |
 | `model`              | string | no       | no      | Provider model selector, passed to the plugin as `credentials.model`. |
+| `options`            | object | no       | no      | Plugin-specific settings, passed to the plugin as `credentials.options`. |
 | `integrationName`    | string | yes      | no      | Integration name sent to the provider (e.g. `checks-relay`)        |
 | `integrationVersion` | string | yes      | no      | Integration version sent to the provider (e.g. `1.0.0`)            |
 

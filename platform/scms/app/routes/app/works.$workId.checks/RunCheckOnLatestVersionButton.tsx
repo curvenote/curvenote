@@ -1,6 +1,7 @@
 import { useFetcher } from 'react-router';
 import { GitBranch } from 'lucide-react';
 import { ui, useCheckMaintenanceBlocked } from '@curvenote/scms-core';
+import { Spinner } from '@curvenote/design/spinner';
 
 type RunCheckOnLatestVersionButtonProps = {
   /** POST target (extension checksActionPath or platform fallback). */
@@ -33,17 +34,16 @@ export function RunCheckOnLatestVersionButton({
         <input type="hidden" name="workVersionId" value={workVersionId} />
         <input type="hidden" name="checkServiceId" value={checkServiceId} />
         <input type="hidden" name="trigger" value="latest_version" />
-        <ui.StatefulButton
+        <ui.Button
           type="submit"
           variant="default"
           size="sm"
           name="intent"
           value="execute"
-          busy={isBusy}
-          overlayBusy
-          disabled={blocked}
+          disabled={isBusy || blocked}
           className="gap-1.5"
         >
+          {isBusy && <Spinner data-icon="inline-start" />}
           <span className="inline-flex gap-1.5 items-center">
             <span>Check Latest Version</span>
             <ui.VersionTagBadge
@@ -54,7 +54,7 @@ export function RunCheckOnLatestVersionButton({
               emphasis="on-primary"
             />
           </span>
-        </ui.StatefulButton>
+        </ui.Button>
       </fetcher.Form>
     </ui.MaintenanceTooltip>
   );

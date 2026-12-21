@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import { useSearchParams } from 'react-router';
 import { Loader2, Search, X } from 'lucide-react';
 import { cn, ui } from '@curvenote/scms-core';
+import { Input } from '@curvenote/design/input';
 
 /**
  * Throttle interval for the client-side filter. Short enough that the list
@@ -160,14 +161,9 @@ export function SitesSearchInput({ sitesShownCount, className }: SitesSearchInpu
     sitesShownCount === 1 ? '1 site shown' : `${sitesShownCount.toLocaleString()} sites shown`;
 
   return (
-    <div
-      className={cn(
-        'p-3 max-w-lg bg-white rounded-lg border border-gray-200 dark:border-gray-700 dark:bg-gray-900',
-        className,
-      )}
-    >
+    <div className={cn('p-3 max-w-lg bg-card rounded-lg border border-border', className)}>
       <ui.InputWithAdornments
-        className="border-0 shadow-none bg-stone-100 focus-within:ring-1 dark:bg-stone-900/60"
+        className="border-0 shadow-none bg-muted focus-within:ring-1"
         leadingAdornment={
           isPending ? (
             <Loader2 className="animate-spin size-4 text-muted-foreground" aria-hidden />
@@ -181,14 +177,14 @@ export function SitesSearchInput({ sitesShownCount, className }: SitesSearchInpu
               type="button"
               onClick={handleClear}
               aria-label="Clear search"
-              className="inline-flex justify-center items-center mr-1 rounded-sm size-6 text-muted-foreground hover:bg-stone-200 hover:text-foreground dark:hover:bg-stone-800"
+              className="inline-flex justify-center items-center mr-1 rounded-sm size-6 text-muted-foreground hover:bg-hover hover:text-foreground"
             >
               <X className="size-3.5" />
             </button>
           ) : null
         }
       >
-        <ui.Input
+        <Input
           id={inputId}
           type="text"
           role="searchbox"

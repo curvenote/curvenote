@@ -1,7 +1,7 @@
 import type { Route } from './+types/route';
 import { useFetcher, Link, data } from 'react-router';
 import { useState, useEffect } from 'react';
-import { ui, primitives, getFetcherField } from '@curvenote/scms-core';
+import { ui, cn, getFetcherField } from '@curvenote/scms-core';
 import { unsubscribe } from '@curvenote/scms-server';
 import { CheckCircle, XCircle, Mail } from 'lucide-react';
 import { CurvenoteText } from '@curvenote/icons';
@@ -88,29 +88,26 @@ export default function UnsubscribePage() {
   if (error) {
     return (
       <div className="max-w-md mx-auto mt-8">
-        <primitives.Card className="p-6 text-center">
-          <XCircle className="w-16 h-16 mx-auto mb-4 text-red-500" />
-          <h1 className="mb-2 text-xl font-semibold text-gray-900">Unsubscribe Failed</h1>
-          <p className="mb-6 text-sm text-gray-500">
+        <ui.Card className="p-6 text-center">
+          <XCircle className="w-16 h-16 mx-auto mb-4 text-destructive" />
+          <h1 className="mb-2 text-xl font-semibold text-foreground">Unsubscribe Failed</h1>
+          <p className="mb-6 text-sm text-muted-foreground">
             Please check your email for a valid unsubscribe link or contact support.
           </p>
 
           <div className="mt-3">
-            <Link
-              to="/app/settings/account#emails"
-              className="text-sm text-blue-600 hover:text-blue-800 hover:underline"
-            >
+            <Link to="/app/settings/account#emails" className="text-sm text-link hover:underline">
               Manage Email Preferences
             </Link>
           </div>
-        </primitives.Card>
+        </ui.Card>
 
         <div className="mt-8 text-center">
           <a
             href="https://curvenote.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center text-sm text-gray-500 hover:text-gray-700"
+            className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
           >
             <CurvenoteText className="h-4" />
           </a>
@@ -122,10 +119,10 @@ export default function UnsubscribePage() {
   // Show main content
   return (
     <div className="max-w-md mx-auto mt-8">
-      <primitives.Card className="p-6 text-center">
-        <CheckCircle className="w-16 h-16 mx-auto mb-4 text-green-500" />
-        <h1 className="mb-2 text-xl font-semibold text-gray-900">Unsubscribed Successfully</h1>
-        <p className="mb-6 text-sm text-gray-500">
+      <ui.Card className="p-6 text-center">
+        <CheckCircle className="w-16 h-16 mx-auto mb-4 text-success" />
+        <h1 className="mb-2 text-xl font-semibold text-foreground">Unsubscribed Successfully</h1>
+        <p className="mb-6 text-sm text-muted-foreground">
           You will still receive important account-related emails such as password resets.
         </p>
 
@@ -134,11 +131,7 @@ export default function UnsubscribePage() {
           <ui.Button
             type="submit"
             disabled={isResubscribing || resubscribeSuccess}
-            className={`w-full ${
-              resubscribeSuccess
-                ? 'bg-gray-400 cursor-not-allowed'
-                : 'bg-blue-600 hover:bg-blue-700'
-            }`}
+            className={cn('w-full', resubscribeSuccess && 'bg-muted text-muted-foreground')}
           >
             <Mail className="w-4 h-4 mr-2" />
             {isResubscribing
@@ -150,33 +143,30 @@ export default function UnsubscribePage() {
         </resubscribeFetcher.Form>
 
         {resubscribeSuccess && resubscribeMessage && (
-          <div className="p-3 mt-4 border border-green-200 rounded-md bg-green-50">
-            <p className="text-sm text-green-800">{resubscribeMessage}</p>
+          <div className="p-3 mt-4 border border-success-line rounded-md bg-success-tint">
+            <p className="text-sm text-success">{resubscribeMessage}</p>
           </div>
         )}
 
         {resubscribeError && (
-          <div className="p-3 mt-4 border border-red-200 rounded-md bg-red-50">
-            <p className="text-sm text-red-800">{resubscribeError}</p>
+          <div className="p-3 mt-4 border border-destructive-line rounded-md bg-destructive-tint">
+            <p className="text-sm text-destructive">{resubscribeError}</p>
           </div>
         )}
 
         <div className="mt-3">
-          <Link
-            to="/app/settings/account#emails"
-            className="text-sm text-blue-600 hover:text-blue-800 hover:underline"
-          >
+          <Link to="/app/settings/account#emails" className="text-sm text-link hover:underline">
             Manage Email Preferences
           </Link>
         </div>
-      </primitives.Card>
+      </ui.Card>
 
       <div className="mt-8 text-center">
         <a
           href="https://curvenote.com"
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center text-sm text-gray-500 hover:text-gray-700"
+          className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
         >
           <CurvenoteText className="h-4" />
         </a>

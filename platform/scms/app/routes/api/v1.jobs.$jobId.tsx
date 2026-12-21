@@ -12,6 +12,7 @@ import {
   assertHandshakeBoundToJob,
   assertHandshakeForJobId,
   requireJobGrant,
+  isInactiveAccount,
 } from '@curvenote/scms-server';
 import { extensions } from '../../extensions/server';
 import { error401, error403, error404, httpError, job as jobScopes } from '@curvenote/scms-core';
@@ -47,12 +48,13 @@ const UpdateJobPatchBodySchema = z.object({
 });
 
 /**
- * A signed-in user who is disabled or pending. Refused with 401 before the job is looked up, so
- * the answer is the same whether or not the id exists. A handshake's user is the service account.
+ * A signed-in user who is disabled, pending or not yet approved. Refused with 401 before the job
+ * is looked up, so the answer is the same whether or not the id exists. A handshake's user is the
+ * service account.
  */
 function isInactiveUser(ctx: { authorized: { handshake: boolean }; user?: unknown }) {
-  const user = ctx.user as { disabled?: boolean; pending?: boolean } | undefined;
-  return !ctx.authorized.handshake && !!(user?.disabled || user?.pending);
+  const user = ctx.user as Parameters<typeof isInactiveAccount>[0] | undefined;
+  return !ctx.authorized.handshake && !!user && isInactiveAccount(user);
 }
 
 export async function loader(args: Route.LoaderArgs) {

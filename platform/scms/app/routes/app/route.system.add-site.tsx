@@ -5,7 +5,6 @@ import { withAppSystemContext, sites } from '@curvenote/scms-server';
 import {
   SystemAdminBadge,
   ui,
-  primitives,
   useEditor,
   coerceToObject,
   PageFrame,
@@ -13,6 +12,8 @@ import {
 } from '@curvenote/scms-core';
 import type { JournalThemeConfig, SiteConfig } from '@curvenote/common';
 import { dump, load } from 'js-yaml';
+import { Checkbox } from '@curvenote/design/checkbox';
+import { Input } from '@curvenote/design/input';
 
 type SiteConfigWithCollections = SiteConfig & {
   kinds: sites.KindConfig[];
@@ -323,7 +324,7 @@ export default function AddSite() {
 
         <fetcher.Form ref={formRef} method="POST" onSubmit={handleSubmit}>
           <div className="flex flex-col space-y-4 my-4">
-            <primitives.Card className="p-6 space-y-4" validateUsing={fetcher}>
+            <ui.Card className="p-6 space-y-4">
               <h2>Add a new site</h2>
               <p className="text-sm font-light text-muted-foreground">
                 Initial site configuration is done by submitting the following YAML object. This is
@@ -333,7 +334,7 @@ export default function AddSite() {
 
               <div className="flex flex-col gap-4 py-2 lg:w-1/2">
                 <div className="flex items-center space-x-2">
-                  <ui.Checkbox
+                  <Checkbox
                     id="create.private"
                     name="is_private"
                     value="on"
@@ -344,7 +345,7 @@ export default function AddSite() {
                   </label>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <ui.Checkbox
+                  <Checkbox
                     id="create.external"
                     name="is_external"
                     value="on"
@@ -360,7 +361,7 @@ export default function AddSite() {
                   <label htmlFor="hostname" className="text-sm">
                     Enter Hostname
                   </label>
-                  <ui.Input
+                  <Input
                     id="hostname"
                     name="hostname"
                     placeholder="newsite.curve.space"
@@ -372,7 +373,7 @@ export default function AddSite() {
                     fetcher.data.error &&
                     'hostname' in fetcher.data.error &&
                     fetcher.data.error.hostname && (
-                      <p className="text-sm text-red-600">{fetcher.data.error.hostname}</p>
+                      <p className="text-sm text-destructive">{fetcher.data.error.hostname}</p>
                     )}
                 </div>
               </div>
@@ -401,7 +402,7 @@ export default function AddSite() {
                   className="min-h-[200px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                 />
               </div>
-            </primitives.Card>
+            </ui.Card>
           </div>
         </fetcher.Form>
       </div>

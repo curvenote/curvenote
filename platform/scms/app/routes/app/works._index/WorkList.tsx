@@ -41,7 +41,13 @@ export function WorkList({
   const filters = ui.useListingFilters(MY_WORKS_LISTING_FILTERS);
 
   const pagination = (
-    <ui.ListingPagination page={page} perPage={perPage} total={total} paging={MY_WORKS_PAGING} />
+    <ui.ListingPagination
+      page={page}
+      perPage={perPage}
+      total={total}
+      paging={MY_WORKS_PAGING}
+      noun="works"
+    />
   );
 
   return (
@@ -57,42 +63,34 @@ export function WorkList({
           />
         }
       >
-        <ui.ListingMultiSelectChip
-          paramKey="roles"
-          label="Role"
-          allLabel="All"
-          searchable={false}
-          options={MY_WORKS_ROLE_IDS.map((id) => ({ id, name: ROLE_LABELS[id] }))}
+        <ui.ListingFilter
+          groups={[
+            {
+              paramKey: 'roles',
+              title: 'Role',
+              options: MY_WORKS_ROLE_IDS.map((id) => ({ id, name: ROLE_LABELS[id] })),
+            },
+            {
+              paramKey: 'sites',
+              title: 'Site',
+              options: sites.map(({ name, title }) => ({ id: name, name: title || name })),
+            },
+          ]}
         />
-        <ui.ListingMultiSelectChip
-          paramKey="sites"
-          label="Site"
-          allLabel="All"
-          searchPlaceholder="Search sites..."
-          noResultsLabel="No matching sites."
-          options={sites.map(({ name, title }) => ({ id: name, name: title || name }))}
-        />
-        <ui.ListingSortMenu
-          options={MY_WORKS_SORTS}
-          defaultValue={MY_WORKS_SORT_DEFAULT}
-          className="ml-auto"
-        />
+        <ui.ListingSortMenu options={MY_WORKS_SORTS} defaultValue={MY_WORKS_SORT_DEFAULT} />
       </ui.ListingToolbar>
       {items.length === 0 ? (
         filters.active ? (
           <ui.ListingFilteredEmpty noun="works" filters={MY_WORKS_LISTING_FILTERS} />
         ) : (
-          <div className="py-12 text-center text-gray-500 dark:text-gray-400">No items to show</div>
+          <div className="py-12 text-center text-muted-foreground">No items to show</div>
         )
       ) : (
         <>
           {pagination}
-          <div className="overflow-hidden bg-white rounded-sm border border-gray-200 dark:border-gray-700 dark:bg-gray-900">
+          <div className="overflow-hidden rounded-sm border bg-card">
             {items.map((work) => (
-              <div
-                key={work.id}
-                className="w-full border-b border-gray-200 dark:border-gray-700 last:border-b-0"
-              >
+              <div key={work.id} className="w-full border-b last:border-b-0">
                 <WorkListItem
                   work={work}
                   workflows={workflows}

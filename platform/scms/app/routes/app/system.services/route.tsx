@@ -6,13 +6,13 @@ import {
   PageFrame,
   SystemAdminBadge,
   ui,
-  primitives,
   obfuscateSecret,
   getBrandingFromMetaMatches,
   joinPageTitle,
   system,
 } from '@curvenote/scms-core';
 import { CheckCircle2 } from 'lucide-react';
+import { Spinner } from '@curvenote/design/spinner';
 
 const INTENT_TEST = 'checks-relay-test-connection';
 
@@ -214,7 +214,7 @@ export default function SystemServices({ loaderData }: Route.ComponentProps) {
         />
       )}
 
-      <primitives.Card className="p-6 max-w-2xl">
+      <ui.Card className="p-6 max-w-2xl">
         <h2 className="mb-4 text-lg font-semibold">Checks relay</h2>
         <p className="mb-6 text-sm text-muted-foreground">
           Values come from <code className="text-xs">app.checks</code> in app config. Use Test
@@ -250,17 +250,12 @@ export default function SystemServices({ loaderData }: Route.ComponentProps) {
 
         <fetcher.Form method="post" className="flex flex-wrap gap-4 items-center">
           <input type="hidden" name="intent" value={INTENT_TEST} />
-          <ui.StatefulButton
-            type="submit"
-            disabled={!canAttemptHealth || isTesting}
-            size="sm"
-            overlayBusy
-            busy={isTesting}
-          >
+          <ui.Button type="submit" disabled={isTesting || !canAttemptHealth} size="sm">
+            {isTesting && <Spinner data-icon="inline-start" />}
             Test connection
-          </ui.StatefulButton>
+          </ui.Button>
           {result?.healthOk && (
-            <span className="inline-flex gap-2 items-center text-sm text-green-700 dark:text-green-400">
+            <span className="inline-flex gap-2 items-center text-sm text-success">
               <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden />
               API is up
             </span>
@@ -292,7 +287,7 @@ export default function SystemServices({ loaderData }: Route.ComponentProps) {
             Health check passed; the relay returned an empty service list.
           </p>
         )}
-      </primitives.Card>
+      </ui.Card>
     </PageFrame>
   );
 }

@@ -11,6 +11,8 @@ import { JournalLockedNotice } from './JournalLockedNotice.js';
 import { LockedLabel } from './LockedLabel.js';
 import { draftFromJournal, isJournalDraftDirty, resetWhenIdle } from './journal.utils.js';
 import type { JournalPrefill } from './journal.utils.js';
+import { Input } from '@curvenote/design/input';
+import { Spinner } from '@curvenote/design/spinner';
 
 type FieldSpec = {
   name: JournalField;
@@ -116,7 +118,7 @@ export function JournalForm({
             {field.label}
           </label>
         )}
-        <ui.Input
+        <Input
           id={id}
           name={field.name}
           className={cn(field.mono && 'font-mono')}
@@ -190,17 +192,17 @@ export function JournalForm({
         {onCurvenotePrefix && !locked ? (
           <div className="flex items-end gap-2">
             <div className="flex-1">{renderField(doiField)}</div>
-            <ui.StatefulButton
+            <ui.Button
               type="button"
               variant="outline"
-              busy={generator.state !== 'idle'}
-              disabled={busy}
+              disabled={generator.state !== 'idle' || busy}
               onClick={() =>
                 generator.submit({ intent: 'generate-journal-doi' }, { method: 'POST' })
               }
             >
+              {generator.state !== 'idle' && <Spinner data-icon="inline-start" />}
               Generate
-            </ui.StatefulButton>
+            </ui.Button>
           </div>
         ) : (
           renderField(doiField)
@@ -215,13 +217,14 @@ export function JournalForm({
           message="This journal will be registered with its first article. Crossref creates a journal's record from the first Journal Article deposited into it, so nothing is sent until then. Check the title and ISSNs now: they lock after that deposit."
         />
       )}
-      <div className="flex justify-end pt-4 space-x-3 border-t border-stone-200 dark:border-stone-700">
+      <div className="flex justify-end pt-4 space-x-3 border-t">
         <ui.Button type="button" variant="outline" onClick={onCancel}>
           Cancel
         </ui.Button>
-        <ui.StatefulButton type="submit" disabled={!dirty} busy={busy} overlayBusy>
+        <ui.Button type="submit" disabled={busy || !dirty}>
+          {busy && <Spinner data-icon="inline-start" />}
           Save journal
-        </ui.StatefulButton>
+        </ui.Button>
       </div>
     </fetcher.Form>
   );

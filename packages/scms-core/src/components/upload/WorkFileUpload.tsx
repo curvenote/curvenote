@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Card } from '../primitives/index.js';
-import type { FetcherWithComponents } from 'react-router';
+import { Card } from '../ui/card.js';
+import { toastError } from '../ui/toast.js';
 import { useFetcher } from 'react-router';
 import { cn } from '../../utils/cn.js';
 import { WorkFileCard } from './WorkFileCard.js';
@@ -474,12 +474,11 @@ export function WorkFileUpload({
   });
 
   const error = fetcher.data?.error || generalError;
-  const mergedFetcher = {
-    data: {
-      ...fetcher.data,
-      error,
-    },
-  };
+
+  // The button variant shows its error inline; the card shows it as a toast.
+  useEffect(() => {
+    if (error && variant !== 'button') toastError(error.message ?? 'Upload failed');
+  }, [error, variant]);
 
   const showFileCount = !hideFileCount && !isMaxFilesReached && maxFiles !== undefined;
 
@@ -525,11 +524,10 @@ export function WorkFileUpload({
 
   return (
     <Card
-      validateUsing={mergedFetcher as FetcherWithComponents<any>}
       className={cn(
-        'relative border transition-colors border-stone-300 bg-stone-100 dark:border-stone-500',
+        'relative p-4 border transition-colors bg-muted',
         {
-          'hover:border-stone-400 dark:hover:border-stone-400': !readonly,
+          'hover:border-muted-foreground/50': !readonly,
         },
         'outline-primary focus-within:outline-2 outline-offset-2',
       )}
@@ -550,26 +548,24 @@ export function WorkFileUpload({
       <div className="flex flex-col gap-4">
         <div className="flex flex-col justify-between items-start sm:flex-row sm:items-center">
           <div className="flex gap-2 items-center">
-            <span className="text-sm text-stone-700 dark:text-stone-300">
+            <span className="text-sm text-foreground">
               {label}
-              {optional && !readonly && <span className="text-stone-400"> (optional)</span>}
+              {optional && !readonly && <span className="text-muted-foreground"> (optional)</span>}
             </span>
             {showFileCount && (
-              <span className="text-xs text-stone-400">
+              <span className="text-xs text-muted-foreground">
                 ({currentFileCount}/{maxFiles} files)
               </span>
             )}
           </div>
           {!readonly && (
-            <p className="text-sm text-stone-500">
+            <p className="text-sm text-muted-foreground">
               {isMaxFilesReached ? (
-                <span className="text-stone-400">Maximum files reached</span>
+                <span>Maximum files reached</span>
               ) : (
                 <>
-                  <span className="text-blue-500 underline cursor-pointer">
-                    Browse your computer
-                  </span>
-                  <span className="text-stone-400">
+                  <span className="text-link underline cursor-pointer">Browse your computer</span>
+                  <span>
                     {multiple
                       ? ' or drag and drop your files here'
                       : ' or drag and drop your file here'}
@@ -581,7 +577,7 @@ export function WorkFileUpload({
         </div>
 
         {displayFiles.length > 0 && (
-          <div className="pt-4 border-t border-stone-300 dark:border-stone-500">
+          <div className="pt-4 border-t">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {displayFiles.map(fileCard)}
             </div>

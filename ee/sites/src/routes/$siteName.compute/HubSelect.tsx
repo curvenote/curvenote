@@ -1,6 +1,7 @@
 import { COMPUTE_HUB_KIND_LABEL, ui, type ComputeHubDTO } from '@curvenote/scms-core';
 import { CurvenoteSupportLink } from '../../components/ContactCurvenote.js';
 import { HUB_KEEP } from './formState.js';
+import { Label } from '@curvenote/design/label';
 
 /** A server that is in the theme config but was never registered. */
 export type UnregisteredServer = { kind: 'BINDERHUB' | 'JUPYTERHUB'; url: string };
@@ -34,7 +35,7 @@ export function HubSelect({
   return (
     <div className="space-y-2">
       <div className="grid gap-x-4 gap-y-1 items-center sm:grid-cols-[1fr_24rem]">
-        <ui.Label htmlFor={id}>Compute hub</ui.Label>
+        <Label htmlFor={id}>Compute hub</Label>
         <ui.Select value={value} onValueChange={onChange} disabled={disabled}>
           <ui.SelectTrigger id={id} className="w-full">
             <ui.SelectValue />

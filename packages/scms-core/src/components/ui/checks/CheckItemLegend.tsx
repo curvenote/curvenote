@@ -24,7 +24,7 @@ export interface CheckItemLegendProps {
  * @example Illustrative `stats` array — replace values/labels with real check data from your extension:
  * ```tsx
  * const stats = [
- *   { value: 10, label: 'Total', textColor: 'text-blue-600', borderColor: 'border-blue-600' },
+ *   { value: 10, label: 'Total', textColor: 'text-primary', borderColor: 'border-primary' },
  *   { value: 1, label: 'No issues', textColor: 'text-[#1B8364]', borderColor: 'border-[#1B8364]' },
  *   { value: 3, label: 'Pending review', textColor: 'text-yellow-600', borderColor: 'border-yellow-600' },
  *   { value: 1, label: 'Flagged', textColor: 'text-[#9B1E1E]', borderColor: 'border-[#9B1E1E]' },

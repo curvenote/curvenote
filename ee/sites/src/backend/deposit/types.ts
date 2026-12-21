@@ -1,6 +1,7 @@
 import type { GenericParent } from 'myst-common';
 import type { DoiBatchOptions, JournalArticle, Preprint } from 'crossref-utils-sdk';
 import type { DoiContentType } from '@curvenote/scms-core';
+import type { DoiConfigSnapshot } from '../doi/types.js';
 import type { AuthorTypeResolution, SavedAuthor } from './authorTypes.js';
 
 export type DepositIssue = {
@@ -60,7 +61,9 @@ export type DepositSource = {
   siteId: string;
   /** The submission's kind: its title for messages, and what its DOIs register as (null: none). */
   kind: { title: string; doiContentType: DoiContentType | null };
-  doiConfig: { status: string; prefix: string; role: string | null } | null;
+  /** The Site's title. */
+  siteTitle: string;
+  doiConfig: DoiConfigSnapshot | null;
   journal: DepositJournal | null;
   /** The Site's home page; the journal DOI resolves there. */
   siteUrl?: string;
@@ -101,6 +104,8 @@ export type DepositSummary = {
   hasAbstract: boolean;
   citationCount: number;
   journal?: { title: string; doi?: string };
+  /** The posting server a preprint names (the Site's title). */
+  postingServer?: string;
 };
 
 /** The SDK input the XML is built from, by content type. */

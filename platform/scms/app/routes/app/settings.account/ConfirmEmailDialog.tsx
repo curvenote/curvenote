@@ -1,28 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useFetcher } from 'react-router';
-import { CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { ui } from '@curvenote/scms-core';
-import { VERIFIED_PAUSE_MS, type VerifyEmailResult } from '../../../components/VerifyEmailForm';
-
-const LENGTH = 6;
-
-/** Seconds until `iso`, counting down while `active`; 0 once it has passed. */
-function useSecondsUntil(iso: string | null, active: boolean) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!iso || !active) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [iso, active]);
-  return iso ? Math.max(0, Math.ceil((Date.parse(iso) - now) / 1000)) : 0;
-}
+import type { VerifyEmailResult } from '../../../components/VerifyEmailForm';
+import { CodeEntry, EmailConfirmed, useSecondsUntil } from '../../../components/CodeEntry';
+import { Spinner } from '@curvenote/design/spinner';
 
 /**
  * Confirm the address: we've sent a 6-digit code; type or paste it. The code is checked on the
- * server (`intent=verify-email-confirm` on this page's action). A right one says so for a moment,
- * as every code dialog does, then the dialog closes. Jane's design from the profile demo (Early
- * Access, `scms-profile/dialogs.tsx`).
+ * server (`intent=verify-email-confirm` on this page's action). A right one says so, as every code
+ * dialog does, until Done closes the dialog.
  *
  * With `onProved` it asks for a fresh proof instead (`intent=email-prove`), before another address
  * can be added: first it says what's about to happen, and Continue sends the code to `address`,
@@ -53,7 +40,7 @@ export function ConfirmEmailDialog({
   const [confirmed, setConfirmed] = useState(false);
   // Proving starts by saying why, and sends the code only on Continue.
   const [explaining, setExplaining] = useState(proving);
-  const wait = useSecondsUntil(resendAt, open);
+  const wait = useSecondsUntil(open ? resendAt : null);
   const busy = confirm.state !== 'idle';
   const error =
     confirm.state === 'idle'
@@ -80,8 +67,6 @@ export function ConfirmEmailDialog({
   useEffect(() => {
     if (confirm.state !== 'idle' || !confirm.data?.verified) return;
     setConfirmed(true);
-    const timer = setTimeout(onClose, VERIFIED_PAUSE_MS);
-    return () => clearTimeout(timer);
   }, [confirm.state, confirm.data]);
 
   useEffect(() => {
@@ -92,7 +77,7 @@ export function ConfirmEmailDialog({
 
   return (
     <ui.Dialog open={open} onOpenChange={(o) => !o && !busy && first.state === 'idle' && onClose()}>
-      <ui.DialogContent className="sm:max-w-xl">
+      <ui.DialogContent className="sm:max-w-lg">
         {explaining ? (
           <div className="grid gap-4">
             <ui.DialogHeader className="items-center pt-2 text-center sm:text-center">
@@ -125,32 +110,22 @@ export function ConfirmEmailDialog({
               >
                 Cancel
               </ui.Button>
-              <ui.StatefulButton
+              <ui.Button
                 type="button"
                 size="sm"
                 autoFocus
-                busy={first.state !== 'idle'}
-                busyMessage="Sending code"
+                disabled={first.state !== 'idle'}
                 onClick={() =>
                   first.submit({ intent: 'email-prove-send', email: address }, { method: 'post' })
                 }
               >
-                Continue
-              </ui.StatefulButton>
+                {first.state !== 'idle' && <Spinner data-icon="inline-start" />}
+                {first.state !== 'idle' ? 'Sending code' : 'Continue'}
+              </ui.Button>
             </ui.DialogFooter>
           </div>
         ) : confirmed ? (
-          <div
-            role="status"
-            className="flex flex-col gap-2 items-center py-6 text-center duration-300 animate-in fade-in-0 zoom-in-95"
-          >
-            <ui.DialogTitle className="sr-only">Email confirmed</ui.DialogTitle>
-            <CheckCircle2 className="text-emerald-600 size-10" aria-hidden />
-            <p className="text-base font-semibold">Email confirmed</p>
-            <p className="text-sm text-muted-foreground">
-              <span className="text-foreground">{address}</span> is confirmed.
-            </p>
-          </div>
+          <EmailConfirmed address={address} onDone={onClose} />
         ) : (
           <confirm.Form method="post" noValidate className="grid gap-4">
             <ui.DialogHeader>
@@ -168,38 +143,19 @@ export function ConfirmEmailDialog({
               value={proving ? 'email-prove' : 'verify-email-confirm'}
             />
             <input type="hidden" name="email" value={address} />
-            <div className="space-y-3">
-              <ui.CodeField
-                label="Confirmation code"
-                name="code"
-                length={LENGTH}
-                autoFocus
-                disabled={busy}
-                error={error}
-                resetKey={confirm.data}
-              />
-              {error ? null : (
-                <p className="text-xs text-muted-foreground">
-                  The code works for 15 minutes. It may take a minute to arrive.
-                </p>
-              )}
-            </div>
-            <ui.DialogFooter className="items-center sm:justify-between">
-              <ui.Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={wait > 0 || busy || resend.state !== 'idle'}
-                onClick={() =>
-                  resend.submit(
-                    { intent: proving ? 'email-prove-send' : 'verify-email-send', email: address },
-                    { method: 'post' },
-                  )
-                }
-              >
-                {wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
-              </ui.Button>
-              <div className="flex gap-2">
+            <CodeEntry
+              error={error}
+              busy={busy}
+              resetKey={confirm.data}
+              wait={wait}
+              resending={resend.state !== 'idle'}
+              onResend={() =>
+                resend.submit(
+                  { intent: proving ? 'email-prove-send' : 'verify-email-send', email: address },
+                  { method: 'post' },
+                )
+              }
+              secondary={
                 <ui.Button
                   type="button"
                   variant="outline"
@@ -209,11 +165,10 @@ export function ConfirmEmailDialog({
                 >
                   Later
                 </ui.Button>
-                <ui.Button type="submit" size="sm" disabled={busy}>
-                  {busy && <Loader2 className="animate-spin" />} Confirm
-                </ui.Button>
-              </div>
-            </ui.DialogFooter>
+              }
+              submitLabel="Confirm"
+              busyLabel="Confirming"
+            />
           </confirm.Form>
         )}
       </ui.DialogContent>

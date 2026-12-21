@@ -55,6 +55,7 @@ async function renew(
     renewable?: boolean;
     now?: number;
     profile?: TokenProfile | null;
+    invoked_by?: Parameters<typeof jobRow>[0]['invoked_by'];
   } = {},
 ) {
   const using =
@@ -63,7 +64,12 @@ async function renew(
       : (opts.profile ?? undefined);
   return renewJobToken(current, requested, await machine.keys(), {
     jobs: memoryJobLookup([
-      jobRow({ id: 'job-1', status: opts.status ?? JobStatus.RUNNING, token_version: 2 }),
+      jobRow({
+        id: 'job-1',
+        status: opts.status ?? JobStatus.RUNNING,
+        token_version: 2,
+        invoked_by: opts.invoked_by,
+      }),
     ]),
     profile: () => using,
     now: opts.now ?? NOW + 60,
@@ -203,6 +209,13 @@ describe('renewJobToken', () => {
     expect(await renew(await token(), undefined, { status: JobStatus.COMPLETED })).toEqual({
       ok: false,
       failure: 'status',
+    });
+  });
+
+  it('a job whose owner is disabled is refused (owner)', async () => {
+    expect(await renew(await token(), undefined, { invoked_by: { disabled: true } })).toEqual({
+      ok: false,
+      failure: 'owner',
     });
   });
 

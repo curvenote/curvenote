@@ -24,14 +24,14 @@ export function SubmissionsList({
     }
     return (
       <div className="py-12 text-center">
-        <p className="text-gray-500 dark:text-gray-400">No submissions found.</p>
+        <p className="text-muted-foreground">No submissions found.</p>
       </div>
     );
   }
 
   return (
     <div>
-      <div className="overflow-hidden rounded-sm border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
+      <div className="flex flex-col gap-3">
         {items.map((item) => (
           <SubmissionsListItem
             key={item.id}

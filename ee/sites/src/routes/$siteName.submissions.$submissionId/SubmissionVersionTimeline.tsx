@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { useFetcher } from 'react-router';
-import { Activity, FileText } from 'lucide-react';
+import { Activity, FileText, Globe } from 'lucide-react';
+import { Badge } from '@curvenote/design/badge';
+import { Switch } from '@curvenote/design/switch';
 import {
   ActivityTimelineItem,
   CheckServiceRunTimelineItem,
   DateWithPopover,
+  formatDate,
   Timeline,
-  TimelineActivitiesToggle,
   TimelineActivitiesVisibilityProvider,
   TimelineItemPlain,
   TimelineSection,
@@ -210,9 +212,24 @@ function getActivityLabelData(activity: SubmissionDetailActivity) {
     : undefined;
 }
 
+function ShowActivitySwitch() {
+  const { showActivities, setShowActivities } = useTimelineActivitiesVisibility();
+  const id = useId();
+  return (
+    <div className="flex items-center gap-2">
+      <Switch id={id} checked={showActivities} onCheckedChange={setShowActivities} />
+      <label htmlFor={id} className="text-sm text-foreground">
+        Show activity
+      </label>
+    </div>
+  );
+}
+
 function SubmissionVersionTimelineItem({
   version,
   versionNumber,
+  latest,
+  readersSee,
   workflow,
   canUpdateStatus,
   unpublishLocked,
@@ -222,6 +239,8 @@ function SubmissionVersionTimelineItem({
 }: {
   version: SubmissionDetailVersion;
   versionNumber: number;
+  latest: boolean;
+  readersSee: boolean;
   workflow: Workflow;
   canUpdateStatus: boolean;
   unpublishLocked: boolean;
@@ -238,10 +257,17 @@ function SubmissionVersionTimelineItem({
   );
   const message = (
     <span className="flex flex-wrap gap-1.5 items-center min-w-0">
-      <span className="font-medium">Version {versionNumber}</span>
+      <span className="font-semibold">Version {versionNumber}</span>
       <span className="truncate text-muted-foreground">
         submitted by {version.submitted_by.name}
       </span>
+      {latest ? <Badge variant="outline">Latest</Badge> : null}
+      {readersSee ? (
+        <Badge variant="outline">
+          <Globe data-icon="inline-start" aria-hidden />
+          What readers see
+        </Badge>
+      ) : null}
     </span>
   );
   const trailing = (
@@ -301,6 +327,9 @@ function SubmissionVersionTimelineInner({
     () => Object.fromEntries(checkServices.map((service) => [service.id, service])),
     [checkServices],
   );
+  const liveVersionId = submissionVersions.find(
+    (version) => workflow.states[version.status]?.published,
+  )?.id;
 
   const activitiesByVersionId = useMemo(
     () => groupSubmissionActivitiesByVersion(activities, submissionVersions),
@@ -344,7 +373,7 @@ function SubmissionVersionTimelineInner({
   }
 
   return (
-    <Timeline title="TIMELINE" headerAction={<TimelineActivitiesToggle />}>
+    <Timeline title="TIMELINE" headerAction={<ShowActivitySwitch />}>
       {timelineSections.map((section) => {
         if (section.kind === 'submission-activity') {
           return (
@@ -394,13 +423,21 @@ function SubmissionVersionTimelineInner({
               <ui.VersionTagBadge key={tag} tag={tag} titlePrefix="Version tag" />
             ))}
             <span className="text-sm text-muted-foreground">
-              Submitted <DateWithPopover date={version.date_created} />
+              Submitted <DateWithPopover date={version.date_created} /> ·{' '}
+              {formatDate(version.date_created)}
             </span>
           </span>
         );
+        const icon = (
+          <ui.SubmissionVersionMark
+            status={version.status}
+            tags={workflow.states[version.status]?.tags}
+            className="size-5 bg-background"
+          />
+        );
 
         return (
-          <TimelineSection key={section.key} label={label}>
+          <TimelineSection key={section.key} label={label} icon={icon}>
             {sortEntriesNewestFirst(versionEntries).map((entry) => {
               if (entry.kind === 'activity') {
                 return (
@@ -430,6 +467,11 @@ function SubmissionVersionTimelineInner({
                   key={entry.key}
                   version={entry.version}
                   versionNumber={entry.versionNumber}
+                  latest={entry.versionNumber === submissionVersions.length}
+                  readersSee={
+                    entry.version.id === liveVersionId &&
+                    entry.versionNumber !== submissionVersions.length
+                  }
                   workflow={workflow}
                   canUpdateStatus={canUpdateStatus}
                   unpublishLocked={
@@ -469,7 +511,7 @@ function SubmissionVersionTimelineInner({
 
 export function SubmissionVersionTimeline(props: SubmissionVersionTimelineProps) {
   return (
-    <TimelineActivitiesVisibilityProvider>
+    <TimelineActivitiesVisibilityProvider defaultShowActivities>
       <SubmissionVersionTimelineInner {...props} />
     </TimelineActivitiesVisibilityProvider>
   );

@@ -27,7 +27,7 @@ export function TimelineItemPlain({
   muted = false,
   className,
 }: TimelineItemPlainProps) {
-  const foregroundClass = muted ? 'text-muted-foreground' : 'text-foreground';
+  const foregroundClass = cn(muted ? 'text-muted-foreground' : 'text-foreground');
 
   return (
     <div
@@ -77,14 +77,15 @@ export function TimelineItemPill({ label, onClick, variant = 'default' }: Timeli
   const isButton = onClick != null;
   const base =
     'shrink-0 inline-flex items-center justify-center gap-1 text-[10px] font-semibold uppercase tracking-wide rounded-[2px] px-1.5 py-0.5 min-w-[80px]';
-  const variantClass =
+  const variantClass = cn(
     variant === 'success'
       ? 'text-teal-700 border border-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:border-teal-400 dark:hover:bg-teal-950/40'
       : variant === 'warning'
         ? 'text-amber-700 border border-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:border-amber-400 dark:hover:bg-amber-950/30'
         : variant === 'error'
           ? 'text-red-700 border border-red-700 hover:bg-red-50 dark:text-red-400 dark:border-red-400 dark:hover:bg-red-950/30'
-          : 'text-foreground border border-border hover:bg-muted/50';
+          : 'text-foreground border border-border hover:bg-muted/50',
+  );
   const className = cn(base, variantClass, isButton && 'cursor-pointer');
 
   if (isButton) {

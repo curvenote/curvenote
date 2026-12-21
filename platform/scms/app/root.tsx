@@ -42,6 +42,15 @@ import { extensions } from './extensions/server';
 import { DevBar } from './components/DevBar';
 import { PostHogRoot } from './components/posthog';
 
+// A glob, so a build without the file still works.
+const curvenoteThemeStyle = Object.values(
+  import.meta.glob<string>('./styles/curvenote-theme.css', {
+    query: '?url',
+    import: 'default',
+    eager: true,
+  }),
+)[0];
+
 export const links: LinksFunction = () => [
   { rel: 'stylesheet', href: rootStyle },
   { rel: 'stylesheet', href: sonnerStyles },
@@ -366,10 +375,22 @@ export const loader = async (args: Route.LoaderArgs) => {
       icon: ctx.$config.app?.branding?.icon,
       iconDark: ctx.$config.app?.branding?.iconDark,
       primaryNav: ctx.$config.app?.branding?.primaryNav,
+      theme: ctx.$config.app?.branding?.theme,
       splash: ctx.$config.app?.branding?.splash,
       showLoginLink: ctx.$config.app?.branding?.showLoginLink,
       poweredBy: ctx.$config.app?.branding?.poweredBy,
       supportEmail: ctx.$config.app?.branding?.supportEmail,
+      signIn: {
+        design: ctx.$config.app?.branding?.signIn?.design,
+        termsUrl: ctx.$config.app?.branding?.signIn?.termsUrl,
+        privacyUrl: ctx.$config.app?.branding?.signIn?.privacyUrl,
+        color: ctx.$config.app?.branding?.signIn?.color,
+        splashCredit: ctx.$config.app?.branding?.signIn?.splashCredit,
+        imageLogo: ctx.$config.app?.branding?.signIn?.imageLogo,
+        formLogo: ctx.$config.app?.branding?.signIn?.formLogo,
+        formLogoDark: ctx.$config.app?.branding?.signIn?.formLogoDark,
+        rail: ctx.$config.app?.branding?.signIn?.rail,
+      },
     },
     dashboard: {
       welcome: ctx.$config.app?.dashboard?.welcome,
@@ -465,11 +486,31 @@ export const loader = async (args: Route.LoaderArgs) => {
     'branding.icon',
     'branding.iconDark',
     'branding.primaryNav',
+    'branding.theme',
     'branding.favicon',
     'branding.splash',
     'branding.showLoginLink',
     'branding.poweredBy',
     'branding.supportEmail',
+    'branding.signIn',
+    'branding.signIn.design',
+    'branding.signIn.termsUrl',
+    'branding.signIn.privacyUrl',
+    'branding.signIn.color',
+    'branding.signIn.splashCredit',
+    'branding.signIn.imageLogo',
+    'branding.signIn.formLogo',
+    'branding.signIn.formLogoDark',
+    'branding.signIn.rail',
+    'branding.signIn.rail.gettingStarted',
+    'branding.signIn.rail.gettingStarted.*.title',
+    'branding.signIn.rail.gettingStarted.*.url',
+    'branding.signIn.rail.whatsNew',
+    'branding.signIn.rail.whatsNew.*.title',
+    'branding.signIn.rail.whatsNew.*.url',
+    'branding.signIn.rail.support',
+    'branding.signIn.rail.support.*.title',
+    'branding.signIn.rail.support.*.url',
     'dashboard',
     'dashboard.welcome',
     'dashboard.welcome.title',
@@ -594,8 +635,11 @@ export default function App({ loaderData }: Route.ComponentProps) {
         <meta name="viewport" content="width=device-width,initial-scale=1" />
         <Meta />
         <Links />
+        {clientSideConfig.branding?.theme === 'curvenote' && curvenoteThemeStyle ? (
+          <link rel="stylesheet" href={curvenoteThemeStyle} />
+        ) : null}
       </head>
-      <body className="h-full bg-stone-50 text-stone-800 dark:text-stone-50 dark:bg-background min-w-[330px]">
+      <body className="h-full bg-background text-foreground min-w-[330px]">
         <DeploymentProvider config={clientSideConfig}>
           <ThemeProvider specifiedTheme={theme}>
             <MyUserProvider user={user} scopes={scopes}>

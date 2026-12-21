@@ -1,6 +1,10 @@
 import { useState, useEffect } from 'react';
 import { Form, useFetcher } from 'react-router';
 import { ui } from '@curvenote/scms-core';
+import { Input } from '@curvenote/design/input';
+import { Label } from '@curvenote/design/label';
+import { Switch } from '@curvenote/design/switch';
+import { Textarea } from '@curvenote/design/textarea';
 
 interface AnalyticsDashboardFormProps {
   sites: Array<{
@@ -69,8 +73,8 @@ export function AnalyticsDashboardForm({
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="space-y-2">
-          <ui.Label htmlFor="title">Title *</ui.Label>
-          <ui.Input
+          <Label htmlFor="title">Title *</Label>
+          <Input
             id="title"
             name="title"
             type="text"
@@ -82,7 +86,7 @@ export function AnalyticsDashboardForm({
         </div>
 
         <div className="space-y-2">
-          <ui.Label htmlFor="type">Type *</ui.Label>
+          <Label htmlFor="type">Type *</Label>
           <ui.Select name="type" value={type} onValueChange={handleTypeChange}>
             <ui.SelectTrigger>
               <ui.SelectValue placeholder="Select dashboard type" />
@@ -96,8 +100,8 @@ export function AnalyticsDashboardForm({
       </div>
 
       <div className="space-y-2">
-        <ui.Label htmlFor="description">Description</ui.Label>
-        <ui.Textarea
+        <Label htmlFor="description">Description</Label>
+        <Textarea
           id="description"
           name="description"
           value={description}
@@ -108,8 +112,8 @@ export function AnalyticsDashboardForm({
       </div>
 
       <div className="space-y-2">
-        <ui.Label htmlFor="url">Dashboard URL *</ui.Label>
-        <ui.Input
+        <Label htmlFor="url">Dashboard URL *</Label>
+        <Input
           id="url"
           name="url"
           type="url"
@@ -122,7 +126,7 @@ export function AnalyticsDashboardForm({
 
       {type === 'SITE' && (
         <div className="space-y-2">
-          <ui.Label htmlFor="site_id">Site *</ui.Label>
+          <Label htmlFor="site_id">Site *</Label>
           <ui.Select name="site_id" value={siteId} onValueChange={setSiteId}>
             <ui.SelectTrigger>
               <ui.SelectValue placeholder="Select a site" />
@@ -139,14 +143,14 @@ export function AnalyticsDashboardForm({
       )}
 
       <div className="flex items-center space-x-2">
-        <ui.Switch
+        <Switch
           id="enabled"
           name="enabled"
           checked={enabled}
           onCheckedChange={setEnabled}
           value={enabled.toString()}
         />
-        <ui.Label htmlFor="enabled">Enabled</ui.Label>
+        <Label htmlFor="enabled">Enabled</Label>
       </div>
 
       <div className="flex gap-2 pt-4">

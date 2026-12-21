@@ -99,6 +99,12 @@ refused: api.cron.secret is not set, so no scheduled job runs` — nothing SCHED
   prefix or the content type changed. Collections play no part in DOI eligibility. The other blocking issues (no web version, no
   journal, no site URL, no title, unanswered author types) come from `backend/deposit/mapper.ts` and
   `backend/deposit/assemble.server.ts`.
+- The deposit's batch head names the prefix owner as registrant (`prefixOwner` in `backend/doi/owner.ts`, set in
+  `backend/deposit/mapper.ts`): Curvenote's prefix gives `Curvenote Inc.`, a Site's own prefix gives its stored prefix
+  owner name. An own prefix with no stored owner leaves the registrant out, so Crossref's default stays.
+- A preprint deposit names the Site, by its title, as the posting server in `<institution>` after `posted_date`
+  (`backend/deposit/mapper.ts`). A Site with no title leaves the element out. A Journal Article deposit has no such
+  element.
 - About twenty vitest specs sit next to the code in `backend/jobs/`, `backend/registration/`, `backend/doi/` and
   `backend/doiService/`; the `*.http.spec.ts` files drive a handler through the real Crossref HTTP client against a
   stubbed `fetch` and the fixtures in `backend/crossref/fixtures/`, and the callback route has

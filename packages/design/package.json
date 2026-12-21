@@ -1,0 +1,292 @@
+{
+  "name": "@curvenote/design",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Curvenote's design system: shadcn/ui's components (its Radix base and Nova style, pulled from github.com/shadcn-ui/ui) with what the library adds to Nova and a plain theme of shadcn's neutral tokens, light and dark.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/curvenote/curvenote.git",
+    "directory": "packages/design"
+  },
+  "type": "module",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": {
+      "@curvenote/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./code-block": {
+      "@curvenote/source": "./src/code-block.ts",
+      "types": "./dist/code-block.d.ts",
+      "import": "./dist/code-block.js"
+    },
+    "./chart": {
+      "@curvenote/source": "./src/chart.ts",
+      "types": "./dist/chart.d.ts",
+      "import": "./dist/chart.js"
+    },
+    "./button": {
+      "@curvenote/source": "./src/generated/ui/button.tsx",
+      "types": "./dist/generated/ui/button.d.ts",
+      "import": "./dist/generated/ui/button.js"
+    },
+    "./spinner": {
+      "@curvenote/source": "./src/generated/ui/spinner.tsx",
+      "types": "./dist/generated/ui/spinner.d.ts",
+      "import": "./dist/generated/ui/spinner.js"
+    },
+    "./tabs": {
+      "@curvenote/source": "./src/generated/ui/tabs.tsx",
+      "types": "./dist/generated/ui/tabs.d.ts",
+      "import": "./dist/generated/ui/tabs.js"
+    },
+    "./tooltip": {
+      "@curvenote/source": "./src/generated/ui/tooltip.tsx",
+      "types": "./dist/generated/ui/tooltip.d.ts",
+      "import": "./dist/generated/ui/tooltip.js"
+    },
+    "./badge": {
+      "@curvenote/source": "./src/generated/ui/badge.tsx",
+      "types": "./dist/generated/ui/badge.d.ts",
+      "import": "./dist/generated/ui/badge.js"
+    },
+    "./calendar": {
+      "@curvenote/source": "./src/generated/ui/calendar.tsx",
+      "types": "./dist/generated/ui/calendar.d.ts",
+      "import": "./dist/generated/ui/calendar.js"
+    },
+    "./checkbox": {
+      "@curvenote/source": "./src/generated/ui/checkbox.tsx",
+      "types": "./dist/generated/ui/checkbox.d.ts",
+      "import": "./dist/generated/ui/checkbox.js"
+    },
+    "./field": {
+      "@curvenote/source": "./src/generated/ui/field.tsx",
+      "types": "./dist/generated/ui/field.d.ts",
+      "import": "./dist/generated/ui/field.js"
+    },
+    "./input": {
+      "@curvenote/source": "./src/generated/ui/input.tsx",
+      "types": "./dist/generated/ui/input.d.ts",
+      "import": "./dist/generated/ui/input.js"
+    },
+    "./label": {
+      "@curvenote/source": "./src/generated/ui/label.tsx",
+      "types": "./dist/generated/ui/label.d.ts",
+      "import": "./dist/generated/ui/label.js"
+    },
+    "./radio-group": {
+      "@curvenote/source": "./src/generated/ui/radio-group.tsx",
+      "types": "./dist/generated/ui/radio-group.d.ts",
+      "import": "./dist/generated/ui/radio-group.js"
+    },
+    "./select": {
+      "@curvenote/source": "./src/generated/ui/select.tsx",
+      "types": "./dist/generated/ui/select.d.ts",
+      "import": "./dist/generated/ui/select.js"
+    },
+    "./command": {
+      "@curvenote/source": "./src/generated/ui/command.tsx",
+      "types": "./dist/generated/ui/command.d.ts",
+      "import": "./dist/generated/ui/command.js"
+    },
+    "./switch": {
+      "@curvenote/source": "./src/generated/ui/switch.tsx",
+      "types": "./dist/generated/ui/switch.d.ts",
+      "import": "./dist/generated/ui/switch.js"
+    },
+    "./textarea": {
+      "@curvenote/source": "./src/generated/ui/textarea.tsx",
+      "types": "./dist/generated/ui/textarea.d.ts",
+      "import": "./dist/generated/ui/textarea.js"
+    },
+    "./dialog": {
+      "@curvenote/source": "./src/generated/ui/dialog.tsx",
+      "types": "./dist/generated/ui/dialog.d.ts",
+      "import": "./dist/generated/ui/dialog.js"
+    },
+    "./sheet": {
+      "@curvenote/source": "./src/generated/ui/sheet.tsx",
+      "types": "./dist/generated/ui/sheet.d.ts",
+      "import": "./dist/generated/ui/sheet.js"
+    },
+    "./separator": {
+      "@curvenote/source": "./src/generated/ui/separator.tsx",
+      "types": "./dist/generated/ui/separator.d.ts",
+      "import": "./dist/generated/ui/separator.js"
+    },
+    "./table": {
+      "@curvenote/source": "./src/generated/ui/table.tsx",
+      "types": "./dist/generated/ui/table.d.ts",
+      "import": "./dist/generated/ui/table.js"
+    },
+    "./native-select": {
+      "@curvenote/source": "./src/generated/ui/native-select.tsx",
+      "types": "./dist/generated/ui/native-select.d.ts",
+      "import": "./dist/generated/ui/native-select.js"
+    },
+    "./input-group": {
+      "@curvenote/source": "./src/generated/ui/input-group.tsx",
+      "types": "./dist/generated/ui/input-group.d.ts",
+      "import": "./dist/generated/ui/input-group.js"
+    },
+    "./kbd": {
+      "@curvenote/source": "./src/generated/ui/kbd.tsx",
+      "types": "./dist/generated/ui/kbd.d.ts",
+      "import": "./dist/generated/ui/kbd.js"
+    },
+    "./filter": {
+      "@curvenote/source": "./src/filter.tsx",
+      "types": "./dist/filter.d.ts",
+      "import": "./dist/filter.js"
+    },
+    "./chip": {
+      "@curvenote/source": "./src/chip.tsx",
+      "types": "./dist/chip.d.ts",
+      "import": "./dist/chip.js"
+    },
+    "./theme.css": "./src/styles/theme.css",
+    "./palette.css": "./src/styles/palette.css",
+    "./base.css": "./src/styles/base.css",
+    "./components.css": "./src/styles/components.css",
+    "./package.json": "./package.json",
+    "./accordion": {
+      "@curvenote/source": "./src/generated/ui/accordion.tsx",
+      "types": "./dist/generated/ui/accordion.d.ts",
+      "import": "./dist/generated/ui/accordion.js"
+    },
+    "./alert": {
+      "@curvenote/source": "./src/generated/ui/alert.tsx",
+      "types": "./dist/generated/ui/alert.d.ts",
+      "import": "./dist/generated/ui/alert.js"
+    },
+    "./avatar": {
+      "@curvenote/source": "./src/generated/ui/avatar.tsx",
+      "types": "./dist/generated/ui/avatar.d.ts",
+      "import": "./dist/generated/ui/avatar.js"
+    },
+    "./card": {
+      "@curvenote/source": "./src/generated/ui/card.tsx",
+      "types": "./dist/generated/ui/card.d.ts",
+      "import": "./dist/generated/ui/card.js"
+    },
+    "./dropdown-menu": {
+      "@curvenote/source": "./src/generated/ui/dropdown-menu.tsx",
+      "types": "./dist/generated/ui/dropdown-menu.d.ts",
+      "import": "./dist/generated/ui/dropdown-menu.js"
+    },
+    "./empty": {
+      "@curvenote/source": "./src/generated/ui/empty.tsx",
+      "types": "./dist/generated/ui/empty.d.ts",
+      "import": "./dist/generated/ui/empty.js"
+    },
+    "./hover-card": {
+      "@curvenote/source": "./src/generated/ui/hover-card.tsx",
+      "types": "./dist/generated/ui/hover-card.d.ts",
+      "import": "./dist/generated/ui/hover-card.js"
+    },
+    "./pagination": {
+      "@curvenote/source": "./src/generated/ui/pagination.tsx",
+      "types": "./dist/generated/ui/pagination.d.ts",
+      "import": "./dist/generated/ui/pagination.js"
+    },
+    "./popover": {
+      "@curvenote/source": "./src/generated/ui/popover.tsx",
+      "types": "./dist/generated/ui/popover.d.ts",
+      "import": "./dist/generated/ui/popover.js"
+    },
+    "./sonner": {
+      "@curvenote/source": "./src/generated/ui/sonner.tsx",
+      "types": "./dist/generated/ui/sonner.d.ts",
+      "import": "./dist/generated/ui/sonner.js"
+    },
+    "./toggle": {
+      "@curvenote/source": "./src/generated/ui/toggle.tsx",
+      "types": "./dist/generated/ui/toggle.d.ts",
+      "import": "./dist/generated/ui/toggle.js"
+    },
+    "./toggle-group": {
+      "@curvenote/source": "./src/generated/ui/toggle-group.tsx",
+      "types": "./dist/generated/ui/toggle-group.d.ts",
+      "import": "./dist/generated/ui/toggle-group.js"
+    },
+    "./breadcrumb": {
+      "@curvenote/source": "./src/generated/ui/breadcrumb.tsx",
+      "types": "./dist/generated/ui/breadcrumb.d.ts",
+      "import": "./dist/generated/ui/breadcrumb.js"
+    },
+    "./collapsible": {
+      "@curvenote/source": "./src/generated/ui/collapsible.tsx",
+      "types": "./dist/generated/ui/collapsible.d.ts",
+      "import": "./dist/generated/ui/collapsible.js"
+    },
+    "./sidebar": {
+      "@curvenote/source": "./src/generated/ui/sidebar.tsx",
+      "types": "./dist/generated/ui/sidebar.d.ts",
+      "import": "./dist/generated/ui/sidebar.js"
+    },
+    "./double-sidebar": {
+      "@curvenote/source": "./src/double-sidebar.tsx",
+      "types": "./dist/double-sidebar.d.ts",
+      "import": "./dist/double-sidebar.js"
+    },
+    "./sidebar-cookie": {
+      "@curvenote/source": "./src/lib/sidebar-cookie.ts",
+      "types": "./dist/lib/sidebar-cookie.d.ts",
+      "import": "./dist/lib/sidebar-cookie.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src/styles",
+    "LICENSE-shadcn"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "clean": "rm -rf dist",
+    "pull": "node scripts/pull.mjs",
+    "styles": "node scripts/styles.mjs",
+    "lint": "node scripts/styles.mjs --check && eslint \"src/**/*.ts*\" \"registry/ui/*.tsx\" \"scripts/*.mjs\" -c ./.eslintrc.cjs",
+    "lint:format": "prettier --check \"src/**/*.{ts,tsx,css,md}\" \"registry/**/*.{tsx,css}\" \"scripts/**/*.mjs\""
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.9.0",
+    "@shadcn/react": "^0.3.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "embla-carousel-react": "^8.6.0",
+    "input-otp": "^1.5.0",
+    "lucide-react": "^1.48.0",
+    "radix-ui": "^1.4.3",
+    "react-day-picker": "^9.7.0",
+    "react-resizable-panels": "^4.17.0",
+    "recharts": "3.8.0",
+    "shiki": "^3.23.0",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.3.1",
+    "tw-animate-css": "^1.3.5",
+    "vaul": "^1.1.2"
+  },
+  "peerDependencies": {
+    "react": "^19.0",
+    "react-dom": "^19.0"
+  },
+  "devDependencies": {
+    "@curvenote/tsconfig": "workspace:*",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.4",
+    "prettier": "^3.0.0",
+    "react-dom": "^19.1.0",
+    "typescript": "^5.9.3"
+  }
+}

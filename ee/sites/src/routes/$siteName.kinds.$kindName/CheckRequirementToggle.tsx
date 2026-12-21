@@ -31,12 +31,12 @@ export function CheckRequirementToggle({ check }: { check: Check }) {
           className={cn(
             'inline-flex items-center gap-2 px-5 py-3 rounded-lg font-medium text-sm border',
             'justify-center transition-colors duration-150 cursor-pointer',
-            'bg-white border-transparent font-light text-inherit shadow-sm',
-            'data-[state=on]:bg-red-50 data-[state=on]:border-red-500 data-[state=on]:text-red-500',
-            'focus-visible:ring-2 focus-visible:ring-red-500',
+            'bg-card border-transparent font-light text-inherit shadow-sm',
+            'data-[state=on]:bg-destructive-tint data-[state=on]:hover:bg-destructive-tint! data-[state=on]:border-destructive-line data-[state=on]:text-destructive',
+            'focus-visible:ring-2 focus-visible:ring-destructive',
           )}
         >
-          <OctagonAlert className="w-5 h-5 stroke-[1.5px] stroke-red-500" aria-hidden="true" />
+          <OctagonAlert className="w-5 h-5 stroke-[1.5px] stroke-destructive" aria-hidden="true" />
           Require - Block submission
         </ui.ToggleGroupItem>
         <ui.ToggleGroupItem
@@ -45,12 +45,12 @@ export function CheckRequirementToggle({ check }: { check: Check }) {
           className={cn(
             'inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm border',
             'justify-center transition-colors duration-150 cursor-pointer',
-            'bg-white border-transparent font-light text-inherit shadow-sm',
-            'data-[state=on]:bg-yellow-100 data-[state=on]:border-yellow-700 data-[state=on]:text-yellow-700',
-            'focus-visible:ring-2 focus-visible:ring-yellow-500',
+            'bg-card border-transparent font-light text-inherit shadow-sm',
+            'data-[state=on]:bg-yellow-tint data-[state=on]:hover:bg-yellow-tint! data-[state=on]:border-yellow-line data-[state=on]:text-yellow',
+            'focus-visible:ring-2 focus-visible:ring-yellow',
           )}
         >
-          <CircleAlert className="w-8 h-8 stroke-[1.5px] stroke-yellow-700" aria-hidden="true" />
+          <CircleAlert className="w-8 h-8 stroke-[1.5px] stroke-yellow" aria-hidden="true" />
           Warn - Just suggest they fix it
         </ui.ToggleGroupItem>
       </ui.ToggleGroup>

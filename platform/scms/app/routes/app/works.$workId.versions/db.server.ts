@@ -72,6 +72,7 @@ function latestCheckRunsByKind(
 export async function dbLoadWorkVersionsTimeline(
   workId: string,
   workflows: Record<string, Workflow>,
+  options: { excludeCheckKinds?: string[] } = {},
 ): Promise<WorkVersionTimelineEntry[]> {
   const prisma = await getPrismaClient();
 
@@ -112,7 +113,9 @@ export async function dbLoadWorkVersionsTimeline(
     },
   });
   const workVersionIds = rows.map((row) => row.id);
-  const runsByVersionId = await dbGetCheckServiceRunsByWorkVersionIds(workVersionIds);
+  const runsByVersionId = await dbGetCheckServiceRunsByWorkVersionIds(workVersionIds, {
+    excludeKinds: options.excludeCheckKinds,
+  });
 
   return rows.map((row, index) => ({
     id: row.id,

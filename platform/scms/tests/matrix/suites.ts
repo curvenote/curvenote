@@ -8,7 +8,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { load } from 'js-yaml';
 import type { SystemRole } from '@curvenote/scms-db';
-import { USER_PLACEHOLDERS, hasUserPlaceholder, resolvePlaceholders } from './placeholders';
+import {
+  API_TOKEN_PLACEHOLDER,
+  USER_PLACEHOLDERS,
+  hasUserPlaceholder,
+  resolvePlaceholders,
+} from './placeholders';
 
 export type TestCase = {
   title?: string;
@@ -175,17 +180,19 @@ export function needsUserAuth(suite: TestFile): boolean {
 }
 
 /**
- * A row's headers with the user placeholders replaced by the suite user's token (empty when it has
- * none) and each machine placeholder by its value. Throws on a machine placeholder with no value.
+ * A row's headers with the user placeholders replaced by the suite user's session token, and
+ * `${API_TOKEN}` by their API token (each empty when the user has none), and each machine
+ * placeholder by its value. Throws on a machine placeholder with no value.
  */
 export function resolveHeaders(
   headers: Record<string, string>,
   userToken: string | undefined,
   machineValues: ReadonlyMap<string, string>,
+  apiToken?: string,
 ): Record<string, string> {
   const resolved: Record<string, string> = {};
   for (const [key, value] of Object.entries(headers)) {
-    let text = value;
+    let text = value.split(API_TOKEN_PLACEHOLDER).join(apiToken ?? '');
     for (const user of USER_PLACEHOLDERS) text = text.split(user).join(userToken ?? '');
     resolved[key] = resolvePlaceholders(text, machineValues);
   }

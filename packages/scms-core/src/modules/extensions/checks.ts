@@ -45,6 +45,62 @@ export function getExtensionCheckServicesFromClientConfig(
   return services;
 }
 
+/**
+ * Whether a user may be offered a check service and see its runs: they hold every scope it names
+ * (`ExtensionCheckService.scopes`). A service that names none is visible to everyone.
+ * `hasScope` answers for the user, e.g. `(scope) => userHasScope(ctx.user, scope)` on the server.
+ */
+export function isCheckServiceVisible(
+  service: Pick<ClientExtensionCheckService, 'scopes'>,
+  hasScope: (scope: string) => boolean,
+): boolean {
+  return (service.scopes ?? []).every((scope) => hasScope(scope));
+}
+
+/** The check services a user may be offered, in their order. */
+export function filterVisibleCheckServices<T extends Pick<ClientExtensionCheckService, 'scopes'>>(
+  services: T[],
+  hasScope: (scope: string) => boolean,
+): T[] {
+  return services.filter((service) => isCheckServiceVisible(service, hasScope));
+}
+
+/**
+ * Every check service the extensions register, whether or not the deployment turns their checks
+ * on. Hiding runs starts from these (`hiddenCheckServiceIds`), so switching a check off doesn't
+ * show its existing runs to users who may not see them.
+ */
+export function getAllExtensionCheckServices(
+  extensions: Pick<ClientExtension, 'getChecks'>[],
+): ClientExtensionCheckService[] {
+  return extensions.flatMap((ext) => ext.getChecks?.() ?? []);
+}
+
+/**
+ * Ids of the services a user may not see: loaders leave out the runs of these kinds and send the
+ * ids to the page, which hides those services. Pass every registered service
+ * (`getAllExtensionCheckServices`), not only the enabled ones, so it fails closed. Runs of kinds
+ * no service registers are kept.
+ */
+export function hiddenCheckServiceIds(
+  services: Pick<ClientExtensionCheckService, 'id' | 'scopes'>[],
+  hasScope: (scope: string) => boolean,
+): string[] {
+  return services
+    .filter((service) => !isCheckServiceVisible(service, hasScope))
+    .map((service) => service.id);
+}
+
+/** `services` without the ones whose id is in `hiddenIds` (for client lists, given loader data). */
+export function withoutHiddenCheckServices<T extends { id: string }>(
+  services: T[],
+  hiddenIds: readonly string[] | undefined,
+): T[] {
+  if (!hiddenIds || hiddenIds.length === 0) return services;
+  const hidden = new Set(hiddenIds);
+  return services.filter((service) => !hidden.has(service.id));
+}
+
 export type CheckRunWithServiceData = {
   data?: unknown | null;
 };

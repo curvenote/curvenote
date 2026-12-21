@@ -16,13 +16,13 @@ export function CheckLink({
   return (
     <NavLink
       className={({ isActive }) =>
-        classNames('-my-px border block hover:bg-slate-100 group', {
-          'bg-slate-50 shadow-inner': isActive,
+        classNames('-my-px border block hover:bg-muted group', {
+          'bg-muted/50 shadow-inner': isActive,
         })
       }
       to={to}
     >
-      <div className="p-3 flex flex-row gap-3 border-l-2 border-l-transparent group-hover:border-l-slate-400 group-aria-[current=page]:border-l-blue-600">
+      <div className="p-3 flex flex-row gap-3 border-l-2 border-l-transparent group-hover:border-l-muted-foreground group-aria-[current=page]:border-l-primary">
         <div className="self-center flex-none">
           {/* <svg
             width="30"
@@ -60,7 +60,7 @@ export function CheckLink({
               {
                 'bg-green-600': complete === 100,
                 'border-2 border-green-600': complete > 0 && complete < 100,
-                'border-2 border-dashed border-slate-400': complete === 0,
+                'border-2 border-dashed border-muted-foreground': complete === 0,
                 'border-2 bg-red-300 border-red-700': complete < 0,
               },
             )}
@@ -74,9 +74,9 @@ export function CheckLink({
             {complete === 100 && <CheckIcon width="1rem" className="self-center m-auto" />}
           </div>
         </div>
-        <div className="self-center grow text-slate-800">{children}</div>
+        <div className="self-center grow text-foreground">{children}</div>
         <div className="self-center flex-none select-none opacity-0 group-hover:opacity-50 group-aria-[current=page]:opacity-100">
-          <ChevronRightIcon width="1.25rem" className="group-aria-[current=page]:text-blue-800" />
+          <ChevronRightIcon width="1.25rem" className="group-aria-[current=page]:text-primary" />
         </div>
       </div>
     </NavLink>

@@ -2,7 +2,6 @@ import type { LoaderFunctionArgs, MetaFunction, ActionFunctionArgs } from 'react
 import { redirect, data } from 'react-router';
 import {
   PageFrame,
-  primitives,
   SectionWithHeading,
   ui,
   httpError,
@@ -10,6 +9,7 @@ import {
   joinPageTitle,
   scopes,
 } from '@curvenote/scms-core';
+import { Badge } from '@curvenote/design/badge';
 import type { Check } from '@curvenote/check-definitions';
 import { submissionRuleChecks } from '@curvenote/check-definitions';
 import { Shapes, ShieldCheck } from 'lucide-react';
@@ -178,10 +178,10 @@ export default function KindDetails({ loaderData }: { loaderData: LoaderData }) 
       breadcrumbs={breadcrumbs}
     >
       {/* Metadata Card */}
-      <primitives.Card className="flex relative flex-col gap-4 p-8 mb-8" lift>
+      <ui.Card className="flex relative flex-col gap-4 p-8 mb-8">
         <div className="flex gap-4">
           <div className="flex gap-3 items-center mb-2 grow">
-            <Shapes className="w-8 h-8 text-stone-500 stroke-[1.5px]" aria-label="Kind" />
+            <Shapes className="w-8 h-8 text-muted-foreground stroke-[1.5px]" aria-label="Kind" />
             <ui.InlineEditable
               intent="update-kind-title"
               defaultValue={title}
@@ -199,9 +199,9 @@ export default function KindDetails({ loaderData }: { loaderData: LoaderData }) 
               error={nameError || undefined}
               onChange={handleNameChange}
               renderDisplay={(value) => (
-                <span className="px-3 py-1 font-mono text-xs rounded-full border border-stone-400 dark:border-stone-200">
+                <Badge variant="outline" className="max-w-full font-mono" title={value}>
                   {value}
-                </span>
+                </Badge>
               )}
               className="px-3 py-1 font-mono text-xs"
             />
@@ -216,8 +216,8 @@ export default function KindDetails({ loaderData }: { loaderData: LoaderData }) 
             placeholder="Kind description"
           />
         </div>
-      </primitives.Card>
-      <primitives.Card className="flex flex-col gap-0 p-0 mb-8" lift>
+      </ui.Card>
+      <ui.Card className="flex flex-col gap-0 p-0 mb-8">
         <CollectionToggleItem
           intent="update-kind-default"
           title="Make this the default kind?"
@@ -229,7 +229,7 @@ export default function KindDetails({ loaderData }: { loaderData: LoaderData }) 
           }
           checked={kind.default}
         />
-      </primitives.Card>
+      </ui.Card>
       {/* Available Checks Section */}
       <SectionWithHeading
         className="mb-8"
@@ -238,8 +238,8 @@ export default function KindDetails({ loaderData }: { loaderData: LoaderData }) 
       >
         <div className="rounded bg-muted">
           {checkOrder && checkOrder.length > 0 ? (
-            <primitives.Card className="p-0" lift>
-              <div className="flex flex-col divide-y divide-stone-300 dark:divide-stone-700">
+            <ui.Card className="p-0">
+              <div className="flex flex-col divide-y">
                 {checkOrder
                   .map((checkId: string) => {
                     const enabledCheck = (enabledChecks as Check[]).find((c) => c.id === checkId);
@@ -268,7 +268,7 @@ export default function KindDetails({ loaderData }: { loaderData: LoaderData }) 
                   })
                   .filter(Boolean)}
               </div>
-            </primitives.Card>
+            </ui.Card>
           ) : (
             <div className="flex flex-col justify-center items-center py-8 text-center text-muted-foreground">
               <ShieldCheck className="mb-2 w-8 h-8 text-muted-foreground" />

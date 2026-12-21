@@ -10,6 +10,7 @@ import {
 } from '@curvenote/scms-core';
 import { withAppSiteContext, sites } from '@curvenote/scms-server';
 import { PlusCircle } from 'lucide-react';
+import { TableCell, TableRow } from '@curvenote/design/table';
 import { createTag, deleteTag, updateTag } from './actionHelpers.server.js';
 import { CreateTagDialog } from './CreateTagDialog.js';
 import { DeleteTagDialog } from './DeleteTagDialog.js';
@@ -107,14 +108,11 @@ export default function TagsPage({ loaderData }: { loaderData: LoaderData }) {
         </div>
         <TagsTable>
           {tags.length === 0 ? (
-            <tr>
-              <td
-                colSpan={5}
-                className="py-4 text-sm text-center text-stone-500 dark:text-stone-400"
-              >
+            <TableRow className="hover:bg-transparent">
+              <TableCell colSpan={5} className="py-4 text-center text-muted-foreground">
                 No tags yet. Add a tag to use it on submissions.
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ) : (
             tags.map((tag) => (
               <TagRow key={tag.id} tag={tag} onEdit={handleEdit} onDelete={handleDelete} />

@@ -16,7 +16,7 @@ export function CheckDocsTray({ check }: CheckDocsTrayProps) {
       {/* Toggle row */}
       <button
         type="button"
-        className="flex items-center gap-2 text-blue-700 underline text-sm font-medium py-1 px-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded cursor-pointer"
+        className="flex gap-2 items-center px-6 py-1 text-sm font-medium underline rounded cursor-pointer text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={
           open ? `Show less documentation for ${check.title}` : `Learn more about ${check.title}`
         }

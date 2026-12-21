@@ -16,6 +16,15 @@ import {
   type ExtensionScopes,
   type ScopeGroupRow,
 } from './scopeMatrix';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@curvenote/design/table';
+import { Input } from '@curvenote/design/input';
 
 export type EditableSystemRole = {
   role: string;
@@ -64,17 +73,17 @@ const CELL_LABEL: Record<CellState, string> = {
 function CellGlyph({ state }: { state: CellState }) {
   switch (state) {
     case 'held':
-      return <Circle className="w-3.5 h-3.5 text-blue-700 fill-current dark:text-blue-400" />;
+      return <Circle className="w-3.5 h-3.5 text-link fill-current" />;
     case 'extra':
-      return <Diamond className="w-3.5 h-3.5 text-orange-700 fill-current dark:text-orange-400" />;
+      return <Diamond className="w-3.5 h-3.5 text-yellow fill-current" />;
     case 'missing':
-      return <Circle className="w-3.5 h-3.5 text-red-700 dark:text-red-400" strokeWidth={2.5} />;
+      return <Circle className="w-3.5 h-3.5 text-destructive" strokeWidth={2.5} />;
     case 'blocked':
-      return <Minus className="w-3.5 h-3.5 text-gray-400 dark:text-gray-600" />;
+      return <Minus className="w-3.5 h-3.5 text-muted-foreground" />;
     case 'bad':
-      return <TriangleAlert className="w-3.5 h-3.5 text-orange-700 dark:text-orange-400" />;
+      return <TriangleAlert className="w-3.5 h-3.5 text-yellow" />;
     default:
-      return <span className="w-1 h-1 bg-gray-300 rounded-full dark:bg-gray-600" />;
+      return <span className="w-1 h-1 bg-muted-foreground/40 rounded-full" />;
   }
 }
 
@@ -96,10 +105,10 @@ function Legend() {
           <span
             className={cn(
               'inline-flex justify-center items-center w-6 h-6 rounded border',
-              state === 'add' && 'bg-green-100 border-green-300 dark:bg-green-900/40',
-              state === 'remove' && 'bg-red-100 border-red-300 dark:bg-red-900/40',
-              state === 'blocked' && 'bg-gray-50 dark:bg-gray-900',
-              state === 'bad' && 'bg-orange-50 dark:bg-orange-950',
+              state === 'add' && 'bg-success-tint border-success-line',
+              state === 'remove' && 'bg-destructive-tint border-destructive-line',
+              state === 'blocked' && 'bg-muted',
+              state === 'bad' && 'bg-yellow-tint',
             )}
           >
             {state !== 'add' && state !== 'remove' && <CellGlyph state={state} />}
@@ -158,7 +167,7 @@ function RoleHeader({
       {busy ? (
         <span className="text-xs font-medium">Saving</span>
       ) : added + removed > 0 ? (
-        <span className="text-xs font-semibold text-green-800 dark:text-green-300">
+        <span className="text-xs font-semibold text-success">
           +{added} −{removed}
         </span>
       ) : stored ? (
@@ -356,7 +365,7 @@ export function SystemRoleScopeMatrix({
       ))}
 
       <div className="flex flex-wrap gap-2 items-center">
-        <ui.Input
+        <Input
           type="search"
           aria-label="Search scopes"
           placeholder="Search scopes"
@@ -383,16 +392,20 @@ export function SystemRoleScopeMatrix({
       <Legend />
 
       <div className="overflow-x-auto rounded-md border">
-        <table className="w-full text-sm border-collapse min-w-[760px]">
-          <thead className="bg-muted/50">
-            <tr className="border-b">
-              <th scope="col" className="px-3 py-2 text-xs font-semibold text-left">
+        <Table className="min-w-[760px]">
+          <TableHeader className="bg-muted/50">
+            <TableRow className="hover:bg-transparent">
+              <TableHead scope="col" className="px-3 text-xs font-semibold">
                 Scope
-              </th>
+              </TableHead>
               {orderedRoles.map((role) => {
                 const change = changes.find((item) => item.role === role.role);
                 return (
-                  <th key={role.role} scope="col" className="w-24">
+                  <TableHead
+                    key={role.role}
+                    scope="col"
+                    className="w-24 h-auto px-0 whitespace-normal"
+                  >
                     <RoleHeader
                       role={role}
                       heldCount={working.get(role.role)?.size ?? 0}
@@ -400,25 +413,29 @@ export function SystemRoleScopeMatrix({
                       removed={change?.removed.length ?? 0}
                       onReset={() => setResetRole(role.role)}
                     />
-                  </th>
+                  </TableHead>
                 );
               })}
-            </tr>
-          </thead>
+            </TableRow>
+          </TableHeader>
           {visibleGroups.map((group) => {
             const isOpen = filtering || !!open[group.key];
             const attention = group.key === ATTENTION_KEY;
             return (
-              <tbody key={group.key}>
-                <tr className="border-t">
-                  <th scope="rowgroup" colSpan={orderedRoles.length + 1} className="p-0">
+              <TableBody key={group.key}>
+                <TableRow className="border-t hover:bg-transparent">
+                  <TableHead
+                    scope="rowgroup"
+                    colSpan={orderedRoles.length + 1}
+                    className="p-0 h-auto"
+                  >
                     <button
                       type="button"
                       aria-expanded={isOpen}
                       onClick={() => setOpen((prev) => ({ ...prev, [group.key]: !isOpen }))}
                       className={cn(
                         'flex gap-2 items-center px-3 py-2 w-full text-left cursor-pointer hover:bg-muted/60',
-                        attention ? 'bg-orange-50 dark:bg-orange-950/40' : 'bg-muted/30',
+                        attention ? 'bg-yellow-tint' : 'bg-muted/30',
                       )}
                     >
                       {isOpen ? (
@@ -430,7 +447,7 @@ export function SystemRoleScopeMatrix({
                         className={cn(
                           'text-sm font-semibold',
                           !attention && 'font-mono',
-                          attention && 'text-orange-800 dark:text-orange-300',
+                          attention && 'text-yellow',
                         )}
                       >
                         {group.title}
@@ -440,14 +457,14 @@ export function SystemRoleScopeMatrix({
                         {group.visibleRows.length === 1 ? 'scope' : 'scopes'}
                       </span>
                     </button>
-                  </th>
-                </tr>
+                  </TableHead>
+                </TableRow>
                 {isOpen &&
                   group.visibleRows.map((row) => (
-                    <tr key={row.scope} className="border-t border-muted">
-                      <th
+                    <TableRow key={row.scope} className="border-b-muted">
+                      <TableHead
                         scope="row"
-                        className="px-3 py-1.5 font-mono text-xs font-normal text-left break-all"
+                        className="px-3 py-1.5 h-auto font-mono text-xs font-normal whitespace-normal break-all"
                         title={attention ? strayScopeNote(row.scope) : undefined}
                       >
                         <span className="inline-flex flex-wrap gap-1.5 items-center">
@@ -457,17 +474,15 @@ export function SystemRoleScopeMatrix({
                           )}
                           {/* system: rows say it in their group header */}
                           {isPrivilegedScope(row.scope) && group.key !== 'system' && (
-                            <ui.Badge variant="destructive" size="xs">
-                              Privileged
-                            </ui.Badge>
+                            <ui.Badge variant="destructive">Privileged</ui.Badge>
                           )}
                           {attention && (
-                            <span className="font-sans text-orange-800 dark:text-orange-300">
+                            <span className="font-sans text-yellow">
                               {strayScopeNote(row.scope)}
                             </span>
                           )}
                         </span>
-                      </th>
+                      </TableHead>
                       {orderedRoles.map((role) => {
                         const held = working.get(role.role)?.has(row.scope) ?? false;
                         const was = bases.get(role.role)?.has(row.scope) ?? false;
@@ -490,7 +505,7 @@ export function SystemRoleScopeMatrix({
                           rule.note ? ` (${rule.note})` : ''
                         }`;
                         return (
-                          <td key={role.role} className="p-0 border-l border-muted">
+                          <TableCell key={role.role} className="p-0 border-l border-muted">
                             <button
                               type="button"
                               aria-label={label}
@@ -499,24 +514,24 @@ export function SystemRoleScopeMatrix({
                               disabled={state === 'blocked'}
                               onClick={() => toggle(role.role, row.scope)}
                               className={cn(
-                                'flex justify-center items-center w-full h-8 cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-950 disabled:cursor-not-allowed disabled:hover:bg-transparent',
-                                state === 'blocked' && 'bg-gray-50 dark:bg-gray-900',
-                                state === 'bad' && 'bg-orange-50 dark:bg-orange-950',
-                                held && !was && 'bg-green-100 dark:bg-green-900/40',
-                                !held && was && 'bg-red-100 dark:bg-red-900/40',
+                                'flex justify-center items-center w-full h-8 cursor-pointer hover:bg-accent disabled:cursor-not-allowed disabled:hover:bg-transparent',
+                                state === 'blocked' && 'bg-muted',
+                                state === 'bad' && 'bg-yellow-tint',
+                                held && !was && 'bg-success-tint',
+                                !held && was && 'bg-destructive-tint',
                               )}
                             >
                               <CellGlyph state={state} />
                             </button>
-                          </td>
+                          </TableCell>
                         );
                       })}
-                    </tr>
+                    </TableRow>
                   ))}
-              </tbody>
+              </TableBody>
             );
           })}
-        </table>
+        </Table>
         {visibleGroups.length === 0 && (
           <p className="p-6 text-sm text-center text-muted-foreground">
             No scope matches this search and filter.
@@ -544,7 +559,7 @@ export function SystemRoleScopeMatrix({
       )}
 
       <ui.Dialog open={reviewOpen && changes.length > 0} onOpenChange={setReviewOpen}>
-        <ui.DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
+        <ui.DialogContent className="sm:max-w-lg">
           <ui.DialogHeader>
             <ui.DialogTitle>
               Save changes to {changes.length} {changes.length === 1 ? 'role' : 'roles'}
@@ -556,12 +571,7 @@ export function SystemRoleScopeMatrix({
           </ui.DialogHeader>
           <div className="space-y-3">
             {blockers.map((problem) => (
-              <p
-                key={problem}
-                className="px-3 py-2 text-sm text-red-900 bg-red-50 rounded-md border border-red-300 dark:bg-red-950 dark:text-red-100"
-              >
-                {problem}
-              </p>
+              <ui.SimpleAlert key={problem} type="error" size="compact" message={problem} />
             ))}
             {changes.map((change) => {
               const privileged = change.added.filter(isPrivilegedScope);
@@ -569,24 +579,24 @@ export function SystemRoleScopeMatrix({
                 <div key={change.role} className="p-3 space-y-1.5 rounded-md border">
                   <p className="font-mono text-sm font-semibold">{change.role}</p>
                   {privileged.length > 0 && (
-                    <p className="text-sm text-red-800 dark:text-red-300">
+                    <p className="text-sm text-destructive">
                       Adds privileged {privileged.length === 1 ? 'scope' : 'scopes'}:{' '}
                       {privileged.join(', ')}
                     </p>
                   )}
                   {change.role === 'ADMIN' && change.removed.length > 0 && (
-                    <p className="text-sm text-orange-800 dark:text-orange-300">
+                    <p className="text-sm text-yellow">
                       Every admin loses the removed scopes once the admin bypass is gone.
                     </p>
                   )}
                   <ul className="font-mono text-xs">
                     {change.added.map((scope) => (
-                      <li key={`+${scope}`} className="text-green-800 dark:text-green-300">
+                      <li key={`+${scope}`} className="text-success">
                         + {scope}
                       </li>
                     ))}
                     {change.removed.map((scope) => (
-                      <li key={`-${scope}`} className="text-red-800 line-through dark:text-red-300">
+                      <li key={`-${scope}`} className="text-destructive line-through">
                         − {scope}
                       </li>
                     ))}

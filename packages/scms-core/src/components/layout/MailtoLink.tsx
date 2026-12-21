@@ -45,7 +45,7 @@ export function MailtoLink({ label, email, subject, body }: MailtoLinkProps) {
   return (
     <a
       href={shortMailtoUrl}
-      className="flex gap-1 items-center text-xs transition-colors hover:text-stone-800 dark:hover:text-stone-200"
+      className="flex gap-1 items-center text-xs transition-colors hover:text-foreground"
       tabIndex={0}
       aria-label={`${label} via email`}
       onClick={handleClick}

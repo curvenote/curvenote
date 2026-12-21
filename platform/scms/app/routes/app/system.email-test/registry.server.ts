@@ -24,7 +24,28 @@ export const EMAIL_TEMPLATE_REGISTRY: Record<string, EmailTemplateInfo> = {
     name: 'Generic Notification',
     description: 'Email sent when a generic notification is needed',
     exampleSubject: 'Generic Notification',
-    fields: [],
+    fields: [
+      {
+        name: 'previewText',
+        label: 'Preview Text',
+        type: 'text',
+        example: 'Help requested from Jane Doe',
+      },
+      {
+        name: 'heading',
+        label: 'Heading',
+        type: 'text',
+        example: 'Help requested',
+        optional: true,
+      },
+      {
+        name: 'children',
+        label: 'Body',
+        type: 'textarea',
+        example:
+          'Jane Doe (jane@example.org) asked for help with a submission. Reply to this email to get in touch.',
+      },
+    ],
   },
   [KnownResendEvents.ADMIN_TEST]: {
     eventType: KnownResendEvents.ADMIN_TEST,
@@ -55,8 +76,8 @@ export const EMAIL_TEMPLATE_REGISTRY: Record<string, EmailTemplateInfo> = {
   [KnownResendEvents.SITE_INVITATION]: {
     eventType: KnownResendEvents.SITE_INVITATION,
     name: 'Site Invitation',
-    description: 'Email sent when a user is invited to join a site',
-    exampleSubject: "You've been invited to join a site on Curvenote",
+    description: 'Email sent when a user is added to a site with a role',
+    exampleSubject: 'John Doe added you to My Journal',
     fields: [
       {
         name: 'siteName',
@@ -74,7 +95,7 @@ export const EMAIL_TEMPLATE_REGISTRY: Record<string, EmailTemplateInfo> = {
         name: 'role',
         label: 'Role',
         type: 'text',
-        example: 'Author',
+        example: 'submitter',
       },
       {
         name: 'inviterName',
@@ -102,8 +123,8 @@ export const EMAIL_TEMPLATE_REGISTRY: Record<string, EmailTemplateInfo> = {
   [KnownResendEvents.WORK_INVITATION]: {
     eventType: KnownResendEvents.WORK_INVITATION,
     name: 'Work Invitation',
-    description: 'Email sent when a user is invited to join a work',
-    exampleSubject: "You've been invited to join a work on Curvenote",
+    description: 'Email sent when a user is added to a work with a role',
+    exampleSubject: 'John Doe added you to “My Research Paper”',
     fields: [
       {
         name: 'workTitle',
@@ -121,7 +142,7 @@ export const EMAIL_TEMPLATE_REGISTRY: Record<string, EmailTemplateInfo> = {
         name: 'role',
         label: 'Role',
         type: 'text',
-        example: 'Contributor',
+        example: 'contributor',
       },
       {
         name: 'inviterName',
@@ -150,7 +171,7 @@ export const EMAIL_TEMPLATE_REGISTRY: Record<string, EmailTemplateInfo> = {
     eventType: KnownResendEvents.USER_APPROVAL_REQUESTED,
     name: 'User Approval Request',
     description: 'Email sent to admins when a new user requires approval',
-    exampleSubject: 'New User Approval Request: John Doe',
+    exampleSubject: 'Waiting for approval: John Doe',
     fields: [
       {
         name: 'userDisplayName',
@@ -163,12 +184,47 @@ export const EMAIL_TEMPLATE_REGISTRY: Record<string, EmailTemplateInfo> = {
         label: 'User Email',
         type: 'email',
         example: 'john.doe@example.com',
+        optional: true,
       },
       {
         name: 'userProvider',
         label: 'Sign-up Provider',
         type: 'text',
-        example: 'google',
+        example: 'orcid',
+      },
+    ],
+  },
+  [KnownResendEvents.HELP_REQUEST]: {
+    eventType: KnownResendEvents.HELP_REQUEST,
+    name: 'Help Request',
+    description: 'Email sent to support when a user asks for help',
+    exampleSubject: 'Help request from John Doe on Curvenote',
+    fields: [
+      {
+        name: 'userName',
+        label: 'User Name',
+        type: 'text',
+        example: 'John Doe',
+      },
+      {
+        name: 'userEmail',
+        label: 'User Email',
+        type: 'email',
+        example: 'john.doe@example.com',
+        optional: true,
+      },
+      {
+        name: 'message',
+        label: 'Message',
+        type: 'textarea',
+        example: 'I can’t find where to add a second affiliation for one of my authors.',
+      },
+      {
+        name: 'currentPage',
+        label: 'Page',
+        type: 'text',
+        example: '/app/works/work-id',
+        optional: true,
       },
     ],
   },
@@ -176,7 +232,7 @@ export const EMAIL_TEMPLATE_REGISTRY: Record<string, EmailTemplateInfo> = {
     eventType: KnownResendEvents.USER_WELCOME,
     name: 'Welcome',
     description: 'Email sent to users when they sign up and are able to access the app',
-    exampleSubject: 'Welcome to Curvenote!',
+    exampleSubject: 'Welcome to Curvenote',
     fields: [
       {
         name: 'approval',
@@ -186,11 +242,32 @@ export const EMAIL_TEMPLATE_REGISTRY: Record<string, EmailTemplateInfo> = {
       },
     ],
   },
+  [KnownResendEvents.EMAIL_SIGN_IN]: {
+    eventType: KnownResendEvents.EMAIL_SIGN_IN,
+    name: 'Sign-in Code',
+    description: 'Email sent with a sign-in code, and a link when it signs someone in',
+    exampleSubject: 'Your Curvenote code',
+    fields: [
+      {
+        name: 'code',
+        label: 'Code',
+        type: 'text',
+        example: '482913',
+      },
+      {
+        name: 'link',
+        label: 'Sign-in Link',
+        type: 'url',
+        example: '/login',
+        optional: true,
+      },
+    ],
+  },
   [KnownResendEvents.SUBMISSION_PUBLISHED]: {
     eventType: KnownResendEvents.SUBMISSION_PUBLISHED,
     name: 'Submission Published',
     description: 'Email sent to authors when their submission is published',
-    exampleSubject: '🎉 Congratulations!',
+    exampleSubject: 'Published: My Research Paper',
     fields: [
       {
         name: 'submissionTitle',

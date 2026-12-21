@@ -1,4 +1,3 @@
-import { useSearchParams } from 'react-router';
 import { ArrowDownWideNarrow, Check, ChevronDown } from 'lucide-react';
 import { cn, ui } from '@curvenote/scms-core';
 import {
@@ -20,7 +19,7 @@ interface SubmissionsSortButtonProps {
  * before the backing data is wired up.
  */
 export function SubmissionsSortButton({ className }: SubmissionsSortButtonProps) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = ui.useListingSearchParams();
   const current = readSort(searchParams);
 
   const handleSelect = (sort: ListingSort) => {
@@ -34,8 +33,7 @@ export function SubmissionsSortButton({ className }: SubmissionsSortButtonProps)
     <ui.Menu>
       <ui.MenuTrigger asChild>
         <ui.Button
-          variant="action"
-          size="sm"
+          variant="outline"
           className={cn('gap-1.5 whitespace-nowrap font-normal', className)}
           aria-label={`Sort by: ${LISTING_SORT_LABEL[current]}`}
         >

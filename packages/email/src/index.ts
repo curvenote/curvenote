@@ -45,3 +45,4 @@ export {
   type Partner,
   type Scheme,
 } from './brand/looks.js';
+export { partners, PARTNER_IDS, type PartnerId } from './brand/partners.js';

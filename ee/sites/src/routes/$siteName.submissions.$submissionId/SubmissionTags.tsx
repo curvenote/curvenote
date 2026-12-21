@@ -9,6 +9,7 @@ import { TagChangeErrorToast } from './TagChangeErrorToast.js';
 import { TagPicker } from './TagPicker.js';
 import { useSubmissionTagChanges } from './useSubmissionTagChanges.js';
 import { getTagAddControlKind, getTagAddTriggerLabel } from './SubmissionTags.utils.js';
+import { Popover, PopoverAnchor, PopoverTrigger } from '@curvenote/design/popover';
 
 type SubmissionTagsProps = {
   submissionId: string;
@@ -51,13 +52,7 @@ type TagChipProps = {
 
 function TagChipButton({ tag, ...props }: TagChipProps) {
   return (
-    <ui.Badge
-      variant="neutral"
-      size="xs"
-      title={tag.name}
-      className="hover:bg-gray-200 dark:hover:bg-stone-600"
-      asChild
-    >
+    <ui.Badge variant="secondary" title={tag.name} className="hover:bg-hover" asChild>
       <button type="button" {...props}>
         {tag.label}
       </button>
@@ -112,7 +107,7 @@ export function SubmissionTags({ submissionId, tags, canUpdate }: SubmissionTags
     return (
       <div className="flex flex-wrap gap-1 items-center">
         {tags.map((tag) => (
-          <ui.Badge key={tag.id} variant="neutral" size="xs" title={tag.name}>
+          <ui.Badge key={tag.id} variant="secondary" title={tag.name}>
             {tag.label}
           </ui.Badge>
         ))}
@@ -143,8 +138,8 @@ export function SubmissionTags({ submissionId, tags, canUpdate }: SubmissionTags
   // Radix reads `hasCustomAnchor` from state set in an effect, so a topology that changes on
   // click would position the first frame against the wrong element.
   return (
-    <ui.Popover open={mode === 'row'} onOpenChange={handleRowOpenChange}>
-      <ui.PopoverAnchor asChild>
+    <Popover open={mode === 'row'} onOpenChange={handleRowOpenChange}>
+      <PopoverAnchor asChild>
         <div className="flex flex-wrap gap-1 items-center w-full min-w-0">
           {changes.tags.map((tag) => (
             <TagChipButton
@@ -154,18 +149,18 @@ export function SubmissionTags({ submissionId, tags, canUpdate }: SubmissionTags
               onClick={(event) => openPicker('row', event.currentTarget)}
             />
           ))}
-          <ui.Popover open={mode === 'plus'} onOpenChange={handlePlusOpenChange}>
-            <ui.PopoverTrigger asChild>
+          <Popover open={mode === 'plus'} onOpenChange={handlePlusOpenChange}>
+            <PopoverTrigger asChild>
               <TagAddButton ref={plusRef} kind={addKind} />
-            </ui.PopoverTrigger>
+            </PopoverTrigger>
             {picker}
-          </ui.Popover>
+          </Popover>
           {changes.fetcherKeys.map((key) => (
             <TagChangeErrorToast key={key} fetcherKey={key} />
           ))}
         </div>
-      </ui.PopoverAnchor>
+      </PopoverAnchor>
       {picker}
-    </ui.Popover>
+    </Popover>
   );
 }

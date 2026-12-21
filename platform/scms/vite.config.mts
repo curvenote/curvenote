@@ -105,7 +105,12 @@ export default defineConfig(async ({ mode }) => {
         interval: 100,
       },
       fs: {
-        allow: [searchForWorkspaceRoot(process.cwd()), WORKSPACE_ROOT],
+        // The root node_modules too: fonts that workspace packages import live there (bun's store).
+        allow: [
+          searchForWorkspaceRoot(process.cwd()),
+          WORKSPACE_ROOT,
+          path.resolve(WORKSPACE_ROOT, '..', 'node_modules'),
+        ],
       },
     },
     optimizeDeps: {
@@ -158,6 +163,9 @@ export default defineConfig(async ({ mode }) => {
         'clsx',
         /@codemirror\/.*/,
         /@radix-ui\/.*/,
+        // @curvenote/design imports Radix through this umbrella package; bundled like the
+        // @radix-ui packages so both share one copy of each Radix context in dev.
+        'radix-ui',
         /@heroicons\/.*/,
         /@headlessui\/.*/,
         // myst-transforms imports katex's raw ESM source ('katex/contrib/mhchem/mhchem.js'), which

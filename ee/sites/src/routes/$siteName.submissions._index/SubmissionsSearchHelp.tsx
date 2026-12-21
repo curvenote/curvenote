@@ -1,5 +1,5 @@
 import { Info } from 'lucide-react';
-import { cn, primitives, ui } from '@curvenote/scms-core';
+import { cn, ui } from '@curvenote/scms-core';
 
 interface SubmissionsSearchHelpProps {
   className?: string;
@@ -12,9 +12,20 @@ interface SubmissionsSearchHelpProps {
  */
 export function SubmissionsSearchHelp({ className }: SubmissionsSearchHelpProps) {
   return (
-    <primitives.HoverCardWrapper
-      className="z-50 w-80 text-sm text-gray-700 dark:bg-gray-900 dark:text-gray-200"
-      content={
+    <ui.HoverCard>
+      <ui.HoverCardTrigger asChild>
+        <button
+          type="button"
+          aria-label="Search help"
+          className={cn(
+            'inline-flex justify-center items-center rounded-md size-7 shrink-0 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            className,
+          )}
+        >
+          <Info className="size-4" aria-hidden />
+        </button>
+      </ui.HoverCardTrigger>
+      <ui.HoverCardContent className="w-80 text-sm">
         <div className="space-y-3">
           <div>
             <p className="font-medium text-foreground">How search works</p>
@@ -25,7 +36,10 @@ export function SubmissionsSearchHelp({ className }: SubmissionsSearchHelpProps)
 
           <ul className="space-y-1 text-xs">
             <li className="flex gap-2 items-start">
-              <span aria-hidden className="mt-1 size-1.5 shrink-0 rounded-full bg-gray-400" />
+              <span
+                aria-hidden
+                className="mt-1 size-1.5 shrink-0 rounded-full bg-muted-foreground"
+              />
               <span>
                 Looks at <span className="font-medium">title</span>,{' '}
                 <span className="font-medium">authors</span>, and{' '}
@@ -33,14 +47,20 @@ export function SubmissionsSearchHelp({ className }: SubmissionsSearchHelpProps)
               </span>
             </li>
             <li className="flex gap-2 items-start">
-              <span aria-hidden className="mt-1 size-1.5 shrink-0 rounded-full bg-gray-400" />
+              <span
+                aria-hidden
+                className="mt-1 size-1.5 shrink-0 rounded-full bg-muted-foreground"
+              />
               <span>
                 Matches any version of the submission — a hit on an old version still returns a
                 result.
               </span>
             </li>
             <li className="flex gap-2 items-start">
-              <span aria-hidden className="mt-1 size-1.5 shrink-0 rounded-full bg-gray-400" />
+              <span
+                aria-hidden
+                className="mt-1 size-1.5 shrink-0 rounded-full bg-muted-foreground"
+              />
               <span>
                 Type at least <span className="font-medium">{ui.LISTING_SEARCH_MIN_LENGTH}</span>{' '}
                 characters.
@@ -48,24 +68,20 @@ export function SubmissionsSearchHelp({ className }: SubmissionsSearchHelpProps)
             </li>
           </ul>
 
-          <div className="pt-2 border-t border-gray-200 dark:border-gray-700">
+          <div className="pt-2 border-t border-border">
             <p className="text-xs font-medium text-foreground">Available wildcards</p>
             <ul className="mt-1 space-y-1 text-xs">
               <li className="flex gap-2 items-start">
-                <code className="rounded bg-gray-100 px-1 py-px font-mono text-[11px] dark:bg-gray-800">
-                  %
-                </code>
+                <code className="rounded bg-muted px-1 py-px font-mono text-[11px]">%</code>
                 <span>matches any sequence of characters, e.g. </span>
-                <code className="rounded bg-gray-100 px-1 py-px font-mono text-[11px] dark:bg-gray-800">
+                <code className="rounded bg-muted px-1 py-px font-mono text-[11px]">
                   smith%2024
                 </code>
               </li>
               <li className="flex gap-2 items-start">
-                <code className="rounded bg-gray-100 px-1 py-px font-mono text-[11px] dark:bg-gray-800">
-                  _
-                </code>
+                <code className="rounded bg-muted px-1 py-px font-mono text-[11px]">_</code>
                 <span>matches a single character, e.g. </span>
-                <code className="rounded bg-gray-100 px-1 py-px font-mono text-[11px] dark:bg-gray-800">
+                <code className="rounded bg-muted px-1 py-px font-mono text-[11px]">
                   10.1_/journal
                 </code>
               </li>
@@ -76,18 +92,7 @@ export function SubmissionsSearchHelp({ className }: SubmissionsSearchHelpProps)
             </p>
           </div>
         </div>
-      }
-    >
-      <button
-        type="button"
-        aria-label="Search help"
-        className={cn(
-          'inline-flex justify-center items-center rounded-md size-7 shrink-0 text-muted-foreground hover:bg-stone-100 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-stone-800',
-          className,
-        )}
-      >
-        <Info className="size-4" aria-hidden />
-      </button>
-    </primitives.HoverCardWrapper>
+      </ui.HoverCardContent>
+    </ui.HoverCard>
   );
 }

@@ -19,6 +19,7 @@ import type { DraftWorkItem } from './db.server';
 import { FileEdit } from 'lucide-react';
 import { extensions } from '../../../extensions/client';
 import { extensions as serverExtensions } from '../../../extensions/server';
+import { Spinner } from '@curvenote/design/spinner';
 
 const DETAILS_WITH_DRAFTS = '?drafts=true';
 
@@ -65,15 +66,12 @@ function DraftWorkRow({ work }: { work: DraftWorkItem & { href: string } }) {
   const { href } = work;
 
   return (
-    <div className="flex gap-4 justify-between items-center px-4 py-3 border-b border-gray-200 dark:border-gray-700 last:border-b-0">
+    <div className="flex gap-4 justify-between items-center px-4 py-3 border-b last:border-b-0">
       <div className="flex-1 min-w-0">
-        <Link
-          to={href}
-          className="font-medium text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
-        >
+        <Link to={href} className="font-medium text-link hover:underline">
           {title}
         </Link>
-        <div className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+        <div className="mt-0.5 text-sm text-muted-foreground">
           {isWorkVersionDraft ? (
             <span>Draft work version — resume upload</span>
           ) : (
@@ -81,12 +79,9 @@ function DraftWorkRow({ work }: { work: DraftWorkItem & { href: string } }) {
           )}
         </div>
       </div>
-      <Link
-        to={href}
-        className="shrink-0 rounded border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
-      >
-        {isWorkVersionDraft ? 'Resume' : 'View'}
-      </Link>
+      <ui.Button variant="outline" size="sm" className="shrink-0" asChild>
+        <Link to={href}>{isWorkVersionDraft ? 'Resume' : 'View'}</Link>
+      </ui.Button>
     </div>
   );
 }
@@ -130,40 +125,32 @@ export default function DraftWorksPage({ loaderData }: Route.ComponentProps) {
         hasSecondaryNav={false}
       >
         {items.length === 0 ? (
-          <div className="flex flex-col gap-2 justify-center items-center py-12 text-gray-500 dark:text-gray-400">
+          <div className="flex flex-col gap-2 justify-center items-center py-12 text-muted-foreground">
             <FileEdit className="w-10 h-10" />
             <p>No draft works.</p>
-            <Link to="/app/works" className="text-blue-600 hover:underline dark:text-blue-400">
+            <Link to="/app/works" className="text-link hover:underline">
               Back to My Works
             </Link>
           </div>
         ) : (
-          <div className="bg-white rounded-lg border border-gray-200 dark:border-gray-700 dark:bg-gray-900">
+          <ui.Card className="gap-0 py-0">
             {items.map((work) => (
               <DraftWorkRow key={work.id} work={work} />
             ))}
             {hasMore && (
-              <div className="flex justify-center px-4 py-3 border-b border-gray-200 dark:border-gray-700">
-                <ui.StatefulButton
-                  variant="outline"
-                  size="sm"
-                  onClick={loadMore}
-                  busy={loading}
-                  busyMessage="Loading drafts"
-                >
-                  Load more
-                </ui.StatefulButton>
+              <div className="flex justify-center px-4 py-3 border-b">
+                <ui.Button variant="outline" size="sm" onClick={loadMore} disabled={loading}>
+                  {loading && <Spinner data-icon="inline-start" />}
+                  {loading ? 'Loading drafts' : 'Load more'}
+                </ui.Button>
               </div>
             )}
-            <div className="px-4 py-3 bg-gray-50 border-t border-gray-200 dark:border-gray-700 dark:bg-gray-800/50">
-              <Link
-                to="/app/works"
-                className="text-sm text-blue-600 hover:underline dark:text-blue-400"
-              >
+            <div className="px-4 py-3 border-t bg-muted">
+              <Link to="/app/works" className="text-sm text-link hover:underline">
                 ← Back to My Works
               </Link>
             </div>
-          </div>
+          </ui.Card>
         )}
       </PageFrame>
     </MainWrapper>

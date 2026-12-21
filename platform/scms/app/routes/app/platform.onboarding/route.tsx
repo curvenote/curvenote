@@ -5,6 +5,7 @@ import {
   joinPageTitle,
   TrackEvent,
   KnownResendEvents,
+  welcomeEmailSubject,
 } from '@curvenote/scms-core';
 import { withAppPlatformAdminContext, SlackEventType } from '@curvenote/scms-server';
 import { data } from 'react-router';
@@ -68,7 +69,7 @@ export async function action(args: Route.ActionArgs) {
             await ctx.sendEmail({
               eventType: KnownResendEvents.USER_WELCOME,
               to: newUser.email,
-              subject: 'Welcome!',
+              subject: welcomeEmailSubject(ctx.$config.app?.branding, false),
               templateProps: {
                 approval: false,
               },

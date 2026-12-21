@@ -1,6 +1,6 @@
 {
   "name": "@curvenote/email",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Emails from MyST: renders our mdast (paragraphs, headings, lists, quotes, links, images and figures) as React Email components, and flattens anything an email can't hold to text.",
   "license": "MIT",
   "private": true,

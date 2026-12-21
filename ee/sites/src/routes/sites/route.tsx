@@ -206,7 +206,7 @@ export default function Sites({ loaderData }: { loaderData: LoaderData }) {
             )}
 
             {hasNoMatches && (
-              <div className="rounded-md border border-dashed border-gray-200 px-4 py-8 text-center text-sm text-muted-foreground dark:border-gray-700">
+              <div className="rounded-md border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
                 No sites match &ldquo;
                 <span className="font-medium text-foreground">{searchQuery}</span>
                 &rdquo;.

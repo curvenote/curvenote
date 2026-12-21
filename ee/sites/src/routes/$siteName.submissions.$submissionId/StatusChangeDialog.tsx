@@ -2,6 +2,9 @@ import { useState, type ChangeEvent } from 'react';
 import { missingAskedText, ui } from '@curvenote/scms-core';
 import type { AskedField } from '@curvenote/scms-core';
 import type { StatusChangeConfirmation } from './SubmissionVersionTimeline.utils.js';
+import { Input } from '@curvenote/design/input';
+import { Label } from '@curvenote/design/label';
+import { Textarea } from '@curvenote/design/textarea';
 
 export function TakeOfflineNotice({ doi }: { doi: string }) {
   return (
@@ -32,8 +35,8 @@ function AskedTextField({ field, value, onChange }: AskedTextFieldProps) {
   };
   return (
     <div className="flex flex-col gap-2">
-      <ui.Label htmlFor={id}>{field.label}</ui.Label>
-      {field.multiline ? <ui.Textarea {...props} /> : <ui.Input {...props} />}
+      <Label htmlFor={id}>{field.label}</Label>
+      {field.multiline ? <Textarea {...props} /> : <Input {...props} />}
     </div>
   );
 }

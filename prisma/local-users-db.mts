@@ -7,9 +7,20 @@ import { LOCAL_USERS } from './local-users.mjs';
 const SEED_WORKS_CREATOR = 'mVkwApbQbKQ0ClO9A8ixYOP74JV2';
 
 /**
+ * Every local user may run the checks that name their own scopes (`ExtensionCheckService.scopes`),
+ * as authors do on their own works. System admins already hold them through the ADMIN role.
+ */
+const SCOPED_CHECKS_ROLE = {
+  name: 'scoped-checks',
+  title: 'Scoped checks',
+  description: 'Runs and sees the checks that name their own scopes on works',
+  scopes: ['ext:samples:read'],
+};
+
+/**
  * Brings the local users in the database in line with LOCAL_USERS: creates or updates each user,
  * with their address confirmed and primary, and gives them exactly the roles, site admin rights and ownership of the seeded works listed
- * there, plus every feature flag role, removing any others. Their roles on works someone made in
+ * there, plus every feature flag role and the scoped checks role, removing any others. Their roles on works someone made in
  * the app are left alone. Creates any missing feature flag role; the platform-admin role and the
  * sites must already exist, and one that doesn't is skipped with a warning.
  */
@@ -71,6 +82,21 @@ export async function ensureLocalUsersInDatabase(prisma: PrismaClient) {
   }
   // A role needs a creator. On a seeded database this only adds roles added since the seed ran.
   const featureFlagRoles = await upsertFeatureFlagRoles(prisma, LOCAL_USERS.systemAdmin.id, now);
+  const { name, title, description, scopes } = SCOPED_CHECKS_ROLE;
+  const scopedChecksRole = await prisma.role.upsert({
+    where: { name },
+    create: {
+      id: `${name}-role`,
+      name,
+      title,
+      description,
+      scopes,
+      createdBy: LOCAL_USERS.systemAdmin.id,
+      date_created: now,
+      date_modified: now,
+    },
+    update: { scopes, date_modified: now },
+  });
 
   for (const user of Object.values(LOCAL_USERS)) {
     const { id, email, platformAdmin, siteAdmin, ownsSeededWorks } = user;
@@ -79,6 +105,7 @@ export async function ensureLocalUsersInDatabase(prisma: PrismaClient) {
     const wantedRoles = [
       ...(platformAdmin && platformAdminRole ? [platformAdminRole.id] : []),
       ...featureFlagRoles.values(),
+      scopedChecksRole.id,
     ];
     await prisma.userRole.deleteMany({ where: { user_id: id, role_id: { notIn: wantedRoles } } });
     await prisma.userRole.createMany({

@@ -1,4 +1,4 @@
-import { ui } from '@curvenote/scms-core';
+import { cn, ui } from '@curvenote/scms-core';
 import {
   DndContext,
   closestCenter,
@@ -26,6 +26,10 @@ import type {
   ThemeRedirectsConfig,
 } from '../../themeConfig/types.js';
 import { GROUP_LABELS, patternBindings, type RedirectGroup } from '../../themeConfig/validate.js';
+import { Checkbox } from '@curvenote/design/checkbox';
+import { Input } from '@curvenote/design/input';
+import { Label } from '@curvenote/design/label';
+import { Switch } from '@curvenote/design/switch';
 
 /*
  * Editor for `theme_config.redirects`. Holds its own row state (with stable ids for drag and
@@ -143,7 +147,7 @@ function StatusSelect({
       onValueChange={(next) => onChange(Number(next) as RedirectStatus)}
       disabled={disabled}
     >
-      <ui.SelectTrigger className={compact ? 'w-28 h-8 text-xs' : 'w-full'} aria-label="Status">
+      <ui.SelectTrigger className={cn(compact ? 'w-28 h-8 text-xs' : 'w-full')} aria-label="Status">
         <ui.SelectValue />
       </ui.SelectTrigger>
       <ui.SelectContent>
@@ -176,14 +180,14 @@ function GroupRow({
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <ui.Label htmlFor={id} className="font-medium">
+            <Label htmlFor={id} className="font-medium">
               {GROUP_LABELS[group]}
-            </ui.Label>
+            </Label>
             <code className="text-xs text-muted-foreground">{pattern}</code>
           </div>
           <p className="text-xs text-muted-foreground">{help}</p>
         </div>
-        <ui.Switch
+        <Switch
           id={id}
           checked={value.enabled}
           onCheckedChange={(enabled) => onChange({ ...value, enabled })}
@@ -194,10 +198,10 @@ function GroupRow({
       {value.enabled && (
         <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
           <div className="space-y-1">
-            <ui.Label htmlFor={`${id}-to`} className="text-xs">
+            <Label htmlFor={`${id}-to`} className="text-xs">
               To
-            </ui.Label>
-            <ui.Input
+            </Label>
+            <Input
               id={`${id}-to`}
               value={value.to}
               placeholder={group === '$info' ? 'https://example.org/:slug' : 'https://example.org/'}
@@ -206,7 +210,7 @@ function GroupRow({
             />
           </div>
           <div className="space-y-1">
-            <ui.Label className="text-xs">Status</ui.Label>
+            <Label className="text-xs">Status</Label>
             <StatusSelect
               value={value.status}
               onChange={(status) => onChange({ ...value, status })}
@@ -214,7 +218,7 @@ function GroupRow({
             />
           </div>
           <label className="flex items-center gap-2 text-sm sm:col-span-2">
-            <ui.Checkbox
+            <Checkbox
               checked={value.forwardQuery}
               onCheckedChange={(checked) => onChange({ ...value, forwardQuery: checked === true })}
               disabled={disabled}
@@ -253,7 +257,7 @@ function RuleRow({
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`rounded-md border bg-white dark:bg-slate-950 ${isDragging ? 'opacity-60 shadow-lg' : ''}`}
+      className={`rounded-md border bg-card ${isDragging ? 'opacity-60 shadow-lg' : ''}`}
     >
       <div className="flex items-start gap-2 p-2">
         <ui.Button
@@ -270,10 +274,10 @@ function RuleRow({
         </ui.Button>
         <div className="grid flex-1 gap-2 sm:grid-cols-2">
           <div className="space-y-1">
-            <ui.Label htmlFor={`rule-${rule.id}-from`} className="text-xs">
+            <Label htmlFor={`rule-${rule.id}-from`} className="text-xs">
               From
-            </ui.Label>
-            <ui.Input
+            </Label>
+            <Input
               id={`rule-${rule.id}-from`}
               value={rule.from}
               placeholder="/old-path or /docs/*"
@@ -284,10 +288,10 @@ function RuleRow({
             />
           </div>
           <div className="space-y-1">
-            <ui.Label htmlFor={`rule-${rule.id}-to`} className="text-xs">
+            <Label htmlFor={`rule-${rule.id}-to`} className="text-xs">
               To
-            </ui.Label>
-            <ui.Input
+            </Label>
+            <Input
               id={`rule-${rule.id}-to`}
               value={rule.to}
               placeholder="/new-path or https://…"
@@ -309,7 +313,7 @@ function RuleRow({
                 compact
               />
               <label className="flex items-center gap-2 text-xs">
-                <ui.Checkbox
+                <Checkbox
                   checked={rule.forwardQuery}
                   onCheckedChange={(checked) =>
                     onChange({ ...rule, forwardQuery: checked === true })
@@ -349,7 +353,7 @@ function RuleRow({
               onClick={onRemove}
               disabled={disabled}
               aria-label={`Remove rule ${index + 1}`}
-              className="shrink-0 text-muted-foreground hover:text-red-600"
+              className="shrink-0 text-muted-foreground hover:text-destructive"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </ui.Button>

@@ -5,6 +5,7 @@ import { zfd } from 'zod-form-data';
 import { checkEmailSignInLink, withContext, withValidFormData } from '@curvenote/scms-server';
 import { ui } from '@curvenote/scms-core';
 import { crossSiteRefusal, finishEmailSignIn, fromAnotherSite } from './finish.server';
+import { Spinner } from '@curvenote/design/spinner';
 
 /**
  * The link in a sign-in email. Opening it only shows a button: mail scanners (Safe Links,
@@ -73,14 +74,10 @@ export default function EmailSignInLink() {
               <p>Sign in with the link from your email.</p>
               <input type="hidden" name="intent" value="link" />
               <input type="hidden" name="token" value={token} />
-              <ui.StatefulButton
-                type="submit"
-                className="w-full"
-                busy={navigation.state !== 'idle'}
-                overlayBusy
-              >
+              <ui.Button type="submit" className="w-full" disabled={navigation.state !== 'idle'}>
+                {navigation.state !== 'idle' && <Spinner data-icon="inline-start" />}
                 Sign in
-              </ui.StatefulButton>
+              </ui.Button>
             </Form>
           )}
         </ui.CardContent>

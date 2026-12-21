@@ -12,7 +12,7 @@ type BlockerProps = {
 export function Blocker({ children }: BlockerProps) {
   return (
     <div className="flex gap-2 items-center">
-      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" aria-hidden />
+      <AlertTriangle className="w-4 h-4 text-warning shrink-0" aria-hidden />
       <p className="text-sm">{children}</p>
     </div>
   );

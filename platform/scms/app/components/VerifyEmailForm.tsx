@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useFetcher } from 'react-router';
-import { CheckCircle2 } from 'lucide-react';
 import { ui } from '@curvenote/scms-core';
 import { SignInAgain } from './SignInAgain';
+import { CodeEntry, EmailConfirmed, useSecondsUntil } from './CodeEntry';
+import { Spinner } from '@curvenote/design/spinner';
 
 /** What the `verify-email-send` and `verify-email-confirm` actions answer. */
 export type VerifyEmailResult = {
@@ -20,34 +21,19 @@ export type VerifyEmailResult = {
   signInAgain?: boolean;
 };
 
-/** How long the "Email confirmed" pane shows before whatever holds the form moves on. */
-export const VERIFIED_PAUSE_MS = 1800;
-
-/** Seconds until `iso`, counting down; 0 once it has passed. */
-function useSecondsUntil(iso: string | null) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!iso) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [iso]);
-  return iso ? Math.max(0, Math.ceil((Date.parse(iso) - now) / 1000)) : 0;
-}
-
 /**
  * Verify an email address: send a code to it, then enter the code. Posts `intent=verify-email-send`
  * and `intent=verify-email-confirm` to the current route. A dialog over the address form says
  * what's about to happen, sends the code on Continue, then takes the code. Once the code is
- * accepted it says so in place of the code; `onVerified` is called then, and the caller waits
- * `VERIFIED_PAUSE_MS` before it closes or reloads anything.
+ * accepted it says so in place of the code, until Continue (or closing the dialog) calls
+ * `onVerified`, when the caller moves on.
  */
 export function VerifyEmailForm({
   defaultEmail,
   onVerified,
 }: {
   defaultEmail?: string | null;
-  onVerified?: (email: string) => void;
+  onVerified?: (email: string) => void | Promise<void>;
 }) {
   const send = useFetcher<VerifyEmailResult>();
   const resend = useFetcher<VerifyEmailResult>();
@@ -76,8 +62,22 @@ export function VerifyEmailForm({
   useEffect(() => {
     if (confirm.state !== 'idle' || !confirm.data?.verified) return;
     setVerified(confirm.data.email ?? sentTo ?? '');
-    onVerified?.(confirm.data.email ?? '');
   }, [confirm.state, confirm.data]);
+
+  // Continue stays disabled while the caller moves on (signup reloads), so it can't fire twice;
+  // if that fails it can be pressed again.
+  const [movingOn, setMovingOn] = useState(false);
+  const moveOn = async () => {
+    if (movingOn) {
+      return;
+    }
+    setMovingOn(true);
+    try {
+      await onVerified?.(verified ?? '');
+    } finally {
+      setMovingOn(false);
+    }
+  };
 
   const addressForm = (
     <form
@@ -105,66 +105,30 @@ export function VerifyEmailForm({
     </form>
   );
 
-  const verifiedPane = (
-    <div
-      role="status"
-      className="flex flex-col gap-2 items-center py-6 text-center duration-300 animate-in fade-in-0 zoom-in-95"
-    >
-      <CheckCircle2 className="text-emerald-600 size-10" aria-hidden />
-      <p className="text-base font-semibold">Email confirmed</p>
-      <p className="text-sm text-muted-foreground">
-        <span className="text-foreground">{verified}</span> is confirmed.
-      </p>
-    </div>
-  );
-
   const resendError = resend.state === 'idle' ? resend.data?.error?.message : undefined;
   const codeForm = verified ? (
-    verifiedPane
+    <EmailConfirmed address={verified} doneLabel="Continue" busy={movingOn} onDone={moveOn} />
   ) : (
     <confirm.Form method="post" noValidate className="grid gap-4 text-sm">
       <input type="hidden" name="intent" value="verify-email-confirm" />
       <input type="hidden" name="email" value={sentTo ?? ''} />
-      <div className="space-y-3">
-        <ui.CodeField
-          label="Confirmation code"
-          name="code"
-          autoFocus
-          error={confirm.data?.error?.message ?? resendError}
-          resetKey={confirm.data}
-        />
-        {confirm.data?.error || resendError ? null : (
-          <p className="text-xs text-muted-foreground">
-            The code works for 15 minutes. It may take a minute to arrive.
-          </p>
-        )}
-      </div>
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between sm:items-center">
-        <ui.Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          disabled={wait > 0 || resend.state !== 'idle'}
-          onClick={() =>
-            resend.submit({ intent: 'verify-email-send', email: sentTo ?? '' }, { method: 'post' })
-          }
-        >
-          {wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
-        </ui.Button>
-        <div className="flex gap-2">
+      <CodeEntry
+        error={confirm.data?.error?.message ?? resendError}
+        busy={confirm.state !== 'idle'}
+        resetKey={confirm.data}
+        wait={wait}
+        resending={resend.state !== 'idle'}
+        onResend={() =>
+          resend.submit({ intent: 'verify-email-send', email: sentTo ?? '' }, { method: 'post' })
+        }
+        secondary={
           <ui.Button type="button" size="sm" variant="outline" onClick={() => setSentTo(null)}>
             Use another address
           </ui.Button>
-          <ui.StatefulButton
-            type="submit"
-            size="sm"
-            busy={confirm.state !== 'idle'}
-            busyMessage="Confirming"
-          >
-            Confirm
-          </ui.StatefulButton>
-        </div>
-      </div>
+        }
+        submitLabel="Confirm"
+        busyLabel="Confirming"
+      />
     </confirm.Form>
   );
 
@@ -202,18 +166,18 @@ export function VerifyEmailForm({
         >
           Use another address
         </ui.Button>
-        <ui.StatefulButton
+        <ui.Button
           type="button"
           size="sm"
           autoFocus
-          busy={send.state !== 'idle'}
-          busyMessage="Sending code"
+          disabled={send.state !== 'idle'}
           onClick={() =>
             send.submit({ intent: 'verify-email-send', email: asking ?? '' }, { method: 'post' })
           }
         >
-          Continue
-        </ui.StatefulButton>
+          {send.state !== 'idle' && <Spinner data-icon="inline-start" />}
+          {send.state !== 'idle' ? 'Sending code' : 'Continue'}
+        </ui.Button>
       </ui.DialogFooter>
     </div>
   );
@@ -225,12 +189,16 @@ export function VerifyEmailForm({
         open={!!sentTo || !!asking}
         onOpenChange={(open) => {
           if (open || send.state !== 'idle') return;
+          if (verified) {
+            moveOn();
+            return;
+          }
           setSentTo(null);
           setAsking(null);
         }}
       >
         <ui.DialogContent
-          className="sm:max-w-xl"
+          className="sm:max-w-lg"
           onInteractOutside={(event) => event.preventDefault()}
         >
           {!sentTo ? (
@@ -240,9 +208,7 @@ export function VerifyEmailForm({
                 We check that this address is yours before we use it.
               </ui.DialogDescription>
             </ui.DialogHeader>
-          ) : verified ? (
-            <ui.DialogTitle className="sr-only">Email confirmed</ui.DialogTitle>
-          ) : (
+          ) : verified ? null : (
             <ui.DialogHeader>
               <ui.DialogTitle>Confirm your email</ui.DialogTitle>
               <ui.DialogDescription>

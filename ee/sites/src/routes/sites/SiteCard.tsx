@@ -1,11 +1,11 @@
 import { Link } from 'react-router';
-import { primitives, SiteLogo } from '@curvenote/scms-core';
+import { ui, SiteLogo } from '@curvenote/scms-core';
 import { Server } from 'lucide-react';
 import type { SiteCardItem } from './types.js';
 
 export default function SiteCard({ site }: { site: SiteCardItem }) {
   return (
-    <primitives.Card className="space-y-1 h-auto lg:p-6" lift>
+    <ui.Card className="p-4 space-y-1 h-auto lg:p-6">
       <Link className="block" prefetch="none" to={`/app/sites/${site.name}`}>
         <SiteLogo
           className="object-cover mb-4 h-14"
@@ -24,9 +24,9 @@ export default function SiteCard({ site }: { site: SiteCardItem }) {
       {site.external && (
         <div className="flex items-center gap-1 mt-[10px]">
           <Server className="inline-block w-3 h-3 align-middle" />
-          <span className="font-mono text-xs dark:text-white">Integration</span>
+          <span className="font-mono text-xs text-foreground">Integration</span>
         </div>
       )}
-    </primitives.Card>
+    </ui.Card>
   );
 }

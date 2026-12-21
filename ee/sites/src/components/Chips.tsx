@@ -1,6 +1,6 @@
-import { formatDate, formatToNow, primitives, ui } from '@curvenote/scms-core';
+import { formatDate, formatToNow, ui } from '@curvenote/scms-core';
 import type { SubmissionsListItemDTO } from '@curvenote/common';
-import { LockOpen, Lock, History } from 'lucide-react';
+import { FileText, History, Link2, Lock, LockOpen, Tag as TagIcon } from 'lucide-react';
 
 export function HasPublishedVersion({
   date,
@@ -10,16 +10,15 @@ export function HasPublishedVersion({
   disableTooltip?: boolean;
 }) {
   return (
-    <primitives.Chip
-      className="border border-green-700 bg-green-50 text-green-700 dark:border-green-600 dark:bg-green-950/30 dark:text-green-300"
+    <ui.SubmissionStatusBadge
+      status="PUBLISHED"
+      label="Published"
       title={
         disableTooltip || !date
           ? undefined
           : `latest published version was created on ${formatDate(date, 'yyyy-MM-dd')}`
       }
-    >
-      Published
-    </primitives.Chip>
+    />
   );
 }
 
@@ -31,28 +30,25 @@ export function HasRetractedVersion({
   disableTooltip?: boolean;
 }) {
   return (
-    <primitives.Chip
-      className="text-white bg-red-800 dark:bg-red-500"
+    <ui.SubmissionStatusBadge
+      status="RETRACTED"
+      label="Retracted"
       title={
         disableTooltip || !date
           ? undefined
           : `This submission was retracted on ${formatDate(date, 'yyyy-MM-dd')}`
       }
-    >
-      Retracted
-    </primitives.Chip>
+    />
   );
 }
 
 export function Slug({ slug }: { slug?: string }) {
   if (!slug) return null;
   return (
-    <primitives.Chip
-      className="text-white bg-sky-600 border-[1px] border-sky-600 dark:border-sky-600 dark:bg-sky-600"
-      title={slug}
-    >
+    <ui.Badge variant="outline" title={slug}>
+      <Link2 data-icon="inline-start" aria-hidden />
       Slug
-    </primitives.Chip>
+    </ui.Badge>
   );
 }
 
@@ -66,13 +62,17 @@ export function Collection({
   if (!collection) return null;
   const title = collection.content?.title ?? collection.slug;
   return (
-    <primitives.Chip
-      className=" text-sky-700 border-[1px] border-sky-700 dark:border-sky-300 dark:text-sky-300"
+    <ui.Badge
+      variant="blue"
       title={`Collection - ${collection.open ? 'is open for submissions' : 'is now closed'}`}
     >
-      {collection.open ? <LockOpen className={className} /> : <Lock className={className} />}
-      <span className="inline-block ml-1">{title}</span>
-    </primitives.Chip>
+      {collection.open ? (
+        <LockOpen data-icon="inline-start" className={className} aria-hidden />
+      ) : (
+        <Lock data-icon="inline-start" className={className} aria-hidden />
+      )}
+      <span>{title}</span>
+    </ui.Badge>
   );
 }
 
@@ -86,32 +86,28 @@ export function SubmissionKind({
   description?: string;
 }) {
   return (
-    <primitives.Chip
-      className=" text-sky-700 border-[1px] border-sky-700 dark:border-sky-300 dark:text-sky-300"
-      title="Submission Kind"
-    >
+    <ui.Badge variant="teal" title="Submission Kind">
+      <FileText data-icon="inline-start" aria-hidden />
       <span className={className} title={description}>
         {title}
       </span>
-    </primitives.Chip>
+    </ui.Badge>
   );
 }
 
 export function SubmissionAge({ date }: { date: string }) {
   return (
-    <primitives.Chip
-      className="text-black bg-gray-200 dark:bg-gray-600 dark:text-white align-center"
-      title={`First submitted on ${formatDate(date, 'yyyy-MM-dd')}`}
-    >
-      <History className="inline-block mr-1 h-[14px] w-[14px] stroke-black dark:stroke-white" />
+    <ui.Badge variant="secondary" title={`First submitted on ${formatDate(date, 'yyyy-MM-dd')}`}>
+      <History data-icon="inline-start" aria-hidden />
       <span>{date ? `${formatToNow(date)} old` : 'Unknown age'}</span>
-    </primitives.Chip>
+    </ui.Badge>
   );
 }
 
 export function Tag({ label, name }: { label: string; name: string }) {
   return (
-    <ui.Badge variant="neutral" size="xs" title={name}>
+    <ui.Badge variant="outline" title={name}>
+      <TagIcon data-icon="inline-start" aria-hidden />
       {label}
     </ui.Badge>
   );
@@ -119,7 +115,7 @@ export function Tag({ label, name }: { label: string; name: string }) {
 
 export function TagOverflow({ count, title }: { count: number; title: string }) {
   return (
-    <ui.Badge variant="neutral" size="xs" title={title}>
+    <ui.Badge variant="outline" title={title}>
       {`+${count}`}
     </ui.Badge>
   );

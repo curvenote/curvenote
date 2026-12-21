@@ -43,6 +43,8 @@ describe('Job.token_version', () => {
       job_type: 'LOOPBACK',
       status: JobStatus.QUEUED,
       token_version: 1,
+      // the lookup also reads the owner's account flags; this job has no owner
+      invoked_by: null,
     });
   });
 

@@ -1,7 +1,8 @@
 import { useFetcher } from 'react-router';
-import { primitives, ui, useExpandableForm } from '@curvenote/scms-core';
+import { ui, useExpandableForm } from '@curvenote/scms-core';
 import { PlusCircle } from 'lucide-react';
 import { useRef, useState, useEffect } from 'react';
+import { Spinner } from '@curvenote/design/spinner';
 
 export function CreateFormForm() {
   const fetcher = useFetcher();
@@ -63,14 +64,13 @@ export function CreateFormForm() {
   }
 
   return (
-    <primitives.Card
+    <ui.Card
       className={`mb-6 p-6 duration-200 ${
         !isExiting ? 'animate-in slide-in-from-top-2' : 'animate-out slide-out-to-top-2'
       }`}
-      lift
     >
       {error && (
-        <div className="mb-2 text-red-500">
+        <div className="mb-2 text-destructive">
           {typeof error === 'string'
             ? error
             : typeof error === 'object' && 'message' in error
@@ -118,7 +118,7 @@ export function CreateFormForm() {
           defaultValue={optimisticDescription as string}
           disabled={fetcher.state === 'submitting'}
         />
-        <div className="flex items-center justify-between gap-2 text-sm text-stone-500">
+        <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
           <span>Forms simplify submission creation for users.</span>
           <div>
             <ui.Button
@@ -130,16 +130,17 @@ export function CreateFormForm() {
             >
               Cancel
             </ui.Button>
-            <ui.StatefulButton
+            <ui.Button
               type="submit"
               className="px-6 ml-2"
-              busy={fetcher.state === 'submitting'}
+              disabled={fetcher.state === 'submitting'}
             >
+              {fetcher.state === 'submitting' && <Spinner data-icon="inline-start" />}
               Create Form
-            </ui.StatefulButton>
+            </ui.Button>
           </div>
         </div>
       </fetcher.Form>
-    </primitives.Card>
+    </ui.Card>
   );
 }

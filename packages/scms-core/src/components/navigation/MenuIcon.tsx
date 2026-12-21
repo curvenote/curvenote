@@ -1,5 +1,6 @@
 import {
   Cpu,
+  Database,
   LandPlot,
   Sparkles,
   Package,
@@ -210,6 +211,9 @@ function builtInIcon(name: string): LucideIcon {
     case 'admin.compute-hubs':
     case 'cpu':
       return Cpu;
+    case 'admin.database':
+    case 'database':
+      return Database;
     case 'share':
       return Share2;
     case 'graduation-cap':

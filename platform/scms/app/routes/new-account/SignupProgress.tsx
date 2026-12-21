@@ -25,11 +25,12 @@ export function SignupProgress({
 
   return (
     <div className={cn('w-full', className)}>
-      <div className="relative h-2 overflow-hidden rounded-full bg-stone-200 dark:bg-stone-700">
+      <div className="relative h-2 overflow-hidden rounded-full bg-muted">
         <div
-          className={`h-full rounded-full transition-all duration-300 ${
-            isCompleted ? 'bg-green-600' : 'bg-blue-400'
-          }`}
+          className={cn(
+            'h-full rounded-full transition-all duration-300',
+            isCompleted ? 'bg-success' : 'bg-primary',
+          )}
           style={{ width: `${progressPercentage === 0 ? 5 : progressPercentage}%` }}
         />
       </div>

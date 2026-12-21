@@ -32,13 +32,11 @@ export function AnalyticsEventListItem({ event }: AnalyticsEventListItemProps) {
           {/* Header row with event name and extension badge */}
           <div className="flex flex-wrap items-center justify-between w-full gap-2">
             <div className="flex flex-wrap items-center w-full min-w-0 gap-2">
-              <h3 className="text-lg font-medium text-gray-900 truncate dark:text-gray-100">
-                {event.value}
-              </h3>
+              <h3 className="text-lg font-medium truncate">{event.value}</h3>
               <ui.SimpleTooltip title={`${event.key}`}>
                 <button
                   onClick={copyToClipboard}
-                  className="inline-flex items-center gap-1 text-xs text-gray-500 transition-colors cursor-pointer hover:text-gray-700 dark:text-gray-500 dark:hover:text-gray-300"
+                  className="inline-flex items-center gap-1 text-xs transition-colors cursor-pointer text-muted-foreground hover:text-foreground"
                 >
                   <Key className="w-4 h-4" />
                 </button>
@@ -53,7 +51,7 @@ export function AnalyticsEventListItem({ event }: AnalyticsEventListItemProps) {
           </div>
 
           {/* Description row */}
-          <div className="text-sm text-gray-600 dark:text-gray-400">{event.description}</div>
+          <div className="text-sm text-muted-foreground">{event.description}</div>
         </div>
       </div>
     </div>

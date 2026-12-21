@@ -23,31 +23,39 @@ cases:
           version: string
           message: string
 
-      - title: Config endpoint allows disabled user (public route)
+      - title: Config endpoint rejects disabled user
         url: /v1/config
-        status: 200
+        status: 401
         response:
-          apiUrl: string
-          adminUrl: string
-          editorApiUrl: string
-          editorUrl: string
-          privateCdnUrl: string
-          tempCdnUrl: string
-          publicCdnUrl: string
-          deploymentCdnUrl: string
+          status: number
+          message: string
 
       - title: Login endpoint rejects disabled user
         url: /v1/login
         method: POST
         status: 401
         response:
-          error: string
+          status: number
+          message: string
+
+      - title: Login endpoint gives a disabled user's API token no session
+        url: /v1/login
+        method: POST
+        headers:
+          Authorization: Bearer ${API_TOKEN}
+        status: 401
+        response:
+          status: number
+          message: string
+          exact:
+            message: Invalid user token (revoked or expired)
 
       - title: Unknown API route returns 404 error
         url: /v1/not/a/real/route
         status: 404
         response:
-          error: string
+          status: number
+          message: string
 
   # Token Routes Group
   - title: Token Routes
@@ -62,7 +70,8 @@ cases:
         url: /v1/tokens/user
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
   # My Routes Group
   - title: My Routes
@@ -71,38 +80,43 @@ cases:
         url: /v1/my/user
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: My sites endpoint rejects disabled user
         url: /v1/my/sites
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: My works endpoint rejects disabled user
         url: /v1/my/works
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: My work by ID endpoint obfuscates disabled user (404 for security)
         url: /v1/my/works/9235b6bf-ccea-4a3d-9bd0-ef27730eb20a
         status: 401
         response:
-          status: 401
+          status: number
           message: string
 
       - title: My submissions endpoint rejects disabled user
         url: /v1/my/submissions
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: My submission by ID endpoint rejects disabled user
         url: /v1/my/submissions/does-not-exist
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
   # Sites Routes Group
   - title: Sites Routes
@@ -114,76 +128,72 @@ cases:
           items: array
           links: object
 
-      - title: Site by name endpoint returns public site (no auth required)
+      - title: Site by name endpoint rejects disabled user
         url: /v1/sites/science
-        status: 200
+        status: 401
         response:
-          id: string
-          name: string
-          url: string
-          private: boolean
-          collections: array
-          links: object
+          status: number
+          message: string
 
       - title: Site access endpoint rejects disabled user
         url: /v1/sites/science/access
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Site sign endpoint rejects disabled user
         url: /v1/sites/science/sign
         method: POST
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
-      - title: Site collections endpoint returns public collections (no auth required)
+      - title: Site collections endpoint rejects disabled credentials
         url: /v1/sites/science/collections
-        status: 200
+        status: 401
         response:
-          items: array
-          links: object
+          status: number
+          message: string
 
-      - title: Site collection by ID endpoint returns public collection (no auth required)
+      - title: Site collection by ID endpoint rejects disabled credentials
         url: /v1/sites/science/collections/018b9034-d660-7a20-9135-5794c1eb0bfd
-        status: 200
+        status: 401
         response:
-          id: string
-          name: string
-          links: object
+          status: number
+          message: string
 
-      - title: Site kinds endpoint returns public kinds (no auth required)
+      - title: Site kinds endpoint rejects disabled credentials
         url: /v1/sites/science/kinds
-        status: 200
+        status: 401
         response:
-          items: array
-          links: object
+          status: number
+          message: string
 
-      - title: Site kind by ID endpoint returns public kind (no auth required)
+      - title: Site kind by ID endpoint rejects disabled credentials
         url: /v1/sites/science/kinds/018b9034-d660-7a20-9135-5794c1eb0bf0
-        status: 200
+        status: 401
         response:
-          id: string
-          name: string
-          links: object
+          status: number
+          message: string
 
-      - title: Site DOI endpoint returns 404 for non-existent DOI (no auth required)
+      - title: Site DOI endpoint rejects disabled credentials
         url: /v1/sites/science/doi/10.1234/5678
-        status: 404
+        status: 401
         response:
-          status: string
+          status: number
           message: string
 
   # Site Works Routes Group
   - title: Site Works Routes
     cases:
-      - title: Site works endpoint returns public works (no auth required)
+      - title: Site works endpoint rejects disabled credentials
         url: /v1/sites/science/works
-        status: 200
+        status: 401
         response:
-          items: array
-          links: object
+          status: number
+          message: string
 
       - title: Site work by ID endpoint returns 404 for non-existent work (no auth required)
         url: /v1/sites/science/works/does-not-exist
@@ -197,9 +207,12 @@ cases:
         url: /v1/sites/science/works/does-not-exist/social
         status: 404
 
-      - title: Site work published endpoint returns 404 for non-existent work (no auth required)
+      - title: Site work published endpoint rejects disabled credentials
         url: /v1/sites/science/works/does-not-exist/published
-        status: 404
+        status: 401
+        response:
+          status: number
+          message: string
 
       - title: Site work versions endpoint returns 404 for non-existent work (no auth required)
         url: /v1/sites/science/works/does-not-exist/versions
@@ -224,50 +237,51 @@ cases:
         url: /v1/sites/science/submissions
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
-      - title: Site submission by ID endpoint obfuscates disabled user (404 for security)
+      - title: Site submission by ID endpoint rejects disabled user
         url: /v1/sites/science/submissions/does-not-exist
-        status: 404
+        status: 401
         response:
-          status: 404
+          status: number
           message: string
 
-      - title: Site submission versions endpoint obfuscates disabled user (404 for security)
+      - title: Site submission versions endpoint rejects disabled user
         url: /v1/sites/science/submissions/does-not-exist/versions
-        status: 404
+        status: 401
         response:
-          status: 404
+          status: number
           message: string
 
-      - title: Site submission version by ID endpoint obfuscates disabled user (404 for security)
+      - title: Site submission version by ID endpoint rejects disabled user
         url: /v1/sites/science/submissions/does-not-exist/versions/cdd87129-6ea8-4ed5-8c9f-14aa94a60a01
-        status: 404
+        status: 401
         response:
-          status: 404
+          status: number
           message: string
 
-      - title: Site submission publish endpoint obfuscates disabled user (404 for security)
+      - title: Site submission publish endpoint rejects disabled user
         url: /v1/sites/science/submissions/does-not-exist/publish
         method: POST
-        status: 404
+        status: 401
         response:
-          status: 404
+          status: number
           message: string
 
-      - title: Site submission unpublish endpoint obfuscates disabled user (404 for security)
+      - title: Site submission unpublish endpoint rejects disabled user
         url: /v1/sites/science/submissions/does-not-exist/unpublish
         method: POST
-        status: 404
+        status: 401
         response:
-          status: 404
+          status: number
           message: string
 
       - title: Site submission key endpoint rejects disabled user
         url: /v1/sites/science/submissions/key/does-not-exist
         status: 401
         response:
-          status: 401
+          status: number
           message: string
 
   # Works Routes Group
@@ -277,33 +291,36 @@ cases:
         url: /v1/works
         status: 405
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Work by ID endpoint obfuscates disabled user (404 for security)
         url: /v1/works/does-not-exist
         status: 401
         response:
-          status: 401
+          status: number
           message: string
 
       - title: Work thumbnail endpoint rejects disabled user
         url: /v1/works/does-not-exist/thumbnail
         status: 401
         response:
-          status: 401
+          status: number
           message: string
 
       - title: Work versions endpoint returns 405 for GET method (no auth required)
         url: /v1/works/does-not-exist/versions
         status: 405
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Work key endpoint rejects disabled user
         url: /v1/works/key/does-not-exist
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
   # Upload Routes Group
   - title: Upload Routes
@@ -313,14 +330,16 @@ cases:
         method: POST
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
       - title: Upload stage endpoint rejects disabled user
         url: /v1/uploads/stage
         method: POST
         status: 401
         response:
-          error: string
+          status: number
+          message: string
 
   # Preview Routes Group
   - title: Preview Routes
@@ -329,7 +348,7 @@ cases:
         url: /v1/previews/does-not-exist
         status: 404
         response:
-          status: 404
+          status: number
           message: string
 
   # Job Routes Group
@@ -339,7 +358,8 @@ cases:
         url: /v1/jobs
         status: 405
         response:
-          error: string
+          status: number
+          message: string
 
       # A disabled user cannot create a job
       - title: Job create rejects disabled user

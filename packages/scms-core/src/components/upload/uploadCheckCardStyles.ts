@@ -1,7 +1,7 @@
 import { cn } from '../../utils/cn.js';
 
 /** Upload checks section: one column on narrow viewports, two from `sm` up. */
-export const UPLOAD_CHECKS_GRID_CLASS = 'grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2';
+export const UPLOAD_CHECKS_GRID_CLASS = cn('grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2');
 
 /** Selected / unselected card chrome aligned with wizard option cards. */
 export function uploadCheckCardClassName({
@@ -18,22 +18,16 @@ export function uploadCheckCardClassName({
   busy?: boolean;
 }) {
   return cn(
-    'flex h-full flex-col p-0 transition-all duration-100 border bg-white dark:bg-stone-900',
-    'border-stone-200 dark:border-stone-500',
-    !disabled &&
-      !busy &&
-      !invalid &&
-      !warning &&
-      'hover:border-stone-400 dark:hover:border-stone-400',
+    'flex h-full flex-col p-0 transition-all duration-100 border bg-card',
+    !disabled && !busy && !invalid && !warning && 'hover:border-muted-foreground/50',
     enabled &&
       !invalid &&
       !warning &&
-      'cursor-pointer border-green-400 bg-green-50 dark:border-green-600 dark:bg-green-800 hover:border-green-400 dark:hover:border-green-600',
-    warning &&
-      'cursor-pointer border-amber-400 bg-amber-50 dark:border-amber-600 dark:bg-amber-950/30 hover:border-amber-400 dark:hover:border-amber-600',
+      'cursor-pointer border-success-line bg-success-tint hover:border-success-line',
+    warning && 'cursor-pointer border-warning-line bg-warning-tint hover:border-warning-line',
     enabled &&
       invalid &&
-      'cursor-pointer border-red-400 bg-red-50 dark:border-red-600 dark:bg-red-950/40 hover:border-red-400 dark:hover:border-red-600',
+      'cursor-pointer border-destructive-line bg-destructive-tint hover:border-destructive-line',
     disabled && 'cursor-not-allowed opacity-60',
     busy && 'opacity-70 pointer-events-none',
   );

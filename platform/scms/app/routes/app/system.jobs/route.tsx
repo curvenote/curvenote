@@ -20,6 +20,7 @@ import {
   type JobQueueTail,
 } from '@curvenote/scms-server';
 import {
+  cn,
   PageFrame,
   PageViewsLayout,
   REPLACES_SECTION_MENU,
@@ -33,7 +34,9 @@ import {
 import {
   Zap,
   RefreshCw,
+  CalendarClock,
   CheckCircle,
+  CircleMinus,
   XCircle,
   Clock,
   Loader2,
@@ -49,6 +52,16 @@ import { extensions as serverExtensions } from '../../../extensions/server';
 import { consumeJobQueueMessage } from '../../../lib/job-queue-consumer.server';
 import { uuidv7 } from 'uuidv7';
 import { extensions as clientExtensions } from '../../../extensions/client';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@curvenote/design/table';
+import { Input } from '@curvenote/design/input';
+import { Label } from '@curvenote/design/label';
 
 /** Job types and the queue, each a view in the page's own menu (`?tab=queues`). */
 const JOB_VIEWS: PageView[] = [
@@ -290,45 +303,21 @@ function errorText(error: unknown): string | undefined {
 
 // ─── Status badge ────────────────────────────────────────────────────
 
+const JOB_STATUS_LOOKS: Record<string, ui.BadgeLook> = {
+  COMPLETED: { variant: 'green', icon: CheckCircle },
+  FAILED: { variant: 'red', icon: XCircle },
+  RUNNING: { variant: 'blue', icon: Loader2 },
+  QUEUED: { variant: 'yellow', icon: Clock },
+  SCHEDULED: { variant: 'purple', icon: CalendarClock },
+};
+
 function StatusBadge({ status }: { status: string }) {
-  switch (status) {
-    case 'COMPLETED':
-      return (
-        <span className="inline-flex items-center gap-1 text-sm font-medium text-green-700 bg-green-50 px-2 py-0.5 rounded">
-          <CheckCircle className="w-3.5 h-3.5" /> COMPLETED
-        </span>
-      );
-    case 'FAILED':
-      return (
-        <span className="inline-flex items-center gap-1 text-sm font-medium text-red-700 bg-red-50 px-2 py-0.5 rounded">
-          <XCircle className="w-3.5 h-3.5" /> FAILED
-        </span>
-      );
-    case 'RUNNING':
-      return (
-        <span className="inline-flex items-center gap-1 text-sm font-medium text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
-          <Loader2 className="w-3.5 h-3.5 animate-spin" /> RUNNING
-        </span>
-      );
-    case 'QUEUED':
-      return (
-        <span className="inline-flex items-center gap-1 text-sm font-medium text-yellow-700 bg-yellow-50 px-2 py-0.5 rounded">
-          <Clock className="w-3.5 h-3.5" /> QUEUED
-        </span>
-      );
-    case 'SCHEDULED':
-      return (
-        <span className="inline-flex items-center gap-1 text-sm font-medium text-purple-700 bg-purple-50 px-2 py-0.5 rounded">
-          <Clock className="w-3.5 h-3.5" /> SCHEDULED
-        </span>
-      );
-    default:
-      return (
-        <span className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded">
-          {status}
-        </span>
-      );
-  }
+  const look = JOB_STATUS_LOOKS[status] ?? { variant: 'grey', icon: CircleMinus };
+  return (
+    <ui.StatusBadge look={look} className={cn(status === 'RUNNING' && '[&>svg]:animate-spin')}>
+      {status}
+    </ui.StatusBadge>
+  );
 }
 
 // ─── Loopback test component ─────────────────────────────────────────
@@ -432,7 +421,7 @@ function LoopbackTest() {
           {dispatching ? 'Enqueueing…' : 'Enqueue Loopback Job'}
         </ui.Button>
         {dispatchFetcher.data && !dispatchFetcher.data.ok && (
-          <span className="text-sm text-red-600">{dispatchFetcher.data.error}</span>
+          <span className="text-sm text-destructive">{dispatchFetcher.data.error}</span>
         )}
       </div>
 
@@ -526,37 +515,37 @@ function QueueInfoPanel({
 function SecretStatus({ status }: { status: JobQueueDrainStatus }) {
   if (!status.hasSecret) {
     return (
-      <span className="inline-flex items-center gap-1 text-sm font-medium text-red-700 bg-red-50 px-2 py-0.5 rounded">
-        <XCircle className="w-3.5 h-3.5" /> Not set
-      </span>
+      <ui.Badge variant="red">
+        <XCircle data-icon="inline-start" aria-hidden /> Not set
+      </ui.Badge>
     );
   }
   if (status.secretMatchesAppConfig) {
     return (
-      <span className="inline-flex items-center gap-1 text-sm font-medium text-green-700 bg-green-50 px-2 py-0.5 rounded">
-        <CheckCircle className="w-3.5 h-3.5" /> Matches app-config
-      </span>
+      <ui.Badge variant="green">
+        <CheckCircle data-icon="inline-start" aria-hidden /> Matches app-config
+      </ui.Badge>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 text-sm font-medium text-yellow-700 bg-yellow-50 px-2 py-0.5 rounded">
-      <AlertTriangle className="w-3.5 h-3.5" /> Differs from app-config
-    </span>
+    <ui.Badge variant="yellow">
+      <AlertTriangle data-icon="inline-start" aria-hidden /> Differs from app-config
+    </ui.Badge>
   );
 }
 
 function PauseStatus({ paused }: { paused: boolean }) {
   if (paused) {
     return (
-      <span className="inline-flex items-center gap-1 text-sm font-medium text-yellow-700 bg-yellow-50 px-2 py-0.5 rounded">
-        <AlertTriangle className="w-3.5 h-3.5" /> Paused
-      </span>
+      <ui.Badge variant="yellow">
+        <AlertTriangle data-icon="inline-start" aria-hidden /> Paused
+      </ui.Badge>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 text-sm font-medium text-green-700 bg-green-50 px-2 py-0.5 rounded">
-      <CheckCircle className="w-3.5 h-3.5" /> Draining
-    </span>
+    <ui.Badge variant="green">
+      <CheckCircle data-icon="inline-start" aria-hidden /> Draining
+    </ui.Badge>
   );
 }
 
@@ -591,11 +580,11 @@ function DrainConfigPanel({ status }: { status: JobQueueDrainStatus }) {
         {/* Endpoint */}
         <urlFetcher.Form method="post" className="space-y-2">
           <input type="hidden" name="intent" value="update-endpoint" />
-          <ui.Label htmlFor="drain-url" className="flex gap-1.5 items-center">
+          <Label htmlFor="drain-url" className="flex gap-1.5 items-center">
             <Link2 className="w-3.5 h-3.5" /> Drain endpoint
-          </ui.Label>
+          </Label>
           <div className="flex gap-2 items-start">
-            <ui.Input
+            <Input
               id="drain-url"
               name="url"
               value={url}
@@ -612,10 +601,10 @@ function DrainConfigPanel({ status }: { status: JobQueueDrainStatus }) {
             <code className="bg-muted px-1 rounded">{status.defaultDrainUrl}</code>
           </p>
           {urlFetcher.data && !urlFetcher.data.ok && (
-            <p className="text-xs text-red-600">{errorText(urlFetcher.data.error)}</p>
+            <p className="text-xs text-destructive">{errorText(urlFetcher.data.error)}</p>
           )}
           {urlFetcher.data?.ok && urlFetcher.data.intent === 'update-endpoint' && (
-            <p className="text-xs text-green-600">Endpoint saved.</p>
+            <p className="text-xs text-success">Endpoint saved.</p>
           )}
         </urlFetcher.Form>
 
@@ -636,10 +625,10 @@ function DrainConfigPanel({ status }: { status: JobQueueDrainStatus }) {
             </ui.Button>
           </secretFetcher.Form>
           {secretFetcher.data && !secretFetcher.data.ok && (
-            <p className="text-xs text-red-600">{secretFetcher.data.error}</p>
+            <p className="text-xs text-destructive">{secretFetcher.data.error}</p>
           )}
           {secretFetcher.data?.ok && secretFetcher.data.intent === 'push-secret' && (
-            <p className="text-xs text-green-600">Secret pushed from app-config.</p>
+            <p className="text-xs text-success">Secret pushed from app-config.</p>
           )}
         </div>
 
@@ -667,13 +656,13 @@ function DrainConfigPanel({ status }: { status: JobQueueDrainStatus }) {
             </ui.Button>
           </pauseFetcher.Form>
           {pauseFetcher.data && !pauseFetcher.data.ok && (
-            <p className="text-xs text-red-600">{pauseFetcher.data.error}</p>
+            <p className="text-xs text-destructive">{pauseFetcher.data.error}</p>
           )}
           {pauseFetcher.data?.ok && pauseFetcher.data.intent === 'pause-drain' && (
-            <p className="text-xs text-yellow-700">Queue drain paused.</p>
+            <p className="text-xs text-yellow">Queue drain paused.</p>
           )}
           {pauseFetcher.data?.ok && pauseFetcher.data.intent === 'resume-drain' && (
-            <p className="text-xs text-green-700">Queue drain resumed and wake requested.</p>
+            <p className="text-xs text-success">Queue drain resumed and wake requested.</p>
           )}
         </div>
       </div>
@@ -686,15 +675,15 @@ function DrainConfigPanel({ status }: { status: JobQueueDrainStatus }) {
 function StateBadge({ inFlight }: { inFlight: boolean }) {
   if (inFlight) {
     return (
-      <span className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
-        <PlayCircle className="w-3 h-3" /> in-flight
-      </span>
+      <ui.Badge variant="blue">
+        <PlayCircle data-icon="inline-start" aria-hidden /> in-flight
+      </ui.Badge>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded">
-      <Clock className="w-3 h-3" /> pending
-    </span>
+    <ui.Badge variant="grey">
+      <Clock data-icon="inline-start" aria-hidden /> pending
+    </ui.Badge>
   );
 }
 
@@ -732,12 +721,12 @@ function QueueTailPanel({ tail }: { tail: JobQueueTail }) {
           <drainFetcher.Form method="post">
             <input type="hidden" name="intent" value="drain-now" />
             <ui.Button type="submit" variant="outline" disabled={draining}>
-              <PlayCircle className={`w-4 h-4 mr-1.5 ${draining ? 'animate-pulse' : ''}`} />
+              <PlayCircle className={cn('w-4 h-4 mr-1.5', draining ? 'animate-pulse' : '')} />
               {draining ? 'Draining…' : 'Drain now'}
             </ui.Button>
           </drainFetcher.Form>
           <ui.Button variant="ghost" onClick={() => revalidator.revalidate()} disabled={refreshing}>
-            <RefreshCw className={`w-4 h-4 mr-1.5 ${refreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={cn('w-4 h-4 mr-1.5', refreshing ? 'animate-spin' : '')} />
             Refresh
           </ui.Button>
         </div>
@@ -745,7 +734,7 @@ function QueueTailPanel({ tail }: { tail: JobQueueTail }) {
 
       {drainFetcher.data &&
         (drainFetcher.data.ok ? (
-          <div className="px-4 py-2 text-xs text-green-700 bg-green-50 border-b">
+          <div className="px-4 py-2 text-xs text-success bg-success-tint border-b">
             {drainFetcher.data.paused ? (
               <>Queue drain is paused; no messages were processed.</>
             ) : (
@@ -759,7 +748,7 @@ function QueueTailPanel({ tail }: { tail: JobQueueTail }) {
             )}
           </div>
         ) : (
-          <div className="px-4 py-2 text-xs text-red-700 bg-red-50 border-b">
+          <div className="px-4 py-2 text-xs text-destructive bg-destructive-tint border-b">
             Drain failed after {drainFetcher.data.processed ?? 0}:{' '}
             <span className="font-mono">{drainFetcher.data.error}</span>
           </div>
@@ -767,7 +756,7 @@ function QueueTailPanel({ tail }: { tail: JobQueueTail }) {
 
       <div className="p-4 text-sm">
         {tail.error && (
-          <p className="text-red-600">
+          <p className="text-destructive">
             Could not read the queue: <span className="font-mono text-xs">{tail.error}</span>
           </p>
         )}
@@ -778,52 +767,40 @@ function QueueTailPanel({ tail }: { tail: JobQueueTail }) {
         )}
         {!tail.error && tail.entries.length > 0 && (
           <div className="overflow-x-auto rounded-lg border">
-            <table className="min-w-full divide-y divide-border">
-              <thead className="bg-muted">
-                <tr>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
-                    Msg
-                  </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
-                    Job type
-                  </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
-                    Job id
-                  </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
-                    Enqueued
-                  </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-right text-muted-foreground uppercase">
-                    Reads
-                  </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
-                    State
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-background divide-y divide-border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Msg</TableHead>
+                  <TableHead>Job type</TableHead>
+                  <TableHead>Job id</TableHead>
+                  <TableHead>Enqueued</TableHead>
+                  <TableHead className="text-right">Reads</TableHead>
+                  <TableHead>State</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {tail.entries.map((entry) => (
-                  <tr key={entry.messageId}>
-                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                  <TableRow key={entry.messageId}>
+                    <TableCell className="font-mono text-xs text-muted-foreground">
                       {entry.messageId}
-                    </td>
-                    <td className="px-3 py-2 font-mono text-sm">{entry.jobType}</td>
-                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                    </TableCell>
+                    <TableCell className="font-mono text-sm">{entry.jobType}</TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground">
                       {entry.jobId}
-                    </td>
-                    <td className="px-3 py-2 text-xs text-muted-foreground">
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
                       {formatTimestamp(entry.enqueuedAt)}
-                    </td>
-                    <td className="px-3 py-2 text-sm text-right tabular-nums">
+                    </TableCell>
+                    <TableCell className="text-sm text-right tabular-nums">
                       {entry.deliveryCount}
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell>
                       <StateBadge inFlight={entry.inFlight} />
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </div>
@@ -881,7 +858,7 @@ function RedispatchQueuedJobButton({ job }: { job: RecentJob }) {
         <input type="hidden" name="intent" value="redispatch-queued-job" />
         <input type="hidden" name="jobId" value={job.id} />
         <ui.Button type="submit" variant="outline" size="sm" disabled={busy || !repairable}>
-          <PlayCircle className={`w-3.5 h-3.5 mr-1 ${busy ? 'animate-pulse' : ''}`} />
+          <PlayCircle className={cn('w-3.5 h-3.5 mr-1', busy ? 'animate-pulse' : '')} />
           {busy ? 'Redispatching…' : 'Redispatch'}
         </ui.Button>
       </fetcher.Form>
@@ -889,10 +866,10 @@ function RedispatchQueuedJobButton({ job }: { job: RecentJob }) {
         <p className="text-xs text-muted-foreground">Available after 2 min queued.</p>
       )}
       {fetcher.data?.ok && fetcher.data.intent === 'redispatch-queued-job' && (
-        <p className="text-xs text-green-700">Redispatched as message {fetcher.data.messageId}.</p>
+        <p className="text-xs text-success">Redispatched as message {fetcher.data.messageId}.</p>
       )}
       {fetcher.data && !fetcher.data.ok && (
-        <p className="text-xs text-red-700">{fetcher.data.error}</p>
+        <p className="text-xs text-destructive">{fetcher.data.error}</p>
       )}
     </div>
   );
@@ -911,7 +888,7 @@ function RecentJobsPanel({ jobs, limit }: { jobs: RecentJob[]; limit: number }) 
           <span className="font-mono text-xs text-muted-foreground">latest up to {limit}</span>
         </div>
         <ui.Button variant="ghost" onClick={() => revalidator.revalidate()} disabled={refreshing}>
-          <RefreshCw className={`w-4 h-4 mr-1.5 ${refreshing ? 'animate-spin' : ''}`} />
+          <RefreshCw className={cn('w-4 h-4 mr-1.5', refreshing ? 'animate-spin' : '')} />
           Refresh
         </ui.Button>
       </div>
@@ -921,50 +898,40 @@ function RecentJobsPanel({ jobs, limit }: { jobs: RecentJob[]; limit: number }) 
           <p className="text-muted-foreground">No jobs yet.</p>
         ) : (
           <div className="overflow-x-auto rounded-lg border">
-            <table className="min-w-full divide-y divide-border">
-              <thead className="bg-muted">
-                <tr>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
-                    Job id
-                  </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
-                    Type
-                  </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
-                    Status
-                  </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
-                    Created
-                  </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
-                    Scheduled
-                  </th>
-                  <th className="px-3 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
-                    Repair
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-background divide-y divide-border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Job id</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Created</TableHead>
+                  <TableHead>Scheduled</TableHead>
+                  <TableHead>Repair</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {jobs.map((job) => (
-                  <tr key={job.id}>
-                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{job.id}</td>
-                    <td className="px-3 py-2 font-mono text-sm">{job.job_type}</td>
-                    <td className="px-3 py-2">
+                  <TableRow key={job.id}>
+                    <TableCell className="font-mono text-xs text-muted-foreground">
+                      {job.id}
+                    </TableCell>
+                    <TableCell className="font-mono text-sm">{job.job_type}</TableCell>
+                    <TableCell>
                       <StatusBadge status={job.status} />
-                    </td>
-                    <td className="px-3 py-2 text-xs text-muted-foreground">
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
                       {formatTimestamp(job.date_created)}
-                    </td>
-                    <td className="px-3 py-2 text-xs text-muted-foreground">
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
                       {formatTimestamp(job.scheduled_at)}
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
                       <RedispatchQueuedJobButton job={job} />
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </div>
@@ -997,31 +964,27 @@ export default function SystemJobsPage({ loaderData }: Route.ComponentProps) {
             <section>
               <h2 className="mb-3 text-lg font-semibold">Registered Job Types</h2>
               <div className="overflow-hidden rounded-lg border">
-                <table className="min-w-full divide-y divide-border">
-                  <thead className="bg-muted">
-                    <tr>
-                      <th className="px-4 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
-                        Job Type
-                      </th>
-                      <th className="px-4 py-2 text-xs font-medium tracking-wider text-left text-muted-foreground uppercase">
-                        Source
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-background divide-y divide-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Job Type</TableHead>
+                      <TableHead>Source</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {jobTypes.map((jt: string) => {
                       const isCore = Object.values(KnownJobTypes).includes(jt as any);
                       return (
-                        <tr key={jt}>
-                          <td className="px-4 py-2 font-mono text-sm">{jt}</td>
-                          <td className="px-4 py-2 text-sm text-muted-foreground">
+                        <TableRow key={jt}>
+                          <TableCell className="font-mono text-sm">{jt}</TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
                             {isCore ? 'core' : 'extension'}
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             </section>
 
@@ -1044,7 +1007,7 @@ export default function SystemJobsPage({ loaderData }: Route.ComponentProps) {
             {drainStatus.ok ? (
               <DrainConfigPanel status={drainStatus.status} />
             ) : (
-              <section className="p-4 bg-red-50 rounded-lg border border-red-200 text-sm text-red-700">
+              <section className="p-4 bg-destructive-tint rounded-lg border border-destructive-line text-sm text-destructive">
                 Could not read drain config:{' '}
                 <span className="font-mono text-xs">{drainStatus.error}</span>
               </section>

@@ -91,6 +91,9 @@ vi.mock('@curvenote/scms-core', async () => ({
   loadCheckMaintenanceByServiceIds,
   CheckMaintenanceProvider: vi.fn(),
   capitalize: vi.fn((value: string) => value),
+  looksLikeUUID: vi.fn((value: string) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value),
+  ),
   MANUSCRIPT_SLOT: 'manuscript',
   MANUSCRIPT_UPLOAD_ACCEPT: '.pdf,.docx',
   MANUSCRIPT_UPLOAD_MIME_TYPES: ['application/pdf'],
@@ -143,6 +146,10 @@ vi.mock('@curvenote/scms-core', async () => ({
   resolveUploadCheckLogoUrls: vi.fn(async () => ({})),
 }));
 
+vi.mock('../works.$workId/checkServiceVisibility.server', () => ({
+  checkServicesForUser: vi.fn(() => ({ visible: [{ id: 'text-integrity' }], hiddenIds: [] })),
+}));
+
 vi.mock('@vercel/functions', () => ({
   waitUntil,
 }));
@@ -180,17 +187,20 @@ function createConfirmWorkRequest(): Request {
   const formData = new FormData();
   formData.set('intent', 'confirm-work');
   formData.set('redirect', 'false');
-  return new Request('http://localhost/app/works/work-1/upload/wv-1', {
-    method: 'POST',
-    body: formData,
-  });
+  return new Request(
+    'http://localhost/app/works/11111111-1111-4111-8111-111111111111/upload/22222222-2222-4222-8222-222222222222',
+    {
+      method: 'POST',
+      body: formData,
+    },
+  );
 }
 
 describe('work upload confirm-work action', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     findUnique.mockResolvedValue({
-      id: 'wv-1',
+      id: '22222222-2222-4222-8222-222222222222',
       cdn: 'cdn-1',
       metadata: {
         checks: {
@@ -201,7 +211,10 @@ describe('work upload confirm-work action', () => {
     userHasScope.mockReturnValue(false);
     // The user can edit the work but not dispatch checks on it.
     userHasWorkScope.mockImplementation((_user: unknown, scope: string) => scope === 'work:update');
-    findWorkByVersion.mockResolvedValue({ id: 'work-1', version_id: 'wv-1' });
+    findWorkByVersion.mockResolvedValue({
+      id: '11111111-1111-4111-8111-111111111111',
+      version_id: '22222222-2222-4222-8222-222222222222',
+    });
     dbGetUserWorkRoles.mockResolvedValue([]);
     loadCheckMaintenanceByServiceIds.mockResolvedValue({});
     hasInvalidEnabledUploadChecks.mockReturnValue(false);
@@ -209,7 +222,7 @@ describe('work upload confirm-work action', () => {
     enqueueAndDispatchJob.mockResolvedValue({ job_id: 'job-1' });
     safeWorkVersionJsonUpdate.mockResolvedValue(undefined);
     update.mockResolvedValue({
-      id: 'wv-1',
+      id: '22222222-2222-4222-8222-222222222222',
       cdn: 'cdn-1',
     });
   });
@@ -217,7 +230,10 @@ describe('work upload confirm-work action', () => {
   it('does not confirm or mutate the work version when check dispatch permission is missing', async () => {
     const response = await action({
       request: createConfirmWorkRequest(),
-      params: { workId: 'work-1', workVersionId: 'wv-1' },
+      params: {
+        workId: '11111111-1111-4111-8111-111111111111',
+        workVersionId: '22222222-2222-4222-8222-222222222222',
+      },
     } as never);
 
     expect(response).toMatchObject({
@@ -244,19 +260,22 @@ describe('work upload confirm-work action', () => {
       (_user: unknown, scope: string) => scope === 'app:works:web-article-generation',
     );
     findUnique.mockResolvedValue({
-      id: 'wv-1',
+      id: '22222222-2222-4222-8222-222222222222',
       cdn: 'cdn-1',
       metadata: { checks: { enabled: [] } },
     });
     update.mockResolvedValue({
-      id: 'wv-1',
+      id: '22222222-2222-4222-8222-222222222222',
       cdn: 'cdn-1',
       metadata: { checks: { enabled: [] } },
     });
 
     const response = await action({
       request: createConfirmWorkRequest(),
-      params: { workId: 'work-1', workVersionId: 'wv-1' },
+      params: {
+        workId: '11111111-1111-4111-8111-111111111111',
+        workVersionId: '22222222-2222-4222-8222-222222222222',
+      },
     } as never);
     await Promise.all(backgroundWork);
 
@@ -265,7 +284,7 @@ describe('work upload confirm-work action', () => {
       expect.objectContaining({
         job_type: 'CONVERTER_TASK',
         payload: expect.objectContaining({
-          work_version_id: 'wv-1',
+          work_version_id: '22222222-2222-4222-8222-222222222222',
           target: 'web',
           conversion_type: 'docx-pd-curvenote-web',
         }),
@@ -282,19 +301,22 @@ describe('work upload confirm-work action', () => {
     hasDocxInMetadata.mockReturnValue(true);
     userHasScope.mockReturnValue(false);
     findUnique.mockResolvedValue({
-      id: 'wv-1',
+      id: '22222222-2222-4222-8222-222222222222',
       cdn: 'cdn-1',
       metadata: { checks: { enabled: [] } },
     });
     update.mockResolvedValue({
-      id: 'wv-1',
+      id: '22222222-2222-4222-8222-222222222222',
       cdn: 'cdn-1',
       metadata: { checks: { enabled: [] } },
     });
 
     await action({
       request: createConfirmWorkRequest(),
-      params: { workId: 'work-1', workVersionId: 'wv-1' },
+      params: {
+        workId: '11111111-1111-4111-8111-111111111111',
+        workVersionId: '22222222-2222-4222-8222-222222222222',
+      },
     } as never);
     await Promise.all(backgroundWork);
 
@@ -306,7 +328,10 @@ describe('work upload confirm-work action', () => {
 
     const response = await action({
       request: createConfirmWorkRequest(),
-      params: { workId: 'work-1', workVersionId: 'wv-1' },
+      params: {
+        workId: '11111111-1111-4111-8111-111111111111',
+        workVersionId: '22222222-2222-4222-8222-222222222222',
+      },
     } as never);
 
     expect(response).toMatchObject({
@@ -318,11 +343,17 @@ describe('work upload confirm-work action', () => {
   });
 
   it('refuses a work version that belongs to another work', async () => {
-    findWorkByVersion.mockResolvedValue({ id: 'someone-elses-work', version_id: 'wv-1' });
+    findWorkByVersion.mockResolvedValue({
+      id: 'someone-elses-work',
+      version_id: '22222222-2222-4222-8222-222222222222',
+    });
 
     const response = await action({
       request: createConfirmWorkRequest(),
-      params: { workId: 'work-1', workVersionId: 'wv-1' },
+      params: {
+        workId: '11111111-1111-4111-8111-111111111111',
+        workVersionId: '22222222-2222-4222-8222-222222222222',
+      },
     } as never);
 
     expect(response).toMatchObject({ init: { status: 404 } });
@@ -336,7 +367,10 @@ describe('work upload confirm-work action', () => {
 
     const response = await action({
       request: new Request(request.url, { method: 'POST', body: formData }),
-      params: { workId: 'work-1', workVersionId: 'wv-1' },
+      params: {
+        workId: '11111111-1111-4111-8111-111111111111',
+        workVersionId: '22222222-2222-4222-8222-222222222222',
+      },
     } as never);
 
     expect(response).toMatchObject({
@@ -357,8 +391,13 @@ describe('work upload loader', () => {
     userHasWorkScope.mockReturnValue(false);
 
     const thrown = await loader({
-      request: new Request('http://localhost/app/works/work-1/upload/wv-1'),
-      params: { workId: 'work-1', workVersionId: 'wv-1' },
+      request: new Request(
+        'http://localhost/app/works/11111111-1111-4111-8111-111111111111/upload/22222222-2222-4222-8222-222222222222',
+      ),
+      params: {
+        workId: '11111111-1111-4111-8111-111111111111',
+        workVersionId: '22222222-2222-4222-8222-222222222222',
+      },
     } as never).catch((e: unknown) => e);
 
     expect(thrown).toBeInstanceOf(Response);

@@ -1,6 +1,5 @@
 import { expect, test } from './fixtures';
 import {
-  removeRole,
   SEEDED_WORKS,
   STATUS_WORKS,
   WORKFLOW_WORK,
@@ -147,13 +146,42 @@ test.describe('SA, admin of Curve Space', () => {
     await expect(page).toHaveURL(new RegExp(`${SITE}/forms$`), { timeout: 10_000 });
   });
 
+  test('the Compute upsell offers a prefilled sales request', async ({ page }) => {
+    await page.goto(`${SITE}/compute`);
+    await expect(
+      page.getByText('Let readers run the code behind Curve Space’s research'),
+    ).toBeVisible();
+    await expect(page.getByText('Compute is available as an add-on for any plan.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Contact sales' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('Add Compute to Curve Space')).toBeVisible();
+    await expect(dialog.locator('textarea')).toHaveValue(
+      /I’d like to learn more about adding Compute to Curve Space\./,
+    );
+    await expect(dialog.locator('textarea')).toHaveValue(/Site: Curve Space \(/);
+    await expect(dialog.locator('textarea')).toHaveValue(
+      /My name: Local Site Admin \(Curve Space\)/,
+    );
+    await expect(dialog.locator('textarea')).toHaveValue(/My role: Site admin/);
+  });
+
   test('grant U the Member role, then revoke it', async ({ page, browser }) => {
     await page.goto(`${SITE}/users`);
-    await page.getByRole('combobox', { name: 'Role' }).selectOption('Member');
-    await page.getByRole('combobox').filter({ hasText: 'Select a user' }).click();
-    await page.keyboard.type('Local User');
-    await page.getByRole('option', { name: /^Local User local-user@/ }).click();
-    await page.getByRole('button', { name: 'Grant' }).click();
+    const addBar = page.getByRole('region', { name: 'Add users' });
+    await expect(async () => {
+      await page.getByRole('button', { name: 'Add user' }).click();
+      await expect(addBar).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+
+    await addBar.getByRole('combobox', { name: 'Role' }).click();
+    await page.getByRole('option', { name: 'Site Editor' }).click();
+    await addBar.getByRole('combobox', { name: 'People' }).click();
+    await page.getByPlaceholder('Name or email', { exact: true }).fill('Local User');
+    await page.getByRole('option', { name: /Local User.*local-user@/ }).click();
+    await page.keyboard.press('Escape');
+    await addBar.getByRole('button', { name: 'Add', exact: true }).click();
+
     const current = page.getByRole('tabpanel', { name: 'Users' });
     await expect(current.getByText('local-user@curvenote.example', { exact: true })).toBeVisible();
 
@@ -162,7 +190,8 @@ test.describe('SA, admin of Curve Space', () => {
     await uPage.goto('/app/sites');
     await expect(uPage.getByRole('heading', { name: 'Curve Space' })).toBeVisible();
 
-    await removeRole(page, 'local-user', 'Member');
+    await current.getByRole('button', { name: 'Actions for Local User' }).click();
+    await page.getByRole('menuitem', { name: 'Remove from site' }).click();
     await expect(current.getByText('local-user@curvenote.example', { exact: true })).toHaveCount(0);
 
     await uPage.reload();

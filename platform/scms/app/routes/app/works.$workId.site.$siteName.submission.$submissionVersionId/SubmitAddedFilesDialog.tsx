@@ -1,4 +1,5 @@
 import { plural, ui } from '@curvenote/scms-core';
+import { Spinner } from '@curvenote/design/spinner';
 
 type SubmitAddedFilesDialogProps = {
   open: boolean;
@@ -30,9 +31,10 @@ export function SubmitAddedFilesDialog({
           <ui.Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </ui.Button>
-          <ui.StatefulButton type="submit" form={formId} name="intent" value="submit" busy={busy}>
+          <ui.Button type="submit" form={formId} name="intent" value="submit" disabled={busy}>
+            {busy && <Spinner data-icon="inline-start" />}
             Submit to {siteTitle}
-          </ui.StatefulButton>
+          </ui.Button>
         </>
       }
     />

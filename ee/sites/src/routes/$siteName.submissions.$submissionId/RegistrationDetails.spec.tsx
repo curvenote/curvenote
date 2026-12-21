@@ -54,6 +54,25 @@ describe('RegistrationDetails', () => {
     expect(html).toContain('Coastal Ecology Letters</dd>');
   });
 
+  it('shows the posting server of a Preprint', () => {
+    const html = renderToStaticMarkup(
+      <RegistrationDetails
+        prefix="10.62329"
+        resolvesTo={resolvesTo}
+        summary={{ ...summary, postingServer: 'Volcano Lab' }}
+      />,
+    );
+    expect(html).toContain('Posting server');
+    expect(html).toContain('Volcano Lab');
+  });
+
+  it('omits the posting server when the summary has none', () => {
+    const html = renderToStaticMarkup(
+      <RegistrationDetails prefix="10.62329" summary={summary} resolvesTo={resolvesTo} />,
+    );
+    expect(html).not.toContain('Posting server');
+  });
+
   it('lists where the DOI resolves to and the versioning as rows of the details list', () => {
     const html = renderToStaticMarkup(
       <RegistrationDetails prefix="10.62329" summary={summary} resolvesTo={resolvesTo} />,

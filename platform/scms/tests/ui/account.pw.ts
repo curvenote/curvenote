@@ -1,5 +1,6 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { addUnconfirmedAddress, resetAccountSettings } from './db.js';
+import { addLinkedAccount, addUnconfirmedAddress, resetAccountSettings } from './db.js';
 import {
   PERSONAS,
   displayName,
@@ -22,12 +23,16 @@ test.describe('signed out', () => {
     await page.goto('/login');
     const password = page.locator('input[name=password]');
     await expect(async () => {
-      await page.getByRole('button', { name: "Don't have a Google account?" }).click();
+      await page
+        .getByRole('button', {
+          name: /Continue with email|Don't have a Google account|More sign in options|Sign in with email and password/,
+        })
+        .click();
       await expect(password).toBeVisible({ timeout: 2_000 });
     }).toPass();
     await passwordFormEmail(page).fill(email('U'));
     await password.fill('not-the-password');
-    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+    await page.getByRole('button', { name: /^Sign in$/i }).click();
     await expect(page.getByText(/invalid|incorrect|wrong|failed/i).first()).toBeVisible();
     await page.goto('/app/works');
     await expect(page).toHaveURL(/\/login\b/);
@@ -127,6 +132,24 @@ test.describe('U settings', () => {
     } finally {
       await remove();
     }
+  });
+
+  test('the primary address’s menu says why it can’t be removed', async ({ page }) => {
+    await page.goto('/app/settings/account');
+    const menu = page.getByRole('menu');
+    await expect(async () => {
+      await page
+        .getByRole('main')
+        .getByRole('button', { name: `Actions for ${email('U')}` })
+        .click();
+      await expect(menu).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
+    await expect(menu.getByRole('menuitem', { name: 'Remove email' })).toBeDisabled();
+    await expect(
+      menu.getByText(
+        'This is your primary address. To remove it, make another address primary first.',
+      ),
+    ).toBeVisible();
   });
 
   test('Email Preferences is in neither the Settings menu nor the user menu', async ({ page }) => {
@@ -229,9 +252,13 @@ test.describe('U settings', () => {
     await expect(secret).toBeVisible();
     const token = (await secret.textContent())!.trim();
     // Closing before copying asks first; close anyway.
-    await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+    // The footer's Close, not the X in the corner (also named Close).
+    const footerClose = dialog
+      .locator('[data-slot="dialog-footer"]')
+      .getByRole('button', { name: 'Close', exact: true });
+    await footerClose.click();
     await expect(dialog.getByRole('alert')).toContainText('You haven’t copied the token');
-    await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await footerClose.click();
     await expect(dialog).toHaveCount(0);
     const listed = page.locator('tbody').getByText(name);
     await expect(listed).toBeVisible();
@@ -364,6 +391,118 @@ test.describe('ALL My Account', () => {
     // The user menu is back to the initials.
     await expect(userMenu.locator('img')).toHaveCount(0);
     await expect(userMenu).toContainText('LE');
+  });
+
+  test.describe('a linked account with a picture', () => {
+    let unlink: () => Promise<void>;
+    test.beforeEach(async ({ page }) => {
+      unlink = await addLinkedAccount(PERSONAS.ALL, {
+        provider: 'google',
+        photoURL: 'https://lh3.googleusercontent.com/a/ui-test=s96-c',
+      });
+      await page.route('**/app/settings/account-photo?account=*', (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'image/png',
+          body: Buffer.from(RED_SQUARE_PNG, 'base64'),
+        }),
+      );
+    });
+    test.afterEach(() => unlink());
+
+    const openEditor = async (page: Page) => {
+      const dialog = page.getByRole('dialog', { name: 'Your photo' });
+      await expect(async () => {
+        await page.getByRole('main').getByRole('button', { name: 'Change photo' }).click();
+        await expect(dialog).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 15_000 });
+      return dialog;
+    };
+
+    test('uses the Google photo', async ({ page }) => {
+      await page.goto('/app/settings/account');
+      const dialog = await openEditor(page);
+      await expect(dialog.getByText('Or use the photo from your account')).toBeVisible();
+      await dialog.getByRole('button', { name: 'Google' }).click();
+      await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(page.getByText('Photo saved')).toBeVisible({ timeout: 30_000 });
+      await page.reload();
+      const main = page.getByRole('main');
+      await expect(main.getByText('From Google')).toBeVisible();
+      const userMenu = page.getByRole('button', { name: displayName('ALL'), exact: true });
+      await expect(userMenu.locator('img')).toHaveAttribute('src', /\/users\/[^/]+\/profile\//);
+    });
+
+    const saveGooglePhoto = async (page: Page) => {
+      const dialog = await openEditor(page);
+      const google = dialog.getByRole('button', { name: 'Google' });
+      await google.click();
+      await expect(google).toBeEnabled();
+      await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(page.getByText('Photo saved')).toBeVisible({ timeout: 30_000 });
+      await page.reload();
+      await expect(page.getByRole('main').getByText('From Google')).toBeVisible();
+    };
+
+    test('a chosen file replaces the Google photo’s source', async ({ page }) => {
+      await page.goto('/app/settings/account');
+      await saveGooglePhoto(page);
+      const dialog = await openEditor(page);
+      await dialog.locator('input[type=file]').setInputFiles({
+        name: 'photo.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from(RED_SQUARE_PNG, 'base64'),
+      });
+      await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(page.getByText('Photo saved')).toBeVisible({ timeout: 30_000 });
+      await page.reload();
+      const main = page.getByRole('main');
+      await expect(main.getByRole('button', { name: 'Change photo' }).locator('img')).toBeVisible();
+      await expect(main.getByText('From Google')).toHaveCount(0);
+    });
+
+    test('Edit and Remove', async ({ page }) => {
+      await page.goto('/app/settings/account');
+      const main = page.getByRole('main');
+      await saveGooglePhoto(page);
+      const editor = page.getByRole('dialog', { name: 'Your photo' });
+      await expect(async () => {
+        await main.getByRole('button', { name: 'Edit', exact: true }).click();
+        await expect(editor).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 15_000 });
+      await page.keyboard.press('Escape');
+      await expect(editor).toBeHidden();
+      const confirm = page.getByRole('dialog', { name: 'Remove the photo?' });
+      await expect(async () => {
+        await main.getByRole('button', { name: 'Remove', exact: true }).click();
+        await expect(confirm).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 15_000 });
+      await confirm.getByRole('button', { name: 'Remove' }).click();
+      await expect(page.getByText('Photo removed')).toBeVisible();
+      await page.reload();
+      await expect(main.getByRole('button', { name: 'Change photo' }).locator('img')).toHaveCount(
+        0,
+      );
+      await expect(main.getByText('From Google')).toHaveCount(0);
+      const userMenu = page.getByRole('button', { name: displayName('ALL'), exact: true });
+      await expect(userMenu).toContainText('LE');
+    });
+  });
+
+  test('no provider row when no linked account has a picture', async ({ page }) => {
+    const unlink = await addLinkedAccount(PERSONAS.ALL, { provider: 'orcid' });
+    try {
+      await page.goto('/app/settings/account');
+      await expect(async () => {
+        await page.getByRole('main').getByRole('button', { name: 'Change photo' }).click();
+        await expect(page.getByRole('dialog', { name: 'Your photo' })).toBeVisible({
+          timeout: 2_000,
+        });
+      }).toPass({ timeout: 15_000 });
+      await expect(page.getByText('Or use the photo from your account')).toHaveCount(0);
+    } finally {
+      await unlink();
+    }
   });
 
   test('another linked account can become the primary sign-in', async ({ page }) => {

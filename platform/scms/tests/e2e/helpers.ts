@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import type { SiteRole } from '@curvenote/scms-db';
 import { JobStatus, SystemRole, getLowLevelPrismaClient } from '@curvenote/scms-db';
-import { createSessionToken } from '@curvenote/scms-server';
+import { createSessionToken, createUserToken } from '@curvenote/scms-server';
 import { KnownJobTypes } from '@curvenote/scms-core';
 import { loadValidatedConfig } from '@app-config/config';
 import type { UserDBO } from '@curvenote/scms-server';
@@ -546,8 +546,38 @@ export async function generateTestToken(user: UserDBO) {
   );
 }
 
+/**
+ * A user API token for `user`, as Settings › Tokens mints it: a `UserToken` row and a token signed
+ * for `/v1/login`. The cleanup helpers delete the row with the user.
+ */
+export async function generateTestApiToken(user: UserDBO) {
+  const config = await loadTestConfig();
+  const fullConfig = config.fullConfig as any;
+  const now = new Date().toISOString();
+  const row = await prisma.userToken.create({
+    data: {
+      id: randomUUID(),
+      user_id: user.id,
+      description: 'Test API token',
+      date_created: now,
+      date_modified: now,
+    },
+  });
+
+  return createUserToken(
+    user,
+    row.id,
+    fullConfig.api.userTokenAudience,
+    fullConfig.api.userTokenIssuer,
+    row.description,
+    fullConfig.api.tokenConfigUrl,
+    fullConfig.api.jwtSigningSecret,
+  );
+}
+
 export async function cleanupTestUser(userId: string) {
   try {
+    await prisma.userToken.deleteMany({ where: { user_id: userId } });
     await prisma.user.delete({
       where: { id: userId },
     });
@@ -568,6 +598,7 @@ export async function cleanupAllTestUsers() {
 
   for (const userId of testUserIds) {
     try {
+      await prisma.userToken.deleteMany({ where: { user_id: userId } });
       await prisma.user.delete({
         where: { id: userId },
       });

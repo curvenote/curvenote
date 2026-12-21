@@ -1,6 +1,12 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { adminRoleScopeStore, createTestUser, generateTestToken, loadTestConfig } from './helpers';
+import {
+  adminRoleScopeStore,
+  createTestUser,
+  generateTestApiToken,
+  generateTestToken,
+  loadTestConfig,
+} from './helpers';
 import { logRouteRequest } from '../route-coverage/route-log';
 import { ADMIN_SYSTEM_SCOPES, type UserDBO } from '@curvenote/scms-server';
 import { SystemRole, SiteRole } from '@curvenote/scms-db';
@@ -15,6 +21,7 @@ import {
   type TestGroup,
 } from '../matrix/suites';
 import {
+  API_TOKEN_PLACEHOLDER,
   assertJobTokenProfiles,
   placeholdersInSuites,
   resolvePlaceholders,
@@ -456,9 +463,14 @@ function runTestCases(tests: TestFile[]) {
       // Store test user and token for use in tests
       let testUser: UserDBO | undefined;
       let testToken: string | undefined;
+      let testApiToken: string | undefined;
 
       // A test user only for a user placeholder (${TOKEN} and friends), never a machine one
       const needsAuth = needsUserAuth({ title, headers: fileHeaders, cases: casesToUse });
+      // An API token (and its UserToken row) only for a suite that sends ${API_TOKEN}
+      const needsApiToken = JSON.stringify({ fileHeaders, casesToUse }).includes(
+        API_TOKEN_PLACEHOLDER,
+      );
 
       // Use beforeAll for async setup (runs before tests execute)
       if (needsAuth) {
@@ -488,6 +500,7 @@ function runTestCases(tests: TestFile[]) {
           console.log('Test user created:', testUser?.id);
           testToken = await generateTestToken(testUser);
           console.log('Test token generated:', testToken ? 'YES' : 'NO');
+          if (needsApiToken) testApiToken = await generateTestApiToken(testUser);
         });
       }
 
@@ -585,7 +598,12 @@ function runTestCases(tests: TestFile[]) {
                     ? resolvePlaceholders(JSON.stringify(body), rowValues)
                     : undefined;
 
-                const processedHeaders = resolveHeaders(rowHeaders, testToken, rowValues);
+                const processedHeaders = resolveHeaders(
+                  rowHeaders,
+                  testToken,
+                  rowValues,
+                  testApiToken,
+                );
 
                 if (form) processedHeaders['Content-Type'] = 'application/x-www-form-urlencoded';
 
@@ -701,7 +719,7 @@ function runTestCases(tests: TestFile[]) {
                 ? resolvePlaceholders(JSON.stringify(body), rowValues)
                 : undefined;
 
-            const processedHeaders = resolveHeaders(rowHeaders, testToken, rowValues);
+            const processedHeaders = resolveHeaders(rowHeaders, testToken, rowValues, testApiToken);
 
             if (form) processedHeaders['Content-Type'] = 'application/x-www-form-urlencoded';
 

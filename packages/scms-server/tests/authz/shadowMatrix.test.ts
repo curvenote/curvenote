@@ -80,16 +80,17 @@ describe('shadow matrix', () => {
       counts[persona][record.reason] = (counts[persona][record.reason] ?? 0) + 1;
     }
     // System admin and service account: every site check (53 scopes × 2 sites × 2 helpers), every
-    // work check (15 × 2) and every platform check but system:admin itself (59 − 1): 300. The
-    // compute scopes add two site scopes (2 × 2 sites × 2 helpers) and two system scopes (→ 310),
-    // and Peers two more (→ 312).
+    // work check (15 × 2) and every platform check but system:admin itself (59 − 1). The
+    // platform checks include 24 system scopes, app:editor:feature and app:analytics:exclude
+    // (→ 300). The compute scopes add two site scopes (2 × 2 sites
+    // × 2 helpers) and two system scopes (→ 310), Peers two more (→ 312) and Database one (→ 313).
     expect(counts).toMatchInlineSnapshot(`
       {
         "service-account": {
-          "service_account": 312,
+          "service_account": 313,
         },
         "system-admin": {
-          "admin_bypass": 312,
+          "admin_bypass": 313,
         },
       }
     `);

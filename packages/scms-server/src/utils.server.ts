@@ -77,6 +77,20 @@ export function throwRedirectOr404(opts: {
 }
 
 /**
+ * Whether a route param is safe to pass to a database query. Route params go straight into Prisma
+ * `where` clauses, and Postgres rejects a NUL byte (and other control characters) in a text value
+ * — without this check a crafted id like `a%00b` surfaces as an unhandled 500 instead of the
+ * route's not-found response. No id or site name contains a control character, so a
+ * param holding one is malformed input and gets the same response as an id that does not exist.
+ */
+// eslint-disable-next-line no-control-regex
+const UNSAFE_ROUTE_PARAM_CHAR = /[\u0000-\u001f\u007f]/;
+
+export function isSafeRouteParam(value: string): boolean {
+  return !UNSAFE_ROUTE_PARAM_CHAR.test(value);
+}
+
+/**
  * Whether a Content-Type header's media type (the part before any `;` parameters, trimmed, in any
  * case) is `application/json`. The media type is compared exactly, so
  * `text/plain; a=application/json` and `multipart/form-data; boundary=application/json`

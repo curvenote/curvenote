@@ -1,46 +1,48 @@
-import { primitives, cn } from '@curvenote/scms-core';
+import { ui, cn } from '@curvenote/scms-core';
+import { Table, TableBody, TableHead, TableHeader, TableRow } from '@curvenote/design/table';
 
 type TagsTableProps = {
   children: React.ReactNode;
   className?: string;
 };
 
-const HEADER_CELL_CLASS = cn(
-  'px-4 py-2 text-sm font-medium text-left text-stone-500 whitespace-nowrap border-b border-stone-200 dark:border-stone-700',
-);
-const STICKY_START_CLASS = cn(
-  'xs:sticky xs:left-0 xs:z-10 xs:bg-white xs:dark:bg-stone-900 xs:border-r xs:border-stone-200 xs:dark:border-stone-700',
-);
-const STICKY_END_CLASS = cn(
-  'xs:sticky xs:right-0 xs:z-10 xs:bg-white xs:dark:bg-stone-900 xs:border-l xs:border-stone-200 xs:dark:border-stone-700',
-);
+const STICKY_HEAD_START_CLASS = cn('xs:sticky xs:left-0 xs:z-10 xs:bg-card xs:border-r');
+const STICKY_HEAD_END_CLASS = cn('xs:sticky xs:right-0 xs:z-10 xs:bg-card xs:border-l');
+export const STICKY_START_CLASS = cn(STICKY_HEAD_START_CLASS, 'xs:group-hover:bg-muted');
+export const STICKY_END_CLASS = cn(STICKY_HEAD_END_CLASS, 'xs:group-hover:bg-muted');
 // The "Submissions" header and each row's count share this box, right-anchored in the column, so
 // the numbers render centered under the header word rather than against the column edge.
-export const SUBMISSION_COUNT_BOX_CLASS = 'inline-block w-28 text-center';
+export const SUBMISSION_COUNT_BOX_CLASS = cn('inline-block w-28 text-center');
 
 export function TagsTable({ children, className }: TagsTableProps) {
   return (
-    <primitives.Card lift className={cn(className)}>
-      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tags catalog">
-        <table className="w-full min-w-[36rem] border-separate border-spacing-0">
-          <thead>
-            <tr>
-              <th className={cn(HEADER_CELL_CLASS, STICKY_START_CLASS)}>Label</th>
-              <th className={HEADER_CELL_CLASS}>Name</th>
-              <th className={HEADER_CELL_CLASS}>Created</th>
-              <th className={cn(HEADER_CELL_CLASS, 'text-right')}>
-                <span className={SUBMISSION_COUNT_BOX_CLASS}>Submissions</span>
-              </th>
-              <th className={cn(HEADER_CELL_CLASS, STICKY_END_CLASS, 'w-24 min-w-24 text-right')}>
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody className="[&>tr:not(:last-child)>td]:border-b [&>tr:not(:last-child)>td]:border-stone-200 dark:[&>tr:not(:last-child)>td]:border-stone-700">
-            {children}
-          </tbody>
-        </table>
-      </div>
-    </primitives.Card>
+    <ui.Card className={cn('p-4', className)}>
+      <Table
+        aria-label="Tags catalog"
+        className="min-w-[36rem] border-separate border-spacing-0 [&_th]:border-b [&>tbody>tr:not(:last-child)>td]:border-b"
+      >
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className={cn('px-4 text-muted-foreground', STICKY_HEAD_START_CLASS)}>
+              Label
+            </TableHead>
+            <TableHead className="px-4 text-muted-foreground">Name</TableHead>
+            <TableHead className="px-4 text-muted-foreground">Created</TableHead>
+            <TableHead className="px-4 text-right text-muted-foreground">
+              <span className={SUBMISSION_COUNT_BOX_CLASS}>Submissions</span>
+            </TableHead>
+            <TableHead
+              className={cn(
+                'px-4 w-24 min-w-24 text-right text-muted-foreground',
+                STICKY_HEAD_END_CLASS,
+              )}
+            >
+              Actions
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>{children}</TableBody>
+      </Table>
+    </ui.Card>
   );
 }

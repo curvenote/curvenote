@@ -1,18 +1,6 @@
-import {
-  Body,
-  Button,
-  Container,
-  Head,
-  Heading,
-  Hr,
-  Html,
-  Preview,
-  Section,
-  Tailwind,
-  Text,
-} from '@react-email/components';
-import { Logo } from './Logo.js';
-import { UnsubscribeButton } from './UnsubscribeButton.js';
+import { ScmsBrandEmail } from './brand.js';
+import { accessDetails, accessTree } from './access.js';
+import { addedByLabel, roleLabel, siteRoleEmailSubject } from './subjects.js';
 import type { DefaultEmailProps } from './types.js';
 
 export interface SiteInvitationEmailProps {
@@ -27,6 +15,7 @@ export interface SiteInvitationEmailProps {
 export const SiteInvitationEmail = ({
   asBaseUrl,
   branding,
+  emailAssets,
   unsubscribeUrl,
   siteName,
   siteUrl,
@@ -35,56 +24,27 @@ export const SiteInvitationEmail = ({
   inviterEmail,
   recipientName,
 }: SiteInvitationEmailProps & DefaultEmailProps) => {
-  const previewText = `You've been invited to join ${siteName} as ${role}`;
-  if (inviterEmail && !inviterName) {
-    inviterName = inviterEmail;
-    inviterEmail = undefined;
-  }
-
+  const inviter = addedByLabel(inviterName, inviterEmail);
+  const roleName = roleLabel(role);
   return (
-    <Html>
-      <Preview>{previewText}</Preview>
-      <Tailwind>
-        <Head />
-        <Body className="px-2 mx-auto my-auto font-sans bg-white">
-          <Container className="mx-auto my-[40px] max-w-[465px] rounded border border-[#eaeaea] border-solid p-[20px]">
-            <Logo asBaseUrl={asBaseUrl} branding={branding} />
-            <Heading className="mx-0 my-[30px] p-0 text-center font-normal text-[24px] text-black">
-              You've been invited to {siteName}
-            </Heading>
-            <Text className="text-[14px] text-black leading-[24px]">
-              Hello{recipientName ? ` ${recipientName}` : ''},
-            </Text>
-            <Text className="text-[14px] text-black leading-[24px]">
-              {inviterName && <strong>{inviterName}</strong>}
-              {inviterEmail && ` (${inviterEmail})`}
-              {(inviterName || inviterEmail) && ' has invited you to join '}
-              {!inviterName && !inviterEmail && 'You have been invited to join '}
-              <strong>{siteName}</strong> as <strong>{role}</strong>.
-            </Text>
-            <Text className="text-[14px] text-black leading-[24px]">
-              Click the button below to access the site and start collaborating:
-            </Text>
-            <Section className="mt-[32px] mb-[32px] text-center">
-              <Button
-                className="rounded bg-[#000000] px-5 py-3 text-center font-semibold text-[12px] text-white no-underline"
-                href={siteUrl}
-              >
-                Go to {siteName}
-              </Button>
-            </Section>
-            <Hr className="mx-0 my-[26px] w-full border border-[#eaeaea] border-solid" />
-            <Section className="mt-[20px] mb-[20px] text-center">
-              <UnsubscribeButton
-                asBaseUrl={asBaseUrl}
-                unsubscribeUrl={unsubscribeUrl}
-                className="text-[#666666]"
-              />
-            </Section>
-          </Container>
-        </Body>
-      </Tailwind>
-    </Html>
+    <ScmsBrandEmail
+      asBaseUrl={asBaseUrl}
+      branding={branding}
+      emailAssets={emailAssets}
+      unsubscribeUrl={unsubscribeUrl}
+      subject={siteRoleEmailSubject(siteName, inviter)}
+      preview={`You can work on ${siteName} now, as ${roleName}.`}
+      eyebrow="Site access"
+      heading={`You’ve been added to ${siteName}`}
+      tree={accessTree({ recipientName, inviter, target: siteName, roleName })}
+      details={accessDetails({ label: 'Site', target: siteName, roleName, inviter })}
+      cta={{ label: `Go to ${siteName}`, href: siteUrl }}
+      reason={
+        inviter
+          ? `You’re getting this because ${inviter} added you to ${siteName}.`
+          : `You’re getting this because you were added to ${siteName}.`
+      }
+    />
   );
 };
 

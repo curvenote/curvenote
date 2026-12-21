@@ -1,6 +1,6 @@
-import { ui } from '@curvenote/scms-core';
 import { useFetcher } from 'react-router';
 import { useState, useEffect } from 'react';
+import { Switch } from '@curvenote/design/switch';
 
 interface FormCollectionToggleProps {
   intent: string;
@@ -24,7 +24,7 @@ export function FormCollectionToggleItem({
   const fetcher = useFetcher();
   const [switchChecked, setSwitchChecked] = useState(checked);
   const id = `form-collection-toggle-${intent}${data ? `-${data}` : ''}`;
-  const switchColor = 'data-[state=checked]:bg-green-600 dark:data-[state=checked]:bg-green-400';
+  const switchColor = 'data-[state=checked]:bg-success';
 
   // Sync internal state with prop changes
   useEffect(() => {
@@ -49,7 +49,7 @@ export function FormCollectionToggleItem({
         style={{ background: 'transparent' }}
       >
         <input type="hidden" name="intent" value={intent} />
-        <ui.Switch
+        <Switch
           checked={switchChecked}
           onCheckedChange={handleToggle}
           id={id}

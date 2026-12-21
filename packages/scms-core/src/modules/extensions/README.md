@@ -19,6 +19,7 @@ extensions live at `extensions/<ext>/packages/<pkg>/src/{client,server}.ts`; `si
 | C   | tasks/cards | `getTimelineItems`                | work/submission timeline rows                       | `timelineItems.ts`                                                                                      | an extension                            |
 | C   | admin       | `getExtensionAdminCard`           | card body on Platform › Extensions                  | `platform/scms/app/routes/app/platform.extensions/ExtensionAdminTabContent.tsx`                         | `sites`                                 |
 | C   | admin       | `getDesigns`                      | a tab on the system Design page                     | `platform/scms/app/routes/app/system.design/route.tsx`                                                  | an extension                            |
+| C   | sign-in     | `getSignInDesigns`                | designs for the `/login` page                       | `signInDesigns.ts` `resolveSignInDesign`, from `platform/scms/app/routes/_auth/route.login._index.tsx`  | an extension                            |
 | C   | workflows   | `getWorkflows`                    | workflow registrations                              | `workflows.ts`                                                                                          | an extension                            |
 | C   | checks      | `getChecks`                       | check services and their React surfaces             | `checks.ts`                                                                                             | an extension                            |
 | C   | forms       | `getFormTemplates`                | submission form templates + a default               | `forms.ts`                                                                                              | `sites`                                 |
@@ -39,13 +40,17 @@ extensions live at `extensions/<ext>/packages/<pkg>/src/{client,server}.ts`; `si
 | S   | admin       | `getExtensionAdminActionHandlers` | named POST handlers for the admin tab               | same route                                                                                              | `sites`                                 |
 | S   | design      | `getDesignLoaderData`             | loader data for its view on System › Design         | `checks.ts`                                                                                             | an extension                            |
 
+**Who sees a check.** A check service from `getChecks` may name `scopes`: a user is offered it, and sees its runs, only when they hold all of them. The work's layout, checks page, upload page, My Works list and a site's submission page filter on the server (`hiddenCheckServiceIds` over `getAllExtensionCheckServices`, so a check switched off keeps its runs hidden), and runs of a hidden check never reach the browser; the checks route and upload confirm refuse to dispatch one. A service without `scopes` is shown as before. This is how a check is kept to site administrators and opened to authors later by changing its scopes, not its code.
+
 ## Finding, loading and enabling an extension
 
 `platform/scms/scripts/generate-extensions.js` scans `ee/*` and
 `extensions/*/packages/*` for a package with a `./client` export, then writes
 `platform/scms/app/extensions/client.ts` and `server.ts` (imports plus an `extensions` array),
-regenerates `package.json` from `package.template.json`, and writes `turbo.extensions.generated.json`. It runs
-on install; the generated files are never hand-edited. `platform/scms/app/entry.server.tsx` then
+regenerates `package.json` from `package.template.json` (extensions go in `optionalDependencies`), and writes
+`turbo.extensions.generated.json`. It runs on install; the generated files are never hand-edited. `package.json`
+is tracked, so Bun can resolve the workspace in a fresh clone: commit it, and `bun.lock`, when the template or
+the set of extensions changes. `platform/scms/app/entry.server.tsx` then
 calls `setAppExtensions(serverExtensions)`
 (`packages/scms-server/src/extensions/registry.server.ts`, a module-level list read by
 `getAppExtensions()`) and `registerExtensionsForNavigation(clientExtensions)` (`navigation.ts`). Routes take a
@@ -70,7 +75,13 @@ It never names one: it passes the whole array to a resolver that matches on data
 `getOperatedSites`. `getSiteFormTemplate` (`forms.ts`) picks the operating extension's default template, falls
 back to the default from an extension that operates no site, and throws if two claim the same default.
 `workCreateOptions.ts` matches a create option by `id` and `metadataKey`; `checks.ts` matches a check run's
-service id.
+service id. `resolveSignInDesign` (`signInDesigns.ts`) matches `app.branding.signIn.design` against the ids
+from `getSignInDesigns`, keeps the base's own `core` and `classic`, and falls back to `basic`, then
+`core`, when nothing matches. The SCMS works out the sign-in state once and passes it in
+(`SignInDesignProps`); the extension's design lays out its own buttons from it (`ProviderLoginUI`).
+`ProviderLoginUI` draws `email.LoginUI` for `email`, which ignores `button`: a design wanting its own
+email look renders `email.LoginUI` with `fields` itself. Firebase's password form is
+`firebase.FirebasePasswordLoginUI` when `hasPassword`.
 
 ## Adding a hook
 

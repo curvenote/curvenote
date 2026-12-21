@@ -1,0 +1,5 @@
+/* What the Tailwind lint (.eslintrc.cjs) checks the library's classes against. Not shipped. */
+@import 'tailwindcss';
+@import './src/styles/theme.css';
+@import './registry/styles/style-library.css';
+@import './registry/styles/style-nova.css';

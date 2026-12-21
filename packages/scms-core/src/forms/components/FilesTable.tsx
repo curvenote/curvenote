@@ -5,6 +5,7 @@ import { cn } from '../../utils/index.js';
 import { fileKind, type FileKind, type FilesRow } from '../files.js';
 import type { CanTake } from '../filesDrop.js';
 import { LEAVE_OUT_SLOT } from '../schema.js';
+import { Input } from '@curvenote/design/input';
 
 export type SlotOption = { slot: string; label: string };
 
@@ -69,7 +70,7 @@ function FileName({ row, leftOut, added, onRemove }: FileNameProps) {
         <p className="text-sm font-medium break-all">
           {row.name}
           {added && (
-            <ui.Badge variant="primary" size="xs" className="ml-2 align-middle">
+            <ui.Badge variant="blue" className="ml-2 align-middle">
               NEW
             </ui.Badge>
           )}
@@ -119,9 +120,7 @@ function UploadingRow({ row, percent, options, labels }: UploadingRowProps) {
         </ui.SelectTrigger>
         <ui.SelectContent />
       </ui.Select>
-      {labels && (
-        <ui.Input aria-label={`Label for ${row.name}`} value={row.label} disabled readOnly />
-      )}
+      {labels && <Input aria-label={`Label for ${row.name}`} value={row.label} disabled readOnly />}
     </li>
   );
 }
@@ -135,7 +134,7 @@ type LabelFieldProps = {
 function LabelField({ row, error, onChange }: LabelFieldProps) {
   return (
     <div className="flex flex-col gap-1 min-w-0">
-      <ui.Input
+      <Input
         name="label"
         aria-label={`Label for ${row.name}`}
         value={row.label}

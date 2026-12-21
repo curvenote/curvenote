@@ -29,6 +29,8 @@ export interface ImageUploadInfo {
    * else PNG.
    */
   original?: () => Promise<Blob>;
+  /** The `ImageSource.id` the image came from, when it wasn't chosen or dropped as a file. */
+  source?: string;
 }
 
 /**

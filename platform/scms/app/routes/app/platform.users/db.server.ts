@@ -3,7 +3,7 @@ import {
   assertNotLastActiveAdmin,
   getPrismaClient,
 } from '@curvenote/scms-server';
-import { KnownResendEvents } from '@curvenote/scms-core';
+import { KnownResendEvents, welcomeEmailSubject } from '@curvenote/scms-core/server';
 import { ActivityType } from '@curvenote/scms-db';
 import { uuidv7 as uuid } from 'uuidv7';
 import type {
@@ -283,7 +283,7 @@ export async function approveAndNotifyUser(ctx: SecureContext, userId: string) {
     await ctx.sendEmail({
       eventType: KnownResendEvents.USER_WELCOME,
       to: user.email,
-      subject: 'Your account has been approved!',
+      subject: welcomeEmailSubject(ctx.$config.app?.branding, true),
       templateProps: {
         approval: true,
       },

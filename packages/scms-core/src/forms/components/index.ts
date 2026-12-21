@@ -4,6 +4,6 @@ export * from './FilesStep.js';
 export * from './QuestionsStep.js';
 export * from './StatementsStep.js';
 export * from './ChecksStep.js';
-export * from './FormStepsNav.js';
+export * from './FormSteps.js';
 export * from './ChecksDigest.js';
 export { useChecksRowEdit } from './checksRowEdit.js';

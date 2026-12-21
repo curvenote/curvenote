@@ -33,6 +33,7 @@ import {
   ui,
   usePageView,
   type PageView,
+  cn,
 } from '@curvenote/scms-core';
 import type { CronJob } from '@curvenote/scms-db';
 import {
@@ -45,12 +46,16 @@ import {
   ListChecks,
   Settings2,
 } from 'lucide-react';
+import { Badge } from '@curvenote/design/badge';
+import { Empty } from '@curvenote/design/empty';
 import { CronJobListItem } from './CronJobListItem';
 import { CreateCronJobForm } from './CreateCronJobForm';
 import { handleCreateCronJob } from './actionHelpers.server';
 import { extensions } from '../../../extensions/server';
 import { extensions as clientExtensions } from '../../../extensions/client';
 import type { CronJobListRow } from './types';
+import { Input } from '@curvenote/design/input';
+import { Label } from '@curvenote/design/label';
 
 /** The cron jobs and the master tick's config, each a view in the page's own menu (`?tab=config`). */
 const CRON_VIEWS: PageView[] = [
@@ -186,22 +191,22 @@ export async function action(args: Route.ActionArgs) {
 function SecretStatus({ status }: { status: CronTickStatus }) {
   if (!status.hasSecret) {
     return (
-      <span className="inline-flex gap-1 items-center px-2 py-0.5 text-sm font-medium text-red-700 bg-red-50 rounded">
-        <XCircle className="w-3.5 h-3.5" /> Not set
-      </span>
+      <Badge variant="red">
+        <XCircle data-icon="inline-start" aria-hidden /> Not set
+      </Badge>
     );
   }
   if (status.secretMatchesAppConfig) {
     return (
-      <span className="inline-flex gap-1 items-center px-2 py-0.5 text-sm font-medium text-green-700 bg-green-50 rounded">
-        <CheckCircle className="w-3.5 h-3.5" /> Matches app-config
-      </span>
+      <Badge variant="green">
+        <CheckCircle data-icon="inline-start" aria-hidden /> Matches app-config
+      </Badge>
     );
   }
   return (
-    <span className="inline-flex gap-1 items-center px-2 py-0.5 text-sm font-medium text-yellow-700 bg-yellow-50 rounded">
-      <AlertTriangle className="w-3.5 h-3.5" /> Differs from app-config
-    </span>
+    <Badge variant="orange">
+      <AlertTriangle data-icon="inline-start" aria-hidden /> Differs from app-config
+    </Badge>
   );
 }
 
@@ -232,16 +237,16 @@ function ConfigTab({
 
   return (
     <div className="space-y-6">
-      <section className="overflow-hidden bg-white rounded-lg border">
-        <div className="flex gap-2 items-center px-4 py-3 bg-gray-50 border-b">
+      <section className="overflow-hidden bg-card rounded-lg border">
+        <div className="flex gap-2 items-center px-4 py-3 bg-muted border-b">
           <KeyRound className="w-4 h-4" />
           <h2 className="text-lg font-semibold">Tick config</h2>
         </div>
         <div className="p-4 space-y-4 text-sm">
           <urlFetcher.Form method="post" className="space-y-2" onSubmit={handleSaveUrl}>
-            <ui.Label htmlFor="tick-url">Tick endpoint</ui.Label>
+            <Label htmlFor="tick-url">Tick endpoint</Label>
             <div className="flex gap-2">
-              <ui.Input
+              <Input
                 id="tick-url"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
@@ -252,19 +257,15 @@ function ConfigTab({
                 {urlBusy ? 'Saving…' : 'Save'}
               </ui.Button>
             </div>
-            <p className="text-xs text-gray-500">
-              Default:{' '}
-              <code className="bg-gray-100 px-1 rounded dark:bg-gray-800">
-                {tickStatus.defaultTickUrl}
-              </code>
-              . Path must be{' '}
-              <code className="bg-gray-100 px-1 rounded dark:bg-gray-800">/v1/cron/tick</code>.
+            <p className="text-xs text-muted-foreground">
+              Default: <code className="bg-muted px-1 rounded">{tickStatus.defaultTickUrl}</code>.
+              Path must be <code className="bg-muted px-1 rounded">/v1/cron/tick</code>.
             </p>
             {urlFetcher.data && !urlFetcher.data.ok && (
-              <p className="text-xs text-red-600">{urlFetcher.data.error}</p>
+              <p className="text-xs text-destructive">{urlFetcher.data.error}</p>
             )}
             {urlFetcher.data?.ok && urlFetcher.data.intent === 'update-endpoint' && (
-              <p className="text-xs text-green-600">Endpoint saved.</p>
+              <p className="text-xs text-success">Endpoint saved.</p>
             )}
           </urlFetcher.Form>
           <div className="flex gap-2 items-center pt-2 border-t">
@@ -277,22 +278,22 @@ function ConfigTab({
             </secretFetcher.Form>
           </div>
           {secretFetcher.data && !secretFetcher.data.ok && (
-            <p className="text-xs text-red-600">{secretFetcher.data.error}</p>
+            <p className="text-xs text-destructive">{secretFetcher.data.error}</p>
           )}
           {secretFetcher.data?.ok && secretFetcher.data.intent === 'push-secret' && (
-            <p className="text-xs text-green-600">Secret pushed from app-config.</p>
+            <p className="text-xs text-success">Secret pushed from app-config.</p>
           )}
         </div>
       </section>
 
-      <section className="overflow-hidden bg-white rounded-lg border">
-        <div className="flex gap-2 items-center px-4 py-3 bg-gray-50 border-b">
+      <section className="overflow-hidden bg-card rounded-lg border">
+        <div className="flex gap-2 items-center px-4 py-3 bg-muted border-b">
           <Clock className="w-4 h-4" />
           <h2 className="text-lg font-semibold">pg_cron health</h2>
         </div>
         <div className="p-4 space-y-2 text-sm">
           {!pgCronHealth.available && (
-            <p className="text-red-600">pg_cron extension not available in this database.</p>
+            <p className="text-destructive">pg_cron extension not available in this database.</p>
           )}
           {pgCronHealth.available && (
             <ul className="space-y-1">
@@ -343,22 +344,20 @@ function JobsTab({ jobs }: { jobs: CronJobListRow[] }) {
       <CreateCronJobForm />
 
       <SectionWithHeading heading="Cron jobs" icon={Clock}>
-        <div className="overflow-hidden bg-white rounded-sm border border-gray-200 dark:bg-gray-900 dark:border-gray-700">
-          {jobs.length === 0 ? (
-            <div className="py-12 text-center">
-              <p className="text-gray-500 dark:text-gray-400">No cron jobs configured.</p>
-            </div>
-          ) : (
-            jobs.map((job) => (
+        {jobs.length === 0 ? (
+          <Empty className="border bg-card text-muted-foreground">No cron jobs configured.</Empty>
+        ) : (
+          <ui.Card className="gap-0 py-0">
+            {jobs.map((job) => (
               <div
                 key={job.id}
-                className="flex flex-col gap-2 p-6 border-b border-gray-200 md:items-center md:flex-row md:gap-6 dark:border-gray-700 last:border-b-0"
+                className="flex flex-col gap-2 p-6 border-b md:items-center md:flex-row md:gap-6 last:border-b-0"
               >
                 <CronJobListItem job={job} />
               </div>
-            ))
-          )}
-        </div>
+            ))}
+          </ui.Card>
+        )}
       </SectionWithHeading>
     </div>
   );
@@ -389,7 +388,7 @@ export default function SystemCronPage({ loaderData }: Route.ComponentProps) {
             onClick={() => revalidator.revalidate()}
             disabled={refreshing}
           >
-            <RefreshCw className={`w-4 h-4 mr-1.5 ${refreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={cn('w-4 h-4 mr-1.5', refreshing ? 'animate-spin' : '')} />
             Refresh
           </ui.Button>
         </div>

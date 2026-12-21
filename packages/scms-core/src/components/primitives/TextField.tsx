@@ -2,7 +2,7 @@ import React from 'react';
 import type { InputHTMLAttributes } from 'react';
 // utils
 import { cn } from '../../utils/cn.js';
-import { Input } from '../ui/input.js';
+import { Input } from '@curvenote/design/input';
 
 export interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   id: string;

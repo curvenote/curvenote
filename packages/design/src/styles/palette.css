@@ -1,0 +1,111 @@
+/*
+ * The status and badge colors, and the states, on their own: what an alert, a badge, a link, a
+ * selected item and a hover read. `theme.css` imports it; an app with tokens of its own imports
+ * it into `layer(base)`, so its own values win.
+ */
+:root,
+.light {
+  /* What an alert is saying: its words and icon in a deep green, blue or orange, 5:1 or more on
+     its own tint (`-tint`, 12% on white, solid so it keeps its color on any panel); its leading
+     edge in the brighter hue (`-line`). */
+  --success: #14763f;
+  --success-line: #1fa463;
+  --info: #0062c4;
+  --info-line: #0084ff;
+  --warning: #a14a00;
+  --warning-line: #ffa31a;
+  --destructive-line: #fc3264;
+  /* Tints: about 12% of the color on white. */
+  --success-tint: #e3efe8;
+  --info-tint: #e0ecf8;
+  --warning-tint: #f4e9e0;
+  --destructive-tint: #f8e3e8;
+  /* Four more, for status badges, so no two statuses share a color: purple, pink,
+     yellow and a teal. As the four above: the words 5:1 or more on the tint, the line in
+     the bright hue. Yellow's words are a deep ochre (6:1); the bright yellow is the line. */
+  --teal: #0b6e7d;
+  --teal-line: #14a3b8;
+  --teal-tint: #e3f4f6;
+  --purple: #5a22e0;
+  --purple-line: #6d32ff;
+  --purple-tint: #ede6ff;
+  --pink: #b0136b;
+  --pink-line: #e93a9e;
+  --pink-tint: #fce7f3;
+  --yellow: #7a5a00;
+  --yellow-line: #e6b800;
+  --yellow-tint: #fff9e0;
+  /* The selection line (the one straight 3px line down a selected or highlighted item's leading
+     edge, and along a dialog's top) and links follow the theme's `primary`. A theme can set
+     them apart. Text selection takes the system's
+     colors unless a theme sets `--highlight`. */
+  --selection: var(--primary);
+  --link: var(--primary);
+  /* States: under the pointer, 5% of the ink over whatever a thing already is; pressed, 10%. */
+  --hover: rgb(0 0 0 / 5%);
+  --pressed: rgb(0 0 0 / 10%);
+}
+
+.dark {
+  /* Lighter on ink: 5.5:1 or more on their own tints (18% on ink); muted words 4.9:1. */
+  --success: #5fd394;
+  --success-line: #2fc46f;
+  --info: #7cbcff;
+  --info-line: #2e94ff;
+  --warning: #ffb25c;
+  --warning-line: #ffa31a;
+  --destructive-line: #fc3264;
+  --success-tint: #343d43;
+  --info-tint: #3a3956;
+  --warning-tint: #513739;
+  --destructive-tint: #51354a;
+  /* 6.5:1 or more on their own tints (18% of the line on ink). */
+  --teal: #5fd6e6;
+  --teal-line: #14a3b8;
+  --teal-tint: #273449;
+  --purple: #bba5ff;
+  --purple-line: #7f4bff;
+  --purple-tint: #372056;
+  --pink: #ff9fd2;
+  --pink-line: #e93a9e;
+  --pink-tint: #4d2145;
+  --yellow: #ffd84d;
+  --yellow-line: #ffcc00;
+  --yellow-tint: #513c28;
+  --selection: var(--primary);
+  --link: var(--primary);
+  --hover: rgb(255 255 255 / 5%); /* white in dark */
+  --pressed: rgb(255 255 255 / 10%);
+}
+
+@theme inline {
+  --color-destructive-line: var(--destructive-line);
+  --color-destructive-tint: var(--destructive-tint);
+  --color-success: var(--success);
+  --color-success-line: var(--success-line);
+  --color-success-tint: var(--success-tint);
+  --color-info: var(--info);
+  --color-info-line: var(--info-line);
+  --color-info-tint: var(--info-tint);
+  --color-warning: var(--warning);
+  --color-warning-line: var(--warning-line);
+  --color-warning-tint: var(--warning-tint);
+  --color-teal: var(--teal);
+  --color-teal-line: var(--teal-line);
+  --color-teal-tint: var(--teal-tint);
+  --color-purple: var(--purple);
+  --color-purple-line: var(--purple-line);
+  --color-purple-tint: var(--purple-tint);
+  --color-pink: var(--pink);
+  --color-pink-line: var(--pink-line);
+  --color-pink-tint: var(--pink-tint);
+  --color-yellow: var(--yellow);
+  --color-yellow-line: var(--yellow-line);
+  --color-yellow-tint: var(--yellow-tint);
+  --color-selection: var(--selection);
+  --color-hover: var(--hover);
+  --color-pressed: var(--pressed);
+  --color-link: var(--link);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+}

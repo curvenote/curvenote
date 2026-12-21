@@ -1,6 +1,7 @@
 import type { ComponentType, SVGProps } from 'react';
 import { Tag } from 'lucide-react';
-import { Badge } from './badge.js';
+import { Badge } from '@curvenote/design/badge';
+import type { BadgeLook } from './StatusBadge.js';
 import { cn } from '../../utils/cn.js';
 
 export type VersionTagBadgeEmphasis = 'outline' | 'solid' | 'latest' | 'previous' | 'on-primary';
@@ -19,9 +20,8 @@ export type VersionTagBadgeProps = {
   /** Suppress the native title tooltip (use when wrapped in a popover/hover card). */
   disableTooltip?: boolean;
   /**
-   * `outline` — muted outline badge (listings, timelines, DOI-adjacent metadata).
-   * `solid` / `latest` / `previous` — filled badges for version emphasis (e.g. checks timeline).
-   * `on-primary` — transparent badge with light text/border on primary buttons (dark text in dark mode).
+   * `outline` for listings and timelines; `solid`, `latest` and `previous` fill the badge for
+   * version emphasis; `on-primary` sits on a primary button in its foreground color.
    */
   emphasis?: VersionTagBadgeEmphasis;
   /** Tighter sizing for dense timeline rows (e.g. work timeline hover popover). */
@@ -29,18 +29,13 @@ export type VersionTagBadgeProps = {
   className?: string;
 };
 
-const filledEmphasisClassName: Record<
-  Exclude<VersionTagBadgeEmphasis, 'outline' | 'on-primary'>,
-  string
-> = {
-  solid: 'text-white bg-black dark:text-black dark:bg-white',
-  latest: 'text-white bg-green-600 dark:text-white dark:bg-green-600',
-  previous: 'text-white bg-gray-500 dark:text-white dark:bg-gray-500',
+const EMPHASIS_VARIANT: Record<VersionTagBadgeEmphasis, BadgeLook['variant']> = {
+  outline: 'outline',
+  solid: 'default',
+  latest: 'green',
+  previous: 'grey',
+  'on-primary': 'outline',
 };
-
-/** Transparent badge on primary buttons: light text in light mode, primary-foreground in dark. */
-const onPrimaryEmphasisClassName =
-  'border-white/80 bg-transparent text-white dark:border-primary-foreground/80 dark:text-primary-foreground';
 
 function versionTagTitle(tag: string, title?: string, titlePrefix?: string) {
   if (title) return title;
@@ -65,57 +60,20 @@ export function VersionTagBadge({
 }: VersionTagBadgeProps) {
   const label = disableTooltip ? undefined : versionTagTitle(tag, title, titlePrefix);
 
-  if (emphasis === 'outline') {
-    return (
-      <Badge
-        variant="outline-muted"
-        size="xs"
-        className={cn(
-          'font-normal font-mono leading-none',
-          compact ? 'h-[20px] gap-0.5 px-1 py-1' : 'px-1 py-1',
-          className,
-        )}
-        title={label}
-      >
-        {!hideIcon ? <Icon className={compact ? 'size-[11px]' : 'size-3'} aria-hidden /> : null}
-        {tag}
-      </Badge>
-    );
-  }
-
-  if (emphasis === 'on-primary') {
-    return (
-      <span
-        className={cn(
-          'inline-flex gap-1 items-center rounded-xs border font-mono font-normal leading-none',
-          onPrimaryEmphasisClassName,
-          compact ? 'h-[20px] py-1 text-[10px] px-1' : 'py-1.5 text-xs px-[6px]',
-          className,
-        )}
-        title={label}
-      >
-        {!hideIcon ? (
-          <Icon className={cn('shrink-0', compact ? 'size-[11px]' : 'size-3')} aria-hidden />
-        ) : null}
-        {tag}
-      </span>
-    );
-  }
-
   return (
-    <span
+    <Badge
+      variant={EMPHASIS_VARIANT[emphasis]}
       className={cn(
-        'inline-flex gap-1 items-center rounded-xs',
-        compact ? 'h-[20px] py-1 text-[10px] px-1' : 'py-1.5 text-xs px-[6px]',
-        filledEmphasisClassName[emphasis],
+        'font-normal font-mono leading-none',
+        compact ? 'h-[20px] gap-0.5 px-1 py-1' : 'px-1 py-1',
+        emphasis === 'on-primary' &&
+          'border-primary-foreground/80 bg-transparent text-primary-foreground',
         className,
       )}
       title={label}
     >
-      {!hideIcon ? (
-        <Icon className={cn('shrink-0', compact ? 'size-[11px]' : 'size-3')} aria-hidden />
-      ) : null}
+      {!hideIcon ? <Icon className={cn(compact ? 'size-[11px]' : 'size-3')} aria-hidden /> : null}
       {tag}
-    </span>
+    </Badge>
   );
 }

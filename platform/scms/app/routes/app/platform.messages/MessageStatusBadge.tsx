@@ -1,23 +1,26 @@
 import { ui } from '@curvenote/scms-core';
+import {
+  CircleAlert,
+  CircleCheck,
+  CircleMinus,
+  CircleX,
+  Clock,
+  Send,
+  TriangleAlert,
+  Undo2,
+} from 'lucide-react';
 
-type BadgeVariant = 'default' | 'secondary' | 'destructive' | 'outline';
+const STATUS_LOOKS: Record<string, ui.BadgeLook> = {
+  PENDING: { variant: 'yellow', icon: Clock },
+  ACCEPTED: { variant: 'teal', icon: Send },
+  SUCCESS: { variant: 'green', icon: CircleCheck },
+  PARTIAL: { variant: 'orange', icon: CircleAlert },
+  ERROR: { variant: 'red', icon: CircleX },
+  BOUNCED: { variant: 'pink', icon: Undo2 },
+  IGNORED: { variant: 'grey', icon: CircleMinus },
+};
 
-function getStatusVariant(status: string): BadgeVariant {
-  switch (status) {
-    case 'SUCCESS':
-      return 'default';
-    case 'ERROR':
-      return 'destructive';
-    case 'PENDING':
-      return 'secondary';
-    case 'PARTIAL':
-      return 'outline';
-    case 'IGNORED':
-      return 'outline';
-    default:
-      return 'secondary';
-  }
-}
+const UNKNOWN_STATUS_LOOK: ui.BadgeLook = { variant: 'outline', icon: CircleMinus };
 
 /**
  * A message's status is how far we got handling the message, not what the message says.
@@ -67,6 +70,12 @@ export function pmcReportedStatus(module: string, results: unknown): ReportedSta
   return worst >= 0 ? REPORTED_SEVERITY[worst] : undefined;
 }
 
+const REPORTED_LOOKS: Record<ReportedStatus, ui.BadgeLook> = {
+  success: { variant: 'green', icon: CircleCheck },
+  warning: { variant: 'orange', icon: TriangleAlert },
+  error: { variant: 'red', icon: CircleX },
+};
+
 const PMC_REPORTED_HELP: Record<ReportedStatus, string> = {
   success: 'NIHMS accepted every package this email reports on.',
   warning:
@@ -78,11 +87,9 @@ const PMC_REPORTED_HELP: Record<ReportedStatus, string> = {
 export function PmcReportedStatusBadge({ module, results }: { module: string; results: unknown }) {
   const reported = pmcReportedStatus(module, results);
   if (!reported) return null;
-  const variant: BadgeVariant =
-    reported === 'error' ? 'destructive' : reported === 'warning' ? 'secondary' : 'outline';
   return (
     <ui.SimpleTooltip title={PMC_REPORTED_HELP[reported]} className="max-w-xs">
-      <ui.Badge variant={variant}>PMC: {reported.toUpperCase()}</ui.Badge>
+      <ui.StatusBadge look={REPORTED_LOOKS[reported]}>PMC: {reported.toUpperCase()}</ui.StatusBadge>
     </ui.SimpleTooltip>
   );
 }
@@ -98,7 +105,9 @@ export function MessageStatusBadge({
   const value = (status ?? '').toUpperCase();
   const isEmail = type === 'inbound_email' || type === 'outbound_email';
   const badge = (
-    <ui.Badge variant={getStatusVariant(value)}>{isEmail ? `email: ${status}` : status}</ui.Badge>
+    <ui.StatusBadge look={STATUS_LOOKS[value] ?? UNKNOWN_STATUS_LOOK}>
+      {isEmail ? `email: ${status}` : status}
+    </ui.StatusBadge>
   );
   const help = statusHelp(type, value);
   if (!help) return badge;

@@ -15,7 +15,7 @@ type RegisterDoiFormProps = RegisterDoiDialogDetails & {
   readiness: RegistrableDoiReadiness;
 };
 
-/** Lives inside the dialog content, so the chosen type resets whenever the dialog closes. */
+/** Lives inside the sheet's content, so the chosen type resets whenever the sheet closes. */
 export function RegisterDoiForm({
   readiness,
   siteTitle,
@@ -41,37 +41,39 @@ export function RegisterDoiForm({
     awaiting.length === 0;
   return (
     <>
-      {readiness.kind === 'ready' ? (
-        <RegistrationReview
-          prefix={readiness.prefix}
-          summary={readiness.summary}
-          warnings={readiness.warnings}
-          resolvesTo={resolvesTo}
-          authorAnswers={authorAnswers}
-        />
-      ) : (
-        <EnableKindFields
-          kindTitle={readiness.kindTitle}
-          siteTitle={siteTitle}
-          options={readiness.options}
-          chosen={chosen}
-          onChoose={setPicked}
-          authorAnswers={authorAnswers}
-          resolvesTo={resolvesTo}
-          setupUrl={setupUrl}
-        />
-      )}
-      <ui.DialogFooter>
+      <ui.SheetBody>
+        {readiness.kind === 'ready' ? (
+          <RegistrationReview
+            prefix={readiness.prefix}
+            summary={readiness.summary}
+            warnings={readiness.warnings}
+            resolvesTo={resolvesTo}
+            authorAnswers={authorAnswers}
+          />
+        ) : (
+          <EnableKindFields
+            kindTitle={readiness.kindTitle}
+            siteTitle={siteTitle}
+            options={readiness.options}
+            chosen={chosen}
+            onChoose={setPicked}
+            authorAnswers={authorAnswers}
+            resolvesTo={resolvesTo}
+            setupUrl={setupUrl}
+          />
+        )}
+      </ui.SheetBody>
+      <ui.SheetActions>
         {awaiting.length > 0 && (
           <p className="self-center mr-auto text-sm text-muted-foreground">
             {awaiting.length === 1 ? '1 author' : `${awaiting.length} authors`} to answer
           </p>
         )}
-        <ui.DialogClose asChild>
+        <ui.SheetClose asChild>
           <ui.Button variant="outline" disabled={submitting}>
             Cancel
           </ui.Button>
-        </ui.DialogClose>
+        </ui.SheetClose>
         <fetcher.Form method="post">
           <input
             type="hidden"
@@ -95,7 +97,7 @@ export function RegisterDoiForm({
             {submitting ? 'Registering…' : 'Register DOI'}
           </ui.Button>
         </fetcher.Form>
-      </ui.DialogFooter>
+      </ui.SheetActions>
     </>
   );
 }
@@ -117,22 +119,22 @@ type RegisterDoiDialogProps = RegisterDoiFormProps & {
 export function RegisterDoiDialog({ placement, ...form }: RegisterDoiDialogProps) {
   const { label, Icon, button } = TRIGGER_BUTTON[placement];
   return (
-    <ui.Dialog>
-      <ui.DialogTrigger asChild>
+    <ui.Sheet>
+      <ui.SheetTrigger asChild>
         <ui.Button {...button}>
           <Icon aria-hidden />
           {label}
         </ui.Button>
-      </ui.DialogTrigger>
-      <ui.DialogContent variant="wide">
-        <ui.DialogHeader>
-          <ui.DialogTitle>Register DOI</ui.DialogTitle>
-          <ui.DialogDescription>
+      </ui.SheetTrigger>
+      <ui.SheetContent className="sm:max-w-2xl">
+        <ui.SheetHeader>
+          <ui.SheetTitle>Register DOI</ui.SheetTitle>
+          <ui.SheetDescription>
             Review the registration details before registering a DOI for this Work.
-          </ui.DialogDescription>
-        </ui.DialogHeader>
+          </ui.SheetDescription>
+        </ui.SheetHeader>
         <RegisterDoiForm {...form} />
-      </ui.DialogContent>
-    </ui.Dialog>
+      </ui.SheetContent>
+    </ui.Sheet>
   );
 }

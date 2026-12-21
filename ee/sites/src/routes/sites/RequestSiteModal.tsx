@@ -2,6 +2,9 @@ import { useFetcher } from 'react-router';
 import { ui, useMyUser, usePingEvent, TrackEvent } from '@curvenote/scms-core';
 import { useState, useEffect, useRef } from 'react';
 import { Check } from 'lucide-react';
+import { Input } from '@curvenote/design/input';
+import { Label } from '@curvenote/design/label';
+import { Textarea } from '@curvenote/design/textarea';
 
 interface RequestSiteModalProps {
   isOpen: boolean;
@@ -77,17 +80,17 @@ export default function RequestSiteModal({ isOpen, onClose }: RequestSiteModalPr
 
   return (
     <ui.Dialog open={isOpen} onOpenChange={onClose}>
-      <ui.DialogContent className="sm:max-w-[600px]">
+      <ui.DialogContent className="sm:max-w-lg">
         {isSubmitted ? (
           // Success state
           <div className="py-8 text-center">
             <div className="flex justify-center mb-6">
-              <div className="flex items-center justify-center w-16 h-16 bg-green-100 rounded-full">
-                <Check className="w-8 h-8 text-green-600" />
+              <div className="flex items-center justify-center w-16 h-16 bg-success-tint rounded-full">
+                <Check className="w-8 h-8 text-success" />
               </div>
             </div>
-            <h2 className="mb-4 text-2xl font-bold text-gray-900">Thanks for your request</h2>
-            <p className="mb-6 text-sm text-gray-600">
+            <h2 className="mb-4 text-2xl font-bold text-foreground">Thanks for your request</h2>
+            <p className="mb-6 text-sm text-muted-foreground">
               We'll be in touch soon. Your interest helps shape the future of science communication.
             </p>
             <ui.Button onClick={onClose}>Close</ui.Button>
@@ -111,8 +114,8 @@ export default function RequestSiteModal({ isOpen, onClose }: RequestSiteModalPr
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <ui.Label htmlFor="name">Name *</ui.Label>
-                  <ui.Input
+                  <Label htmlFor="name">Name *</Label>
+                  <Input
                     ref={nameInputRef}
                     id="name"
                     name="name"
@@ -124,8 +127,8 @@ export default function RequestSiteModal({ isOpen, onClose }: RequestSiteModalPr
                   />
                 </div>
                 <div className="space-y-2">
-                  <ui.Label htmlFor="email">Email *</ui.Label>
-                  <ui.Input
+                  <Label htmlFor="email">Email *</Label>
+                  <Input
                     id="email"
                     name="email"
                     type="email"
@@ -139,8 +142,8 @@ export default function RequestSiteModal({ isOpen, onClose }: RequestSiteModalPr
               </div>
 
               <div className="space-y-2">
-                <ui.Label htmlFor="labWebsite">Current Lab Website (Optional)</ui.Label>
-                <ui.Input
+                <Label htmlFor="labWebsite">Current Lab Website (Optional)</Label>
+                <Input
                   id="labWebsite"
                   name="labWebsite"
                   value={formData.labWebsite}
@@ -150,10 +153,10 @@ export default function RequestSiteModal({ isOpen, onClose }: RequestSiteModalPr
               </div>
 
               <div className="space-y-2">
-                <ui.Label htmlFor="additionalInfo">
+                <Label htmlFor="additionalInfo">
                   Anything you want to share with us? (Optional)
-                </ui.Label>
-                <ui.Textarea
+                </Label>
+                <Textarea
                   id="additionalInfo"
                   name="additionalInfo"
                   value={formData.additionalInfo}

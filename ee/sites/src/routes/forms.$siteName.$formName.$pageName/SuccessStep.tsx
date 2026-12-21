@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { CheckCircle, ArrowRight } from 'lucide-react';
-import { primitives, ui } from '@curvenote/scms-core';
+import { ui } from '@curvenote/scms-core';
 import { FormArea } from './FormArea.js';
 
 type SuccessStepProps = {
@@ -33,22 +33,22 @@ export function SuccessStep({ stepNumber, workId, isLoggedIn }: SuccessStepProps
 
   return (
     <FormArea stepNumber={stepNumber} stepTitle="Submission successful">
-      <primitives.Card className="p-8 text-center bg-transparent border-0 shadow-none">
+      <ui.Card className="p-8 text-center bg-transparent border-0 shadow-none">
         <div className="flex flex-col gap-6 items-center">
-          <div className="flex justify-center items-center w-16 h-16 bg-green-100 rounded-full dark:bg-green-900">
-            <CheckCircle className="w-10 h-10 text-green-600 dark:text-green-400" />
+          <div className="flex justify-center items-center w-16 h-16 rounded-full bg-success-tint">
+            <CheckCircle className="w-10 h-10 text-success" />
           </div>
 
           <div>
             <h2 className="mb-2 text-2xl font-semibold">Thank you for your submission!</h2>
-            <p className="text-stone-600 dark:text-stone-400">
+            <p className="text-muted-foreground">
               Your submission has been successfully received and is being processed.
             </p>
           </div>
 
           {isLoggedIn && workUrl ? (
             <div className="flex flex-col gap-4 items-center w-full">
-              <p className="text-sm text-stone-600 dark:text-stone-400">
+              <p className="text-sm text-muted-foreground">
                 {countdown > 0
                   ? `Redirecting to your work in ${countdown} second${countdown !== 1 ? 's' : ''}...`
                   : 'Redirecting...'}
@@ -59,7 +59,7 @@ export function SuccessStep({ stepNumber, workId, isLoggedIn }: SuccessStepProps
               </ui.Button>
             </div>
           ) : (
-            <div className="p-4 text-sm text-center text-blue-800 bg-blue-50 rounded dark:bg-primary/10 dark:text-blue-200">
+            <div className="p-4 text-sm text-center rounded border bg-info-tint border-info-line text-foreground">
               <p className="font-medium">Next Steps</p>
               <p className="mt-2">
                 Please check your email for further instructions and updates about your submission.
@@ -67,7 +67,7 @@ export function SuccessStep({ stepNumber, workId, isLoggedIn }: SuccessStepProps
             </div>
           )}
         </div>
-      </primitives.Card>
+      </ui.Card>
     </FormArea>
   );
 }

@@ -46,6 +46,9 @@ export function RegistrationDetails({
           {summary.journal.doi && ` (${summary.journal.doi})`}
         </DetailRow>
       )}
+      {summary.postingServer && (
+        <DetailRow label="Posting server">{summary.postingServer}</DetailRow>
+      )}
       <DetailRow label="Publication date">{formatPublicationDate(summary.date)}</DetailRow>
       <DetailRow label="Registration agency">Crossref</DetailRow>
       <DetailRow label="DOI prefix">{prefix}</DetailRow>

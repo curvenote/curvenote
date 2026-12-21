@@ -29,7 +29,7 @@ export function LoadingBar({ isLoading }: { isLoading?: boolean }) {
   return (
     <div
       className={classNames(
-        'min-w-[50px] absolute h-[2px] z-50 bg-blue-500 left-0 -top-4 transition-transform',
+        'min-w-[50px] absolute h-[2px] z-50 bg-primary left-0 -top-4 transition-transform',
         {
           'animate-load scale-x-40': isLoading,
           'scale-x-100': !isLoading,
@@ -64,16 +64,16 @@ function Dropdown({
   const [open, setOpen] = useState(false);
   return (
     <Collapsible.Root
-      className="m-2 overflow-hidden border rounded-md border-slate-200"
+      className="m-2 overflow-hidden border rounded-md"
       open={open}
       onOpenChange={setOpen}
     >
       <Collapsible.Trigger asChild>
-        <button className="flex flex-row w-full gap-2 px-4 py-2 border-b outline-none group border-slate-200 bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 hover:bg-slate-100">
+        <button className="flex flex-row w-full gap-2 px-4 py-2 border-b outline-none group bg-muted/50 hover:bg-muted">
           {icon && <div className="self-center flex-none">{icon}</div>}
           {title && <div className="self-center text-sm text-left grow">{title}</div>}
           {!title && !icon && <div className="grow" />}
-          <div className="self-center flex-none rounded-full group-focus:text-blue-500 group-focus:outline outline-blue-200 outline-2">
+          <div className="self-center flex-none rounded-full group-focus:text-primary group-focus:outline outline-ring outline-2">
             <Tooltip title={tooltip(open)}>
               {open ? (
                 <MinusCircleIcon height="1.5rem" width="1.5rem" />
@@ -96,7 +96,7 @@ function CheckHelp({ check }: { check: Processed }) {
     <Dropdown
       icon={
         <Tooltip title="Show help for this check!">
-          <AcademicCapIcon className="text-slate-400" height="1.5rem" width="1.5rem" />
+          <AcademicCapIcon className="text-muted-foreground" height="1.5rem" width="1.5rem" />
         </Tooltip>
       }
       title={<strong className="m-2">More Information</strong>}
@@ -118,7 +118,7 @@ function CheckChildren({ checks }: { checks?: Processed[] }) {
     <Dropdown
       icon={
         <Tooltip title={`${checks.length} dependent checks could not be run`}>
-          <MinusCircleIcon className="text-slate-400" height="1.5rem" width="1.5rem" />
+          <MinusCircleIcon className="text-muted-foreground" height="1.5rem" width="1.5rem" />
         </Tooltip>
       }
       title={<strong className="m-2">Additional Errors</strong>}
@@ -137,7 +137,7 @@ function Check({ check }: { check: Processed }) {
   const [open, setOpen] = useState(false);
   return (
     <Collapsible.Root
-      className={classNames('my-3 border rounded-md hover:shadow dark:bg-gray-800', {
+      className={classNames('my-3 border rounded-md hover:shadow dark:bg-card', {
         'border-orange-200': check.status === 'fail' && check.optional,
         'border-red-500': check.status === 'fail' && !check.optional,
         'border-green-500': check.status === 'pass',
@@ -166,7 +166,7 @@ function Check({ check }: { check: Processed }) {
           )}
           {check.status === 'error' && (
             <Tooltip title="Check Did Not Run">
-              <MinusCircleIcon className="text-slate-400" height="2rem" width="2rem" />
+              <MinusCircleIcon className="text-muted-foreground" height="2rem" width="2rem" />
             </Tooltip>
           )}
         </div>
@@ -175,7 +175,7 @@ function Check({ check }: { check: Processed }) {
           {check.optional && ' (optional)'}
         </div>
         <Collapsible.Trigger asChild>
-          <button className="px-2 text-sm border rounded-sm outline-none group border-slate-200 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-700 focus:outline focus:outline-blue-200">
+          <button className="px-2 text-sm border rounded-sm outline-none group bg-muted/50 hover:bg-muted focus:outline focus:outline-ring">
             {open ? 'Hide' : 'Show'} Checks
           </button>
         </Collapsible.Trigger>
@@ -198,7 +198,7 @@ function Check({ check }: { check: Processed }) {
               )}
               {status === CheckStatus.error && (
                 <MinusCircleIcon
-                  className="self-center transition-transform group-hover:text-slate-800 group-hover:translate-x-0.5"
+                  className="self-center transition-transform group-hover:text-foreground group-hover:translate-x-0.5"
                   width="1.5rem"
                 />
               )}
@@ -256,7 +256,7 @@ function PassingChecks({ checks }: { checks: Results }) {
   const [open, setOpen] = useState(onlyPassing);
   if (passing.length === 0) return null;
   return (
-    <div className="mb-4 rounded-lg dark:p-2 dark:bg-gray-800">
+    <div className="mb-4 rounded-lg dark:p-2 dark:bg-card">
       <div className="flex flex-row gap-2 pl-1">
         <div className="self-start flex-none">
           <Tooltip title="🥳 Nice work!">
@@ -268,7 +268,7 @@ function PassingChecks({ checks }: { checks: Results }) {
         </h2>
         {!onlyPassing && (
           <button
-            className="self-center px-2 py-1 text-sm border rounded-sm outline-none h-fit group border-slate-200 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-700 focus:outline focus:outline-blue-200"
+            className="self-center px-2 py-1 text-sm border rounded-sm outline-none h-fit group bg-muted/50 hover:bg-muted focus:outline focus:outline-ring"
             onClick={() => setOpen(!open)}
           >
             {open ? 'Hide' : 'Show'} Passing Checks
@@ -297,7 +297,7 @@ function FailingChecks({ checks }: { checks: Results }) {
     message = `${checks.checksFailed} checks failed`;
   }
   return (
-    <div className="mt-6 rounded-lg dark:p-2 dark:bg-gray-800">
+    <div className="mt-6 rounded-lg dark:p-2 dark:bg-card">
       <div className="flex flex-row gap-2 pl-1">
         <div className="self-start flex-none">
           <XCircleIcon
@@ -311,7 +311,7 @@ function FailingChecks({ checks }: { checks: Results }) {
         </div>
         <h2 className="self-center p-0 m-0 grow">{message}</h2>
         <button
-          className="self-center px-2 py-1 text-sm border rounded-sm outline-none h-fit group border-slate-200 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-700 focus:outline focus:outline-blue-200"
+          className="self-center px-2 py-1 text-sm border rounded-sm outline-none h-fit group bg-muted/50 hover:bg-muted focus:outline focus:outline-ring"
           onClick={() => setOpen(!open)}
         >
           {open ? 'Hide' : 'Show'} Failing Checks

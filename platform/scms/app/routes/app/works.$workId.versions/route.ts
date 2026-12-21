@@ -9,6 +9,8 @@ import {
   workVersionsSeeAllUrl,
 } from '@curvenote/scms-core';
 import { extensions } from '../../../extensions/client.js';
+import { extensions as serverExtensions } from '../../../extensions/server.js';
+import { checkServicesForUser } from '../works.$workId/checkServiceVisibility.server.js';
 import { dbLoadWorkVersionsTimeline } from './db.server.js';
 
 /**
@@ -22,6 +24,9 @@ export async function loader(args: LoaderFunctionArgs) {
   const ctx = await withAppWorkContext(args, [scopes.work.id.read], { redirect: false });
 
   const workflows = getWorkflows(ctx.$config, registerExtensionWorkflows(extensions));
-  const versions = await dbLoadWorkVersionsTimeline(ctx.work.id, workflows);
+  const { hiddenIds } = checkServicesForUser(ctx.$config, ctx.user, serverExtensions);
+  const versions = await dbLoadWorkVersionsTimeline(ctx.work.id, workflows, {
+    excludeCheckKinds: hiddenIds,
+  });
   return data(trimWorkVersionTimeline(versions, workVersionsSeeAllUrl(ctx.work.id)));
 }

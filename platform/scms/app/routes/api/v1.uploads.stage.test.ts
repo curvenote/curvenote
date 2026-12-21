@@ -39,6 +39,12 @@ vi.mock('@curvenote/scms-server', async (importOriginal) => {
 vi.mock('../../extensions/server', () => ({ extensions: [] }));
 
 const { loader, action } = await import('./v1.uploads.stage');
+const {
+  MAX_UPLOAD_STAGE_FILES,
+  MAX_UPLOAD_FILE_PATH_LENGTH,
+  MAX_UPLOAD_CONTENT_TYPE_LENGTH,
+  MAX_VALIDATION_ERROR_MESSAGE_LENGTH,
+} = await import('@curvenote/scms-server');
 
 function args(method: 'GET' | 'POST') {
   const init: RequestInit = { method, headers: { 'Content-Type': 'application/json' } };
@@ -102,6 +108,7 @@ describe('/v1/uploads/stage handshake route guard wiring', () => {
       expect.anything(),
       [],
       users.serviceAccount().id,
+      undefined,
     );
   });
 });
@@ -116,7 +123,12 @@ describe('/v1/uploads/stage with a scoped job token', () => {
     withAPIWorkerContext.mockResolvedValue(jobCtx(UPLOAD_GRANT));
     const response = await action(args('POST') as any);
     expect(response.status).toBe(200);
-    expect(stageFilesForUpload).toHaveBeenCalledWith(expect.anything(), [], 'jobs/job-1');
+    expect(stageFilesForUpload).toHaveBeenCalledWith(
+      expect.anything(),
+      [],
+      'jobs/job-1',
+      undefined,
+    );
   });
 
   it('403 for a job-only token with no upload grant, before anything is staged', async () => {
@@ -176,6 +188,93 @@ describe('/v1/uploads/stage takes only a hex md5', () => {
       expect(stageFilesForUpload).toHaveBeenCalledOnce();
     },
   );
+});
+
+describe('/v1/uploads/stage takes a cdnKey for chunked stage requests', () => {
+  function stage(cdnKey: unknown) {
+    return {
+      params: {},
+      request: new Request('http://localhost/v1/uploads/stage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cdnKey, files: [] }),
+      }),
+    } as never;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    withAPIWorkerContext.mockResolvedValue(ctx());
+    stageFilesForUpload.mockResolvedValue({ cached_items: [], upload_items: [] });
+  });
+
+  it('a caller-supplied cdnKey is passed through so the chunks share one deploy key', async () => {
+    const response = await action(stage(KEY));
+    expect(response.status).toBe(200);
+    expect(stageFilesForUpload).toHaveBeenCalledWith(
+      expect.anything(),
+      [],
+      users.serviceAccount().id,
+      KEY,
+    );
+  });
+
+  it.each(['not-a-uuid', `${KEY}/extra`, 42])('a non-uuid cdnKey %j is a 400', async (cdnKey) => {
+    const thrown = await action(stage(cdnKey)).catch((e: unknown) => e);
+    expect((thrown as Response).status).toBe(400);
+    expect(stageFilesForUpload).not.toHaveBeenCalled();
+  });
+});
+
+describe('/v1/uploads/stage caps the files array', () => {
+  const MD5 = '0123456789abcdef0123456789abcdef';
+
+  function stage(files: unknown[]) {
+    return {
+      params: {},
+      request: new Request('http://localhost/v1/uploads/stage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ files }),
+      }),
+    } as never;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    withAPIWorkerContext.mockResolvedValue(ctx());
+    stageFilesForUpload.mockResolvedValue({ cached_items: [], upload_items: [] });
+  });
+
+  it('a files array over the cap is a 400 before anything is staged', async () => {
+    const file = (path: string) => ({ path, content_type: 'text/html', md5: MD5, size: 1 });
+    const files = Array.from({ length: MAX_UPLOAD_STAGE_FILES + 1 }, (_, i) => file(`f${i}`));
+    const thrown = await action(stage(files)).catch((e: unknown) => e);
+    expect((thrown as Response).status).toBe(400);
+    expect(stageFilesForUpload).not.toHaveBeenCalled();
+  });
+
+  it('a capped array of invalid entries still gets a bounded validation error', async () => {
+    const files = Array.from({ length: MAX_UPLOAD_STAGE_FILES }, () => 0);
+    const thrown = (await action(stage(files)).catch((e: unknown) => e)) as Response;
+    expect(thrown.status).toBe(400);
+    const body = await thrown.json();
+    expect(body.message).toContain('more validation issues omitted');
+    expect(body.message.length).toBeLessThanOrEqual(MAX_VALIDATION_ERROR_MESSAGE_LENGTH);
+    expect(stageFilesForUpload).not.toHaveBeenCalled();
+  });
+
+  it('oversized path and content_type strings are 400 before anything is staged', async () => {
+    const valid = { path: 'index.html', content_type: 'text/html', md5: MD5, size: 1 };
+    for (const file of [
+      { ...valid, path: 'x'.repeat(MAX_UPLOAD_FILE_PATH_LENGTH + 1) },
+      { ...valid, content_type: 'x'.repeat(MAX_UPLOAD_CONTENT_TYPE_LENGTH + 1) },
+    ]) {
+      const thrown = await action(stage([file])).catch((e: unknown) => e);
+      expect((thrown as Response).status).toBe(400);
+    }
+    expect(stageFilesForUpload).not.toHaveBeenCalled();
+  });
 });
 
 describe('/v1/uploads/stage reaper activity', () => {
@@ -266,7 +365,12 @@ describe('/v1/uploads/stage: a job token is decided by its grant, never by a use
       withAPIWorkerContext.mockResolvedValue(context);
       const response = await action(args('POST'));
       expect(response.status).toBe(200);
-      expect(stageFilesForUpload).toHaveBeenCalledWith(expect.anything(), [], 'jobs/job-1');
+      expect(stageFilesForUpload).toHaveBeenCalledWith(
+        expect.anything(),
+        [],
+        'jobs/job-1',
+        undefined,
+      );
     },
   );
 

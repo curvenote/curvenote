@@ -1,5 +1,11 @@
 # @curvenote/check-relay-types
 
+## 0.4.0
+
+### Minor Changes
+
+- Thanks [@stevejpurves](https://github.com/stevejpurves)! - Adds `ImageIntegrityReportWire`, a typed image-integrity summary (four counts, the top score, the threshold, and whether a PDF report and a viewer exist), carried as `image_integrity_report` on a completed processing phase.
+
 ## 0.3.0
 
 ### Minor Changes

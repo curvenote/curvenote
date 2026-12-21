@@ -30,7 +30,7 @@ export function WorkContentKinds({
             <ui.TooltipTrigger asChild>
               <span
                 style={{ zIndex: kinds.length - index }}
-                className="flex relative justify-center items-center -ml-2.5 rounded-md border shadow-xs transition-all duration-200 ease-out first:ml-0 size-8 border-stone-200 bg-background text-muted-foreground group-hover:-ml-px group-hover:first:ml-0 hover:text-foreground dark:border-stone-600"
+                className="flex relative justify-center items-center -ml-2.5 rounded-md border shadow-xs transition-all duration-200 ease-out first:ml-0 size-8 bg-background text-muted-foreground group-hover:-ml-px group-hover:first:ml-0 hover:text-foreground"
               >
                 <Icon className="size-4" aria-hidden />
               </span>

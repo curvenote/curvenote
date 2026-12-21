@@ -48,8 +48,6 @@ export interface SideNavItem {
   isNew?: boolean;
   /** A "Beta" tag after the label. */
   isBeta?: boolean;
-  /** Shown but not a link, and never active: a step not reached yet, say. */
-  disabled?: boolean;
   /** Items under this one, indented. Shown while this or one of them is active, or `open`. */
   children?: SideNavItem[];
   open?: boolean;
@@ -383,7 +381,7 @@ export function SideNav({
             data-folded={(hydrated && folded) || undefined}
             className={cn(
               // Solid, so nothing shows through it where it sits or floats over the page.
-              'group/nav flex shrink-0 flex-col border-r border-border bg-background',
+              'group/nav flex shrink-0 flex-col border-r border-border bg-[var(--sidebar,var(--background))]',
               animate && 'transition-[width] duration-200',
               !hydrated
                 ? FIRST_WIDTH[fit]
@@ -448,7 +446,8 @@ function Section({
   const foldable = items.length > 0;
   // Folded with the page you're on inside it, the heading is lit in its place.
   const holdsHere = foldable && !open && items.some((i) => within(i, location));
-  const here = 'bg-muted text-foreground shadow-[inset_3px_0_0_var(--side-nav-accent)]';
+  const here =
+    'bg-[var(--sidebar-accent,var(--muted))] text-foreground shadow-[inset_3px_0_0_var(--side-nav-accent)]';
   return (
     <div
       className={cn(label && 'mt-3 first:mt-0', nested && !folded && 'ml-5 border-l border-border')}
@@ -562,9 +561,8 @@ function Item({
     'relative flex h-9 items-center gap-3 border-l-[3px] text-sm no-underline',
     folded ? 'mx-auto w-full justify-center' : folder ? 'pr-10' : 'pr-3',
     lit
-      ? 'border-(--side-nav-accent) bg-muted font-semibold text-foreground'
+      ? 'border-(--side-nav-accent) bg-[var(--sidebar-accent,var(--muted))] font-semibold text-foreground'
       : 'border-transparent text-muted-foreground hover:bg-muted/70 hover:text-foreground',
-    item.disabled && 'pointer-events-none opacity-60',
   );
   const pad = folded ? undefined : { paddingLeft: `${0.8 + depth * 1.25}rem` };
   // Folded, the row is only its icon: the label names the link for screen readers.
@@ -594,11 +592,7 @@ function Item({
       )}
     </>
   );
-  const link = item.disabled ? (
-    <span aria-disabled="true" aria-label={name} className={row} style={pad}>
-      {content}
-    </span>
-  ) : external ? (
+  const link = external ? (
     <a href={to} target="_blank" rel="noreferrer" aria-label={name} className={row} style={pad}>
       {content}
     </a>
@@ -689,9 +683,6 @@ export function Tip({ label, children }: { label: string; children: ReactNode })
 
 /** Is this item the page you're on? Links to part of a page (`#…`) never are. */
 export function isActive(item: SideNavItem, location: Location): boolean {
-  if (item.disabled) {
-    return false;
-  }
   if (item.active !== undefined) return item.active;
   if (!item.to || item.external) return false;
   const url = new URL(item.to, 'http://x');
@@ -712,7 +703,7 @@ function within(item: SideNavItem, location: Location): boolean {
 
 /**
  * The top or bottom of the menu's list fading out while there's more past it: a fade from the
- * menu's own background (`bg-background`, white or black), so the items look like they run on
+ * menu's own background (the sidebar's, or the page's where an app has none), so the items look like they run on
  * under it rather than under a shadow.
  */
 function EdgeShadow({ edge, shown }: { edge: 'top' | 'bottom'; shown: boolean }) {
@@ -720,7 +711,7 @@ function EdgeShadow({ edge, shown }: { edge: 'top' | 'bottom'; shown: boolean })
     <div
       aria-hidden
       className={cn(
-        'pointer-events-none absolute inset-x-0 z-10 h-8 from-background to-transparent transition-opacity duration-150',
+        'pointer-events-none absolute inset-x-0 z-10 h-8 from-[var(--sidebar,var(--background))] to-transparent transition-opacity duration-150',
         edge === 'top' ? 'top-0 bg-gradient-to-b' : 'bottom-0 bg-gradient-to-t',
         shown ? 'opacity-100' : 'opacity-0',
       )}

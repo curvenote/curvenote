@@ -112,3 +112,7 @@ properties:
           type: string
           minLength: 1
           description: Provider model selector, for plugins that have one.
+        options:
+          type: object
+          description: >
+            Plugin-specific settings, passed to the plugin as `credentials.options`.

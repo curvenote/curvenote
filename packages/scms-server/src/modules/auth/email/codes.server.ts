@@ -14,6 +14,9 @@ export const MAX_ATTEMPTS = 5;
 export const ATTEMPT_WINDOW_MS = 60 * 60 * 1000;
 /** One email a minute per address, and ten a day. */
 export const RESEND_AFTER_MS = 60 * 1000;
+
+/** Shown when a code dialog is sent with its boxes empty, before any try is counted. */
+export const ENTER_CODE = 'Enter the 6-digit code from the email.';
 export const MAX_SENDS_PER_DAY = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
 

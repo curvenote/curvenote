@@ -166,6 +166,10 @@ vi.mock('@curvenote/scms-server', () => ({
   },
 }));
 
+vi.mock('./checkServiceVisibility.server', () => ({
+  checkServicesForUser: vi.fn(() => ({ visible: [], hiddenIds: [] })),
+}));
+
 vi.mock('@curvenote/scms-core', async () => {
   // Pull the real resolver through instead of hand-copying its body, so these route
   // tests exercise the actual routing logic and catch regressions if it changes. The
@@ -187,10 +191,13 @@ vi.mock('@curvenote/scms-core', async () => {
     getSiteFormTemplate,
     WORK_VERSION_DOCX_MIME,
     workContainsMyst,
+    cn,
   } = await vi.importActual<typeof ScmsCore>('@curvenote/scms-core');
   return {
+    cn,
     MainWrapper: vi.fn(),
     SecondaryNav: vi.fn(),
+    WorkHeader: vi.fn(),
     getBrandingFromMetaMatches: vi.fn(() => ({ title: 'SCMS' })),
     joinPageTitle: vi.fn((title: string | undefined, suffix: string) => `${title ?? ''} ${suffix}`),
     TrackEvent: {
@@ -286,10 +293,6 @@ vi.mock('./db.server', () => ({
 vi.mock('../works.$workId.users/db.server', () => ({
   dbGetWorkUsers,
   dtoWorkUsers: vi.fn(() => []),
-}));
-
-vi.mock('@curvenote/app-shell', () => ({
-  WorkHeader: vi.fn(),
 }));
 
 vi.mock('./utils.server', () => ({

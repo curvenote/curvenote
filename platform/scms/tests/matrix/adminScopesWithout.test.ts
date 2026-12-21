@@ -79,7 +79,7 @@ describe('admin_scopes_without', () => {
       expect(adminScopesWithoutProblems(list)).toEqual([]);
     }
     const wanted = flattenScopeTree(system).filter((scope) => scope !== system.admin);
-    expect(wanted).toHaveLength(28);
+    expect(wanted).toHaveLength(29);
     expect(without.map(([scope]) => scope).sort()).toEqual([...wanted].sort());
     // each group sends the screen's GET and one POST; a screen with no action sends only its GET
     const loaderOnly: string[] = [system.migrate.run];

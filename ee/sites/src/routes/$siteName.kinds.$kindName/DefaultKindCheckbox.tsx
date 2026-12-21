@@ -1,6 +1,7 @@
 import { ui } from '@curvenote/scms-core';
 import { useFetcher } from 'react-router';
 import { useState } from 'react';
+import { Checkbox } from '@curvenote/design/checkbox';
 
 export function DefaultKindCheckbox({ kind }: { kind: { default: boolean; name: string } }) {
   const fetcher = useFetcher<{ success?: boolean; error?: { message: string } }>();
@@ -10,7 +11,7 @@ export function DefaultKindCheckbox({ kind }: { kind: { default: boolean; name: 
   return (
     <div className="flex flex-col gap-1">
       <label className="flex items-center gap-2 text-sm font-medium cursor-pointer text-foreground">
-        <ui.Checkbox
+        <Checkbox
           name="value"
           aria-label="Toggle kind as default"
           id={`${kind.name}-default`}

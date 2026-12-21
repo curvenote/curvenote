@@ -1,6 +1,7 @@
 import { data } from 'react-router';
 import { userHasScope, userHasWorkScope, type WorkContext } from '@curvenote/scms-server';
 import {
+  filterVisibleCheckServices,
   getExtensionCheckServicesFromServerConfig,
   loadCheckMaintenanceByServiceId,
   scopes,
@@ -73,7 +74,11 @@ export async function handleChecksRouteAction({
     return rejectCheckDispatch();
   }
 
-  const checkServices = getExtensionCheckServicesFromServerConfig(ctx.$config, serverExtensions);
+  // A check the user may not see (`ExtensionCheckService.scopes`) is not found for them
+  const checkServices = filterVisibleCheckServices(
+    getExtensionCheckServicesFromServerConfig(ctx.$config, serverExtensions),
+    (scope) => userHasScope(ctx.user, scope),
+  );
   const service = resolveCheckServiceFromForm(formData, checkServices);
   if (!service?.handleAction) {
     return data(

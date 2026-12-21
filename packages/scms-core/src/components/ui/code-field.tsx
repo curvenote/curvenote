@@ -69,7 +69,7 @@ export function CodeField({
               key={i}
               index={i}
               aria-invalid={Boolean(error) || undefined}
-              className="w-11 h-12 font-mono text-xl bg-white rounded-md border dark:text-foreground"
+              className="w-11 h-12 font-mono text-xl bg-background rounded-md border text-foreground"
             />
           ))}
         </InputOTPGroup>

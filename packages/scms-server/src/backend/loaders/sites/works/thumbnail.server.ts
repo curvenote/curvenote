@@ -9,6 +9,7 @@ import { submissionVersionForSiteWorkSelect } from '../../../prisma.selects.serv
 import { resolveWorkVersionThumbnail } from '../../../thumbnail.server.js';
 import { readSubmissionAsset } from '../../../submission-assets.server.js';
 import { userHasSiteScope, userHasWorkScope } from '../../../scopes.helpers.server.js';
+import { isInactiveAccount } from '../../../inactiveAccount.server.js';
 import {
   SUBMISSION_PREVIEW_SCOPE,
   WORK_VERSION_PREVIEW_AUDIENCE,
@@ -73,7 +74,10 @@ function mayViewUnpublished(ctx: SiteContext, dbo: UnpublishedThumbnailRow): boo
   ) {
     return true;
   }
-  if (!ctx.user) return false;
+  // A credential belonging to an inactive account never elevates: the caller gets what
+  // anonymous gets, so a pre-transition session stops reading embargoed thumbnails
+  // when the account is disabled, pending or waiting for approval
+  if (!ctx.user || isInactiveAccount(ctx.user)) return false;
   if (userHasWorkScope(ctx.user, scopes.work.id.read, dbo.work_version.work_id)) return true;
   return userHasSiteScope(ctx.user, scopes.site.submissions.read, ctx.site.id);
 }

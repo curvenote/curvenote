@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Info } from 'lucide-react';
 import { cn } from '../../utils/index.js';
 import type { ChecksRow } from '../checks.js';
 import type { ChecksEditing } from '../checksEditing.js';
@@ -9,15 +10,22 @@ import { StatusIcon } from './StatusIcon.js';
 
 type ChecksGroupProps = {
   title: string;
+  description?: ReactNode;
   children: ReactNode;
 };
 
-export function ChecksGroup({ title, children }: ChecksGroupProps) {
+export function ChecksGroup({ title, description, children }: ChecksGroupProps) {
   return (
     <section>
       <h3 className="px-4 py-2 text-xs font-medium tracking-wider uppercase border-b bg-muted/50 text-muted-foreground">
         {title}
       </h3>
+      {description && (
+        <p className="flex gap-2 items-start px-4 pt-3 text-sm text-muted-foreground">
+          <Info className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
+          <span>{description}</span>
+        </p>
+      )}
       {children}
     </section>
   );

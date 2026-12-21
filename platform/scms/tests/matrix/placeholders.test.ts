@@ -247,6 +247,8 @@ describe('parseMachinePlaceholders', () => {
       expect(parseMachinePlaceholders(`Bearer ${user}`)).toEqual([]);
       expect(hasUserPlaceholder(`Bearer ${user}`)).toBe(true);
     }
+    expect(parseMachinePlaceholders('Bearer ${API_TOKEN}')).toEqual([]);
+    expect(hasUserPlaceholder('Bearer ${API_TOKEN}')).toBe(true);
     expect(parseMachinePlaceholders('/v1/sites/science/works/does-not-exist')).toEqual([]);
     expect(hasUserPlaceholder('Bearer ${JOB_TOKEN:CHECK}')).toBe(false);
     expect(hasUserPlaceholder('Bearer ${QUEUE_STAMP:CHECK}')).toBe(false);

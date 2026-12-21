@@ -1,7 +1,9 @@
 /* eslint-disable import/no-extraneous-dependencies */
 import { describe, expect, it } from 'vitest';
 import { CreateUserTokenSchema, DeleteUserTokensSchema } from './actionHelpers.server.js';
-import { NAME_MAX } from './tokens';
+import { userTokens } from '@curvenote/scms-core';
+
+const { NAME_MAX } = userTokens;
 
 function form(entries: [string, string][]) {
   const formData = new FormData();

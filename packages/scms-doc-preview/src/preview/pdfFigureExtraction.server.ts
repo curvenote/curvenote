@@ -6,7 +6,7 @@
  */
 
 import type { OfficeAttachment } from 'officeparser';
-import { loadPdfJs } from './pdfJsUtils.server.js';
+import { loadPdfJs, PDFJS_SECURITY_OPTIONS } from './pdfJsUtils.server.js';
 
 /** Page scan limit for PDF figure extraction (pdfjs fast path). */
 export const PDF_FIGURE_MAX_PAGES = 99;
@@ -213,6 +213,7 @@ export async function extractPdfFigureAttachments(
 ): Promise<OfficeAttachment[]> {
   const pdfjs = await loadPdfJs();
   const loadingTask = pdfjs.getDocument({
+    ...PDFJS_SECURITY_OPTIONS,
     data: new Uint8Array(arrayBuffer),
     verbosity: 0,
   });

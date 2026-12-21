@@ -13,20 +13,33 @@ import {
   StorageBackend,
   stageFilesForUpload,
   requireScopes,
+  MAX_UPLOAD_STAGE_FILES,
+  MAX_UPLOAD_FILE_PATH_LENGTH,
+  MAX_UPLOAD_CONTENT_TYPE_LENGTH,
 } from '@curvenote/scms-server';
 import { app, error403, machine } from '@curvenote/scms-core';
 import { extensions } from '../../extensions/server';
 
 const UploadStagePostBodySchema = z.object({
-  files: z.array(
-    z.object({
-      path: z.string(),
-      content_type: z.string(),
-      // Names the staged object (`<namespace>/<md5>` in the hashstore), so a hex digest only
-      md5: z.string().regex(/^[a-f0-9]{32}$/i, 'md5 must be a hex digest'),
-      size: z.number().int().nonnegative(),
+  // over the files cap a client stages in several requests; it sends the key the first
+  // request minted back on the next ones, so the whole deploy still commits under one key.
+  // `assertCanCommitToCdnKey` at commit remains the only gate on what the key may write.
+  cdnKey: z.uuid().optional(),
+  files: z
+    .array(
+      z.object({
+        path: z.string().max(MAX_UPLOAD_FILE_PATH_LENGTH),
+        content_type: z.string().max(MAX_UPLOAD_CONTENT_TYPE_LENGTH),
+        // Names the staged object (`<namespace>/<md5>` in the hashstore), so a hex digest only
+        md5: z.string().regex(/^[a-f0-9]{32}$/i, 'md5 must be a hex digest'),
+        size: z.number().int().nonnegative(),
+      }),
+    )
+    // each entry costs a staged-object HEAD check and a presigned URL per miss — an
+    // uncapped array is unbounded storage fan-out per request
+    .max(MAX_UPLOAD_STAGE_FILES, {
+      error: `files must hold at most ${MAX_UPLOAD_STAGE_FILES} entries; stage a larger deploy in several requests`,
     }),
-  ),
 });
 
 export const config = { maxDuration: 300 };
@@ -60,7 +73,7 @@ export async function action(args: Route.ActionArgs) {
   const data = validate(UploadStagePostBodySchema, body);
 
   const backend = new StorageBackend(ctx, [KnownBuckets.hashstore]);
-  const result = await stageFilesForUpload(backend, data.files, stageNamespace(ctx));
+  const result = await stageFilesForUpload(backend, data.files, stageNamespace(ctx), data.cdnKey);
 
   // Reaper activity: a job's own token or handshake keeps its job alive while the reaper is on
   await countJobActivity(ctx);

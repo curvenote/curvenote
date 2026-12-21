@@ -29,8 +29,8 @@ const MERMAID = `graph TD
     UNPUBLISHED -->|reset_from_unpublished| PENDING
 
     %% Style end states
-    classDef endState fill:#e5f5e5,stroke:#2d5a2d,stroke-width:2px
-    classDef errorState fill:#ffe6e6,stroke:#cc0000,stroke-width:2px
+    classDef endState fill:#e5f5e5,stroke:#2d5a2d,stroke-width:2px,color:#1a1a1a
+    classDef errorState fill:#ffe6e6,stroke:#cc0000,stroke-width:2px,color:#1a1a1a
 `;
 
 export const SIMPLE_PUBLIC_WORKFLOW: Workflow = {

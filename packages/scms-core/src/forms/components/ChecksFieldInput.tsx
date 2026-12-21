@@ -3,6 +3,11 @@ import * as ui from '../../components/ui/index.js';
 import type { ChecksEditing } from '../checksEditing.js';
 import { CHECKS_FIELD } from '../checksFields.js';
 import type { ChecksChoices } from '../schema.js';
+import { Checkbox } from '@curvenote/design/checkbox';
+import { Input } from '@curvenote/design/input';
+import { Label } from '@curvenote/design/label';
+import { RadioGroup, RadioGroupItem } from '@curvenote/design/radio-group';
+import { Textarea } from '@curvenote/design/textarea';
 
 type EditProps = {
   edited: boolean;
@@ -27,11 +32,11 @@ function TextField({ label, name, defaultValue, multiline, edited, onEdit }: Tex
   const id = useId();
   return (
     <div className="flex flex-col gap-1">
-      <ui.Label htmlFor={id} className="sr-only">
+      <Label htmlFor={id} className="sr-only">
         {label}
-      </ui.Label>
+      </Label>
       {multiline ? (
-        <ui.Textarea
+        <Textarea
           id={id}
           name={postedName(name, edited)}
           defaultValue={defaultValue}
@@ -40,7 +45,7 @@ function TextField({ label, name, defaultValue, multiline, edited, onEdit }: Tex
           className="bg-background"
         />
       ) : (
-        <ui.Input
+        <Input
           id={id}
           name={postedName(name, edited)}
           defaultValue={defaultValue}
@@ -64,7 +69,7 @@ function NoneBox({ name, label, checked, onCheckedChange, edited, onEdit }: None
   const id = useId();
   return (
     <div className="flex gap-2 items-center">
-      <ui.Checkbox
+      <Checkbox
         id={id}
         name={postedName(name, edited)}
         checked={checked}
@@ -73,9 +78,9 @@ function NoneBox({ name, label, checked, onCheckedChange, edited, onEdit }: None
           onEdit();
         }}
       />
-      <ui.Label htmlFor={id} className="font-normal">
+      <Label htmlFor={id} className="font-normal">
         {label}
-      </ui.Label>
+      </Label>
     </div>
   );
 }
@@ -167,7 +172,7 @@ type LicenseFieldProps = EditProps & {
 function LicenseField({ licenses, value, edited, onEdit }: LicenseFieldProps) {
   const id = useId();
   return (
-    <ui.RadioGroup
+    <RadioGroup
       name={postedName(CHECKS_FIELD.license, edited)}
       defaultValue={licenses.find((choice) => choice.id === value)?.id}
       onValueChange={onEdit}
@@ -175,13 +180,13 @@ function LicenseField({ licenses, value, edited, onEdit }: LicenseFieldProps) {
     >
       {licenses.map((choice) => (
         <div key={choice.id} className="flex gap-2 items-center">
-          <ui.RadioGroupItem value={choice.id} id={`${id}-${choice.id}`} />
-          <ui.Label htmlFor={`${id}-${choice.id}`} className="font-normal">
+          <RadioGroupItem value={choice.id} id={`${id}-${choice.id}`} />
+          <Label htmlFor={`${id}-${choice.id}`} className="font-normal">
             {choice.label}
-          </ui.Label>
+          </Label>
         </div>
       ))}
-    </ui.RadioGroup>
+    </RadioGroup>
   );
 }
 

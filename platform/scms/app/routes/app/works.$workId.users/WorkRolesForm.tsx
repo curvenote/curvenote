@@ -2,6 +2,8 @@ import { useFetcher } from 'react-router';
 import { searchUserOptions, ui } from '@curvenote/scms-core';
 import { useRef, useState, useEffect } from 'react';
 import type { GeneralError } from '@curvenote/scms-core';
+import { Label } from '@curvenote/design/label';
+import { Spinner } from '@curvenote/design/spinner';
 
 export function WorkRolesForm({
   submitAction,
@@ -65,15 +67,13 @@ export function WorkRolesForm({
   return (
     <form ref={form} className="flex flex-col gap-4" onSubmit={handleSubmit}>
       <div className="flex items-center gap-2">
-        <h3 className="font-medium text-md">Add New User</h3>
+        <h3 className="font-medium text-base">Add New User</h3>
       </div>
 
       {/* Single row layout on md+ breakpoints */}
       <div className="flex flex-col gap-4 md:flex-row md:items-end">
         <div className="flex-1">
-          <label className="block mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">
-            Search User
-          </label>
+          <Label className="mb-2">Search User</Label>
           <ui.AsyncComboBox
             boxed
             value={selectedUser}
@@ -89,35 +89,30 @@ export function WorkRolesForm({
         </div>
 
         <div className="flex-none md:min-w-[200px]">
-          <label
-            htmlFor="invite.role"
-            className="block mb-1 text-sm font-medium text-gray-700 dark:text-gray-300"
-          >
+          <Label htmlFor="invite.role" className="mb-2">
             Role
-          </label>
-          <select
-            className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-            id="invite.role"
+          </Label>
+          <ui.Select
             value={selectedRole}
-            onChange={(e) => setSelectedRole(e.target.value)}
-            required
+            onValueChange={setSelectedRole}
             disabled={fetcher.state === 'submitting'}
           >
-            <option value="OWNER">Owner</option>
-            <option value="CONTRIBUTOR">Contributor</option>
-            <option value="VIEWER">Viewer</option>
-          </select>
+            <ui.SelectTrigger id="invite.role" className="w-full h-9">
+              <ui.SelectValue />
+            </ui.SelectTrigger>
+            <ui.SelectContent>
+              <ui.SelectItem value="OWNER">Owner</ui.SelectItem>
+              <ui.SelectItem value="CONTRIBUTOR">Contributor</ui.SelectItem>
+              <ui.SelectItem value="VIEWER">Viewer</ui.SelectItem>
+            </ui.SelectContent>
+          </ui.Select>
         </div>
 
         <div className="flex-none">
-          <ui.StatefulButton
-            type="submit"
-            overlayBusy
-            busy={fetcher.state === 'submitting'}
-            disabled={fetcher.state === 'submitting' || !selectedUser}
-          >
+          <ui.Button type="submit" disabled={fetcher.state === 'submitting' || !selectedUser}>
+            {fetcher.state === 'submitting' && <Spinner data-icon="inline-start" />}
             Add User
-          </ui.StatefulButton>
+          </ui.Button>
         </div>
       </div>
     </form>

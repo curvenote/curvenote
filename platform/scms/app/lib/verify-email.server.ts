@@ -12,7 +12,7 @@ import {
 const VerifyEmailSchema = zfd.formData({
   intent: zfd.text(z.enum(['verify-email-send', 'verify-email-confirm'])),
   email: zfd.text(z.string().trim().toLowerCase().email('Enter your email address.')),
-  code: zfd.text(z.string()).optional(),
+  code: zfd.text(z.string().optional()),
 });
 
 /** A refusal; `signInAgain` when the page should offer to sign in again (an old sign-in). */

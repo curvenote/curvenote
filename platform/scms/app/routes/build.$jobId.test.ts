@@ -824,6 +824,43 @@ describe('GET /build/:jobId: preview tokens and what /build shows', () => {
       const data = (await loader(viewer(elsewhere))) as Row;
       expectReportWithoutVersion(data);
     });
+
+    // a session minted while the account was active stops elevating once the account
+    // is inactive, however strong its roles — the viewer reads the job as anonymous
+    it.each([
+      ['disabled', { disabled: true }],
+      ['pending', { pending: true }],
+      ['ready for approval', { ready_for_approval: true }],
+      ['pending and ready for approval', { pending: true, ready_for_approval: true }],
+    ])(
+      'the submission’s submitter, account %s, gets the report but no version',
+      async (_name, flags) => {
+        setJob({ invoked_by_id: VICTIM_USER });
+        // canReadJob is a stand-in that already refuses inactive users; force it past that gate
+        // so the test proves the version-elevation check itself
+        canReadJob.mockImplementation(async () => true);
+        const inactive = { ...userRow(VICTIM_USER), ...flags };
+        const data = (await loader(viewer(inactive))) as Row;
+        expectReportWithoutVersion(data);
+      },
+    );
+
+    it.each([
+      ['disabled', { disabled: true }],
+      ['pending', { pending: true }],
+      ['ready for approval', { ready_for_approval: true }],
+    ])('site staff whose account is %s get the report but no version', async (_name, flags) => {
+      canReadJob.mockImplementation(async () => true);
+      const inactive = { ...userRow('staff', [[PUBLIC_SITE, 'MEMBER']]), ...flags };
+      const data = (await loader(viewer(inactive))) as Row;
+      expectReportWithoutVersion(data);
+    });
+
+    it('an active submitter still sees the version (control)', async () => {
+      setJob({ invoked_by_id: VICTIM_USER });
+      const data = (await loader(viewer(userRow(VICTIM_USER)))) as Row;
+      expect(data.submissionVersion).toMatchObject({ id: 'sv-added' });
+    });
   });
 
   describe('a job’s own handshake gets no /build data', () => {

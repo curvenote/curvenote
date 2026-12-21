@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { useFetcher } from 'react-router';
-import { ui, primitives, useExpandableForm, cn } from '@curvenote/scms-core';
+import { ui, useExpandableForm, cn } from '@curvenote/scms-core';
 import { PlusCircle } from 'lucide-react';
 import type { FormError } from '@curvenote/scms-core';
+import { Checkbox } from '@curvenote/design/checkbox';
+import { Spinner } from '@curvenote/design/spinner';
 
 export function AddDomainForm() {
   const [isDefault, setIsDefault] = useState(false);
@@ -23,9 +25,9 @@ export function AddDomainForm() {
           Add New Domain
         </ui.Button>
       ) : (
-        <primitives.Card
+        <ui.Card
           className={cn(
-            'duration-200',
+            'p-4 duration-200',
             !isExiting ? 'animate-in slide-in-from-top-2' : 'animate-out slide-out-to-top-2',
           )}
         >
@@ -37,7 +39,7 @@ export function AddDomainForm() {
           >
             <input type="hidden" name="intent" value="create" />
             <div className="flex items-center gap-2">
-              <h3 className="font-medium text-md">Add New Domain</h3>
+              <h3 className="font-medium">Add New Domain</h3>
             </div>
             <div>
               <ui.TextField
@@ -51,16 +53,13 @@ export function AddDomainForm() {
               />
             </div>
             <div className="flex items-center gap-2">
-              <ui.Checkbox
+              <Checkbox
                 id="is_default"
                 checked={isDefault}
                 onCheckedChange={(checked) => setIsDefault(checked as boolean)}
                 className="cursor-pointer"
               />
-              <label
-                htmlFor="is_default"
-                className="text-sm cursor-pointer text-stone-600 dark:text-stone-400"
-              >
+              <label htmlFor="is_default" className="text-sm cursor-pointer text-muted-foreground">
                 Make this the default domain
               </label>
             </div>
@@ -69,12 +68,13 @@ export function AddDomainForm() {
               <ui.Button type="button" variant="ghost" onClick={handleCancel}>
                 Cancel
               </ui.Button>
-              <ui.StatefulButton type="submit" overlayBusy busy={isSubmitting}>
+              <ui.Button type="submit" disabled={isSubmitting}>
+                {isSubmitting && <Spinner data-icon="inline-start" />}
                 Save
-              </ui.StatefulButton>
+              </ui.Button>
             </div>
           </fetcher.Form>
-        </primitives.Card>
+        </ui.Card>
       )}
     </div>
   );

@@ -111,6 +111,7 @@ export type IndexListingRow = {
   retractedVersion?: { date_created: string };
   versionTag?: string;
   activity: { date_created: string }[];
+  _count: { versions: number };
 };
 
 /**
@@ -160,6 +161,10 @@ const INDEX_LISTING_SELECT = {
     take: 1,
     orderBy: { date_created: 'desc' },
     select: { date_created: true },
+  },
+  /** Finished versions, as the version history counts them. */
+  _count: {
+    select: { versions: { where: { status: { notIn: UNFINISHED_VERSION_STATUSES } } } },
   },
 } satisfies Prisma.SubmissionSelect;
 

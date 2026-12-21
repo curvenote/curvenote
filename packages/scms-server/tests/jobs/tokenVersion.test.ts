@@ -26,7 +26,7 @@ beforeEach(() => {
 });
 
 describe('dbJobTokenLookup', () => {
-  test('dbJobTokenLookup selects id, job_type, status, token_version', async () => {
+  test('dbJobTokenLookup selects id, job_type, status, token_version and the owner flags', async () => {
     const row = {
       id: 'job-1',
       job_type: 'CONVERTER_TASK',
@@ -37,7 +37,13 @@ describe('dbJobTokenLookup', () => {
     expect(await dbJobTokenLookup().find('job-1')).toEqual(row);
     expect(mockFindUnique).toHaveBeenCalledWith({
       where: { id: 'job-1' },
-      select: { id: true, job_type: true, status: true, token_version: true },
+      select: {
+        id: true,
+        job_type: true,
+        status: true,
+        token_version: true,
+        invoked_by: { select: { disabled: true, pending: true, ready_for_approval: true } },
+      },
     });
   });
 

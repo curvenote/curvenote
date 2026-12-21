@@ -1,5 +1,5 @@
 import { ExternalLink } from 'lucide-react';
-import { primitives, summarizeAuthors, ui } from '@curvenote/scms-core';
+import { summarizeAuthors, ui } from '@curvenote/scms-core';
 import type { WorkVersionContentCardData } from '../works.$workId/types';
 
 type AuthorLike = { name?: string; family?: string; given?: string };
@@ -33,9 +33,9 @@ export function WorkDetailsContentCard({
 }) {
   if (!version) {
     return (
-      <primitives.Card className="p-6">
+      <ui.Card className="p-6">
         <p className="text-sm text-muted-foreground">No published version yet.</p>
-      </primitives.Card>
+      </ui.Card>
     );
   }
 
@@ -46,7 +46,7 @@ export function WorkDetailsContentCard({
   const doiHref = displayDoi ? `https://doi.org/${encodeURIComponent(displayDoi)}` : null;
 
   return (
-    <primitives.Card lift className="px-4 pt-6 pb-4 space-y-2">
+    <ui.Card className="px-4 pt-6 pb-4 space-y-2">
       <h2 className="text-2xl font-medium tracking-tight text-foreground">
         {version.title || 'Untitled Work'}
       </h2>
@@ -86,6 +86,6 @@ export function WorkDetailsContentCard({
           </div>
         ) : null}
       </div>
-    </primitives.Card>
+    </ui.Card>
   );
 }

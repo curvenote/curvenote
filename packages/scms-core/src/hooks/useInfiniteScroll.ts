@@ -89,7 +89,7 @@ interface UseInfiniteScrollReturn {
  *     <ItemList items={items} />
  *     {hasNextPage && (
  *       <div ref={infiniteRef} className="flex justify-center p-4">
- *         <div className="text-sm text-gray-500">Loading more...</div>
+ *         <div className="text-sm text-muted-foreground">Loading more...</div>
  *       </div>
  *     )}
  *   </div>

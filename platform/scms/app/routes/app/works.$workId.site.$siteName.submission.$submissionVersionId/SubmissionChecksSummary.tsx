@@ -21,17 +21,18 @@ export function SubmissionChecksSummary({
   }
   return (
     <div className="space-y-2 opacity-80">
-      <button
+      <ui.Button
         type="button"
-        className="inline-flex gap-2 items-center px-3 py-2 text-sm rounded-md border"
+        variant="outline"
+        className="gap-2 font-normal"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
       >
-        <ShieldCheck className="w-4 h-4" aria-hidden />
+        <ShieldCheck aria-hidden />
         <span className="font-medium">{rows.length} checks</span>
         <span className="text-muted-foreground">{open ? 'Hide' : 'Show'}</span>
-        <ChevronDown className="w-4 h-4" aria-hidden />
-      </button>
+        <ChevronDown aria-hidden />
+      </ui.Button>
       {open && (
         <div className="space-y-1.5 max-w-xl">
           {rows.map((row) => (

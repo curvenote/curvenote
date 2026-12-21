@@ -1,6 +1,7 @@
 import type { Route } from './+types/route.login';
 import { redirect, Outlet } from 'react-router';
 import { error405 } from '@curvenote/scms-core';
+import { useOwnFrame } from './AuthFrame';
 import { withContext } from '@curvenote/scms-server';
 
 export async function loader(args: Route.LoaderArgs) {
@@ -35,6 +36,9 @@ export async function action() {
 }
 
 export default function LoginPage() {
+  // The sign-in page's design draws the whole page; the admin sign-in keeps the shared frame.
+  const ownFrame = useOwnFrame();
+  if (ownFrame) return <Outlet />;
   return (
     <div className="flex flex-col justify-center px-4 py-12 space-y-10">
       <Outlet />

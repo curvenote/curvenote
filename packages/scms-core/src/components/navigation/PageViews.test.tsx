@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
+import { DoubleSidebar } from '@curvenote/design/double-sidebar';
+import { TooltipProvider } from '@curvenote/design/tooltip';
 import {
   PageViewsNav,
   REPLACES_SECTION_MENU,
@@ -104,13 +106,17 @@ describe('PageViewsNav', () => {
   function render(entry: string) {
     return renderToStaticMarkup(
       <MemoryRouter initialEntries={[entry]}>
-        <PageViewsNav
-          title="Roles"
-          baseUrl="/app/system/roles"
-          back={{ label: 'System Settings', url: '/app/system' }}
-          views={VIEWS}
-          current={pageViewFrom(VIEWS, new URL(entry, 'http://x').search)}
-        />
+        <TooltipProvider>
+          <DoubleSidebar>
+            <PageViewsNav
+              title="Roles"
+              baseUrl="/app/system/roles"
+              back={{ label: 'System Settings', url: '/app/system' }}
+              views={VIEWS}
+              current={pageViewFrom(VIEWS, new URL(entry, 'http://x').search)}
+            />
+          </DoubleSidebar>
+        </TooltipProvider>
       </MemoryRouter>,
     );
   }

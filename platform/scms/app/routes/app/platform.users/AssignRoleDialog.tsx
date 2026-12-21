@@ -86,7 +86,7 @@ export function AssignRoleDialog({
 
   return (
     <ui.Dialog open={isOpen} onOpenChange={handleClose}>
-      <ui.DialogContent className="w-full max-w-md">
+      <ui.DialogContent>
         <ui.DialogHeader>
           <ui.DialogTitle>Assign Role to {userName}</ui.DialogTitle>
           <ui.DialogDescription>

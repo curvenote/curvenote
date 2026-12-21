@@ -20,9 +20,7 @@
  * but an extension's cron hook accepts it as a bearer secret, so it is checked when it is set.
  *
  * Left out on purpose: secrets issued by third parties (OAuth client secrets, the Firebase and
- * GCP keyfiles, storage keys, the Resend, Slack and Segment keys, extension API keys) and
- * `api.analyticsSecret`, which no code reads. The Resend API key also signs unsubscribe tokens;
- * that stays as it is and out of this check.
+ * GCP keyfiles, storage keys, the Resend, Slack and Segment keys, extension API keys).
  */
 
 import { createPrivateKey, createPublicKey } from 'node:crypto';

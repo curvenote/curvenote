@@ -79,17 +79,19 @@ export function SubmissionVersionSiteChip({
         )}
       </TooltipTrigger>
       <TooltipContent sideOffset={4}>
-        <span className="font-medium">{siteLabel}</span>
-        <span className="text-muted-foreground"> · {submissionVersion.statusLabel}</span>
-        {submissionVersion.tag ? (
-          <span className="text-muted-foreground"> · {submissionVersion.tag}</span>
-        ) : null}
-        {submissionVersion.date_published ? (
-          <span className="text-muted-foreground">
-            {' '}
-            · Publication date · {formatDatetime(submissionVersion.date_published)}
-          </span>
-        ) : null}
+        <span>
+          <span className="font-medium">{siteLabel}</span>
+          <span className="opacity-70"> · {submissionVersion.statusLabel}</span>
+          {submissionVersion.tag ? (
+            <span className="opacity-70"> · {submissionVersion.tag}</span>
+          ) : null}
+          {submissionVersion.date_published ? (
+            <span className="opacity-70">
+              {' '}
+              · Publication date · {formatDatetime(submissionVersion.date_published)}
+            </span>
+          ) : null}
+        </span>
       </TooltipContent>
     </Tooltip>
   );

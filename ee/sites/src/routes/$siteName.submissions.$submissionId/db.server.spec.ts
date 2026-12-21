@@ -8,6 +8,7 @@ const server = vi.hoisted(() => ({
     collection: { findMany: vi.fn() },
     magicLink: { findMany: vi.fn() },
     magicLinkAccess: { groupBy: vi.fn() },
+    checkServiceRun: { findMany: vi.fn() },
   },
 }));
 vi.mock('@curvenote/scms-server', () => ({
@@ -17,7 +18,11 @@ vi.mock('@curvenote/scms-server', () => ({
   siteWorkWorkVersionWithWorkSelect: {},
 }));
 
-import { dbListMagicLinksForSubmission, dbLoadSubmissionDetail } from './db.server.js';
+import {
+  dbGetSubmissionCheckServiceRunsByWorkVersionIds,
+  dbListMagicLinksForSubmission,
+  dbLoadSubmissionDetail,
+} from './db.server.js';
 
 const ctx = { site: { id: 'site-a' } } as SiteContext;
 
@@ -66,6 +71,27 @@ describe('dbListMagicLinksForSubmission', () => {
         { data: { path: ['submissionId'], equals: 'sub-1' } },
         { data: { path: ['siteName'], equals: 'site-a' } },
       ],
+    });
+  });
+});
+
+describe('dbGetSubmissionCheckServiceRunsByWorkVersionIds', () => {
+  it('leaves out the runs of checks the user may not see', async () => {
+    server.prisma.checkServiceRun.findMany.mockResolvedValue([]);
+    await dbGetSubmissionCheckServiceRunsByWorkVersionIds(['wv-1'], {
+      excludeKinds: ['example-gated'],
+    });
+    expect(server.prisma.checkServiceRun.findMany.mock.calls[0][0].where).toEqual({
+      work_version_id: { in: ['wv-1'] },
+      kind: { notIn: ['example-gated'] },
+    });
+  });
+
+  it('filters on no kind when nothing is hidden', async () => {
+    server.prisma.checkServiceRun.findMany.mockResolvedValue([]);
+    await dbGetSubmissionCheckServiceRunsByWorkVersionIds(['wv-1']);
+    expect(server.prisma.checkServiceRun.findMany.mock.calls[0][0].where).toEqual({
+      work_version_id: { in: ['wv-1'] },
     });
   });
 });

@@ -10,7 +10,7 @@ interface LoadingSpinnerProps {
 export function LoadingSpinner({
   className,
   size = 24,
-  color = 'text-gray-400',
+  color = 'text-muted-foreground',
   thickness = 3,
 }: LoadingSpinnerProps) {
   // Calculate the stroke width based on the size to maintain proportions

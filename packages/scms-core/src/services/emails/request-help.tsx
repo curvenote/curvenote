@@ -1,22 +1,11 @@
-import {
-  Body,
-  Container,
-  Head,
-  Heading,
-  Hr,
-  Html,
-  Preview,
-  Section,
-  Tailwind,
-  Text,
-} from '@react-email/components';
-import { Logo } from './Logo.js';
-import { UnsubscribeButton } from './UnsubscribeButton.js';
+import { ScmsBrandEmail, messageParagraph } from './brand.js';
+import type { ScmsBrandEmailProps } from './brand.js';
+import { helpRequestEmailSubject, platformTitle } from './subjects.js';
 import type { DefaultEmailProps } from './types.js';
 
 export interface RequestHelpEmailProps {
   userName: string;
-  userEmail: string;
+  userEmail?: string;
   message: string;
   currentPage?: string;
 }
@@ -24,62 +13,74 @@ export interface RequestHelpEmailProps {
 export const RequestHelpEmail = ({
   asBaseUrl,
   branding,
-  unsubscribeUrl,
+  emailAssets,
   userName,
   userEmail,
   message,
   currentPage,
 }: RequestHelpEmailProps & DefaultEmailProps) => {
-  const previewText = `Help requested from ${userName}`;
-
+  const title = platformTitle(branding);
+  const mailto = userEmail
+    ? `mailto:${encodeURIComponent(userEmail).replace('%40', '@')}`
+    : undefined;
   return (
-    <Html>
-      <Preview>{previewText}</Preview>
-      <Tailwind>
-        <Head />
-        <Body className="px-2 mx-auto my-auto font-sans bg-white">
-          <Container className="mx-auto my-[40px] max-w-[465px] rounded border border-[#eaeaea] border-solid p-[20px]">
-            <Logo asBaseUrl={asBaseUrl} branding={branding} />
-            <Heading className="mx-0 my-[30px] p-0 text-center font-normal text-[24px] text-black">
-              Help Request
-            </Heading>
-            <Text className="text-[14px] text-black leading-[24px]">
-              A user has requested help from the application:
-            </Text>
-            <Section className="my-[16px] p-[16px] bg-[#f4f4f4] rounded">
-              <Text className="text-[14px] text-black leading-[24px] my-0">
-                <strong>Name:</strong> {userName}
-              </Text>
-              <Text className="text-[14px] text-black leading-[24px] my-0">
-                <strong>Email:</strong> {userEmail}
-              </Text>
-              {currentPage && (
-                <Text className="text-[14px] text-black leading-[24px] my-0">
-                  <strong>Current Page:</strong> {currentPage}
-                </Text>
-              )}
-            </Section>
-            <Text className="text-[14px] text-black leading-[24px]">
-              <strong>User's Message:</strong>
-            </Text>
-            <Section className="my-[16px] p-[16px] bg-[#f4f4f4] rounded">
-              <Text className="text-[14px] text-black leading-[24px] whitespace-pre-wrap my-0">
-                {message}
-              </Text>
-            </Section>
-            <Hr className="mx-0 my-[26px] w-full border border-[#eaeaea] border-solid" />
-            <Section className="mt-[20px] mb-[20px] text-center">
-              <UnsubscribeButton
-                asBaseUrl={asBaseUrl}
-                unsubscribeUrl={unsubscribeUrl}
-                className="text-[#666666]"
-              />
-            </Section>
-          </Container>
-        </Body>
-      </Tailwind>
-    </Html>
+    <ScmsBrandEmail
+      asBaseUrl={asBaseUrl}
+      branding={branding}
+      emailAssets={emailAssets}
+      subject={helpRequestEmailSubject(userName, branding)}
+      preview={`${userName} asked for help on ${title}.`}
+      eyebrow="Help request"
+      heading={`${userName} asked for help`}
+      tree={{
+        type: 'root',
+        children: [
+          messageParagraph([`${userName} sent this from ${title}:`]),
+          { type: 'blockquote', children: quotedParagraphs(message) },
+        ],
+      }}
+      details={[
+        { label: 'Name', value: userName, primary: true },
+        ...(userEmail ? [{ label: 'Email', value: userEmail, href: mailto }] : []),
+        ...(currentPage
+          ? [
+              {
+                label: 'Page',
+                value: currentPage,
+                href: isAppPath(currentPage) ? asBaseUrl(currentPage) : undefined,
+                mono: true,
+              },
+            ]
+          : []),
+      ]}
+      cta={mailto ? { label: `Email ${userName}`, href: mailto } : undefined}
+      reason={`You’re getting this because this address receives ${title}’s help requests.`}
+      preferencesLink={false}
+    />
   );
 };
+
+type Tree = NonNullable<ScmsBrandEmailProps['tree']>;
+type Quoted = Extract<Tree['children'][number], { type: 'paragraph' }>;
+
+function quotedParagraphs(message: string): Quoted[] {
+  return message
+    .split(/\r?\n\s*\r?\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean)
+    .map((paragraph) => ({
+      type: 'paragraph',
+      children: paragraph
+        .split(/\r?\n/)
+        .flatMap((line, i) => [
+          ...(i ? [{ type: 'break' as const }] : []),
+          { type: 'text' as const, value: line },
+        ]),
+    }));
+}
+
+function isAppPath(page: string): boolean {
+  return page.startsWith('/') && !page.startsWith('//') && !page.startsWith('/\\');
+}
 
 export default RequestHelpEmail;

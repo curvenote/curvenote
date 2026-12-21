@@ -3,6 +3,8 @@ import { useFetcher } from 'react-router';
 import { SITE_DOI_CONFIG_STATUS, SystemAdminBadge, ui } from '@curvenote/scms-core';
 import type { SiteDoiConfigDTO } from '../../backend/doi/types.js';
 import type { DoiActionData } from './doi.utils.js';
+import { Input } from '@curvenote/design/input';
+import { Spinner } from '@curvenote/design/spinner';
 
 type DoiRoleAdminCardProps = {
   config: SiteDoiConfigDTO;
@@ -29,7 +31,7 @@ export function DoiRoleAdminCard({ config }: DoiRoleAdminCardProps) {
     return null;
   }
   return (
-    <ui.Card className="px-6 py-4 space-y-4">
+    <ui.Card className="px-6 py-4 gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <h2>Link the Crossref role</h2>
         <SystemAdminBadge />
@@ -50,7 +52,7 @@ export function DoiRoleAdminCard({ config }: DoiRoleAdminCardProps) {
           <label htmlFor="doi-bind-role" className="block text-sm font-medium">
             Crossref role
           </label>
-          <ui.Input
+          <Input
             id="doi-bind-role"
             name="role"
             className="max-w-sm font-mono"
@@ -68,9 +70,10 @@ export function DoiRoleAdminCard({ config }: DoiRoleAdminCardProps) {
           </p>
         </div>
         <div className="flex justify-end">
-          <ui.StatefulButton type="submit" busy={busy} overlayBusy busyMessage="Validating…">
-            Validate and link role
-          </ui.StatefulButton>
+          <ui.Button type="submit" disabled={busy}>
+            {busy && <Spinner data-icon="inline-start" />}
+            {busy ? 'Validating' : 'Validate and link role'}
+          </ui.Button>
         </div>
       </fetcher.Form>
     </ui.Card>

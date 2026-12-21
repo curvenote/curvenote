@@ -1,98 +1,96 @@
 import { data } from 'react-router';
 import { zfd } from 'zod-form-data';
 import { z } from 'zod';
-import type { SiteRole } from '@curvenote/scms-db';
-import type { GeneralError } from '@curvenote/scms-core';
+import { SiteRole } from '@curvenote/scms-db';
+import { site as siteScopes, type GeneralError } from '@curvenote/scms-core';
 import type { SiteContextWithUser } from '@curvenote/scms-server';
-import { sites } from '@curvenote/scms-server';
-import { dbGetUserByEmail } from './db.server.js';
+import { sites, userHasSiteScope } from '@curvenote/scms-server';
+import { GRANTABLE_SITE_ROLES, type GrantableSiteRole } from '../../siteRoles.js';
+import { dbCountOtherSiteAdmins, dbGetSiteRolesOf } from './db.server.js';
 
-// Schema for the action form data including intent
-export const ActionFormDataSchema = zfd
+/**
+ * What Users & Access can ask for, for one person or several at once:
+ *
+ * - `grant`: give them `role` (adding people to the site).
+ * - `set`: make `role` their only role on the site (the role dropdown, and Undo).
+ * - `remove`: take away every role they have on the site.
+ */
+export const SiteUsersFormSchema = zfd
   .formData({
-    intent: zfd.text(z.union([z.literal('grant'), z.literal('revoke')])),
-    // Accept either email or userId for backward compatibility and new search functionality
-    email: zfd.text(z.email({ message: 'invalid email address' }).optional().or(z.literal(''))),
-    userId: zfd.text(z.string().min(1).optional().or(z.literal(''))),
-    role: zfd.text(z.union([z.literal('ADMIN'), z.literal('SUBMITTER'), z.literal('MEMBER')])),
+    intent: zfd.text(z.enum(['grant', 'set', 'remove'], 'Unknown change.')),
+    userId: zfd.repeatable(z.array(zfd.text()).min(1, 'Choose someone.')),
+    role: zfd.text(z.enum(GRANTABLE_SITE_ROLES, 'Choose a role.').optional()),
   })
-  .refine(
-    (item) => {
-      const hasUserId = item.userId && item.userId.trim().length > 0;
-      const hasEmail = item.email && item.email.trim().length > 0;
-      return hasUserId || hasEmail;
-    },
-    {
-      message: 'Either email or userId must be provided',
-      path: ['email'], // This will show the error on the email field
-    },
-  )
-  .transform((item) => ({
-    intent: item.intent,
-    // Normalize empty strings to undefined
-    email: item.email?.trim() || undefined,
-    userId: item.userId?.trim() || undefined,
-    role: item.role,
-  }));
+  .refine((form) => form.intent === 'remove' || form.role, {
+    message: 'Choose a role.',
+    path: ['role'],
+  });
 
-// Type for validated role update payload (without intent - intent is validated in route.tsx)
-export type ParsedFormData = {
-  email?: string;
-  userId?: string;
-  role: 'ADMIN' | 'SUBMITTER' | 'MEMBER';
-};
+export type SiteUsersForm = z.infer<typeof SiteUsersFormSchema>;
 
-async function resolveUserId(payload: ParsedFormData) {
-  if (payload.userId) {
-    return payload.userId;
-  }
-  const user = payload.email ? await dbGetUserByEmail(payload.email) : null;
-  return user?.id;
+export type SiteUsersActionData = { ok: true; count: number } | { error: GeneralError };
+
+export function failure(message: string, status: number) {
+  return data({ error: { type: 'general', message } satisfies GeneralError }, { status });
 }
 
-function toActionData(change: sites.users.SiteRoleChange) {
-  if (change.ok) {
-    return { info: change.info };
-  }
-  return data(
-    { error: { type: 'general', message: change.message } satisfies GeneralError },
-    { status: change.status },
-  );
-}
-
-function userNotFound(payload: ParsedFormData) {
-  const field = payload.userId ? 'userId' : 'email';
-  return toActionData({ ok: false, status: 404, message: `no user found for provided ${field}` });
+/** The roles each person loses and gains, without changing anything yet. */
+export function planChanges(
+  form: SiteUsersForm,
+  current: Map<string, SiteRole[]>,
+): { userId: string; grant?: GrantableSiteRole; revoke: SiteRole[] }[] {
+  return form.userId.map((userId) => {
+    const roles = current.get(userId) ?? [];
+    if (form.intent === 'remove') return { userId, revoke: roles };
+    const role = form.role!;
+    const grant = roles.includes(role) ? undefined : role;
+    if (form.intent === 'grant') return { userId, grant, revoke: [] };
+    return { userId, grant, revoke: roles.filter((r) => r !== role) };
+  });
 }
 
 /**
- * Grant a site role to the user identified by `userId` or `email`.
- *
- * **⚠️ IMPORTANT: Authorization is assumed to be done by the caller** (scopes
- * via `withAppSiteContext()`, role hierarchy via `canModifySiteRole()`).
+ * Checks the whole request before anything changes, so it applies to everyone or no one:
+ * nobody changes their own roles, only those who may manage admins give or take Admin, and the
+ * site always keeps a person who is its Admin.
  */
-export async function $actionGrantUserRole(ctx: SiteContextWithUser, payload: ParsedFormData) {
-  const userId = await resolveUserId(payload);
-  if (!userId) {
-    return userNotFound(payload);
+export async function actionSiteUsers(ctx: SiteContextWithUser, form: SiteUsersForm) {
+  if (form.userId.includes(ctx.user.id)) {
+    return failure('You can’t change your own role. Ask another Admin.', 403);
   }
-  return toActionData(
-    await sites.users.grantSiteUserRole(ctx, { userId, role: payload.role as SiteRole }),
-  );
-}
+  const current = await dbGetSiteRolesOf(ctx.site.id, form.userId);
+  const changes = planChanges(form, current);
 
-/**
- * Revoke a site role from the user identified by `userId` or `email`.
- *
- * **⚠️ IMPORTANT: Authorization is assumed to be done by the caller** (scopes
- * via `withAppSiteContext()`, role hierarchy via `canModifySiteRole()`).
- */
-export async function $actionRevokeUserRole(ctx: SiteContextWithUser, payload: ParsedFormData) {
-  const userId = await resolveUserId(payload);
-  if (!userId) {
-    return userNotFound(payload);
-  }
-  return toActionData(
-    await sites.users.revokeSiteUserRole(ctx, { userId, role: payload.role as SiteRole }),
+  const touchesAdmin = changes.some(
+    (c) => c.grant === SiteRole.ADMIN || c.revoke.includes(SiteRole.ADMIN),
   );
+  if (touchesAdmin && !userHasSiteScope(ctx.user, siteScopes.users.admin, ctx.site.id)) {
+    return failure('Only an Admin can give or take away the Admin role.', 403);
+  }
+
+  const losingAdmin = changes.filter((c) => c.revoke.includes(SiteRole.ADMIN)).map((c) => c.userId);
+  if (losingAdmin.length > 0) {
+    const remaining = await dbCountOtherSiteAdmins(ctx.site.id, losingAdmin);
+    if (remaining === 0) {
+      return failure('A site needs at least one Admin. Make someone else an Admin first.', 409);
+    }
+  }
+
+  let count = 0;
+  for (const change of changes) {
+    // Grant before revoking, so someone changing role always has one.
+    if (change.grant) {
+      const result = await sites.users.grantSiteUserRole(ctx, {
+        userId: change.userId,
+        role: change.grant as SiteRole,
+      });
+      if (!result.ok) return failure(result.message, result.status);
+    }
+    for (const role of change.revoke) {
+      const result = await sites.users.revokeSiteUserRole(ctx, { userId: change.userId, role });
+      if (!result.ok) return failure(result.message, result.status);
+    }
+    if (change.grant || change.revoke.length) count += 1;
+  }
+  return { ok: true as const, count };
 }

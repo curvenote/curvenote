@@ -1,19 +1,13 @@
 'use client';
 
 import * as React from 'react';
-import { Check, ChevronsUpDown, Loader2, X } from 'lucide-react';
+import { ChevronsUpDown, Loader2, X } from 'lucide-react';
 
 import { cn } from '../../utils/cn.js';
 import { Button } from './button.js';
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from './command.js';
-import { Popover, PopoverContent, PopoverTrigger } from './popover.js';
+import { CommandEmpty, CommandGroup, CommandItem, CommandList } from '@curvenote/design/command';
+import { Command, CommandInput } from './command.js';
+import { Popover, PopoverContent, PopoverTrigger } from '@curvenote/design/popover';
 import type { ComboBoxOption } from './combobox.js';
 import { createDebouncedSearch, type AsyncSearchState } from './combobox-async.utils.js';
 
@@ -304,7 +298,7 @@ export function AsyncComboBox({
           filter={() => 1}
           className={cn(
             'flex flex-col rounded-md border border-input bg-background',
-            shouldShowError && 'border-red-500',
+            shouldShowError && 'border-destructive',
             triggerClassName,
           )}
         >
@@ -324,10 +318,7 @@ export function AsyncComboBox({
             onBlur={handleInlineBlur}
             onKeyDown={handleKeyDown}
             disabled={disabled}
-            className={cn(
-              'h-9 rounded-md border-0 bg-transparent focus-visible:ring-2 focus-visible:ring-ring',
-              !open && 'cursor-pointer',
-            )}
+            className={cn('h-9 rounded-md border-0 bg-transparent', !open && 'cursor-pointer')}
             aria-expanded={open}
             aria-haspopup="listbox"
             aria-controls={open ? 'combobox-list-inline' : undefined}
@@ -336,8 +327,8 @@ export function AsyncComboBox({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
-                  className="opacity-50 shrink-0"
+                  size="icon-lg"
+                  className="opacity-50 shrink-0 rounded-full"
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -372,7 +363,9 @@ export function AsyncComboBox({
                 </div>
               )}
 
-              {searchError && <div className="px-3 py-2 text-sm text-red-600">{searchError}</div>}
+              {searchError && (
+                <div className="px-3 py-2 text-sm text-destructive">{searchError}</div>
+              )}
 
               {searchValue.length >= minSearchLength &&
                 !displayLoading &&
@@ -393,13 +386,8 @@ export function AsyncComboBox({
                       onSelect={handleSelect}
                       role="option"
                       aria-selected={value === option.value}
+                      data-checked={value === option.value}
                     >
-                      <Check
-                        className={cn(
-                          'mr-2 h-4 w-4',
-                          value === option.value ? 'opacity-100 text-green-600' : 'opacity-0',
-                        )}
-                      />
                       {renderOption ? (
                         <div className="flex flex-1 gap-2 justify-between items-center min-w-0">
                           {renderOption(option)}
@@ -422,7 +410,6 @@ export function AsyncComboBox({
               {!clearOnEmpty && searchValue.trim() === '' && value && (
                 <CommandGroup>
                   <CommandItem value="__clear__" onSelect={() => clearSelection()} role="option">
-                    <Check className="mr-2 w-4 h-4 opacity-0" />
                     <span className="text-muted-foreground">Clear selection</span>
                   </CommandItem>
                 </CommandGroup>
@@ -430,7 +417,7 @@ export function AsyncComboBox({
             </CommandList>
           )}
         </Command>
-        {shouldShowError && <p className="mt-1 text-sm text-red-600">{error}</p>}
+        {shouldShowError && <p className="mt-1 text-sm text-destructive">{error}</p>}
       </div>
     );
   }
@@ -448,7 +435,7 @@ export function AsyncComboBox({
             aria-controls={open ? 'combobox-list' : undefined}
             className={cn(
               'w-full justify-between',
-              shouldShowError && 'border-red-500 focus:border-red-500',
+              shouldShowError && 'border-destructive focus:border-destructive',
               triggerClassName,
             )}
             disabled={disabled}
@@ -482,8 +469,8 @@ export function AsyncComboBox({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon"
-                    className="opacity-50 shrink-0"
+                    size="icon-lg"
+                    className="opacity-50 shrink-0 rounded-full"
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
@@ -510,7 +497,9 @@ export function AsyncComboBox({
                 </div>
               )}
 
-              {searchError && <div className="px-3 py-2 text-sm text-red-600">{searchError}</div>}
+              {searchError && (
+                <div className="px-3 py-2 text-sm text-destructive">{searchError}</div>
+              )}
 
               {searchValue.length >= minSearchLength &&
                 !displayLoading &&
@@ -531,13 +520,8 @@ export function AsyncComboBox({
                       onSelect={handleSelect}
                       role="option"
                       aria-selected={value === option.value}
+                      data-checked={value === option.value}
                     >
-                      <Check
-                        className={cn(
-                          'mr-2 h-4 w-4',
-                          value === option.value ? 'opacity-100 text-green-600' : 'opacity-0',
-                        )}
-                      />
                       {renderOption ? (
                         <div className="flex flex-1 gap-2 justify-between items-center min-w-0">
                           {renderOption(option)}
@@ -567,7 +551,6 @@ export function AsyncComboBox({
                     }}
                     role="option"
                   >
-                    <Check className="mr-2 w-4 h-4 opacity-0" />
                     <span className="text-muted-foreground">Clear selection</span>
                   </CommandItem>
                 </CommandGroup>
@@ -577,7 +560,7 @@ export function AsyncComboBox({
         </PopoverContent>
       </Popover>
 
-      {shouldShowError && <p className="mt-1 text-sm text-red-600">{error}</p>}
+      {shouldShowError && <p className="mt-1 text-sm text-destructive">{error}</p>}
     </div>
   );
 }

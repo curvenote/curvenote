@@ -1,0 +1,268 @@
+/*
+ * What the library adds to Nova (style-nova.css), whatever the theme: the variants and sizes
+ * Nova doesn't have (the tertiary button, the nine badge colors, success, info and warning alerts
+ * and toasts, a suggestion bubble, extra small toggles, large tabs) and the helpers upstream's CLI
+ * fills in. Written into the components as style-nova.css is, by `bun run styles`, after Nova's
+ * rules.
+ *
+ * Every color here is a token, so a theme restyles these as it does Nova's.
+ */
+:where(:root) {
+  /* shadcn's heading font (`cn-font-heading`, `font-heading`): the theme's, or the words' own. */
+  .cn-font-heading {
+    @apply font-heading;
+  }
+
+  /* MARK: Buttons
+     Tertiary, the quiet level under primary and secondary: words in the link color with no
+     fill, a tint of primary on hover. */
+  .cn-button-variant-tertiary {
+    @apply text-link hover:bg-primary/10 aria-expanded:bg-primary/10 dark:hover:bg-primary/20;
+  }
+
+  /* MARK: Badge colors
+     One color per meaning, so no two statuses look alike: the tint, a line in the bright hue,
+     and the words and icon in the deep one (5:1 or more on the tint, light and dark). Figma's
+     Badge has the same nine (Variant=Green … Grey), on the cn/status and cn/general variables. */
+  .cn-badge-variant-green {
+    @apply border-success-line bg-success-tint text-success;
+  }
+  .cn-badge-variant-teal {
+    @apply border-teal-line bg-teal-tint text-teal;
+  }
+  .cn-badge-variant-blue {
+    @apply border-info-line bg-info-tint text-info;
+  }
+  .cn-badge-variant-purple {
+    @apply border-purple-line bg-purple-tint text-purple;
+  }
+  .cn-badge-variant-pink {
+    @apply border-pink-line bg-pink-tint text-pink;
+  }
+  .cn-badge-variant-red {
+    @apply border-destructive-line bg-destructive-tint text-destructive;
+  }
+  .cn-badge-variant-orange {
+    @apply border-warning-line bg-warning-tint text-warning;
+  }
+  .cn-badge-variant-yellow {
+    @apply border-yellow-line bg-yellow-tint text-yellow;
+  }
+  .cn-badge-variant-grey {
+    @apply border-input bg-muted text-muted-foreground;
+  }
+
+  /* Extra small, as Figma's toggles have it: 22px high, 12px text. */
+  .cn-toggle-size-xs {
+    @apply h-[22px] min-w-[22px] gap-1 px-2 text-xs has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3;
+  }
+  /* Large tabs, as Figma's: 40px high, 14px words with more room either side. */
+  .cn-tabs-list-size-lg {
+    @apply group-data-horizontal/tabs:h-10;
+  }
+  .cn-tabs-trigger {
+    @apply group-data-[size=lg]/tabs-list:px-3 group-data-[size=lg]/tabs-list:text-sm;
+  }
+
+  /* A suggestion bubble: an outline bubble with an ink edge, as Figma's Suggestion. */
+  .cn-bubble-variant-suggestion {
+    @apply *:data-[slot=bubble-content]:bg-background *:data-[slot=bubble-content]:border-foreground [&>[data-slot=bubble-content]:is(button,a):hover]:wash-hover;
+  }
+
+  /* MARK: Alerts
+     An alert says what kind it is in color: success green, info blue, warning orange (errors
+     are Nova's, or a theme's own). It sits on a tint of its color with a 3px line down
+     its leading edge in the brighter hue: the background at that edge, under a clear border, as
+     a toast's, so it follows the corners, round or sharp. Its title and icon take the deep
+     color; its description stays muted. */
+  .cn-alert-variant-success,
+  .cn-alert-variant-info,
+  .cn-alert-variant-warning {
+    @apply border-s-transparent bg-no-repeat bg-origin-border bg-size-[3px_100%] [background-image:linear-gradient(var(--alert-line),var(--alert-line))] rtl:bg-right *:data-[slot=alert-description]:text-muted-foreground;
+  }
+  .cn-alert-variant-success {
+    @apply border-success/25 bg-success-tint text-success [--alert-line:var(--success-line)];
+  }
+  .cn-alert-variant-info {
+    @apply border-info/25 bg-info-tint text-info [--alert-line:var(--info-line)];
+  }
+  .cn-alert-variant-warning {
+    @apply border-warning/25 bg-warning-tint text-warning [--alert-line:var(--warning-line)];
+  }
+
+  /* MARK: Toasts
+     A toast by type is marked as an alert is: its icon in the type's color and a straight 3px
+     line down its leading edge, in the brighter hue (the line is in components.css, where it
+     beats sonner's own rules). */
+  .cn-toast {
+    @apply data-[type=success]:[--toast-line:var(--success-line)] data-[type=success]:[&_[data-icon]]:text-success;
+    @apply data-[type=info]:[--toast-line:var(--info-line)] data-[type=info]:[&_[data-icon]]:text-info;
+    @apply data-[type=warning]:[--toast-line:var(--warning-line)] data-[type=warning]:[&_[data-icon]]:text-warning;
+    @apply data-[type=error]:[--toast-line:var(--destructive-line)] data-[type=error]:[&_[data-icon]]:text-destructive;
+  }
+
+  /* MARK: Theme variables
+     What a theme may set besides the tokens (see "Themes" in the README). Each falls back to
+     Nova's own value where it's used, so with none set the components look as Nova draws them.
+     --hover-background, --hover-foreground: a control or item under the pointer or the keys.
+     --selected-background: what's on or chosen (a toggle, a table row, the current link).
+     --primary-hover: a primary fill under the pointer.
+     --radius-fixed: the corners Nova draws at a fixed size or as pills instead of from --radius.
+     --shadow-floating: menus, popovers and tooltips over the page.
+     --card-spacing-sm: a small card's padding. */
+  .cn-button-variant-default {
+    @apply hover:bg-[color:var(--primary-hover,color-mix(in_oklab,var(--primary)_80%,transparent))];
+  }
+  .cn-bubble-variant-default {
+    @apply [&>[data-slot=bubble-content]:is(button,a):hover]:bg-[color:var(--primary-hover,color-mix(in_oklab,var(--primary)_80%,transparent))];
+  }
+  .cn-button-variant-ghost {
+    @apply hover:bg-[color:var(--hover-background,var(--muted))] hover:text-[color:var(--hover-foreground,var(--foreground))] dark:hover:bg-[color:var(--hover-background,color-mix(in_oklab,var(--muted)_50%,transparent))] aria-expanded:bg-[color:var(--hover-background,var(--muted))] aria-expanded:text-[color:var(--hover-foreground,var(--foreground))];
+  }
+  .cn-button-variant-outline {
+    @apply hover:bg-[color:var(--hover-background,var(--muted))] hover:text-[color:var(--hover-foreground,var(--foreground))] dark:hover:bg-[color:var(--hover-background,color-mix(in_oklab,var(--input)_50%,transparent))] aria-expanded:bg-[color:var(--hover-background,var(--muted))] aria-expanded:text-[color:var(--hover-foreground,var(--foreground))];
+  }
+  .cn-badge-variant-ghost {
+    @apply hover:bg-[color:var(--hover-background,var(--muted))] hover:text-[color:var(--hover-foreground,var(--muted-foreground))] dark:hover:bg-[color:var(--hover-background,color-mix(in_oklab,var(--muted)_50%,transparent))];
+  }
+  .cn-badge-variant-outline {
+    @apply [a]:hover:bg-[color:var(--hover-background,var(--muted))] [a]:hover:text-[color:var(--hover-foreground,var(--muted-foreground))];
+  }
+  .cn-item {
+    @apply [a]:hover:bg-[color:var(--hover-background,var(--muted))];
+  }
+  .cn-dropdown-menu-item,
+  .cn-dropdown-menu-checkbox-item,
+  .cn-dropdown-menu-radio-item,
+  .cn-dropdown-menu-sub-trigger,
+  .cn-context-menu-item,
+  .cn-context-menu-checkbox-item,
+  .cn-context-menu-radio-item,
+  .cn-context-menu-sub-trigger,
+  .cn-menubar-item,
+  .cn-menubar-checkbox-item,
+  .cn-menubar-radio-item,
+  .cn-menubar-sub-trigger,
+  .cn-select-item {
+    @apply focus:bg-[color:var(--hover-background,var(--accent))] focus:text-[color:var(--hover-foreground,var(--accent-foreground))];
+  }
+  .cn-dropdown-menu-item,
+  .cn-dropdown-menu-sub-trigger,
+  .cn-menubar-item,
+  .cn-select-item {
+    @apply not-data-[variant=destructive]:focus:**:text-[color:var(--hover-foreground,var(--accent-foreground))];
+  }
+  .cn-dropdown-menu-checkbox-item,
+  .cn-dropdown-menu-radio-item,
+  .cn-menubar-checkbox-item,
+  .cn-menubar-radio-item {
+    @apply focus:**:text-[color:var(--hover-foreground,var(--accent-foreground))];
+  }
+  .cn-context-menu-item {
+    @apply focus:*:[svg]:text-[color:var(--hover-foreground,var(--accent-foreground))];
+  }
+  .cn-dropdown-menu-sub-trigger,
+  .cn-context-menu-sub-trigger,
+  .cn-menubar-sub-trigger {
+    @apply data-open:bg-[color:var(--hover-background,var(--accent))] data-open:text-[color:var(--hover-foreground,var(--accent-foreground))];
+  }
+  .cn-combobox-item {
+    @apply data-highlighted:bg-[color:var(--hover-background,var(--accent))] data-highlighted:text-[color:var(--hover-foreground,var(--accent-foreground))] not-data-[variant=destructive]:data-highlighted:**:text-[color:var(--hover-foreground,var(--accent-foreground))];
+  }
+  .cn-command-item {
+    @apply data-selected:bg-[color:var(--hover-background,var(--muted))] data-selected:text-[color:var(--hover-foreground,var(--foreground))] data-selected:*:[svg]:text-[color:var(--hover-foreground,var(--foreground))];
+  }
+  .cn-menubar-trigger {
+    @apply hover:bg-[color:var(--hover-background,var(--muted))] aria-expanded:bg-[color:var(--hover-background,var(--muted))];
+  }
+  .cn-navigation-menu-trigger {
+    @apply hover:bg-[color:var(--hover-background,var(--muted))] focus:bg-[color:var(--hover-background,var(--muted))] data-open:hover:bg-[color:var(--hover-background,var(--muted))] data-open:focus:bg-[color:var(--hover-background,var(--muted))] data-open:bg-[color:var(--hover-background,color-mix(in_oklab,var(--muted)_50%,transparent))] data-popup-open:bg-[color:var(--hover-background,color-mix(in_oklab,var(--muted)_50%,transparent))] data-popup-open:hover:bg-[color:var(--hover-background,var(--muted))];
+  }
+  .cn-navigation-menu-link {
+    @apply hover:bg-[color:var(--hover-background,var(--muted))] focus:bg-[color:var(--hover-background,var(--muted))] data-active:bg-[color:var(--selected-background,color-mix(in_oklab,var(--muted)_50%,transparent))] data-active:hover:bg-[color:var(--selected-background,var(--muted))] data-active:focus:bg-[color:var(--selected-background,var(--muted))];
+  }
+  .cn-toggle {
+    @apply hover:text-[color:var(--hover-foreground,var(--foreground))] aria-pressed:bg-[color:var(--selected-background,var(--muted))] data-[state=on]:bg-[color:var(--selected-background,var(--muted))];
+  }
+  .cn-toggle-variant-outline {
+    @apply hover:bg-[color:var(--hover-background,var(--muted))];
+  }
+  .cn-table-row {
+    @apply hover:bg-[color:var(--hover-background,color-mix(in_oklab,var(--muted)_50%,transparent))] data-[state=selected]:bg-[color:var(--selected-background,var(--muted))];
+  }
+  .cn-field-label {
+    @apply has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-[color:var(--hover-background,color-mix(in_oklab,var(--muted)_50%,transparent))];
+  }
+  .cn-questionnaire-choice {
+    @apply hover:bg-[color:var(--hover-background,color-mix(in_oklab,var(--muted)_50%,transparent))];
+  }
+  .cn-bubble-variant-ghost {
+    @apply [&>[data-slot=bubble-content]:is(button,a):hover]:bg-[color:var(--hover-background,var(--muted))] [&>[data-slot=bubble-content]:is(button,a):hover]:text-[color:var(--hover-foreground,var(--foreground))] dark:[&>[data-slot=bubble-content]:is(button,a):hover]:bg-[color:var(--hover-background,color-mix(in_oklab,var(--muted)_50%,transparent))];
+  }
+  .cn-bubble-variant-outline {
+    @apply [&>[data-slot=bubble-content]:is(button,a):hover]:bg-[color:var(--hover-background,var(--muted))] [&>[data-slot=bubble-content]:is(button,a):hover]:text-[color:var(--hover-foreground,var(--foreground))] dark:[&>[data-slot=bubble-content]:is(button,a):hover]:bg-[color:var(--hover-background,color-mix(in_oklab,var(--input)_30%,transparent))];
+  }
+  .cn-checkbox,
+  .cn-questionnaire-choice-indicator {
+    @apply rounded-[var(--radius-fixed,4px)];
+  }
+  .cn-badge {
+    @apply rounded-[var(--radius-fixed,var(--radius-4xl))];
+  }
+  .cn-toast {
+    @apply rounded-[var(--radius-fixed,var(--radius-2xl))];
+  }
+  .cn-bubble-reactions,
+  .cn-carousel-previous,
+  .cn-carousel-next,
+  .cn-progress,
+  .cn-slider-track,
+  .cn-drawer-handle,
+  .cn-slider-thumb {
+    @apply rounded-[var(--radius-fixed,calc(infinity*1px))];
+  }
+  .cn-input-group-button-size-xs,
+  .cn-input-group-button-size-icon-xs {
+    @apply rounded-[var(--radius-fixed,calc(var(--radius)-3px))];
+  }
+  .cn-calendar,
+  .cn-sheet-content,
+  .cn-progress-indicator,
+  .cn-slider-range {
+    @apply rounded-[var(--radius-fixed,0)];
+  }
+  .cn-dropdown-menu-content,
+  .cn-context-menu-content,
+  .cn-menubar-content,
+  .cn-popover-content,
+  .cn-hover-card-content,
+  .cn-select-content,
+  .cn-combobox-content {
+    @apply shadow-[shadow:var(--shadow-floating,0_4px_6px_-1px_rgb(0_0_0/0.1),0_2px_4px_-2px_rgb(0_0_0/0.1))];
+  }
+  .cn-dropdown-menu-sub-content,
+  .cn-context-menu-sub-content,
+  .cn-menubar-sub-content {
+    @apply shadow-[shadow:var(--shadow-floating,0_10px_15px_-3px_rgb(0_0_0/0.1),0_4px_6px_-4px_rgb(0_0_0/0.1))];
+  }
+  .cn-chart-tooltip {
+    @apply shadow-[shadow:var(--shadow-floating,0_20px_25px_-5px_rgb(0_0_0/0.1),0_8px_10px_-6px_rgb(0_0_0/0.1))];
+  }
+  /* The copy button over a code block keeps its ground, and takes the theme's hover. */
+  .cn-code-block-actions {
+    @apply [[data-slot=code-block]>&]:*:[button]:hover:bg-[color:var(--hover-background,var(--background))] dark:[[data-slot=code-block]>&]:*:[button]:hover:bg-[color:var(--hover-background,color-mix(in_oklab,var(--muted)_50%,transparent))];
+  }
+  .cn-card {
+    @apply data-[size=sm]:[--card-spacing:var(--card-spacing-sm,calc(var(--spacing)*3))];
+  }
+  /* The link color, which is primary unless a theme sets it. */
+  .cn-button-variant-link,
+  .cn-badge-variant-link {
+    @apply text-link;
+  }
+
+  /* MARK: Helpers the components use that upstream's CLI fills in */
+  .cn-rtl-flip {
+    @apply rtl:-scale-x-100;
+  }
+}

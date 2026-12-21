@@ -16,8 +16,16 @@ export function isNeverTransientJobError(err: unknown): boolean {
 }
 
 /**
- * Not a never-transient error, and its message names a refused or timed-out connection, a 503 or
- * a 429 (as before).
+ * A 503 or 429 written as a number of its own ("upstream 503", "HTTP 429"). A UUID that happens to
+ * hold those digits (`0190c3a4-5036-…`, about 3% of job and version ids) is not one: matching digits
+ * anywhere in the message made a handler error that names such an id look transient, so it was
+ * retried instead of failing.
+ */
+const TRANSIENT_STATUS = /\b(?:503|429)\b/;
+
+/**
+ * Not a never-transient error, and its message names a refused or timed-out connection, or a 503
+ * or 429 status.
  */
 export function isTransientJobError(err: unknown): boolean {
   if (isNeverTransientJobError(err)) return false;
@@ -25,7 +33,6 @@ export function isTransientJobError(err: unknown): boolean {
   return (
     errMessage.includes('ECONNREFUSED') ||
     errMessage.includes('ETIMEDOUT') ||
-    errMessage.includes('503') ||
-    errMessage.includes('429')
+    TRANSIENT_STATUS.test(errMessage)
   );
 }

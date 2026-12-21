@@ -1,5 +1,5 @@
 import { waitUntil } from '@vercel/functions';
-import { KnownResendEvents } from '@curvenote/scms-core/server';
+import { KnownResendEvents, signInEmailSubject } from '@curvenote/scms-core/server';
 import type { Context } from '../../../backend/context.server.js';
 import { lookupAddress, mayReceiveCode } from './accounts.server.js';
 import { consumeCode, issueCode, normalizeEmail } from './codes.server.js';
@@ -66,8 +66,8 @@ async function sendCode(ctx: Context, email: string, code: string, { link }: { l
   await ctx.sendEmail({
     eventType: KnownResendEvents.EMAIL_SIGN_IN,
     to: email,
-    subject: `Your ${ctx.$config.app?.branding?.title ?? 'Curvenote'} code`,
-    templateProps: { code, link },
+    subject: signInEmailSubject(ctx.$config.app?.branding),
+    templateProps: { code, link, email },
     ignoreUnsubscribe: true,
   });
 }

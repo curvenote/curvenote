@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { useFetcher } from 'react-router';
 import { CurvenoteLogo } from '@curvenote/icons';
-import { ui, primitives, useRevalidate } from '@curvenote/scms-core';
+import { ui, useRevalidate } from '@curvenote/scms-core';
 import { Loader2, ExternalLinkIcon } from 'lucide-react';
+import { Input } from '@curvenote/design/input';
 
 interface PendingSiteCardProps {
   onCancel: () => void;
@@ -200,12 +201,12 @@ export default function PendingSiteCard({ onCancel }: PendingSiteCardProps) {
     title.trim() !== '' && name.trim() !== '' && isNameValid && availabilityStatus === 'available';
 
   return (
-    <primitives.Card ref={cardRef} className="h-auto space-y-3 lg:p-6 lg:pb-3" lift>
+    <ui.Card ref={cardRef} className="p-4 h-auto space-y-3 lg:p-6 lg:pb-3">
       <form onSubmit={handleSubmit} className="space-y-3">
         <div className="flex items-center gap-3">
           <CurvenoteLogo size={56} fill="currentColor" className="shrink-0" />
           <div className="flex-1">
-            <ui.Input
+            <Input
               id="site-title"
               name="title"
               type="text"
@@ -222,7 +223,7 @@ export default function PendingSiteCard({ onCancel }: PendingSiteCardProps) {
         <div>
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
-              <ui.Input
+              <Input
                 id="site-name"
                 name="name"
                 type="text"
@@ -231,7 +232,7 @@ export default function PendingSiteCard({ onCancel }: PendingSiteCardProps) {
                 onChange={(e) => handleNameChange(e.target.value)}
                 disabled={isSubmitting}
                 required
-                className={`font-mono text-sm ${nameError ? 'border-red-500' : ''} ${availabilityStatus === 'checking' ? 'pr-8' : ''}`}
+                className={`font-mono text-sm ${nameError ? 'border-destructive' : ''} ${availabilityStatus === 'checking' ? 'pr-8' : ''}`}
               />
               {availabilityStatus === 'checking' && (
                 <Loader2 className="absolute w-4 h-4 -translate-y-1/2 right-2 top-1/2 animate-spin text-muted-foreground" />
@@ -251,13 +252,13 @@ export default function PendingSiteCard({ onCancel }: PendingSiteCardProps) {
             </ui.Button>
           </div>
           <div className="h-4 mt-1">
-            {nameError && <p className="text-xs text-red-500">{nameError}</p>}
+            {nameError && <p className="text-xs text-destructive">{nameError}</p>}
             {!nameError && (
               <a
                 href={`https://${hostname}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-mono text-xs underline dark:text-white"
+                className="font-mono text-xs underline text-foreground"
               >
                 https://{hostname}
                 <ExternalLinkIcon className="inline-block w-3 h-3 ml-1 align-middle" />
@@ -266,6 +267,6 @@ export default function PendingSiteCard({ onCancel }: PendingSiteCardProps) {
           </div>
         </div>
       </form>
-    </primitives.Card>
+    </ui.Card>
   );
 }

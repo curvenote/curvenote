@@ -71,7 +71,7 @@ export function administrationMenus(baseUrl: string): AdminMenuItem[] {
       name: 'admin.compute',
       label: 'Compute',
       url: `${baseUrl}/compute`,
-      // Shown whatever the site's plan: without compute, the page offers to add it.
+      // Shown whether or not compute has been added: without it, the page offers to add it.
       scope: scopes.site.compute.read,
     },
     {

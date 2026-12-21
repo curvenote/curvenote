@@ -4,6 +4,7 @@ import type { ActionResponse, LoaderData } from './types';
 import { TaskListStep } from './TaskListStep';
 import { ui, cn } from '@curvenote/scms-core';
 import type { DataCollectionStepData, UserData } from '@curvenote/scms-core';
+import { Spinner } from '@curvenote/design/spinner';
 
 export function DataCollectionStep({
   title,
@@ -81,7 +82,7 @@ export function DataCollectionStep({
               defaultValue={displayName}
               disabled={completed}
               data-lpignore="true"
-              className="block mt-1 w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
+              className="block mt-1 w-full rounded-md border-input shadow-sm focus:border-ring focus:ring-ring disabled:bg-muted disabled:cursor-not-allowed"
             />
           </div>
           <div>
@@ -98,9 +99,9 @@ export function DataCollectionStep({
               readOnly={emailFromAuth}
               data-lpignore="true"
               className={cn(
-                'block w-full mt-1 border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed',
+                'block w-full mt-1 border-input rounded-md shadow-sm focus:border-ring focus:ring-ring disabled:bg-muted disabled:cursor-not-allowed',
                 {
-                  'bg-gray-100 cursor-not-allowed': emailFromAuth,
+                  'bg-muted cursor-not-allowed': emailFromAuth,
                 },
               )}
             />
@@ -110,14 +111,10 @@ export function DataCollectionStep({
         <div className="flex gap-4 items-center mt-4">
           {!completed ? (
             <>
-              <ui.StatefulButton
-                type="submit"
-                busy={fetcher.state !== 'idle'}
-                overlayBusy
-                disabled={completed}
-              >
+              <ui.Button type="submit" disabled={fetcher.state !== 'idle' || completed}>
+                {fetcher.state !== 'idle' && <Spinner data-icon="inline-start" />}
                 Looks good
-              </ui.StatefulButton>
+              </ui.Button>
               <ui.Button className="font-normal" type="reset" variant="link" disabled={completed}>
                 Reset
               </ui.Button>

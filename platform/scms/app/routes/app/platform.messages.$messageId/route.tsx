@@ -1,7 +1,7 @@
 import type { Route } from './+types/route';
 import { data as dataResponse, Link } from 'react-router';
 import { useState } from 'react';
-import { PageFrame, ui, primitives, formatDatetime } from '@curvenote/scms-core';
+import { PageFrame, ui, formatDatetime } from '@curvenote/scms-core';
 import { withAppPlatformAdminContext, dbGetMessage } from '@curvenote/scms-server';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import {
@@ -47,15 +47,15 @@ function JsonDisplay({ title, data, defaultExpanded = false }: JsonDisplayProps)
 
   if (!data) {
     return (
-      <primitives.Card className="p-4">
-        <h3 className="text-lg font-semibold text-gray-500">{title}</h3>
-        <p className="italic text-gray-400">No data</p>
-      </primitives.Card>
+      <ui.Card className="p-4">
+        <h3 className="text-lg font-semibold text-muted-foreground">{title}</h3>
+        <p className="italic text-muted-foreground">No data</p>
+      </ui.Card>
     );
   }
 
   return (
-    <primitives.Card className="p-4">
+    <ui.Card className="p-4">
       <button
         onClick={() => setIsExpanded(!isExpanded)}
         className="flex gap-2 items-center w-full text-left"
@@ -66,12 +66,12 @@ function JsonDisplay({ title, data, defaultExpanded = false }: JsonDisplayProps)
 
       {isExpanded && (
         <div className="mt-4">
-          <pre className="overflow-auto p-4 text-sm bg-gray-50 rounded-md dark:bg-gray-800">
+          <pre className="overflow-auto p-4 text-sm rounded-md bg-muted">
             {JSON.stringify(data, null, 2)}
           </pre>
         </div>
       )}
-    </primitives.Card>
+    </ui.Card>
   );
 }
 
@@ -104,7 +104,7 @@ export default function MessageDetailPage({ loaderData }: Route.ComponentProps) 
     >
       <div className="space-y-6">
         {/* Message Overview */}
-        <primitives.Card className="p-6">
+        <ui.Card className="p-6">
           <div className="flex justify-between items-start mb-4">
             <div>
               <h2 className="text-2xl font-bold">{subject}</h2>
@@ -130,7 +130,7 @@ export default function MessageDetailPage({ loaderData }: Route.ComponentProps) 
                 <PmcReportedStatusBadge module={message.module} results={message.results} />
               </div>
             </div>
-            <div className="text-sm text-right text-gray-600 dark:text-gray-400">
+            <div className="text-sm text-right text-muted-foreground">
               <div>
                 <strong>{message.type === 'outbound_email' ? 'Created' : 'Received'}:</strong>{' '}
                 {formatDatetime(message.date_created)}
@@ -155,7 +155,7 @@ export default function MessageDetailPage({ loaderData }: Route.ComponentProps) 
             </div>
           )}
           {body && (
-            <div className="border-t border-gray-200 dark:border-gray-700">
+            <div className="border-t">
               <div className="my-2 -ml-2 text-xs font-medium">Message Body:</div>
               {message.type === 'outbound_email' && isLikelyHtmlContent(body) ? (
                 <div className="overflow-hidden rounded-lg border">
@@ -172,7 +172,7 @@ export default function MessageDetailPage({ loaderData }: Route.ComponentProps) 
               )}
             </div>
           )}
-        </primitives.Card>
+        </ui.Card>
 
         {/* Structured Results (if schema exists) */}
         {hasResultsSchema && results && (

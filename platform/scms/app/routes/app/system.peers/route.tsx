@@ -11,6 +11,13 @@ import {
 } from '@curvenote/scms-server';
 import { PageFrame, scopes, ui } from '@curvenote/scms-core';
 import { Network } from 'lucide-react';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@curvenote/design/empty';
 import { AddPartnerDialog } from './AddPartnerDialog';
 import { DIRECTION_ORDER, DIRECTIONS } from './directions';
 import { PartnerCard } from './PartnerCard';
@@ -71,14 +78,18 @@ type PartnerListProps = { partners: Partner[] };
 function PartnerList({ partners }: PartnerListProps) {
   if (partners.length === 0) {
     return (
-      <div className="flex flex-col gap-3 items-center px-6 py-12 text-center rounded-md border border-dashed bg-card border-border">
-        <Network className="size-8 text-muted-foreground" strokeWidth={1.5} />
-        <p className="font-medium">No partners yet</p>
-        <p className="max-w-md text-sm text-muted-foreground">
-          Exchange origins with the other SCMS’s admin, then choose whether you send to them or
-          receive from them. They add this SCMS on their side too.
-        </p>
-      </div>
+      <Empty className="border bg-card">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <Network />
+          </EmptyMedia>
+          <EmptyTitle>No partners yet</EmptyTitle>
+          <EmptyDescription>
+            Exchange origins with the other SCMS’s admin, then choose whether you send to them or
+            receive from them. They add this SCMS on their side too.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     );
   }
   return (

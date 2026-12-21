@@ -11,6 +11,7 @@ import {
   resolveTagCatalogOutcome,
   type TagCatalogFetcherData,
 } from './tags.utils.js';
+import { Spinner } from '@curvenote/design/spinner';
 
 type CreateTagDialogProps = {
   open: boolean;
@@ -100,16 +101,17 @@ export function CreateTagDialog({ open, onOpenChange, existingNames }: CreateTag
             disabled={isSubmitting}
             autoFocus
           />
-          <p className="font-mono text-sm text-stone-500 dark:text-stone-400">{namePreview}</p>
+          <p className="font-mono text-sm text-muted-foreground">{namePreview}</p>
           <ui.DialogFooter>
             <ui.DialogClose asChild>
               <ui.Button type="button" variant="outline" disabled={isSubmitting}>
                 Cancel
               </ui.Button>
             </ui.DialogClose>
-            <ui.StatefulButton type="submit" busy={isSubmitting}>
+            <ui.Button type="submit" disabled={isSubmitting}>
+              {isSubmitting && <Spinner data-icon="inline-start" />}
               Create tag
-            </ui.StatefulButton>
+            </ui.Button>
           </ui.DialogFooter>
         </form>
       </ui.DialogContent>

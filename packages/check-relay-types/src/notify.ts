@@ -125,6 +125,30 @@ export interface AiWritingReportWire {
   model?: string;
 }
 
+/**
+ * Canonical image-integrity summary (snake_case wire).
+ * Maps any vendor's image-integrity scan into one SCMS-facing shape. Counts only:
+ * which figures matched is in the provider's report and viewer, not here.
+ */
+export interface ImageIntegrityReportWire {
+  /** Images with signs of alteration (splicing, cloning, retouching). */
+  alteration_count: number;
+  /** Images duplicated within the submission itself. */
+  local_duplicate_count: number;
+  /** Images duplicated against the provider's reference database of published work. */
+  extern_duplicate_count: number;
+  /** Images that look AI-generated. */
+  ai_image_count: number;
+  /** Highest finding score, 0–1 (0 when nothing was found). */
+  highest_score: number;
+  /** Score threshold the scan used, 0–1: findings scoring below it are left out. */
+  min_score: number;
+  /** Whether the provider has a PDF report for this scan (served by `report/fetch`). */
+  has_pdf_report: boolean;
+  /** Whether the provider has a web viewer for this scan (served by `report/viewer-url`). */
+  has_viewer_url: boolean;
+}
+
 export interface ProcessingPhasePayloadBase {
   /**
    * Similarity report when this phase completes with similarity data (preferred over legacy blobs).
@@ -132,6 +156,8 @@ export interface ProcessingPhasePayloadBase {
   similarity_report?: SimilarityReportWire;
   /** AI-writing report when this phase completes with an AI-writing detection verdict. */
   ai_writing_report?: AiWritingReportWire;
+  /** Image-integrity summary when this phase completes with an image scan result. */
+  image_integrity_report?: ImageIntegrityReportWire;
   /**
    * @deprecated Prefer {@link similarity_report}. Raw vendor JSON must not be required by SCMS.
    */

@@ -27,20 +27,34 @@ test.describe.serial('a submission draft', () => {
   test.describe('U, the work’s author', () => {
     test.use({ storageState: storageState('U') });
 
-    test('the draft shows its steps menu and the form’s first step', async ({ page }) => {
+    test('the draft keeps the work’s menu, its steps and the form’s first step', async ({
+      page,
+    }) => {
       draftPath = await openDraft(page);
-      const steps = page.getByRole('navigation', { name: 'Submission' });
-      await expect(steps.getByText('Curve Space')).toBeVisible();
-      await expect(steps.getByText('Draft', { exact: true })).toBeVisible();
-      await expect(steps.getByRole('link', { name: DRAFT_WORK.title })).toBeVisible();
-      await expect(page.getByRole('navigation', { name: 'Work', exact: true })).toHaveCount(0);
-      const menuBox = await steps.boundingBox();
-      const formBox = await page.getByRole('main').boundingBox();
-      if (!menuBox || !formBox) {
-        throw new Error('The steps menu or the form is missing from the page');
+      const workMenu = page.getByRole('navigation', { name: 'Work', exact: true });
+      await expect(workMenu.getByRole('link', { name: 'Work Details' })).toBeVisible();
+      await expect(workMenu.getByRole('link', { name: /Curve Space/ })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      await expect(page.getByRole('navigation', { name: 'Submission', exact: true })).toHaveCount(
+        0,
+      );
+      const stepper = page.getByRole('navigation', { name: 'Submission steps' });
+      await expect(stepper.getByRole('link', { name: /Categorize/ })).toHaveAttribute(
+        'aria-current',
+        'step',
+      );
+      const menuBox = await workMenu.boundingBox();
+      const stepperBox = await stepper.boundingBox();
+      const formBox = await page.getByRole('main').locator('form').boundingBox();
+      if (!menuBox || !stepperBox || !formBox) {
+        throw new Error('The work menu, the steps or the form is missing from the page');
       }
-      expect(formBox.x).toBeGreaterThanOrEqual(menuBox.x + menuBox.width);
-      expect(formBox.y).toBe(menuBox.y);
+      expect(stepperBox.x).toBeGreaterThanOrEqual(menuBox.x + menuBox.width);
+      const besideTheForm = stepperBox.x + stepperBox.width <= formBox.x;
+      const aboveTheForm = stepperBox.y + stepperBox.height <= formBox.y;
+      expect(besideTheForm || aboveTheForm).toBe(true);
       await expect(page.getByRole('button', { name: 'Save and close' })).toBeVisible();
       await expect(page.getByRole('button', { name: /^Next: / })).toBeVisible();
     });

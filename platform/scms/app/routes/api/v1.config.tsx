@@ -1,6 +1,10 @@
 import type { Route } from './+types/v1.config';
 import { error401 } from '@curvenote/scms-core';
-import { CURVENOTE_CLIENT_MINIMUM_VERSION, withContext } from '@curvenote/scms-server';
+import {
+  CURVENOTE_CLIENT_MINIMUM_VERSION,
+  isInactiveAccount,
+  withContext,
+} from '@curvenote/scms-server';
 
 type CLIConfigData = {
   minClientVersion: string;
@@ -16,7 +20,7 @@ type CLIConfigData = {
 
 /**
  * A loader function that returns the configuration data for the CLI.
- * Does not require an authenticated user.
+ * Requires a signed-in user whose account is active (not disabled, pending or awaiting approval).
  *
  * @param args
  * @returns
@@ -24,6 +28,7 @@ type CLIConfigData = {
 export async function loader(args: Route.LoaderArgs) {
   const ctx = await withContext(args);
   if (!ctx.user) return error401();
+  if (isInactiveAccount(ctx.user)) return error401();
 
   const minClientVersion = CURVENOTE_CLIENT_MINIMUM_VERSION;
   const apiUrl = ctx.$config.api.url;

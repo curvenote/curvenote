@@ -1,10 +1,15 @@
 import { useFetcher } from 'react-router';
 import { Package } from 'lucide-react';
-import { ui } from '@curvenote/scms-core';
 import type { MystPackageResponse } from './mystPackageOutline';
 import { MystPackagePages } from './MystPackagePages';
 import { shouldLoadMystPackage } from './shouldLoadMystPackage';
 import type { WorkVersionForDetailsClient } from './types';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@curvenote/design/accordion';
 
 type MystPackageAccordionProps = {
   version: Pick<WorkVersionForDetailsClient, 'id' | 'work_id'>;
@@ -18,18 +23,18 @@ export function MystPackageAccordion({ version }: MystPackageAccordionProps) {
     }
   }
   return (
-    <ui.Accordion type="single" collapsible onValueChange={onValueChange}>
-      <ui.AccordionItem value="myst-package" className="border-b-0">
-        <ui.AccordionTrigger className="py-0 hover:no-underline">
+    <Accordion type="single" collapsible onValueChange={onValueChange}>
+      <AccordionItem value="myst-package" className="border-b-0">
+        <AccordionTrigger className="py-0 hover:no-underline">
           <span className="flex gap-2 items-center mr-auto">
             <Package className="w-4 h-4" aria-hidden />
             <span className="font-medium">Web Article package</span>
           </span>
-        </ui.AccordionTrigger>
-        <ui.AccordionContent className="pt-2 pb-0">
+        </AccordionTrigger>
+        <AccordionContent className="pt-2 pb-0">
           <MystPackagePages result={fetcher.state === 'idle' ? fetcher.data : undefined} />
-        </ui.AccordionContent>
-      </ui.AccordionItem>
-    </ui.Accordion>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
   );
 }

@@ -1,7 +1,8 @@
 import { ui } from '@curvenote/scms-core';
 import type { UserDTO } from './db.server';
-import { useCallback, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 import { useFetcher } from 'react-router';
+import { Spinner } from '@curvenote/design/spinner';
 
 interface UserApproveRejectControlsProps {
   user: UserDTO;
@@ -10,6 +11,8 @@ interface UserApproveRejectControlsProps {
 export function UserApproveRejectControls({ user }: UserApproveRejectControlsProps) {
   const fetcher = useFetcher();
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const descriptionId = useId();
+  const warningId = useId();
   const [action, setAction] = useState<'approve' | 'reject' | undefined>(undefined);
 
   const handleConfirmAction = useCallback(
@@ -43,61 +46,57 @@ export function UserApproveRejectControls({ user }: UserApproveRejectControlsPro
   return (
     <div>
       <div className="flex flex-wrap gap-2">
-        <ui.StatefulButton
-          size="xs"
-          onClick={handleApprove}
-          disabled={fetcher.state !== 'idle'}
-          busy={fetcher.state !== 'idle' && action === 'approve'}
-          overlayBusy
-        >
+        <ui.Button size="xs" onClick={handleApprove} disabled={fetcher.state !== 'idle'}>
+          {fetcher.state !== 'idle' && action === 'approve' && <Spinner data-icon="inline-start" />}
           Approve
-        </ui.StatefulButton>
-        <ui.StatefulButton
+        </ui.Button>
+        <ui.Button
           variant="destructive"
           size="xs"
           onClick={handleReject}
           disabled={fetcher.state !== 'idle'}
-          busy={fetcher.state !== 'idle' && action === 'reject'}
-          overlayBusy
         >
+          {fetcher.state !== 'idle' && action === 'reject' && <Spinner data-icon="inline-start" />}
           Reject
-        </ui.StatefulButton>
+        </ui.Button>
       </div>
 
       <ui.Dialog open={!!showConfirmDialog} onOpenChange={(open) => setShowConfirmDialog(open)}>
-        <ui.DialogContent>
+        <ui.DialogContent aria-describedby={`${descriptionId} ${warningId}`}>
           <ui.DialogHeader>
             <ui.DialogTitle>{action === 'approve' ? 'Approve' : 'Reject'} User</ui.DialogTitle>
-            <ui.DialogDescription>
+            <ui.DialogDescription id={descriptionId}>
               Are you sure you want to {action === 'approve' ? 'Approve' : 'Reject'} the user "
               {user.display_name || user.email || 'Unknown User'}"?
-              {action === 'approve' && (
-                <span className="block mt-2 font-medium text-amber-600">
-                  Warning: Approving this user will give them access to the application. The user
-                  will be notified.
-                </span>
-              )}
-              {action === 'reject' && (
-                <span className="block mt-2 font-medium text-amber-600">
-                  Warning: Rejecting this user will prevent them from accessing the application. The
-                  user will not be notified.
-                </span>
-              )}
             </ui.DialogDescription>
           </ui.DialogHeader>
+          <div id={warningId} className="space-y-2 empty:hidden">
+            {action === 'approve' && (
+              <ui.SimpleAlert
+                type="warning"
+                message="Approving this user will give them access to the application. The user will be notified."
+              />
+            )}
+            {action === 'reject' && (
+              <ui.SimpleAlert
+                type="warning"
+                message="Rejecting this user will prevent them from accessing the application. The user will not be notified."
+              />
+            )}
+          </div>
           <ui.DialogFooter>
             <ui.Button variant="outline" onClick={() => setShowConfirmDialog(false)}>
               Cancel
             </ui.Button>
             <fetcher.Form method="post" onSubmit={handleConfirmAction}>
-              <ui.StatefulButton
+              <ui.Button
                 type="submit"
-                overlayBusy
-                busy={fetcher.state !== 'idle'}
+                disabled={fetcher.state !== 'idle'}
                 variant={action === 'approve' ? 'default' : 'destructive'}
               >
+                {fetcher.state !== 'idle' && <Spinner data-icon="inline-start" />}
                 {action === 'approve' ? 'Approve' : 'Reject'} User
-              </ui.StatefulButton>
+              </ui.Button>
             </fetcher.Form>
           </ui.DialogFooter>
         </ui.DialogContent>

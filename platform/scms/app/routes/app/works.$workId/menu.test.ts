@@ -1,7 +1,7 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { describe, expect, it } from 'vitest';
 import { buildMenu, type WorkMenu } from './menu';
-import { scopes } from '@curvenote/scms-core';
+import { isActive, scopes } from '@curvenote/scms-core';
 
 const baseUrl = '/app/works/work-1';
 
@@ -140,5 +140,21 @@ describe('buildMenu with open drafts', () => {
       { url: `${baseUrl}/site/test-site/submission/sv_submitted`, badge: undefined },
       { url: `${baseUrl}/site/test-site/submission/sv_draft`, badge: 'Draft' },
     ]);
+  });
+
+  it('selects the site item on the draft page of a newer version of a submitted site', () => {
+    const submitted = makeSubmission('test-site', 'Test Site', 'sv_submitted');
+    const menu = menuFor({ submissions: [submitted], openDrafts: [testSiteDraft] });
+    const location = {
+      pathname: `${baseUrl}/site/test-site/submission/sv_draft`,
+      search: '',
+      hash: '',
+      state: null,
+      key: 'k',
+    };
+
+    const items = menu[0].menus.find((item) => item.name === 'work.submissions')?.subMenus ?? [];
+    const lit = items.filter((item) => isActive({ to: item.url }, location));
+    expect(lit.map(({ badge }) => badge)).toEqual(['Draft']);
   });
 });

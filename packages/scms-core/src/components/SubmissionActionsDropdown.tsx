@@ -1,10 +1,11 @@
 import { cn } from '../utils/cn.js';
-import { getStatusButtonClasses } from '../utils/status.js';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { ArrowTopRightOnSquareIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
 import { HelpCircle } from 'lucide-react';
 import type { Workflow, WorkflowTransition } from '../workflow/types.js';
 import { LoadingSpinner } from './LoadingSpinner.js';
+import { badgeVariants } from '@curvenote/design/badge';
+import { submissionStatusLook } from './ui/StatusBadge.js';
 
 // TODO lucide icons
 export function HistoryDraftIcon({ className, size }: { className?: string; size?: number }) {
@@ -65,27 +66,23 @@ export function SubmissionActionsDropdown({
   const transitions = canUpdateStatus
     ? workflow.transitions.filter((t) => t.sourceStateName === workflowStateName && t.userTriggered)
     : [];
-  const statusClasses = getStatusButtonClasses(workflowStateName);
-  const transitionClasses = 'bg-stone-200 text-stone-600 stroke-stone-600 border border-stone-700';
   const currentState = workflow.states[workflowStateName];
+  const look = submissionStatusLook(workflowStateName, currentState?.tags);
+  const StatusIcon = look.icon;
 
   const label = (
     <>
       {transition ? (
-        <span className="animate-pulse">
-          <LoadingSpinner color="text-gray-600" className="w-4 h-4 mr-1" />
-        </span>
-      ) : null}
-      <span className="inline-flex mx-1">
+        <LoadingSpinner color="text-muted-foreground" className="size-3" />
+      ) : (
+        <StatusIcon aria-hidden />
+      )}
+      <span className="inline-flex">
         {transition
           ? (transition?.labels?.inProgress ?? 'Eeeekk...')
           : (currentState?.label ?? workflowStateName)}
       </span>
-      {transitions.length > 0 && (
-        <span className="inline-block w-[16px] h-[16px]">
-          <ChevronDownIcon />
-        </span>
-      )}
+      {transitions.length > 0 && <ChevronDownIcon aria-hidden />}
     </>
   );
 
@@ -94,9 +91,9 @@ export function SubmissionActionsDropdown({
       <DropdownMenu.Trigger asChild>
         <button
           className={cn(
-            { [statusClasses]: !transition, [transitionClasses]: !!transition },
-            'rounded-sm inline-flex items-center opacity-90 justify-center outline-hidden focus:shadow-[0_0_0_2px] cursor-default',
-            compact ? 'px-1.5 py-[1px] text-xs' : 'px-2 py-[2px] text-sm',
+            badgeVariants({ variant: transition ? 'grey' : look.variant }),
+            'cursor-default',
+            !compact && 'h-6 text-sm',
             { 'pointer-events-none': transitions.length === 0 },
           )}
           aria-label="Change the status of the submission"

@@ -52,45 +52,26 @@ export default function SystemMessagesPage({ loaderData }: Route.ComponentProps)
   return (
     <PageFrame title="System Messages" description="Message processing logs and system events.">
       <div className="flex flex-col gap-4">
-        <ui.ListingToolbar total={total} filters={MESSAGES_FILTERS}>
-          <ui.ListingSearchInput
-            className="w-full sm:w-80"
-            placeholder="Search by subject, sender, recipient or ID"
-            ariaLabel="Search messages"
+        <ui.ListingToolbar
+          total={total}
+          filters={MESSAGES_FILTERS}
+          search={
+            <ui.ListingSearchInput
+              className="flex-1"
+              placeholder="Search by subject, sender, recipient or ID"
+              ariaLabel="Search messages"
+            />
+          }
+        >
+          <ui.ListingFilter
+            groups={[
+              { paramKey: 'statuses', title: 'Status', options: statuses },
+              { paramKey: 'types', title: 'Type', options: types },
+              { paramKey: 'modules', title: 'Module', options: modules },
+            ]}
+            date={{ title: 'Created', calendarBounds: ui.pastDateCalendarBounds(earliestYear) }}
           />
-          {/* Filters on their own row under the search, with the sort at its end */}
-          <div className="flex w-full flex-wrap items-center gap-2">
-            <ui.ListingMultiSelectChip
-              paramKey="statuses"
-              label="Status"
-              allLabel="All"
-              options={statuses}
-              searchable={false}
-            />
-            <ui.ListingMultiSelectChip
-              paramKey="types"
-              label="Type"
-              allLabel="All"
-              options={types}
-              searchable={false}
-            />
-            <ui.ListingMultiSelectChip
-              paramKey="modules"
-              label="Module"
-              allLabel="All"
-              options={modules}
-              searchable={false}
-            />
-            <ui.ListingDateFilter
-              label="Created"
-              calendarBounds={ui.pastDateCalendarBounds(earliestYear)}
-            />
-            <ui.ListingSortMenu
-              options={MESSAGES_SORTS}
-              defaultValue={MESSAGES_SORT_DEFAULT}
-              className="ml-auto"
-            />
-          </div>
+          <ui.ListingSortMenu options={MESSAGES_SORTS} defaultValue={MESSAGES_SORT_DEFAULT} />
         </ui.ListingToolbar>
         <MessageList messages={messages} />
         {total > 0 ? (
